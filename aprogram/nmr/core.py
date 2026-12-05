@@ -827,7 +827,12 @@ def signal_regions(spec: Spectrum, min_rel: float = 0.015, merge_hz: float = 12.
     # Lösungsmittel mitten in einem Signal (CHCl3 in den Aromaten) wird nicht herausgeschnitten, sonst fehlen
     # dem Signal H; signal_integral zieht dort nur die Lösungsmittellinie ab
     near_hz = 15 / spec.mhz
-    cut = [c for c in sol if not any(1.5 / spec.mhz < abs(p.ppm - c) < near_hz for p in peaks)]
+    def height(c: float) -> float:
+        return max((p.height for p in every if abs(p.ppm - c) * spec.mhz <= 1.5), default=0.0)
+
+    # TMS/DSS (0 ppm) immer heraus; Nachbarlinien unter 10 % (29Si-/13C-Satelliten) zählen nicht als Probe
+    cut = [c for c in sol if abs(c) < 0.05 or not any(
+        1.5 / spec.mhz < abs(p.ppm - c) < near_hz and p.height >= 0.1 * height(c) for p in peaks)]
     water = SOLVENTS[key]["water"] if key and spec.nucleus == "1H" else []
     pad = max(1, int(1.5 / hz))  # 1.5 Hz Rand um jede Linie
     gap = max(1, int(merge_hz / hz))
@@ -868,6 +873,28 @@ def signal_regions(spec: Spectrum, min_rel: float = 0.015, merge_hz: float = 12.
                 continue
             out.append((lo, hi))
     return sorted(out, key=lambda r: -r[1])
+
+
+def integration_bounds(spec: Spectrum, regions: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """Integrationsgrenzen zu Signalbereichen (gleiche Reihenfolge). Lorentzlinien haben lange Flanken: der
+    knappe Signalbereich fasst je nach Linienbreite nur ~80 % der Fläche, große Signale mehr als kleine. Deshalb
+    um 12 Hz verbreitern, höchstens bis zur Mitte zum Nachbarbereich und nicht in Lösungsmittellinien hinein."""
+    ext, w = 12 / spec.mhz, 6 / spec.mhz
+    sol = solvent_lines(spec)
+    order = sorted(range(len(regions)), key=lambda k: regions[k][0])
+    out: list[tuple[float, float]] = [(0.0, 0.0)] * len(regions)
+    for pos, k in enumerate(order):
+        lo, hi = sorted(regions[k])
+        prev = sorted(regions[order[pos - 1]])[1] if pos else -np.inf
+        nxt = sorted(regions[order[pos + 1]])[0] if pos + 1 < len(order) else np.inf
+        lo2, hi2 = max(lo - ext, (prev + lo) / 2), min(hi + ext, (hi + nxt) / 2)
+        for c in sol:
+            if c + w <= lo:
+                lo2 = max(lo2, c + w)
+            if c - w >= hi:
+                hi2 = min(hi2, c - w)
+        out[k] = (min(lo2, lo), max(hi2, hi))
+    return out
 
 
 def solvent_lines(spec: Spectrum, peaks: list[Peak] | None = None) -> list[float]:
@@ -927,17 +954,24 @@ def _split_analyse(spec: Spectrum, lo: float, hi: float) -> list[Multiplet]:
         return [m]
     xs = sorted(p.ppm for p in pick_peaks(spec, lo, hi, snr=5, min_rel=0.04))
     gaps = [(b - a, a, b) for a, b in zip(xs, xs[1:])]
-    if not gaps or max(gaps)[0] * spec.mhz <= 20:
+    if not gaps or max(gaps)[0] * spec.mhz <= 12:
         return [m]
-    _, a, b = max(gaps)
+    g, a, b = max(gaps)
     sl = spec.window(a, b)
     cut = float(spec.ppm[sl][int(np.argmin(spec.real[sl]))])
-    return _split_analyse(spec, lo, cut) + _split_analyse(spec, cut, hi)
+    parts = _split_analyse(spec, lo, cut) + _split_analyse(spec, cut, hi)
+    # 12–20 Hz könnte auch eine große Kopplung sein: nur teilen, wenn beide Teile saubere Muster ergeben
+    # (zwei Dubletts wie die diastereotopen CH3 von Valin)
+    if g * spec.mhz <= 20 and any(p.kind == "m" for p in parts):
+        return [m]
+    return parts
 
 
 def auto_analyse(spec: Spectrum, total_h: int | None = None, min_rel: float = 0.015) -> list[Multiplet]:
     mults = sorted((m for lo, hi in signal_regions(spec, min_rel) for m in _split_analyse(spec, lo, hi)),
                    key=lambda m: -m.hi)
+    for m, (lo, hi) in zip(mults, integration_bounds(spec, [(m.lo, m.hi) for m in mults])):
+        m.integral = signal_integral(spec, lo, hi)
     # Einheit möglichst aus sauberen Multipletts 1. Ordnung: „m“ und s tragen oft Überlappung und Fremdsignale
     clean = [m.integral for m in mults if m.kind not in ("m", "s")]  # s: oft Lösungsmittel, Wasser
     u = proton_unit(clean if len(clean) >= 3 and not total_h else [m.integral for m in mults], total_h)

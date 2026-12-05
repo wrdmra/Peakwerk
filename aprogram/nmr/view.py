@@ -821,7 +821,8 @@ class NmrView(QtWidgets.QWidget):
             return
         ms = [m for m in self.ds.mults if m.nh]
         # gleiche Bereiche und gleiche H-Einheit wie die Multipletts, damit Tabelle und Spektrum übereinstimmen
-        regs = regs or [(m.lo, m.hi) for m in self.ds.mults] or core.signal_regions(self.ds.spec)
+        auto = regs or [(m.lo, m.hi) for m in self.ds.mults] or core.signal_regions(self.ds.spec)
+        regs = regs or core.integration_bounds(self.ds.spec, auto)
         ints = [[lo, hi, core.signal_integral(self.ds.spec, lo, hi)] for lo, hi in regs]
         self.ds.integrals = ints
         if ms and not regs_given:
@@ -1119,8 +1120,8 @@ class NmrView(QtWidgets.QWidget):
             r[2] = core.signal_integral(ds.spec, r[0], r[1])
         if ds.integrals:
             ds.int_ref = None
-        for m in ds.mults:
-            m.integral = core.signal_integral(ds.spec, m.lo, m.hi)
+        for m, (lo, hi) in zip(ds.mults, core.integration_bounds(ds.spec, [(m.lo, m.hi) for m in ds.mults])):
+            m.integral = core.signal_integral(ds.spec, lo, hi)
         self.redraw()
 
     def _reprocess(self) -> None:
