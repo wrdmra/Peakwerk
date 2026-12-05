@@ -56,3 +56,11 @@ def test_symmetrize_cosy():
     import pytest
     with pytest.raises(ValueError):
         core2d.symmetrize(core2d.load(DATA / "psp_hsqc"))
+
+
+def test_projections():
+    s = core2d.load(DATA / "psp_hsqc")  # editiert: CH2 negativ
+    pos, neg, absmax, total = (core2d.projection(s, 0, m) for m in (2, 3, 1, 4))
+    assert pos.min() >= 0 and neg.min() >= 0 and np.allclose(absmax, np.maximum(pos, neg))
+    j = int(np.argmin(np.abs(s.f2 - 4.5)))  # O-CH2: im negativen Kanal stärker
+    assert neg[j] > pos[j] and len(core2d.projection(s, 1, 4)) == len(s.f1) and total.min() < 0

@@ -46,6 +46,8 @@ oben und links, sonst die Maximalprojektion.
 
 - **Mausrad:** Konturschwelle (wie in TopSpin), **Strg+Mausrad:** Zoom, Fenster aufziehen: Zoom, Doppelklick: ganzes Spektrum.
 - **Cursor:** Fadenkreuz mit F2/F1-Position.
+- **Projektionen** wählbar wie in TopSpin: 1D-Spektrum der Probe, Betrag-Maximum, positiv (`projp`), negativ (`projn`)
+  oder Summe (`sum`) – z. B. im editierten HSQC nur die CH2-Signale (negativ).
 - **Symmetrisieren** (homonuklear, wie TopSpin `sym`): von jedem an der Diagonale gespiegelten Punktpaar bleibt der
   kleinere Wert – t1-Rauschen und einseitige Artefakte verschwinden.
 - **Kreuzpeaks picken** im sichtbaren Bereich (Linien eines Multipletts werden zusammengefasst, t1-Rauschstreifen

@@ -118,6 +118,23 @@ def _from_ser(path: Path, meta: dict, size: tuple[int, int] = (1024, 2048)) -> S
                       from_ser=True, **meta)
 
 
+PROJECTIONS = ["1D-Spektrum der Probe", "Betrag-Maximum", "positiv (projp)", "negativ (projn)", "Summe (sum)"]
+
+
+def projection(spec: Spectrum2D, axis: int, mode: int) -> np.ndarray:
+    """Projektion wie TopSpin: ``axis`` 0 = über F1 (Ergebnis entlang F2, f2proj…), 1 = über F2 (entlang F1).
+    ``mode`` = Index in PROJECTIONS ab 1: Betrag-Maximum, positives Maximum (projp), negatives Maximum als
+    positiver Wert (projn), Summe (sum, kann negativ sein)."""
+    d = spec.data
+    if mode == 2:
+        return np.clip(d.max(axis=axis), 0, None)
+    if mode == 3:
+        return np.clip(-d.min(axis=axis), 0, None)
+    if mode == 4:
+        return d.sum(axis=axis)
+    return np.abs(d).max(axis=axis)
+
+
 def symmetrize(spec: Spectrum2D) -> Spectrum2D:
     """Wie TopSpin ``sym``: F1 auf das F2-Raster bringen (quadratisch), dann von jedem an der Diagonale
     gespiegelten Punktpaar den betragsmäßig kleineren Wert behalten. Echte Kreuzpeaks liegen symmetrisch
