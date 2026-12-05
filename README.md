@@ -109,6 +109,9 @@ temporäre CSV im System-Temp geöffnet.
 **Eigene IR-Bibliothek:** „Zur eigenen Bibliothek …“ speichert das Spektrum mit Name und optional SMILES im
 Benutzerdatenordner (`ir_bibliothek.json`). „In eigener Bibliothek suchen“ liefert eine Rangliste nach Korrelation,
 ein Doppelklick überlagert den Treffer als Referenz.
+**Bericht und Export:** „Bericht als PDF“ (Strg+P) erzeugt auch für IR einen A4-Bericht mit Spektrum, Gruppen, Peaks
+und Hinweisen. Die Peak-Tabelle lässt sich kopieren oder als CSV speichern; „Experimentalteil kopieren“ liefert
+`IR (ATR): ν̃ = 1710 (s), … cm⁻¹`.
 
 ## Entwicklung
 
