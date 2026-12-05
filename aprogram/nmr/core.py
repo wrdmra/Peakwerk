@@ -238,7 +238,7 @@ def is_2d(path: Path) -> bool:
 
 
 WINDOWS = ["keine", "EM", "GM", "SINE", "QSINE", "TRAP"]  # Index = TopSpin-WDW
-_PROC_KEYS = ("WDW", "LB", "GB", "SSB", "TM1", "TM2", "SI", "BC_mod", "ABSF1", "ABSF2", "ABSG", "PSIGN")
+_PROC_KEYS = ("WDW", "LB", "GB", "SSB", "TM1", "TM2", "SI", "BC_mod", "ABSF1", "ABSF2", "ABSG", "PSIGN", "NOISF1", "NOISF2")
 
 
 def dc_correct(fid: np.ndarray, bc_mod: int) -> np.ndarray:
@@ -478,6 +478,37 @@ def deconvolve(spec: Spectrum, lo: float, hi: float, max_lines: int = 12) -> tup
         area_hz = h * w * (eta * np.pi + (1 - eta) * np.sqrt(np.pi / np.log(2)))
         lines.append(Line(float(c / spec.mhz), float(h), float(2 * w), float(eta), float(area_hz / step)))
     return sorted(lines, key=lambda l: -l.ppm), model(q)
+
+
+def _detrended_std(y: np.ndarray) -> float:
+    x = np.arange(len(y))
+    return float(np.std(y - np.polyval(np.polyfit(x, y, 1), x), ddof=1))
+
+
+def sino(spec: Spectrum, lo: float, hi: float) -> tuple[float, float, float]:
+    """Signal/Rauschen wie TopSpin sino: größtes Signal zwischen lo und hi geteilt durch 2·Rauschen. Rauschen =
+    Standardabweichung im Rauschbereich nach Abzug eines linearen Trends. Rauschbereich: NOISF1–NOISF2 aus procs,
+    sonst das ruhigste 1/64 des Spektrums ohne das stärkste Signal. Gibt (S/N, Rauschbereich lo, hi) zurück."""
+    sl = spec.window(lo, hi)
+    sig = spec.real[sl]
+    top = sl.start + int(np.argmax(sig))
+    p = spec.proc
+    if p.get("NOISF1", 0) != p.get("NOISF2", 0):
+        nl, nh = sorted((p["NOISF1"], p["NOISF2"]))
+    else:
+        n = len(spec.real)
+        w = max(n // 64, 16)
+        best = None
+        for a in range(0, n - w + 1, w // 2):
+            b = a + w - 1
+            if a - w <= top <= b + w:
+                continue  # nicht am gemessenen Signal
+            s = _detrended_std(spec.real[a:b + 1])
+            if best is None or s < best[0]:
+                best = (s, *sorted((float(spec.ppm[a]), float(spec.ppm[b]))))
+        _, nl, nh = best
+    noise = _detrended_std(spec.real[spec.window(nl, nh)])
+    return float(sig.max()) / (2 * noise) if noise else float("inf"), nl, nh
 
 
 def read_intrng(path: Path) -> list[tuple[float, float]]:
