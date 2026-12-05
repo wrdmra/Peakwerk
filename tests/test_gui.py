@@ -8,6 +8,7 @@ from pathlib import Path  # noqa: E402
 from PySide6 import QtWidgets  # noqa: E402
 
 from aprogram.app import MainWindow  # noqa: E402
+from aprogram.nmr import core  # noqa: E402
 
 DATA = Path(__file__).parent / "data"
 
@@ -48,6 +49,8 @@ def test_auto_and_sample_assignment():
     v._auto()
     assert [m.kind for m in v.ds.mults] == ["d", "d", "q", "d", "m", "d", "d"]
     assert "0.90 (d, J = 6.6 Hz, 6H)" in v.report.toPlainText()
+    v._auto_integrals(core.read_intrng(v.ds.spec.path))  # Knopf „Aus TopSpin“
+    assert len(v.ds.integrals) == 6 and v.int_table.rowCount() == 6
     v.assign_sample()
     r = v._dialog.r
     assert "COSY" in r.used and len(r.carbons) >= 9

@@ -234,7 +234,11 @@ class NmrView(QtWidgets.QWidget):
         row = QtWidgets.QHBoxLayout()
         auto = QtWidgets.QPushButton("Automatisch")
         auto.setToolTip("Alle Signalbereiche integrieren, normiert auf ganze H")
-        auto.clicked.connect(self._auto_integrals)
+        auto.clicked.connect(lambda: self._auto_integrals())
+        topspin = QtWidgets.QPushButton("Aus TopSpin")
+        topspin.setToolTip("Integralbereiche aus pdata/1/intrng übernehmen, normiert auf ganze H")
+        topspin.clicked.connect(lambda: self._auto_integrals(core.read_intrng(self.ds.spec.path) if self.ds else []))
+        row.addWidget(topspin)
         rm = QtWidgets.QPushButton("Ausgewählte entfernen")
         rm.clicked.connect(lambda: self._remove(self.int_table, self.ds.integrals if self.ds else []))
         row.addWidget(auto)
@@ -483,10 +487,13 @@ class NmrView(QtWidgets.QWidget):
         y = self.ds.spec.real[sl]
         self.vb.setYRange(float(y.min()) - 0.05 * float(y.max()), 1.25 * float(y.max()), padding=0)
 
-    def _auto_integrals(self) -> None:
+    def _auto_integrals(self, regs: list[tuple[float, float]] | None = None) -> None:
         if not self.ds:
             return
-        regs = core.signal_regions(self.ds.spec)
+        if regs is not None and not regs:
+            QtWidgets.QMessageBox.information(self, "Integrale", "Keine TopSpin-Integralbereiche (pdata/1/intrng).")
+            return
+        regs = regs or core.signal_regions(self.ds.spec)
         ints = [[lo, hi, core.integrate(self.ds.spec, lo, hi)] for lo, hi in regs]
         self.ds.integrals = ints
         self.ds.int_ref = core.proton_unit([r[2] for r in ints], self.total_h.value() or None) if ints else None
