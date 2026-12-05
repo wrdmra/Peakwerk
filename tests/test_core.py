@@ -288,3 +288,39 @@ def test_series_table():
     rows = core.series_table([s, half], regs)
     assert rows[0][0] == 1.0 and abs(rows[0][1] - 2 / 6) < 0.03 and abs(rows[0][2] - 1 / 6) < 0.03
     assert all(abs(a - b) < 1e-9 for a, b in zip(rows[0], rows[1]))  # Konzentration fällt heraus
+
+
+def test_stick_lines():
+    m = lambda kind, js: core.Multiplet(0, 1, 0.5, kind, js)
+    assert core.stick_lines(m("t", [7.0])) == [(-7.0, 0.25), (0.0, 0.5), (7.0, 0.25)]
+    dt = core.stick_lines(m("dt", [10.0, 2.0]))
+    assert len(dt) == 6 and abs(sum(h for _, h in dt) - 1) < 1e-12 and dt[0] == (-7.0, 0.125)
+    assert core.stick_lines(m("sept", [6.8]))[3] == (0.0, 20 / 64)
+    assert core.stick_lines(m("s", [])) == [(0.0, 1.0)]
+    assert core.stick_lines(m("m", [])) == [] and core.stick_lines(m("dd", [7.0])) == []
+
+
+def test_fwhm_and_simulation(h1):
+    import numpy as np
+    ppm = np.linspace(2.0, 1.0, 8192)
+    y = 3.0 / (1 + ((ppm * 500 - 750) / 0.6) ** 2)  # Lorentz, Halbwertsbreite 1.2 Hz
+    s = core.Spectrum(path=DATA / "x", complex_data=y.astype(complex), ppm=ppm, nucleus="1H", mhz=500.0,
+                      solvent=None, pulprog="", title="", from_fid=False)
+    assert core.fwhm(s, 1.5) == pytest.approx(1.2, abs=0.01)
+    # Simulation eines Tripletts: Fläche wie integrate(), Linien im Abstand J
+    m = core.Multiplet(1.4, 1.6, 1.5, "t", [7.0], integral=10.0)
+    sim = core.simulate(s, [m], 1.2)
+    s2 = core.Spectrum(path=DATA / "x", complex_data=sim.astype(complex), ppm=ppm, nucleus="1H", mhz=500.0,
+                       solvent=None, pulprog="", title="", from_fid=False)
+    assert core.integrate(s2, 1.0, 2.0) == pytest.approx(10.0, rel=0.02)
+    assert [round(p.ppm * 500, 1) for p in core.pick_peaks(s2, snr=0, min_rel=0.1)] == [757.0, 750.0, 743.0]
+    # echtes Spektrum: Dublett bei 0.90 wird gut nachgebildet, falsche H-Zahl fällt auf
+    ms = [core.analyse_multiplet(h1, a, b) for a, b in REGIONS]
+    core.normalise(ms, ms[4], 1)
+    sl = h1.window(0.85, 0.96)
+    w = core.fwhm(h1, core.pick_peaks(h1, 0.85, 0.96)[0].ppm)
+    assert 0.3 < w < 3
+    corr = np.corrcoef(core.simulate(h1, ms, w)[sl], h1.real[sl])[0, 1]
+    assert corr > 0.95
+    sim = core.simulate(h1, ms, w)
+    assert sim[sl].sum() == pytest.approx(h1.real[sl].sum(), rel=0.15)

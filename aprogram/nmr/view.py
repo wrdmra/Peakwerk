@@ -225,7 +225,7 @@ class NmrView(QtWidgets.QWidget):
         row.addWidget(btn)
         row.addWidget(clear)
         v.addLayout(row)
-        self.peak_table = _table(["δ (ppm)", "Hz", "rel. Höhe"])
+        self.peak_table = _table(["δ (ppm)", "Hz", "rel. Höhe", "Breite ½ (Hz)"])
         v.addWidget(self.peak_table)
         row2 = QtWidgets.QHBoxLayout()
         copy = QtWidgets.QPushButton("Peakliste kopieren")
@@ -350,6 +350,9 @@ class NmrView(QtWidgets.QWidget):
         rm = QtWidgets.QPushButton("Ausgewählte entfernen")
         rm.clicked.connect(lambda: self._remove(self.mult_table, self.ds.mults if self.ds else []))
         v.addWidget(rm)
+        self.sim = QtWidgets.QCheckBox("Simulation 1. Ordnung einblenden (aus δ, J und H der Tabelle)")
+        self.sim.toggled.connect(lambda: self.redraw())
+        v.addWidget(self.sim)
         self.report = QtWidgets.QPlainTextEdit(readOnly=True)
         self.report.setMaximumHeight(110)
         v.addWidget(QtWidgets.QLabel("Für den Experimentalteil:"))
@@ -547,6 +550,12 @@ class NmrView(QtWidgets.QWidget):
             x = np.linspace(lo, hi, 1500)
             y = sum(core._pvoigt(x * s.mhz, l.ppm * s.mhz, l.height, l.fwhm_hz / 2, l.eta) for l in ds.decon)
             add(pg.PlotDataItem(x, y, pen=pg.mkPen(GREEN, width=1.5, style=QtCore.Qt.PenStyle.DashLine)))
+        if self.sim.isChecked() and ds.mults:  # Simulation 1. Ordnung, Linienbreite je Multiplett wie gemessen
+            widths = []
+            for m in ds.mults:
+                ws = [w for p in core.pick_peaks(s, m.lo, m.hi, snr=5) if np.isfinite(w := core.fwhm(s, p.ppm))]
+                widths.append(float(np.median(ws)) if ws else 1.0)
+            add(pg.PlotDataItem(s.ppm, core.simulate(s, ds.mults, widths), pen=pg.mkPen("#8e44ad", width=1.2)))
         # Integrale: Summenkurve über dem Bereich, Wert darunter
         for lo, hi, raw in ds.integrals:
             sl = s.window(lo, hi)
@@ -630,7 +639,8 @@ class NmrView(QtWidgets.QWidget):
         ds = self.ds
         s = ds.spec
         top = max((abs(p.height) for p in ds.peaks), default=1.0)
-        _fill(self.peak_table, [[f"{p.ppm:.4f}", f"{p.ppm * s.mhz:.1f}", f"{p.height / top:.3f}"] for p in ds.peaks])
+        _fill(self.peak_table, [[f"{p.ppm:.4f}", f"{p.ppm * s.mhz:.1f}", f"{p.height / top:.3f}",
+                                 f"{w:.2f}" if np.isfinite(w := core.fwhm(s, p.ppm)) else "–"] for p in ds.peaks])
         self.peak_report.setPlainText(core.peak_report(s, ds.peaks) if ds.peaks else "")
         if ds.integrals and not ds.int_ref:
             ds.int_ref = ds.integrals[0][2]
