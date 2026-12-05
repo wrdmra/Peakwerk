@@ -308,6 +308,25 @@ def _interp(x: np.ndarray, y: np.ndarray, i: int) -> float:
     return float(x[i])
 
 
+def read_intrng(path: Path) -> list[tuple[float, float]]:
+    """Integralbereiche (lo, hi in ppm) aus TopSpins pdata/1/intrng; leer, wenn es keine gibt.
+    shortcut: nur ppm-Bereiche (Kopfzeile „P …“ oder „A …“); Hz-Dateien („H …“) erst, wenn welche auftauchen."""
+    f = Path(path) / "pdata" / "1" / "intrng"
+    if not f.is_file():
+        return []
+    lines = f.read_text(errors="replace").split("\n")
+    if not lines or lines[0][:1] not in ("P", "A"):
+        return []
+    out = []
+    for line in lines[1:]:
+        try:
+            a, b = (float(x) for x in line.split()[:2])
+        except ValueError:
+            continue  # Leer- oder Zusatzzeilen
+        out.append((min(a, b), max(a, b)))
+    return sorted(out, key=lambda r: -r[1])
+
+
 def integrate(spec: Spectrum, a: float, b: float) -> float:
     sl = spec.window(a, b)
     return float(np.sum(spec.real[sl]))  # Punktabstand ist konstant: Summe reicht für relative Integrale

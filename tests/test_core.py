@@ -145,3 +145,12 @@ def test_reference_uses_triplet_centre():
     s = core.load(DATA / "ibuprofen_13c")  # TopSpin hat hier auf 77.0 referenziert
     d = core.reference_to_solvent(s)
     assert abs(d - 0.16) < 0.02
+
+
+def test_topspin_integral_regions():
+    s = core.load(DATA / "ibuprofen_1h")
+    regs = core.read_intrng(s.path)
+    assert len(regs) == 6 and regs[0] == (6.887786, 7.518843)
+    raw = [core.integrate(s, lo, hi) for lo, hi in regs]
+    assert abs(raw[-1] / raw[2] - 6 / 2) < 0.1  # 6H Isobutyl-CH3 zu 2H CH2 (Aromatenbereich enthält CHCl3)
+    assert core.read_intrng(DATA / "ibuprofen_13c") == []

@@ -20,7 +20,7 @@ Unter **Actions → Windows-Build → letzter Lauf → Artifacts** (bei Versione
 - **Verarbeitung:** Phase 0./1. Ordnung von Hand (Pivot: größter Peak) oder automatisch, Basislinie, Referenz
   (Klick auf Peak oder automatisch auf die Mitte des Lösungsmittelsignals, Werte nach Fulmer 2010, CDCl3 = 7.26/77.16).
   Eine Referenzänderung gilt für alle Spektren der Probe mit diesem Kern (auch DEPT und 2D-Achsen).
-- **Peaks**, **Integrale** (Bereich ziehen oder „Automatisch“, Wert eintragen = normieren), **Multipletts** (Bereich ziehen → s/d/t/q/dd/dt/…,
+- **Peaks**, **Integrale** (Bereich ziehen, „Automatisch“ oder „Aus TopSpin“ = Bereiche aus `pdata/1/intrng`, Wert eintragen = normieren), **Multipletts** (Bereich ziehen → s/d/t/q/dd/dt/…,
   J in Hz, H-Zahl) mit fertiger Zeile für den Experimentalteil. Doppelklick auf eine Tabellenzeile zoomt zum Signal.
 - **Automatisch analysieren** (Tab Multipletts): findet alle Signale, schneidet Lösungsmittel/TMS heraus, bestimmt
   Multipletts und die H-Zahlen (Einheit, bei der die Integrale ganzzahlig werden; optional „H gesamt“ aus der
