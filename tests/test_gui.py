@@ -58,6 +58,13 @@ def test_auto_and_sample_assignment():
     v.q["nrs"].setValue(3)
     v.q["ns"].setValue(2)
     assert "Gehalt Analyt: 10" in v.q_result.text() or "Gehalt Analyt: 9" in v.q_result.text()
+    from dataclasses import replace
+    from aprogram.nmr.view import Dataset
+    v.add(Dataset(replace(v.ds.spec, complex_data=0.5 * v.ds.spec.complex_data)))  # zweites 1H
+    v.list.item(len(v.sets) - 1).setSelected(True)  # aktuelles 1H plus Kopie
+    v._difference()
+    assert v.ds.spec.derived and v.list.currentRow() == len(v.sets) - 1
+    v.list.setCurrentRow(1)
     v.assign_sample()
     r = v._dialog.r
     assert "COSY" in r.used and len(r.carbons) >= 9

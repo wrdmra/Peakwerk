@@ -6,7 +6,7 @@ Spektrum, damit die Phase wie in TopSpin von Hand nachgestellt werden kann.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import nmrglue as ng
@@ -58,6 +58,7 @@ class Spectrum:
     baseline: bool = False
     lb: float | None = None  # Linienverbreiterung, wenn aus der FID verarbeitet
     proc: dict = field(default_factory=dict)  # Fensterfunktion wie in procs: WDW, LB, GB, SSB, TM1, TM2
+    derived: bool = False  # berechnet (z. B. Differenz), nicht aus einem Bruker-Ordner
     real: np.ndarray = field(init=False)
 
     def __post_init__(self) -> None:
@@ -113,6 +114,21 @@ class Spectrum:
     def window(self, a: float, b: float) -> slice:
         i, j = sorted((self.index(a), self.index(b)))
         return slice(i, j + 1)
+
+
+def difference(a: Spectrum, b: Spectrum, k: float | None = None) -> tuple[Spectrum, float]:
+    """Wie TopSpin ``sub``: a − k·b, b auf die ppm-Achse von a interpoliert (außerhalb 0). Ohne ``k`` wird b
+    so skaliert, dass gemeinsame Signale (auch das Lösungsmittel) bestmöglich verschwinden (kleinste Quadrate)."""
+    if a.nucleus != b.nucleus:
+        raise ValueError(f"Verschiedene Kerne: {a.nucleus} und {b.nucleus}")
+    order = np.argsort(b.ppm)
+    yb = np.interp(a.ppm, b.ppm[order], b.real[order], left=0.0, right=0.0)
+    if k is None:
+        k = float(np.dot(a.real, yb) / (np.dot(yb, yb) or 1.0))
+    d = (a.real - k * yb).astype(complex)
+    title = f"Differenz: {a.path.parent.name}/{a.path.name} − {k:.3g} × {b.path.parent.name}/{b.path.name}"
+    return replace(a, complex_data=d, ph0=0.0, ph1=0.0, baseline=False, from_fid=False, title=title,
+                   proc=dict(a.proc), derived=True), k
 
 
 def baseline_poly(y: np.ndarray, order: int = 5, rounds: int = 8) -> np.ndarray:
