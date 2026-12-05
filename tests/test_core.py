@@ -67,3 +67,15 @@ def test_c13_match():
 def test_assign_groups(h1):
     groups = dict(lit.assign(h1, [7.26, 0.9]))
     assert groups[7.26][0].startswith("Lösungsmittel") and "CH3 aliphatisch" in groups[0.9]
+
+
+def test_auto_analyse(h1):
+    assert core.report(h1, core.auto_analyse(h1)) == (
+        "¹H NMR (500 MHz, CDCl3) δ 7.22 (d, J = 8.1 Hz, 2H), 7.10 (d, J = 8.1 Hz, 2H), 3.71 (q, J = 7.2 Hz, 1H), "
+        "2.45 (d, J = 7.2 Hz, 2H), 1.89 – 1.80 (m, 1H), 1.50 (d, J = 7.2 Hz, 3H), 0.90 (d, J = 6.6 Hz, 6H).")
+
+
+def test_proton_unit():
+    assert core.proton_unit([2.0, 1.0, 3.0, 6.0, 0.1]) == 1.0  # 0.1: Verunreinigung
+    assert core.proton_unit([2.0, 2.0, 4.0]) == 2.0  # kleinste Zahl H, die passt
+    assert core.proton_unit([3.0, 3.0], total_h=6) == 1.0

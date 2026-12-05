@@ -24,9 +24,13 @@ SOLVENTS: dict[str, dict[str, list[float]]] = {
     "cd3cn": {"1H": [1.94], "13C": [1.32, 118.26], "water": [2.13]},
     "d2o": {"1H": [4.79], "13C": [], "water": [4.79]},
     "thf": {"1H": [1.72, 3.58], "13C": [25.31, 67.21], "water": [2.46]},
+    "dioxane": {"1H": [3.53], "13C": [66.66], "water": [2.49]},
+    "pyridine": {"1H": [7.22, 7.58, 8.74], "13C": [123.87, 135.91, 150.35], "water": [4.96]},
+    "tfa": {"1H": [11.50], "13C": [116.6, 164.2], "water": [11.50]},
 }
 _ALIASES = {"chloroform": "cdcl3", "dmso-d6": "dmso", "dmsod6": "dmso", "meod": "cd3od",
-            "methanol": "cd3od", "acetone-d6": "acetone", "acetoned6": "acetone", "thf-d8": "thf"}
+            "methanol": "cd3od", "acetone-d6": "acetone", "acetoned6": "acetone", "thf-d8": "thf",
+            "dioxane-d8": "dioxane", "pyr": "pyridine", "pyridine-d5": "pyridine", "dmf": "dmf"}
 
 
 def solvent_key(name: str | None) -> str | None:
@@ -179,8 +183,8 @@ def load(path: Path, from_fid: bool = False, lb: float | None = None) -> Spectru
 def reference_to_solvent(spec: Spectrum, tol: float | None = None) -> float | None:
     """Größten Peak nahe dem Restsignal des Lösungsmittels auf seinen Literaturwert setzen."""
     key = solvent_key(spec.solvent)
-    if key is None or not SOLVENTS[key].get(spec.nucleus):
-        return None
+    if key is None or not SOLVENTS[key].get(spec.nucleus) or spec.pulprog.lower().startswith(("dept", "apt", "jmod")):
+        return None  # DEPT/APT zeigen das deuterierte Lösungsmittel nicht
     target = SOLVENTS[key][spec.nucleus][0]
     tol = tol or (0.15 if spec.nucleus == "1H" else 1.5)
     near = pick_peaks(spec, target - tol, target + tol, snr=10, min_rel=0.3)
@@ -328,3 +332,79 @@ def report(spec: Spectrum, mults: list[Multiplet]) -> str:
 
 def _nuc(n: str) -> str:
     return {"1H": "¹H", "13C": "¹³C", "19F": "¹⁹F", "31P": "³¹P"}.get(n, n)
+
+
+# ---------------------------------------------------------------- automatische Komplettanalyse
+
+
+def signal_regions(spec: Spectrum, min_rel: float = 0.015, merge_hz: float = 12.0) -> list[tuple[float, float]]:
+    """Signalbereiche (lo, hi): Punkte über der Schwelle, Lücken bis ``merge_hz`` (Abstand der Linien
+    eines Multipletts) überbrückt. Lösungsmittelsignal und TMS werden herausgeschnitten (±6 Hz),
+    Bereiche, in denen Wasser das stärkste Signal ist, entfallen."""
+    y = spec.real
+    peaks = pick_peaks(spec, snr=10, min_rel=min_rel)
+    if not peaks:
+        return []
+    thr = max(5 * spec.noise(), 0.002 * float(y.max()))
+    hz = spec.hz_per_point
+    key = solvent_key(spec.solvent)
+    table = [0.0] + (SOLVENTS[key].get(spec.nucleus, []) if key else [])
+    cut = []  # tatsächliche Lage der Lösungsmittellinien (Referenzierung kann leicht abweichen)
+    for x in table:
+        near = [p for p in peaks if abs(p.ppm - x) < 0.04]
+        if near:
+            cut.append(min(near, key=lambda p: abs(p.ppm - x)).ppm)
+    water = SOLVENTS[key]["water"] if key and spec.nucleus == "1H" else []
+    pad = max(1, int(1.5 / hz))  # 1.5 Hz Rand um jede Linie
+    gap = max(1, int(merge_hz / hz))
+    runs: list[list[int]] = []
+    for i in np.flatnonzero(y > thr):
+        if runs and i - runs[-1][1] <= gap:
+            runs[-1][1] = i
+        else:
+            runs.append([i, i])
+    w = 6 / spec.mhz
+    out = []
+    for a, b in runs:
+        a, b = max(0, a - pad), min(len(y) - 1, b + pad)
+        parts = [tuple(sorted((float(spec.ppm[a]), float(spec.ppm[b]))))]
+        for c in cut:
+            parts = [q for lo, hi in parts for q in ((lo, hi),) if not lo < c < hi] + \
+                    [q for lo, hi in parts if lo < c < hi for q in ((lo, c - w), (c + w, hi)) if q[1] > q[0]]
+        for lo, hi in parts:
+            inside = [p for p in peaks if lo <= p.ppm <= hi]
+            if not inside:
+                continue  # Rauschen oder Fuß eines anderen Signals
+            tallest = max(inside, key=lambda p: p.height).ppm
+            if any(abs(tallest - x) < 0.03 for x in water) and len(inside) <= 2:
+                continue
+            out.append((lo, hi))
+    return sorted(out, key=lambda r: -r[1])
+
+
+def proton_unit(integrals: list[float], total_h: int | None = None) -> float:
+    """Integral pro Proton. Mit ``total_h`` direkt; sonst die Einheit (ein Signal / 1, 2 oder 3), bei der die
+    Integrale am besten ganzzahlig werden. Signale unter einer halben Einheit gelten als Verunreinigung."""
+    ints = [i for i in integrals if i > 0]
+    if not ints:
+        return 1.0
+    total = sum(ints)
+    if total_h:
+        main = [i for i in ints if i >= 0.25 * float(np.median(ints))]
+        return sum(main) / total_h
+
+    def score(u: float) -> float:
+        kept = [i for i in ints if i >= 0.5 * u]
+        err = sum(i * abs(i / u - round(i / u)) for i in kept) / total
+        # Verunreinigungen kosten, und jedes H kostet etwas: sonst passt eine halbe Einheit fast immer
+        return err + 2 * (total - sum(kept)) / total + 0.01 * sum(kept) / u
+
+    return min({i / k for i in ints for k in (1, 2, 3)}, key=score)
+
+
+def auto_analyse(spec: Spectrum, total_h: int | None = None, min_rel: float = 0.015) -> list[Multiplet]:
+    mults = [analyse_multiplet(spec, lo, hi) for lo, hi in signal_regions(spec, min_rel)]
+    u = proton_unit([m.integral for m in mults], total_h)
+    for m in mults:
+        m.nh = round(m.integral / u, 2)
+    return [m for m in mults if m.nh >= 0.4]  # kleinere Signale: Verunreinigung, 13C-Satelliten
