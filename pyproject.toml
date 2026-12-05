@@ -19,6 +19,7 @@ aprogram = "aprogram.app:main"
 include = ["aprogram*"]
 
 [tool.setuptools.package-data]
+"aprogram" = ["icon.png"]
 "aprogram.ir" = ["vendor/scripts/*.py", "vendor/data/*", "vendor/README.md"]
 
 [tool.pytest.ini_options]
