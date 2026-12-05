@@ -7,7 +7,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .core import _SPINS, Multiplet
+import numpy as np
+
+from .core import _SPINS, Multiplet, Spectrum, fwhm
 
 J_TOL = 0.4  # Hz: Kopplungspartner haben die gleiche Kopplung
 
@@ -42,7 +44,24 @@ def _coupled(a: Multiplet, b: Multiplet, tol: float = J_TOL) -> bool:
 _PAIRS = {(2, 3): "Ethyl", (1, 6): "Isopropyl", (1, 3): "CH3–CH"}  # (H des einen, H des anderen), sortiert
 
 
-def find_fragments(mults: list[Multiplet]) -> list[Fragment]:
+BROAD_HZ = 10.0  # Halbwertsbreite, ab der ein Signal als breit (austauschbar) gilt
+
+
+def _broad(m: Multiplet, spec: Spectrum | None) -> bool:
+    """Breites Signal (OH/NH/COOH): mit Spektrum über die Halbwertsbreite der höchsten Linie, sonst nur ein
+    Singulett über ≥ 0,12 ppm. Die Bereichsbreite eines „m“ spiegelt Kopplungen, nicht die Linienbreite."""
+    if m.kind not in ("s", "m"):
+        return False
+    if spec is not None:
+        sl = spec.window(m.lo, m.hi)
+        top = float(spec.ppm[sl][int(np.argmax(spec.real[sl]))])
+        w = fwhm(spec, top)
+        return bool(np.isfinite(w) and w >= BROAD_HZ)
+    return m.kind == "s" and m.hi - m.lo >= 0.12
+
+
+def find_fragments(mults: list[Multiplet], spec: Spectrum | None = None) -> list[Fragment]:
+    """Fragmente aus den Multipletts; mit ``spec`` wird „breit“ über die echte Linienbreite bestimmt."""
     out: list[Fragment] = []
     idx = range(len(mults))
 
@@ -80,7 +99,7 @@ def find_fragments(mults: list[Multiplet]) -> list[Fragment]:
     # Einzelsignale
     for i, m in enumerate(mults):
         n, c, j = _n(m), m.center, m.js
-        breit = m.kind in ("s", "m") and m.hi - m.lo >= 0.12
+        breit = _broad(m, spec)
         rules = [
             ("tert-Butyl", m.kind == "s" and n == 9 and 0.9 <= c <= 1.5),
             ("OCH3", m.kind == "s" and n == 3 and 3.3 <= c <= 4.0),
@@ -88,7 +107,7 @@ def find_fragments(mults: list[Multiplet]) -> list[Fragment]:
             ("Phenyl", n == 5 and 7.1 <= c <= 7.5),
             ("Vinyl", m.kind == "dd" and len(j) == 2 and 9 <= j[1] <= 12 and 15 <= j[0] <= 18 and 4.5 <= c <= 7),
             ("Aldehyd", n == 1 and 9.4 <= c <= 10.2 and m.kind != "m"),
-            # shortcut: breit = Bereichsbreite ≥ 0,12 ppm; unterscheidet COOH (> 10 ppm) nicht von OH/NH weiter unten
+            # shortcut: COOH nur nach Lage (> 10 ppm), sonst OH/NH; Phenol-OH oder Amid-NH über 10 ppm gilt als COOH
             ("COOH", breit and n == 1 and c > 10),
             ("OH/NH (breit)", breit and n is not None and 1 <= n <= 2 and 0.5 <= c <= 10),
         ]

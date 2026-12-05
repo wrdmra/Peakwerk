@@ -32,7 +32,9 @@ def test_paste_semicolon_comma_and_zoom():
     # Excel-Stil: Semikolon, Dezimalkomma, Kopfzeile
     txt = "cm-1;A\n" + "\n".join(f"{a};{str(b).replace('.', ',')}" for a, b in PTS)
     v.paste_clipboard(txt)
-    assert v.path.parent == Path(gettempdir()) / v.path.parent.name and v.path.exists()
+    # im Benutzerdatenordner (im Test Qts Testordner), nicht im Temp-Ordner: die Auswertung verweist darauf
+    assert v.path.parent.name == "eingefuegt" and v.path.exists()
+    assert not v.path.is_relative_to(Path(gettempdir()))
     v.analyse()
     assert v.res["peaks"] and any(abs(p["cm-1"] - 1715) < 15 for p in v.res["peaks"])
     assert len(v._labels) == len(v.res["peaks"])

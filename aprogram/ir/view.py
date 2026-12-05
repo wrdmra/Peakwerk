@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime
 import re
 import tempfile
 import threading
@@ -101,19 +102,33 @@ class IrView(QtWidgets.QWidget):
         self.compare = QtWidgets.QLabel()
         self.compare.setWordWrap(True)
         v.addWidget(self.compare)
-        v.addWidget(QtWidgets.QLabel("Funktionelle Gruppen (Modell aus 7209 NIST-Spektren):"))
+        # Ergebnisse in Reitern: jede Tabelle bekommt die volle Höhe der Seitenleiste
+        self.results = QtWidgets.QTabWidget()
+        v.addWidget(self.results, 1)
+
+        def page(title: str, *widgets: QtWidgets.QWidget) -> QtWidgets.QVBoxLayout:
+            w = QtWidgets.QWidget()
+            lay = QtWidgets.QVBoxLayout(w)
+            lay.setContentsMargins(0, 4, 0, 0)
+            for x in widgets:
+                lay.addWidget(x)
+            self.results.addTab(w, title)
+            return lay
+
         self.groups = _table(["Gruppe", "p", "Belegbanden (cm⁻¹)"])
-        v.addWidget(self.groups)
+        page("Gruppen", QtWidgets.QLabel("Modell aus 7209 NIST-Spektren"), self.groups)
         self.struct_msg = QtWidgets.QLabel()
         self.struct_msg.setWordWrap(True)
-        v.addWidget(self.struct_msg)
         self.struct = _table(["Gruppe (SMILES)", "Art", "Abgleich"])
-        self.struct.setMaximumHeight(160)
-        v.addWidget(self.struct)
-        v.addWidget(QtWidgets.QLabel("Peaks:"))
+        page("Struktur", self.struct_msg, self.struct)
         self.peaks = _table(["cm⁻¹", "Int.", "Form", "wahrscheinlichste Zuordnung"])
-        v.addWidget(self.peaks)
         self.peaks.cellDoubleClicked.connect(self._zoom_peak)
+        peak_lay = page("Peaks", self.peaks)
+        self.notes = QtWidgets.QLabel()
+        self.notes.setWordWrap(True)
+        self.notes.setAlignment(QtCore.Qt.AlignmentFlag.AlignTop)
+        page("Hinweise", self.notes)
+        v = peak_lay  # Export-Knöpfe unter die Peak-Tabelle
         row = QtWidgets.QHBoxLayout()
         for text, fn in (("Peaks kopieren", lambda: QtWidgets.QApplication.clipboard().setText(self.peaks_text())),
                          ("Peaks als CSV …", self.export_csv), ("Experimentalteil kopieren",
@@ -122,14 +137,11 @@ class IrView(QtWidgets.QWidget):
             b.clicked.connect(fn)
             row.addWidget(b)
         v.addLayout(row)
-        self.notes = QtWidgets.QLabel()
-        self.notes.setWordWrap(True)
-        v.addWidget(self.notes)
 
         split = QtWidgets.QSplitter()
         split.addWidget(self.plot)
         split.addWidget(side)
-        split.setSizes([1000, 500])
+        split.setSizes([900, 600])
         QtWidgets.QHBoxLayout(self).addWidget(split)
 
     def open_dialog(self) -> None:
@@ -146,7 +158,7 @@ class IrView(QtWidgets.QWidget):
         self.redraw()  # Beschriftungsabstand hängt vom sichtbaren Bereich ab
 
     def paste_clipboard(self, text: str | None = None) -> None:
-        """Zwei Spalten aus der Zwischenablage als temporäre CSV (System-Temp) öffnen."""
+        """Zwei Spalten aus der Zwischenablage als CSV im Benutzerdatenordner ablegen und öffnen."""
         text = QtWidgets.QApplication.clipboard().text() if text is None else text
         rows = []
         for line in text.splitlines():
@@ -162,8 +174,10 @@ class IrView(QtWidgets.QWidget):
         if len(rows) < 10:
             QtWidgets.QMessageBox.information(self, "Einfügen", "Keine zwei Zahlenspalten in der Zwischenablage gefunden.")
             return
-        d = Path(tempfile.mkdtemp(prefix="aprogram_ir_"))
-        f = d / "Zwischenablage.csv"
+        # im Benutzerdatenordner statt im Temp-Ordner: die gespeicherte Auswertung verweist auf diese Datei
+        d = Path(QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.StandardLocation.AppDataLocation)) / "eingefuegt"
+        d.mkdir(parents=True, exist_ok=True)
+        f = d / f"Zwischenablage_{datetime.datetime.now():%Y-%m-%d_%H%M%S_%f}.csv"
         f.write_text("x,y\n" + "\n".join(f"{a},{b}" for a, b in rows), encoding="utf-8")
         w = self.window()
         (w.open_path if hasattr(w, "open_path") else self.open_path)(f)
@@ -215,9 +229,14 @@ class IrView(QtWidgets.QWidget):
             last = p["cm-1"]
             off = -4.0 * level if tr else 0.04 * level  # Versatz in y-Einheiten (T in %, A normiert)
             best = p["candidates"][0]["group"] if p["candidates"] else ""
-            t = pg.TextItem(f"{p['cm-1']}" + (f"\n{best}" if best and p["rel_int"] > 0.2 else ""),
-                            color=RED, angle=90 if not tr else -90, anchor=(0, 0.5))
-            t.setPos(p["cm-1"], (100 * (1 - p["rel_int"]) - 2 + off) if tr else p["rel_int"] + 0.02 + off)
+            text = f"{p['cm-1']}" + (f"\n{best}" if best and p["rel_int"] > 0.2 else "")
+            y = (100 * (1 - p["rel_int"]) - 2 + off) if tr else p["rel_int"] + 0.02 + off
+            # Transmission: Text läuft nach unten; reicht der Platz bis zur Achse nicht, steht er über der Bande
+            room = y - self.vb.viewRange()[1][0]
+            need = 7 * abs(self.vb.viewPixelSize()[1]) * max(len(x) for x in text.split("\n"))
+            up = tr and room < need
+            t = pg.TextItem(text, color=RED, angle=90 if not tr else -90, anchor=(1 if up else 0, 0.5))
+            t.setPos(p["cm-1"], y + 4 if up else y)
             self.plot.addItem(t, ignoreBounds=True)
             self._labels.append(t)
 

@@ -69,3 +69,11 @@ def test_gui_gesamt(win):
     ir.analyse()
     txt = win.crosscheck_text()
     assert "[Widerspruch] C=O" in txt and "1 Widerspruch" in txt
+
+
+def test_unexpected_ir_group_needs_high_p():
+    def status(p):
+        f = [x for x in crosscheck.check(None, None, [{"group": "Amin sekundär (NH)", "p": p}], "CC(=O)O")
+             if x.topic == "IR N–H"]
+        return f[0].status
+    assert status(0.6) == crosscheck.HINT and status(0.95) == crosscheck.BAD
