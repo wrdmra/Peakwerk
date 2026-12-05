@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import tempfile
 import threading
 from pathlib import Path
@@ -11,7 +12,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..nmr.view import BLUE, RED, _fill, _table
 from ..plot import make_plot
-from . import irlib
+from . import irlib, library
 
 BANDS = [(3200, 3650, "O–H / N–H"), (2800, 3100, "C–H"), (2100, 2270, "Dreifachbindung"),
          (1650, 1820, "C=O"), (1450, 1650, "C=C / Aromat"), (400, 1500, "Fingerprint")]
@@ -31,6 +32,7 @@ class IrView(QtWidgets.QWidget):
         self.ref_curve = self.plot.plot([], [], pen=pg.mkPen("#e67e22", width=1.2))
         self.ref: Path | None = None
         self._build: threading.Thread | None = None
+        self.lib_path = Path(QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.StandardLocation.AppDataLocation)) / "ir_bibliothek.json"
 
         side = QtWidgets.QWidget()
         v = QtWidgets.QVBoxLayout(side)
@@ -83,6 +85,14 @@ class IrView(QtWidgets.QWidget):
         lib_btn.clicked.connect(self.library_search)
         row.addWidget(ref_btn)
         row.addWidget(lib_btn)
+        v.addLayout(row)
+        row = QtWidgets.QHBoxLayout()
+        add_btn = QtWidgets.QPushButton("Zur eigenen Bibliothek …")
+        add_btn.clicked.connect(self.add_to_library)
+        own_btn = QtWidgets.QPushButton("In eigener Bibliothek suchen")
+        own_btn.clicked.connect(self.own_search)
+        row.addWidget(add_btn)
+        row.addWidget(own_btn)
         v.addLayout(row)
         self.compare = QtWidgets.QLabel()
         self.compare.setWordWrap(True)
@@ -254,6 +264,45 @@ class IrView(QtWidgets.QWidget):
         lay.addWidget(QtWidgets.QLabel("Score = Korrelation + 0,5 · Peak-Überlappung; ab 1,0 mit Abstand ≥ 0,2 "
                                        "zum Zweiten eindeutig (NIST-Blindtest)."))
         d.show()
+
+    def add_to_library(self, name: str | None = None, smiles: str | None = None) -> None:
+        if not self.path or (data := self._load()) is None:
+            return
+        if name is None:
+            name, ok = QtWidgets.QInputDialog.getText(self, "Eigene Bibliothek", "Name:", text=self.path.stem)
+            if not ok or not name.strip():
+                return
+            smiles, _ = QtWidgets.QInputDialog.getText(self, "Eigene Bibliothek", "SMILES (optional):")
+        library.add_spectrum(self.lib_path, name.strip(), data[0], data[1], (smiles or "").strip())
+        self.compare.setText(f"„{name.strip()}“ in der eigenen Bibliothek gespeichert ({self.lib_path}).")
+
+    def own_search(self) -> list[dict]:
+        """Eigene Bibliothek durchsuchen; Trefferliste im Dialog, Doppelklick überlagert den Treffer als Referenz."""
+        if not self.path or (data := self._load()) is None:
+            return []
+        hits = library.search(self.lib_path, data[0], data[1])
+        if not hits:
+            QtWidgets.QMessageBox.information(self, "Eigene Bibliothek", "Die eigene Bibliothek ist leer.")
+            return []
+        d = QtWidgets.QDialog(self)
+        d.setWindowTitle("Eigene Bibliothek")
+        d.resize(600, 350)
+        lay = QtWidgets.QVBoxLayout(d)
+        t = _table(["Name", "SMILES", "r"])
+        _fill(t, [[h["name"], h["smiles"], f"{h['similarity']:.2f}"] for h in hits])
+        t.cellDoubleClicked.connect(lambda row, _c: (self.overlay_entry(hits[row]["name"]), d.close()))
+        lay.addWidget(t)
+        lay.addWidget(QtWidgets.QLabel("Doppelklick: als Referenz überlagern."))
+        d.show()
+        self._own_dialog = d
+        return hits
+
+    def overlay_entry(self, name: str) -> None:
+        """Bibliothekseintrag als temporäre CSV (System-Temp) schreiben und als Referenz überlagern."""
+        xs, ys = library.entry_xy(self.lib_path, name)
+        f = Path(tempfile.mkdtemp(prefix="aprogram_ir_")) / (re.sub(r'[\\/:*?"<>|]', "_", name) + ".csv")
+        f.write_text("x,y\n" + "\n".join(f"{a},{b}" for a, b in zip(xs, ys)), encoding="utf-8")
+        self.set_reference(f)
 
     def _start_build(self) -> None:
         def run() -> None:
