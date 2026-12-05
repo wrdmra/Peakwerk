@@ -221,6 +221,29 @@ class MainWindow(QtWidgets.QMainWindow):
             "Plot exportieren: Rechtsklick ins Spektrum → Export."))
 
 
+def _smoke_deep(w: MainWindow) -> bool:
+    """Build-Prüfung der Auswertungsmodule im gebauten Programm (nur wenn ein IR-Spektrum mitgegeben wurde):
+    IR-Analyse, SMILES-Abgleich, Kreuzprüfung und PDF-Bericht in einen Temp-Ordner."""
+    import tempfile
+    import traceback
+
+    ir = w.views[1]
+    if not ir.path:
+        return True
+    try:
+        ir.smiles.setText("CC(C)=O")
+        ir.analyse()
+        w.crosscheck_text()
+        with tempfile.TemporaryDirectory() as t:
+            ir.write_pdf(Path(t) / "ir.pdf")
+            ok = bool(ir.res and ir.res["groups"]) and (Path(t) / "ir.pdf").stat().st_size > 0
+        print("Smoke IR:", "ok" if ok else "keine Gruppen/PDF")
+        return ok
+    except Exception:
+        traceback.print_exc()
+        return False
+
+
 def main() -> None:
     # fester Name: sonst hängt der Benutzerdatenordner (Bibliotheken, eingefügte IR-Daten) am Programmnamen
     QtCore.QCoreApplication.setOrganizationName("aprogram")
@@ -232,5 +255,5 @@ def main() -> None:
         w.open_path(Path(arg))
     if os.environ.get("APROGRAM_SMOKE"):  # Build-Prüfung: Fenster öffnen, Daten laden, beenden
         ok = bool(w.views[0].sets) or len(sys.argv) == 1
-        QtCore.QTimer.singleShot(1500, lambda: app.exit(0 if ok else 1))
+        QtCore.QTimer.singleShot(1500, lambda: app.exit(0 if ok and _smoke_deep(w) else 1))
     sys.exit(app.exec())
