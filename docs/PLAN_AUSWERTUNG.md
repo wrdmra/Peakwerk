@@ -131,7 +131,7 @@ Dieser Plan ergänzt nur, was fehlt.
   - **Abnahme:** PDF beginnt mit `%PDF-` und ist größer als 20 kB; die Experimentalzeile enthält die Hauptbanden.
   - Dateien: `aprogram/ir/view.py`, `aprogram/app.py`, `tests/test_ir_report.py`.
 
-- [ ] **I4 – Strukturabgleich IR mit SMILES** (erst nach N2, nutzt `aprogram/chem.py`).
+- [x] **I4 – Strukturabgleich IR mit SMILES** (erst nach N2, nutzt `aprogram/chem.py`).
   - Aus dem SMILES werden die erwarteten funktionellen Gruppen bestimmt: C=O (Säure, Ester, Keton, Aldehyd, Amid),
     O–H, N–H, C≡N, C≡C, Aromat, C–O, NO2.
   - Abgleich mit den gefundenen Gruppen (`res["groups"]`, p ≥ 0,5) in einer Tabelle:

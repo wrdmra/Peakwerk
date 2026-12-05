@@ -12,7 +12,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..nmr.view import BLUE, RED, _fill, _table
 from ..plot import make_plot
-from . import irlib, library
+from . import irlib, library, structure
 
 BANDS = [(3200, 3650, "O–H / N–H"), (2800, 3100, "C–H"), (2100, 2270, "Dreifachbindung"),
          (1650, 1820, "C=O"), (1450, 1650, "C=C / Aromat"), (400, 1500, "Fingerprint")]
@@ -25,6 +25,7 @@ class IrView(QtWidgets.QWidget):
         super().__init__()
         self.path: Path | None = None
         self.res: dict | None = None
+        self.struct_rows: list[list[str]] = []
         self._labels: list[pg.TextItem] = []
 
         self.plot, self.vb = make_plot("Wellenzahl / cm⁻¹")
@@ -69,6 +70,9 @@ class IrView(QtWidgets.QWidget):
         self.trans.toggled.connect(self.redraw)
         self.prom = QtWidgets.QDoubleSpinBox(decimals=2, minimum=0.01, maximum=0.5, singleStep=0.01, value=0.05)
         f.addRow("Summenformel", self.formula)
+        self.smiles = QtWidgets.QLineEdit(placeholderText="SMILES der erwarteten Struktur (optional)")
+        self.smiles.editingFinished.connect(self._struct)
+        f.addRow("SMILES", self.smiles)
         f.addRow("Mindest-Prominenz", self.prom)
         f.addRow(self.atr)
         f.addRow(self.base)
@@ -100,6 +104,12 @@ class IrView(QtWidgets.QWidget):
         v.addWidget(QtWidgets.QLabel("Funktionelle Gruppen (Modell aus 7209 NIST-Spektren):"))
         self.groups = _table(["Gruppe", "p", "Belegbanden (cm⁻¹)"])
         v.addWidget(self.groups)
+        self.struct_msg = QtWidgets.QLabel()
+        self.struct_msg.setWordWrap(True)
+        v.addWidget(self.struct_msg)
+        self.struct = _table(["Gruppe (SMILES)", "Art", "Abgleich"])
+        self.struct.setMaximumHeight(160)
+        v.addWidget(self.struct)
         v.addWidget(QtWidgets.QLabel("Peaks:"))
         self.peaks = _table(["cm⁻¹", "Int.", "Form", "wahrscheinlichste Zuordnung"])
         v.addWidget(self.peaks)
@@ -161,6 +171,7 @@ class IrView(QtWidgets.QWidget):
     def open_path(self, path: Path) -> None:
         self.path, self.res, self.ref = path, None, None
         self.compare.setText("")
+        self._struct()
         self.name.setText(f"<b>{path.name}</b>")
         self.redraw(autorange=True)
 
@@ -333,6 +344,21 @@ class IrView(QtWidgets.QWidget):
             self.compare.setText(f"NIST-Bibliothek fertig: {n} Spektren." if n else
                                  "Aufbau abgebrochen (Internet?). Erneut versuchen setzt fort.")
 
+    def _struct(self) -> None:
+        """SMILES gegen die gefundenen Gruppen (p ≥ 0,5) abgleichen; ohne SMILES oder Analyse bleibt die Tabelle leer."""
+        rows, msg = [], ""
+        if self.smiles.text().strip() and self.res:
+            try:
+                rows = structure.compare(self.smiles.text(), self.res["groups"])
+            except ValueError as e:
+                msg = str(e)
+            bad = [f"{r['group']} {r['status']}" for r in rows if r["status"] != "erwartet + gefunden"]
+            if rows:
+                msg = "Struktur passt zum Spektrum." if not bad else "Abweichungen: " + "; ".join(bad)
+        self.struct_rows = [[r["group"], r["detail"], r["status"]] for r in rows]
+        _fill(self.struct, self.struct_rows)
+        self.struct_msg.setText(msg)
+
     def _rows(self) -> list[list[str]]:
         return [[self.peaks.item(r, c).text() for c in range(self.peaks.columnCount())] for r in range(self.peaks.rowCount())]
 
@@ -386,6 +412,8 @@ class IrView(QtWidgets.QWidget):
             "<p><img src='spektrum.png' width='1000'></p>",
             f"<h3>Experimentalteil</h3><p>{html.escape(self.exp_line())}</p>" if self.res else "",
             "<h3>Funktionelle Gruppen</h3>" + table(["Gruppe", "p", "Belegbanden (cm⁻¹)"], g) if g else "",
+            f"<h3>Strukturabgleich ({html.escape(self.smiles.text())})</h3><p>{html.escape(self.struct_msg.text())}</p>"
+            + table(["Gruppe", "Art", "Abgleich"], self.struct_rows) if self.struct_rows else "",
             "<h3>Peaks</h3>" + table(["cm⁻¹", "Int.", "Form", "Zuordnung"], self._rows()) if self.peaks.rowCount() else "",
             "<h3>Hinweise</h3><ul>" + "".join(f"<li>{n}</li>" for n in notes) + "</ul>" if notes else "",
         ]))
@@ -418,4 +446,5 @@ class IrView(QtWidgets.QWidget):
         if "DBE" in r:
             extra.insert(0, f"Doppelbindungsäquivalente (DBE): {r['DBE']:g}")
         self.notes.setText("<br>".join(f"• {n}" for n in extra))
+        self._struct()
         self.redraw()
