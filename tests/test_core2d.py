@@ -40,3 +40,19 @@ def test_experiment_type_names():
     assert core2d.experiment_type("inv4gplplrndqf", "13C", "1H") == "HMBC"
     assert core2d.experiment_type("inv4gpqf", "13C", "1H") == "HSQC"
     assert core2d.experiment_type("hsqcedetgpsisp2.3", "13C", "1H") == "HSQC"
+
+
+def test_symmetrize_cosy():
+    s = core2d.load(DATA / "ibuprofen_cosy")
+    s.data = s.data.copy()
+    i, j = int(np.argmin(np.abs(s.f1 - 5.5))), int(np.argmin(np.abs(s.f2 - 3.0)))
+    s.data[i, j] = s.data.max()  # einseitiges Artefakt: kein Partner bei F2 5.5 / F1 3.0
+    y = core2d.symmetrize(s)
+    assert y.sym and y.data.shape == (len(s.f2), len(s.f2)) and np.array_equal(y.data, y.data.T)
+    pairs = _pairs(core2d.pick_peaks(y, 0.02 * y.data.max()))
+    for a, b in COSY:
+        assert _has(pairs, a, b), (a, b, pairs)
+    assert not _has(pairs, 5.5, 3.0)
+    import pytest
+    with pytest.raises(ValueError):
+        core2d.symmetrize(core2d.load(DATA / "psp_hsqc"))
