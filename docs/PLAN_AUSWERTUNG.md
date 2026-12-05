@@ -89,7 +89,7 @@ Dieser Plan ergänzt nur, was fehlt.
   - **Abnahme:** Ibuprofen aufnehmen und danach suchen ergibt Platz 1 „bestätigt“. Ein falscher Eintrag landet dahinter.
   - Dateien: `aprogram/nmr/library.py`, `aprogram/nmr/view.py`, `tests/test_nmr_library.py`.
 
-- [ ] **N4 – Komplettauswertung mit einem Klick.** Knopf „Alles automatisch“ in der Werkzeugleiste.
+- [x] **N4 – Komplettauswertung mit einem Klick.** Knopf „Alles automatisch“ in der Werkzeugleiste.
   - **Ablauf:**
     1. Phase (falls aus der FID verarbeitet), Basislinie und Referenz auf das Lösungsmittel
     2. automatische Multiplett- und Integralanalyse
