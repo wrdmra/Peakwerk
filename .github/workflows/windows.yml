@@ -35,7 +35,7 @@ jobs:
         shell: pwsh
         run: |
           $env:APROGRAM_SMOKE = "1"
-          $p = Start-Process dist/aprogram/aprogram.exe -ArgumentList "tests/data" -Wait -PassThru
+          $p = Start-Process dist/aprogram/aprogram.exe -ArgumentList "tests/data","tests/data/ir/aceton.jdx" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "aprogram.exe endete mit $($p.ExitCode)" }
       - name: Zip
         shell: pwsh
