@@ -33,6 +33,41 @@ SOLVENTS: dict[str, dict[str, list[float]]] = {
     "pyridine": {"1H": [7.22, 7.58, 8.74], "13C": [123.87, 135.91, 150.35], "water": [4.96]},
     "tfa": {"1H": [11.50], "13C": [116.6, 164.2], "water": [11.50]},
 }
+# Häufige Fremdsignale in CDCl3 (1H; Fulmer et al. 2010): Name → (ppm, Aufspaltung). Ein Fremdsignal zählt nur,
+# wenn alle seine Linien mit passender Aufspaltung vorkommen („m“ passt auf alles).
+IMPURITIES_CDCL3: dict[str, list[tuple[float, str]]] = {
+    "Wasser": [(1.56, "s")], "Aceton": [(2.17, "s")], "Dichlormethan": [(5.30, "s")], "DMSO": [(2.62, "s")],
+    "Methanol": [(3.49, "s")], "Benzol": [(7.36, "s")], "Silikonfett": [(0.07, "s")],
+    "Acetonitril/Essigsäure": [(2.10, "s")],
+    "Diethylether": [(3.48, "q"), (1.21, "t")], "Ethanol": [(3.72, "q"), (1.25, "t")],
+    "Ethylacetat": [(4.12, "q"), (2.05, "s"), (1.26, "t")], "n-Hexan/Fett": [(1.26, "m"), (0.88, "t")],
+    "THF": [(3.76, "m"), (1.85, "m")], "Toluol": [(2.36, "s"), (7.17, "m"), (7.25, "m")],
+    "Triethylamin": [(2.53, "q"), (1.03, "t")], "DMF": [(8.02, "s"), (2.96, "s"), (2.88, "s")],
+    "2-Propanol": [(4.04, "sept"), (1.22, "d")],
+}
+
+
+def impurities(spec: Spectrum, mults: list["Multiplet"], tol: float = 0.02) -> dict[int, list[str]]:
+    """Multiplett-Index → mögliche Fremdsignale (Lösungsmittelreste, Fett). Nur 1H in CDCl3.
+    shortcut: Lage und Aufspaltung, keine Intensitätsprüfung; andere Lösungsmittel nachrüsten, wenn gebraucht."""
+    if spec.nucleus != "1H" or solvent_key(spec.solvent) != "cdcl3":
+        return {}
+
+    def fits(m: "Multiplet", x: float, kind: str, tol: float) -> bool:
+        if kind == "m" or m.kind == "m":  # breite Bereiche: Linie muss darin liegen, nahe der Mitte
+            return m.lo - tol <= x <= m.hi + tol and abs(m.center - x) < 0.08 and (kind == "m" or m.hi - m.lo < 0.1)
+        return m.kind == kind and abs(m.center - x) <= tol
+
+    out: dict[int, list[str]] = {}
+    for name, lines in IMPURITIES_CDCL3.items():
+        t = 0.2 if name == "Wasser" else tol  # Wasser wandert mit Konzentration und Temperatur
+        found = [[i for i, m in enumerate(mults) if fits(m, x, k, t)] for x, k in lines]
+        if all(found):
+            for i in sorted({i for f in found for i in f}):
+                out.setdefault(i, []).append(name)
+    return out
+
+
 _ALIASES = {"chloroform": "cdcl3", "dmso-d6": "dmso", "dmsod6": "dmso", "meod": "cd3od",
             "methanol": "cd3od", "acetone-d6": "acetone", "acetoned6": "acetone", "thf-d8": "thf",
             "dioxane-d8": "dioxane", "pyr": "pyridine", "pyridine-d5": "pyridine", "dmf": "dmf"}
@@ -922,8 +957,30 @@ def signal_integral(spec: Spectrum, lo: float, hi: float) -> float:
             lines, _ = deconvolve(spec, max(lo, c - 0.02), min(hi, c + 0.02))
             near = [l for l in lines if abs(l.ppm - c) * spec.mhz < 1.5]
             if near:
-                total -= max(near, key=lambda l: l.height).area
+                line = max(near, key=lambda l: l.height)
+                total -= line.area * solvent_share(spec, c, line.height)
     return total
+
+
+SAT_13C = 0.00555  # Anteil je 13C-Satellit (1,1 % 13C, auf zwei Linien verteilt)
+
+
+def solvent_share(spec: Spectrum, c: float, height: float) -> float:
+    """Welcher Anteil der Linie bei ``c`` ist wirklich Lösungsmittel? Bei CHCl3 aus den 13C-Satelliten
+    (±104,5 Hz, je 0,555 % der CHCl3-Linie): liegt ein Aromatensignal der Probe genau auf 7.26 (konzentrierte
+    Probe), ist die Linie viel höher, als die Satelliten erlauben. Ohne CDCl3 oder ohne Aussage: 1.
+    Der kleinere Satellit zählt (der andere kann auf einem Probensignal liegen); fehlen beide, gibt das Rauschen
+    eine Obergrenze."""
+    if solvent_key(spec.solvent) != "cdcl3" or abs(c - 7.26) > 0.05 or height <= 0:
+        return 1.0
+    sats = []
+    for side in (-1, 1):
+        x = c + side * 104.5 / spec.mhz
+        pk = pick_peaks(spec, x - 4 / spec.mhz, x + 4 / spec.mhz, snr=3)
+        if pk:
+            sats.append(max(p.height for p in pk))
+    top = min(sats) if sats else 3 * spec.noise()
+    return float(min(1.0, max(0.0, top / (SAT_13C * height))))
 
 
 def proton_unit(integrals: list[float], total_h: int | None = None) -> float:

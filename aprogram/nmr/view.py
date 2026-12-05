@@ -34,6 +34,7 @@ class Dataset:
     match: lit.MatchResult | None = None
     assigned: list[tuple[float, list[str]]] = field(default_factory=list)
     h_user: bool = False  # Protonenzahl von Hand gesetzt
+    calibrated: float | None = None  # von Hand kalibriert: Rohintegral pro H, bleibt beim Neuauswerten
     lit_text: str = ""
     decon: list[core.Line] = field(default_factory=list)  # Linienzerlegung
     frag_hl: list[int] = field(default_factory=list)  # Multiplett-Indizes des markierten Fragments
@@ -836,7 +837,7 @@ class NmrView(QtWidgets.QWidget):
         if not self.ds or val <= 0 or raw <= 0:
             return self.redraw()
         unit = raw / val
-        self.ds.int_ref = unit
+        self.ds.int_ref = self.ds.calibrated = unit
         for m in self.ds.mults:
             m.nh = round(m.integral / unit, 2)
         self.ds.h_user = True
@@ -908,6 +909,7 @@ class NmrView(QtWidgets.QWidget):
         for f in self._frags:
             for i in f.mult_indices:
                 names.setdefault(i, []).append(f.name)
+        foreign = core.impurities(s, ds.mults) if ds.mults else {}
         tol = 0.02 if s.nucleus == "1H" else 0.3
         if ds.mults:
             sig = [(m.center, m.lo, m.hi, f"{m.center:.3f}" if m.kind != "m" else f"{m.hi:.2f}–{m.lo:.2f}", m.kind,
@@ -920,15 +922,25 @@ class NmrView(QtWidgets.QWidget):
             lits = [g for g in hits if lo - tol <= g.found_ppm <= hi + tol]
             grp = next((g for y, g in ds.assigned if lo - tol <= y <= hi + tol), [])
             env_txt = "; ".join(f"{r.env.label} ({r.env.n}{'H' if r.env.nucleus == '1H' else ' C'})" for r in e)
-            rows.append([d, kind, js, nh, ", ".join(names.get(k, [])), env_txt or ("—" if res else ""),
+            frag = ", ".join(names.get(k, [])) or ("Fremdsignal? " + " / ".join(foreign[k]) if k in foreign else "")
+            rows.append([d, kind, js, nh, frag, env_txt or ("—" if res else ""),
                          ", ".join(g.label() for g in lits) or ("—" if ds.match else ""), "; ".join(grp)])
+            # nicht erklärt: kein Fragment, kein Fremdsignal und – falls geprüft – weder Struktur noch Literatur
+            checked = res or ds.match
+            loose = checked and not names.get(k) and not e and not lits
             colors.append((None if not e else GREEN if all(r.ok for r in e) else RED,
-                           None if not ds.match else GREEN if lits else GREY))
+                           None if not ds.match else GREEN if lits else GREY,
+                           GREY if k in foreign and not names.get(k) else None, loose))
         _fill(self.sig_table, rows, {3} if ds.mults else set())
-        for k, (ce, cl) in enumerate(colors):
-            for col, c in ((5, ce), (6, cl)):
+        for k, (ce, cl, cf, loose) in enumerate(colors):
+            for col, c in ((5, ce), (6, cl), (4, cf)):
                 if c:
                     self.sig_table.item(k, col).setForeground(QtGui.QColor(c))
+            if loose:  # auffällig: Verunreinigung oder fehlt in der Struktur
+                it = self.sig_table.item(k, 0)
+                it.setBackground(QtGui.QColor("#fbf3db"))
+                it.setToolTip("Signal ist keinem Fragment, keiner Strukturumgebung und keiner Literaturangabe "
+                              "zugeordnet – Verunreinigung oder fehlt in der Struktur?")
 
     def _signal_selected(self) -> None:
         """Gewählte Zeilen der Signaltabelle im Spektrum farbig hinterlegen."""
@@ -990,7 +1002,21 @@ class NmrView(QtWidgets.QWidget):
 
     def _fragments(self) -> list[fragments.Fragment]:
         ds = self.ds
-        return fragments.find_fragments(ds.mults, ds.spec) if ds and ds.spec.nucleus == "1H" else []
+        if not ds or ds.spec.nucleus != "1H":
+            return []
+        frags = fragments.find_fragments(ds.mults, ds.spec)
+        # COSY derselben Probe offen? Dann Kopplungspaare an den Kreuzpeaks prüfen
+        cosy = next((d for d in self.sets if isinstance(d, Dataset2D) and d.spec.kind == "COSY"
+                     and d.spec.path.parent == ds.spec.path.parent), None)
+        if cosy and frags:
+            # eigene Kreuzpeaks (zwischengespeichert), die Peakliste der 2D-Ansicht bleibt unberührt
+            cache = self.__dict__.setdefault("_cosy_peaks", {})
+            key = (id(cosy.spec), cosy.level)
+            if key not in cache:
+                cache[key] = cosy.peaks or core2d.pick_peaks(
+                    cosy.spec, max(cosy.level, 0.02 * float(np.abs(cosy.spec.data).max())))
+            frags = fragments.cosy_check(frags, ds.mults, cache[key])
+        return frags
 
     def _frag_mark(self, item: QtWidgets.QTableWidgetItem) -> None:
         if self.ds and item.row() < len(self._frags):
@@ -1423,9 +1449,17 @@ class NmrView(QtWidgets.QWidget):
     def _auto(self) -> None:
         if not self.ds:
             return
-        ms = core.auto_analyse(self.ds.spec, self.total_h.value() or None)
-        self.ds.h_user = bool(self.total_h.value())
-        self._set(mults=ms)
+        self._analyse(self.ds)
+        self.redraw()
+
+    def _analyse(self, ds: Dataset) -> None:
+        """Multipletts automatisch; eine Kalibrierung von Hand gilt weiter (außer „H aus Integralen“ ist gesetzt)."""
+        ds.mults = core.auto_analyse(ds.spec, self.total_h.value() or None)
+        ds.h_user = bool(self.total_h.value())
+        if ds.calibrated and not self.total_h.value():
+            for m in ds.mults:
+                m.nh = round(m.integral / ds.calibrated, 2)
+            ds.h_user = True
 
     def auto_all(self, *_) -> str:
         """Komplettauswertung der Probe des gewählten Experiments: für jedes 1H- und 13C-Spektrum Phase (nur aus FID),
@@ -1454,7 +1488,7 @@ class NmrView(QtWidgets.QWidget):
                 self._shift(d)
             self._refresh_values()
             if s.nucleus == "1H":
-                ds.mults, ds.h_user = core.auto_analyse(s, self.total_h.value() or None), bool(self.total_h.value())
+                self._analyse(ds)
                 self._auto_integrals()
                 line = core.report(s, ds.mults) if ds.mults else ""
                 frags = [f"{f.name} ({f.evidence})" for f in self._fragments()]
