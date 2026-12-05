@@ -55,6 +55,9 @@ Unter **Actions → Windows-Build → letzter Lauf → Artifacts** (bei Versione
   bei 1H werden die Integrale verglichen, zusätzliche starke Signale gemeldet: *Verbindung bestätigt*,
   *Wahrscheinlich* oder *Passt nicht*.
 - **Zuordnung:** Multipletts/Peaks typischen Strukturgruppen nach ihrer Verschiebung zuordnen (Lösungsmittel und Wasser erkannt).
+- **Fragmente (Tab Zuordnung):** Aus den 1H-Multipletts werden Kopplungspartner (gleiches J, n+1-Regel) und typische
+  Signale erkannt: Ethyl, Isopropyl, Isobutyl, CH3–CH, tert-Butyl, OCH3, Acetyl/Ar-CH3, para-Aromat, Phenyl, Vinyl,
+  Aldehyd, COOH/OH/NH. Doppelklick markiert die Signale, die Namen stehen an den Multiplett-Beschriftungen.
 
 ## 2D-NMR
 

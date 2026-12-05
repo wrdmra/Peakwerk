@@ -11,7 +11,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..plot import make_plot
 from . import core
-from . import assign2d, core2d, relax
+from . import assign2d, core2d, fragments, relax
 from .assign_view import AssignDialog
 from . import literature as lit
 from .view2d import Dataset2D, Nmr2DPanel
@@ -31,6 +31,7 @@ class Dataset:
     h_user: bool = False  # Protonenzahl von Hand gesetzt
     lit_text: str = ""
     decon: list[core.Line] = field(default_factory=list)  # Linienzerlegung
+    frag_hl: list[int] = field(default_factory=list)  # Multiplett-Indizes des markierten Fragments
 
     @property
     def name(self) -> str:
@@ -410,6 +411,11 @@ class NmrView(QtWidgets.QWidget):
         v.addWidget(btn)
         self.assign_table = _table(["δ (ppm)", "mögliche Gruppen"])
         v.addWidget(self.assign_table)
+        v.addWidget(QtWidgets.QLabel("Fragmente aus Kopplungspartnern (1H-Multipletts; Doppelklick markiert):"))
+        self.frag_table = _table(["Fragment", "Signale (δ)", "Beleg"])
+        self.frag_table.itemDoubleClicked.connect(self._frag_mark)
+        v.addWidget(self.frag_table)
+        self._frags: list[fragments.Fragment] = []
         return w
 
     # ------------------------------------------------------------ Laden
@@ -582,9 +588,16 @@ class NmrView(QtWidgets.QWidget):
             t = pg.TextItem(self._int_text(raw), color=GREEN, anchor=(0.5, 0))
             t.setPos((lo + hi) / 2, -0.02 * top)
             add(t)
+        names: dict[int, list[str]] = {}
+        for f in self._fragments():
+            for i in f.mult_indices:
+                names.setdefault(i, []).append(f.name)
         for k, m in enumerate(ds.mults):
-            add(pg.LinearRegionItem((m.lo, m.hi), movable=False, brush=(255, 160, 0, 40), pen=pg.mkPen(None)))
-            t = pg.TextItem(m.kind + (f" {m.nh:.1f}H" if m.nh is not None else ""), color="#b9770e", anchor=(0.5, 1))
+            hl = k in ds.frag_hl
+            add(pg.LinearRegionItem((m.lo, m.hi), movable=False, pen=pg.mkPen(None),
+                                    brush=(41, 128, 185, 90) if hl else (255, 160, 0, 40)))
+            t = pg.TextItem(m.kind + (f" {m.nh:.1f}H" if m.nh is not None else "") + "".join(f"\n{n}" for n in names.get(k, [])),
+                            color="#b9770e", anchor=(0.5, 1))
             # benachbarte Beschriftungen abwechselnd höher setzen, damit sie sich nicht überdecken
             t.setPos(m.center, float(s.real[s.window(m.lo, m.hi)].max()) + (0.03 + 0.05 * (k % 2)) * top)
             add(t)
@@ -682,6 +695,18 @@ class NmrView(QtWidgets.QWidget):
             self.verdict.setText("")
             _fill(self.lit_table, [])
         _fill(self.assign_table, [[f"{x:.2f}", "; ".join(g) or "—"] for x, g in ds.assigned])
+        self._frags = self._fragments()
+        _fill(self.frag_table, [[f.name, ", ".join(f"{ds.mults[i].center:.2f}" for i in f.mult_indices), f.evidence]
+                                for f in self._frags])
+
+    def _fragments(self) -> list[fragments.Fragment]:
+        ds = self.ds
+        return fragments.find_fragments(ds.mults) if ds and ds.spec.nucleus == "1H" else []
+
+    def _frag_mark(self, item: QtWidgets.QTableWidgetItem) -> None:
+        if self.ds and item.row() < len(self._frags):
+            self.ds.frag_hl = list(self._frags[item.row()].mult_indices)
+            self.redraw()
 
     def _set(self, **kw) -> None:
         if self.ds:
