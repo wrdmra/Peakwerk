@@ -26,6 +26,8 @@ def to_dict(window, base: Path) -> dict:
                         "peaks": [[p.f2, p.f1, p.height] for p in d.peaks]})
         else:
             s = d.spec
+            if s.derived:
+                continue  # shortcut: berechnete Spektren (Differenz) werden nicht gespeichert, nur neu gebildet
             nmr.append({"type": "1d", "path": str(s.path), "from_fid": s.from_fid, "lb": s.lb, "proc": s.proc, "ph0": s.ph0,
                         "ph1": s.ph1, "baseline": s.baseline, "ppm0": float(s.ppm[0]),
                         "peaks": [[p.ppm, p.height] for p in d.peaks], "integrals": d.integrals,

@@ -29,6 +29,8 @@ Unter **Actions → Windows-Build → letzter Lauf → Artifacts** (bei Versione
   Summenformel) und schreibt die Zeile für den Experimentalteil.
 - **Mehrere Spektren** (Strg/Umschalt-Klick in der Liste): gleichen Kerns übereinander, gestapelt oder überlagert –
   z. B. 13C/DEPT-135/DEPT-90 oder Rohprodukt gegen Produkt.
+- **Differenz** (Werkzeugleiste, wie TopSpin `sub`): aktuelles minus zweites ausgewähltes Spektrum, automatisch so
+  skaliert, dass gemeinsame Signale verschwinden – z. B. Produkt − Edukt. Wird nicht in der Auswertung gespeichert.
 - **Peaks picken** positiv, negativ oder beide (wie TopSpin `PSIGN`; bei DEPT/APT automatisch beide).
 - **Peak-Bericht** für 13C, 19F, 31P (Tab Peaks): `¹³C NMR (126 MHz, CDCl3) δ 180.7, 141.0, …`.
 - **Literatur:** Literaturdaten einfügen (`δ 7.21 (d, J = 8.1 Hz, 2H), …` oder 13C-Liste) → jedes Signal wird gesucht,

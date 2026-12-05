@@ -34,6 +34,8 @@ class Dataset:
     @property
     def name(self) -> str:
         p = self.spec.path
+        if self.spec.derived:
+            return f"{self.spec.title}  –  {self.spec.nucleus}"
         return f"{p.parent.name} / {p.name}  –  {self.spec.nucleus}  {self.spec.pulprog}"
 
 
@@ -114,6 +116,9 @@ class NmrView(QtWidgets.QWidget):
         self.stack.setChecked(True)
         self.stack.setToolTip("Mehrere ausgewählte Spektren versetzt (an) oder direkt übereinander (aus)")
         self.stack.toggled.connect(lambda: self.redraw(keep=True))
+        diff = bar.addAction("Differenz", self._difference)
+        diff.setToolTip("Aktuelles Spektrum minus das zweite ausgewählte (Strg-Klick), automatisch skaliert – "
+                        "z. B. Produkt − Edukt")
         page1d = QtWidgets.QWidget()
         cl = QtWidgets.QVBoxLayout(page1d)
         cl.setContentsMargins(0, 0, 0, 0)
@@ -434,6 +439,21 @@ class NmrView(QtWidgets.QWidget):
                  and d.spec.nucleus == nucleus and not d.spec.pulprog.lower().startswith(("dept", "jmod", "apt"))]
         cands.sort(key=lambda s: not s.pulprog.lower().startswith("zg"))
         return (cands[0].ppm, np.clip(cands[0].real, 0, None)) if cands else None
+
+    def _difference(self) -> None:
+        others = [self.sets[i.row()] for i in self.list.selectedIndexes()]
+        others = [d for d in others if isinstance(d, Dataset) and d is not self.ds]
+        if not self.ds or len(others) != 1:
+            QtWidgets.QMessageBox.information(self, "Differenz", "Genau zwei 1D-Spektren auswählen (Strg-Klick): "
+                                              "das aktuelle minus das andere.")
+            return
+        try:
+            spec, _ = core.difference(self.ds.spec, others[0].spec)
+        except ValueError as e:
+            QtWidgets.QMessageBox.warning(self, "Differenz", str(e))
+            return
+        self.add(Dataset(spec))
+        self.list.setCurrentRow(len(self.sets) - 1)
 
     def _replace(self, new) -> None:
         row = self.list.currentRow()

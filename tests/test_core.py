@@ -177,3 +177,18 @@ def test_qnmr_content():
     s = core.load(DATA / "ibuprofen_1h")
     ch3, ch2 = core.integrate(s, 0.86, 0.95), core.integrate(s, 2.40, 2.50)
     assert abs(core.qnmr_content(ch3, 6, 206.28, 10, ch2, 2, 206.28, 10) - 100) < 3
+
+
+def test_difference():
+    import numpy as np
+    from dataclasses import replace
+    a = core.load(DATA / "ibuprofen_1h")
+    half = replace(a, complex_data=0.5 * a.complex_data)
+    d, k = core.difference(a, half)
+    assert abs(k - 2) < 1e-6 and np.abs(d.real).max() < 1e-6 * a.real.max() and d.derived
+    edu = a.complex_data.copy()
+    edu[a.window(3.62, 3.78)] = 0  # „Edukt“ ohne das Quartett bei 3.71
+    d, _ = core.difference(a, replace(a, complex_data=edu))
+    assert [round(p.ppm, 1) for p in core.pick_peaks(d, snr=20, min_rel=0.2)] == [3.7] * 4
+    with pytest.raises(ValueError):
+        core.difference(a, core.load(DATA / "ibuprofen_13c"))
