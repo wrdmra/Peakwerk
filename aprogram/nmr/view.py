@@ -248,7 +248,51 @@ class NmrView(QtWidgets.QWidget):
         row.addWidget(auto)
         row.addWidget(rm)
         v.addLayout(row)
+        v.addWidget(self._qnmr_box())
         return w
+
+    def _qnmr_box(self) -> QtWidgets.QGroupBox:
+        """qNMR mit internem Standard: Integral-Nr. aus der Tabelle, H-Zahl, Molmasse, Einwaage."""
+        box = QtWidgets.QGroupBox("qNMR (interner Standard)")
+        g = QtWidgets.QGridLayout(box)
+        g.addWidget(QtWidgets.QLabel("Analyt"), 0, 1)
+        g.addWidget(QtWidgets.QLabel("Standard"), 0, 2)
+        self.q = {}
+        rows = (("nr", "Integral Nr.", lambda: QtWidgets.QSpinBox(minimum=1, maximum=999)),
+                ("n", "H im Signal", lambda: QtWidgets.QSpinBox(minimum=1, maximum=99)),
+                ("mw", "M (g/mol)", lambda: QtWidgets.QDoubleSpinBox(decimals=2, maximum=1e5, value=100)),
+                ("w", "Einwaage (mg)", lambda: QtWidgets.QDoubleSpinBox(decimals=3, maximum=1e5, value=10)))
+        for r, (key, label, make) in enumerate(rows, 1):
+            g.addWidget(QtWidgets.QLabel(label), r, 0)
+            for c, side in enumerate(("a", "s"), 1):
+                sb = make()
+                if key + side == "nrs":
+                    sb.setValue(2)  # Vorgabe: Analyt Zeile 1, Standard Zeile 2
+                sb.valueChanged.connect(self._qnmr)
+                self.q[key + side] = sb
+                g.addWidget(sb, r, c)
+        self.q_purity = QtWidgets.QDoubleSpinBox(decimals=2, maximum=100, value=100, suffix=" %")
+        self.q_purity.valueChanged.connect(self._qnmr)
+        g.addWidget(QtWidgets.QLabel("Reinheit Standard"), 5, 0)
+        g.addWidget(self.q_purity, 5, 2)
+        self.q_result = QtWidgets.QLabel("")
+        self.q_result.setWordWrap(True)
+        g.addWidget(self.q_result, 6, 0, 1, 3)
+        return box
+
+    def _qnmr(self) -> None:
+        ints = self.ds.integrals if self.ds else []
+        q = {k: sb.value() for k, sb in self.q.items()}
+        if not (1 <= q["nra"] <= len(ints) and 1 <= q["nrs"] <= len(ints)) or q["nra"] == q["nrs"]:
+            self.q_result.setText("Zwei verschiedene Integrale aus der Tabelle wählen (Nr. = Zeile).")
+            return
+        try:
+            p = core.qnmr_content(ints[q["nra"] - 1][2], q["na"], q["mwa"], q["wa"],
+                                  ints[q["nrs"] - 1][2], q["ns"], q["mws"], q["ws"], self.q_purity.value())
+        except ValueError as e:
+            self.q_result.setText(str(e))
+            return
+        self.q_result.setText(f"<b>Gehalt Analyt: {p:.1f} %</b>")
 
     def _mult_tab(self) -> QtWidgets.QWidget:
         w = QtWidgets.QWidget()
@@ -519,6 +563,7 @@ class NmrView(QtWidgets.QWidget):
         if ds.integrals and not ds.int_ref:
             ds.int_ref = ds.integrals[0][2]
         _fill(self.int_table, [[f"{hi:.3f}", f"{lo:.3f}", self._int_text(raw)] for lo, hi, raw in ds.integrals], {2})
+        self._qnmr()
         _fill(self.mult_table, [[f"{m.center:.3f}" if m.kind != "m" else f"{m.hi:.2f}–{m.lo:.2f}", m.kind,
                                  ", ".join(f"{j:.1f}" for j in m.js), "" if m.nh is None else f"{m.nh:.2f}"]
                                 for m in ds.mults], {3})
