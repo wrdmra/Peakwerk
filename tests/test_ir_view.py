@@ -1,0 +1,59 @@
+"""IR-Ansicht: Bandenbereiche, Peak-Doppelklick, Einfügen aus der Zwischenablage (ohne Bildschirm)."""
+import os
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from pathlib import Path  # noqa: E402
+from tempfile import gettempdir  # noqa: E402
+
+from PySide6 import QtWidgets  # noqa: E402
+
+from aprogram.ir.view import BANDS, IrView  # noqa: E402
+
+PTS = [(400 + 2 * i, 1.0 if abs(400 + 2 * i - 1715) > 10 else 0.2) for i in range(1800)]
+
+
+def _app():
+    return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
+
+def test_bands_toggle():
+    _app()
+    v = IrView()
+    assert len(v.regions) == len(BANDS) == 6 and all(r.isVisible() for r in v.regions)
+    v.regions_cb.setChecked(False)
+    assert not any(r.isVisible() for r in v.regions)
+    v.regions_cb.setChecked(True)
+
+
+def test_paste_semicolon_comma_and_zoom():
+    _app()
+    v = IrView()
+    # Excel-Stil: Semikolon, Dezimalkomma, Kopfzeile
+    txt = "cm-1;A\n" + "\n".join(f"{a};{str(b).replace('.', ',')}" for a, b in PTS)
+    v.paste_clipboard(txt)
+    assert v.path.parent == Path(gettempdir()) / v.path.parent.name and v.path.exists()
+    v.analyse()
+    assert v.res["peaks"] and any(abs(p["cm-1"] - 1715) < 15 for p in v.res["peaks"])
+    assert len(v._labels) == len(v.res["peaks"])
+    # Tab + Dezimalpunkt
+    v.paste_clipboard("\n".join(f"{a}\t{b}" for a, b in PTS))
+    assert v.path.exists()
+    # Komma als Trenner, Dezimalpunkt
+    v.paste_clipboard("\n".join(f"{a},{b}" for a, b in PTS))
+    v.analyse()
+    row = [i for i in range(v.peaks.rowCount()) if abs(float(v.peaks.item(i, 0).text()) - 1715) < 15][0]
+    v._zoom_peak(row)
+    lo, hi = v.vb.viewRange()[0]
+    assert lo < 1715 < hi and hi - lo < 200
+
+
+def test_label_stagger():
+    _app()
+    v = IrView()
+    v.paste_clipboard("\n".join(f"{a},{b}" for a, b in PTS))
+    v.analyse()
+    # künstlich dicht liegende Peaks: Beschriftungen müssen verschiedene Höhen haben
+    v.res["peaks"] = [{"cm-1": 1700 + 3 * i, "rel_int": 0.5, "candidates": []} for i in range(4)]
+    v.redraw()
+    assert len({round(t.pos().y(), 3) for t in v._labels}) == 4
