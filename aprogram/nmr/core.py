@@ -13,6 +13,7 @@ from pathlib import Path
 
 import nmrglue as ng
 import numpy as np
+from scipy.optimize import least_squares
 from scipy.signal import find_peaks
 
 # Restsignal des Lösungsmittels (1H, 13C) und Wasser (1H); Werte nach Fulmer et al. 2010
@@ -433,6 +434,50 @@ def _interp(x: np.ndarray, y: np.ndarray, i: int) -> float:
         off = 0.5 * (a - c) / d if d else 0.0
         return float(x[i] + off * (x[i + 1] - x[i]))
     return float(x[i])
+
+
+@dataclass
+class Line:
+    """Eine angepasste Linie (Pseudo-Voigt): Lage, Höhe, Halbwertsbreite (Hz), Lorentz-Anteil η, Fläche."""
+
+    ppm: float
+    height: float
+    fwhm_hz: float
+    eta: float
+    area: float  # in derselben Einheit wie integrate() (Summe über Datenpunkte)
+
+
+def _pvoigt(x: np.ndarray, x0: float, h: float, w: float, eta: float) -> np.ndarray:
+    u = ((x - x0) / w) ** 2  # w = halbe Halbwertsbreite
+    return h * (eta / (1 + u) + (1 - eta) * np.exp(-np.log(2) * u))
+
+
+def deconvolve(spec: Spectrum, lo: float, hi: float, max_lines: int = 12) -> tuple[list[Line], np.ndarray]:
+    """Linienzerlegung wie TopSpin dcon: Summe von Pseudo-Voigt-Linien (Lorentz/Gauß gemischt) plus konstanter
+    Untergrund, an das Spektrum zwischen lo und hi angepasst (kleinste Quadrate). Startwerte: die Peaks im Bereich.
+    Gibt die Linien und die angepasste Kurve (auf spec.ppm[window]) zurück."""
+    sl = spec.window(lo, hi)
+    hz = spec.ppm[sl] * spec.mhz
+    y = spec.real[sl]
+    peaks = sorted(pick_peaks(spec, lo, hi, snr=5, min_rel=0.02), key=lambda p: -p.height)[:max_lines]
+    if not peaks:
+        return [], np.zeros_like(y)
+    step = spec.hz_per_point
+    w0 = max(2 * step, 0.5)
+    x0 = [v for p in peaks for v in (p.ppm * spec.mhz, p.height, w0, 0.5)] + [0.0]
+    lb = [v for p in peaks for v in (p.ppm * spec.mhz - 5 * w0, 0, 0.5 * step, 0)] + [-np.inf]
+    ub = [v for p in peaks for v in (p.ppm * spec.mhz + 5 * w0, 10 * p.height, 50 * w0, 1)] + [np.inf]
+
+    def model(q: np.ndarray) -> np.ndarray:
+        return q[-1] + sum(_pvoigt(hz, *q[4 * k:4 * k + 4]) for k in range(len(peaks)))
+
+    q = least_squares(lambda q: model(q) - y, x0, bounds=(lb, ub)).x
+    lines = []
+    for k in range(len(peaks)):
+        c, h, w, eta = q[4 * k:4 * k + 4]
+        area_hz = h * w * (eta * np.pi + (1 - eta) * np.sqrt(np.pi / np.log(2)))
+        lines.append(Line(float(c / spec.mhz), float(h), float(2 * w), float(eta), float(area_hz / step)))
+    return sorted(lines, key=lambda l: -l.ppm), model(q)
 
 
 def read_intrng(path: Path) -> list[tuple[float, float]]:

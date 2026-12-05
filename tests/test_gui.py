@@ -85,6 +85,9 @@ def test_session_roundtrip(tmp_path):
     v._auto()
     v.vb.mode = "integral"
     v._range(0.86, 0.95)
+    v.vb.setXRange(0.87, 0.93, padding=0)
+    v._deconvolve()  # Dublett bei 0.90 → zwei Linien
+    assert len(v.ds.decon) == 2 and v.decon_table.rowCount() == 2
     v.lit_text.setPlainText("δ 7.21 (d, J = 8.1 Hz, 2H), 0.89 (d, J = 6.6 Hz, 6H)")
     v._match()
     v.panel2d.ds = None
@@ -100,6 +103,7 @@ def test_session_roundtrip(tmp_path):
     a, b = v.sets[1], v2.sets[1]
     assert abs(a.spec.ppm[0] - b.spec.ppm[0]) < 1e-9 and [m.text() for m in a.mults] == [m.text() for m in b.mults]
     assert b.integrals == a.integrals and b.match is not None and b.lit_text == a.lit_text
+    assert b.decon == a.decon
     assert v2.sets[2].level == v.sets[2].level
     assert v2.q["mwa"].value() == 206.28 and v2.q_purity.value() == 99.5
     app.processEvents()

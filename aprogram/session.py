@@ -32,7 +32,7 @@ def to_dict(window, base: Path) -> dict:
                         "ph1": s.ph1, "baseline": s.baseline, "ppm0": float(s.ppm[0]),
                         "peaks": [[p.ppm, p.height] for p in d.peaks], "integrals": d.integrals,
                         "int_ref": d.int_ref, "mults": [asdict(m) for m in d.mults], "h_user": d.h_user,
-                        "lit_text": d.lit_text})
+                        "lit_text": d.lit_text, "decon": [asdict(x) for x in d.decon]})
     ir = window.views[1]
     v = window.views[0]
     qnmr = {k: sb.value() for k, sb in v.q.items()} | {"purity": v.q_purity.value()}
@@ -84,7 +84,8 @@ def load(window, path: Path) -> list[str]:
                 s.ppm = s.ppm + (e["ppm0"] - s.ppm[0])
                 d = Dataset(s, peaks=[core.Peak(*x) for x in e["peaks"]], integrals=e["integrals"],
                             int_ref=e["int_ref"], mults=[core.Multiplet(**m) for m in e["mults"]],
-                            h_user=e["h_user"], lit_text=e.get("lit_text", ""))
+                            h_user=e["h_user"], lit_text=e.get("lit_text", ""),
+                            decon=[core.Line(**x) for x in e.get("decon", [])])
                 if d.lit_text:
                     sigs = lit.parse(d.lit_text)
                     d.match = lit.match(s, sigs) if sigs else None
