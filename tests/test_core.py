@@ -331,3 +331,13 @@ def test_intrng_roundtrip(tmp_path):
     f = tmp_path / "intrng"
     core.write_intrng(regs, f)
     assert core.read_intrng(f) == regs and f.read_text().startswith("P 0\n7.518843   6.887786\n")
+
+
+def test_drop_solvent():
+    for name, gone in (("ibuprofen_1h", {7.26}), ("ibuprofen_13c", {76.91, 77.16, 77.41})):
+        s = core.load(DATA / name)
+        core.reference_to_solvent(s)
+        p = core.pick_peaks(s, snr=8, min_rel=0.005)
+        d = core.drop_solvent(s, p)
+        removed = {round(x.ppm, 2) for x in p} - {round(x.ppm, 2) for x in d}
+        assert gone <= removed and all(abs(x - 77.16) < 0.3 or x == 7.26 for x in removed)

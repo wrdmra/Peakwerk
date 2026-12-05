@@ -409,6 +409,25 @@ def pick_peaks(spec: Spectrum, lo: float | None = None, hi: float | None = None,
     return sorted(out, key=lambda p: -p.ppm)
 
 
+# halbe Breite des 13C-Lösungsmittelmultipletts in Hz (Kopplung zu Deuterium · Zahl der D); sonst Septett CD3
+_CD_SPREAD = {"cdcl3": 32.0, "c6d6": 24.0, "cd2cl2": 54.0, "d2o": 0.0}
+
+
+def drop_solvent(spec: Spectrum, peaks: list[Peak]) -> list[Peak]:
+    """Peaks von Restlösungsmittel (samt 13C-Multiplett), Wasser (1H) und TMS (0 ppm) entfernen, wie TopSpins
+    Lösungsmittelfilter beim Peakpicking. Toleranz: 0.02 ppm (1H) bzw. 0.1 ppm (13C) für die Referenzierung.
+    shortcut: feste Lagen nach Fulmer 2010, kein Mustervergleich; ein echtes Signal genau dort fällt mit heraus."""
+    key = solvent_key(spec.solvent)
+    table = SOLVENTS[key] if key else {}
+    if spec.nucleus == "1H":
+        spots, tol = [0.0] + table.get("1H", []) + table.get("water", []), 0.02
+    else:
+        spots, tol = [0.0] + table.get(spec.nucleus, []), 0.1
+    spread = _CD_SPREAD.get(key, 63.0) / spec.mhz if spec.nucleus == "13C" and key else 0.0
+    return [p for p in peaks
+            if not any(abs(p.ppm - x) <= tol + (spread if x else 0.0) for x in spots)]
+
+
 def read_peaklist(path: Path) -> list[Peak]:
     """Peaks aus TopSpins peaklist.xml (Datei oder Experimentordner → pdata/1/peaklist.xml); leer, wenn keine."""
     path = Path(path)
