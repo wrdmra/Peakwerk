@@ -28,6 +28,8 @@ def test_open_and_analyse(tmp_path):
     for m in range(5):  # alle Projektionsarten
         v.panel2d.proj_mode.setCurrentIndex(m)
     v.panel2d.proj_mode.setCurrentIndex(0)
+    v.panel2d._integrate_view()  # ganzer Bereich
+    assert len(v.panel2d.ds.regions) == 1 and v.panel2d.reg_table.item(0, 2).text() == "1.000"
     v.panel2d._symmetrize()
     assert v.panel2d.ds.spec.sym and not v.panel2d.sym.isEnabled()
     v.list.setCurrentRow(1)
@@ -92,6 +94,7 @@ def test_session_roundtrip(tmp_path):
     v._match()
     v.panel2d.ds = None
     v.sets[2].level *= 2
+    v.sets[2].regions = [[3.0, 2.0, 2.0, 1.0, 5.0]]
     v.q["mwa"].setValue(206.28)
     v.q_purity.setValue(99.5)
     f = tmp_path / "a.aprog"
@@ -105,6 +108,7 @@ def test_session_roundtrip(tmp_path):
     assert b.integrals == a.integrals and b.match is not None and b.lit_text == a.lit_text
     assert b.decon == a.decon
     assert v2.sets[2].level == v.sets[2].level
+    assert v2.sets[2].regions == [[3.0, 2.0, 2.0, 1.0, 5.0]]
     assert v2.q["mwa"].value() == 206.28 and v2.q_purity.value() == 99.5
     app.processEvents()
 

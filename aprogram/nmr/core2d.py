@@ -176,6 +176,13 @@ def pick_peaks(spec: Spectrum2D, threshold: float, size: int = 5) -> list[CrossP
     return sorted(out, key=lambda p: (-p.f2, -p.f1))
 
 
+def box_integral(spec: Spectrum2D, f2a: float, f2b: float, f1a: float, f1b: float) -> float:
+    """Summe aller Punkte im Rechteck (beide Vorzeichen), wie TopSpin int2d mit rechteckigen Bereichen."""
+    j = np.flatnonzero((spec.f2 >= min(f2a, f2b)) & (spec.f2 <= max(f2a, f2b)))
+    i = np.flatnonzero((spec.f1 >= min(f1a, f1b)) & (spec.f1 <= max(f1a, f1b)))
+    return float(spec.data[np.ix_(i, j)].sum()) if len(i) and len(j) else 0.0
+
+
 def volumes(spec: Spectrum2D, peaks: list[CrossPeak], level: float) -> None:
     """Volumenintegral jedes Kreuzpeaks (wie TopSpin int2d mit Konturbereichen): Summe über das zusammenhängende
     Gebiet um den Peak, in dem das Signal mit gleichem Vorzeichen über ``level`` liegt. Verschmelzen zwei Peaks

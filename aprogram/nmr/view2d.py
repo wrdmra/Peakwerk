@@ -28,6 +28,7 @@ class Dataset2D:
     spec: core2d.Spectrum2D
     level: float = 0.0  # Absolutwert der untersten Konturlinie
     peaks: list[core2d.CrossPeak] = field(default_factory=list)
+    regions: list[list[float]] = field(default_factory=list)  # [f2a, f2b, f1a, f1b, Integral]
 
     def __post_init__(self) -> None:
         if not self.level:
@@ -159,6 +160,23 @@ class Nmr2DPanel:
         row.addWidget(copy)
         row.addWidget(clear)
         v.addLayout(row)
+        rrow = QtWidgets.QHBoxLayout()
+        integ = QtWidgets.QPushButton("Sichtbaren Bereich integrieren")
+        integ.setToolTip("Rechteck aufziehen (Zoom), dann integrieren: Summe aller Punkte, wie TopSpin int2d")
+        integ.clicked.connect(self._integrate_view)
+        rclear = QtWidgets.QPushButton("Bereiche löschen")
+        rclear.clicked.connect(lambda: self.ds and (setattr(self.ds, "regions", []), self.redraw()))
+        rrow.addWidget(integ)
+        rrow.addWidget(rclear)
+        v.addLayout(rrow)
+        self.reg_table = QtWidgets.QTableWidget(0, 3)
+        self.reg_table.verticalHeader().hide()
+        self.reg_table.horizontalHeader().setStretchLastSection(True)
+        self.reg_table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.reg_table.setHorizontalHeaderLabels(["F2 (ppm)", "F1 (ppm)", "Integral (rel. zu 1)"])
+        self.reg_table.setMaximumHeight(120)
+        v.addWidget(self.reg_table)
+        self._reg_items: list = []
         hint = QtWidgets.QLabel("Fenster aufziehen: Zoom · Doppelklick: ganzes Spektrum · Mausrad: Konturschwelle · "
                                 "Strg+Mausrad: Zoom · Doppelklick in der Tabelle: zum Peak")
         hint.setWordWrap(True)
@@ -196,6 +214,19 @@ class Nmr2DPanel:
         img = contour_image(s.data, ds.level, s.signed and self.neg.isChecked())
         self.image.setImage(img[::-1, ::-1], autoLevels=False)  # aufsteigende ppm für setRect
         self.peak_marks.setData([p.f2 for p in ds.peaks], [p.f1 for p in ds.peaks])
+        for it in self._reg_items:
+            self.main.removeItem(it)
+        self._reg_items = []
+        ref = ds.regions[0][4] if ds.regions and ds.regions[0][4] else 1.0
+        self.reg_table.setRowCount(len(ds.regions))
+        for r, (a, b, c, d, val) in enumerate(ds.regions):
+            box = QtWidgets.QGraphicsRectItem(min(a, b), min(c, d), abs(b - a), abs(d - c))
+            box.setPen(pg.mkPen("#1e8449", width=1.5, cosmetic=True))
+            self.main.addItem(box, ignoreBounds=True)
+            self._reg_items.append(box)
+            for k, txt in enumerate((f"{max(a, b):.2f} – {min(a, b):.2f}", f"{max(c, d):.2f} – {min(c, d):.2f}",
+                                     f"{val / ref:.3f}")):
+                self.reg_table.setItem(r, k, QtWidgets.QTableWidgetItem(txt))
         self.table.setRowCount(len(ds.peaks))
         vmax = max((abs(p.volume) for p in ds.peaks), default=0.0) or 1.0
         for r, p in enumerate(ds.peaks):
@@ -243,6 +274,13 @@ class Nmr2DPanel:
         pk = core2d.pick_peaks(self.ds.spec, self.ds.level)
         core2d.volumes(self.ds.spec, pk, self.ds.level)
         self._set_peaks([p for p in pk if min(x0, x1) <= p.f2 <= max(x0, x1) and min(y0, y1) <= p.f1 <= max(y0, y1)])
+
+    def _integrate_view(self) -> None:
+        if not self.ds:
+            return
+        (x0, x1), (y0, y1) = self.vb.viewRange()
+        self.ds.regions.append([x0, x1, y0, y1, core2d.box_integral(self.ds.spec, x0, x1, y0, y1)])
+        self.redraw()
 
     def _set_peaks(self, peaks: list) -> None:
         if self.ds:
