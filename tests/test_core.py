@@ -154,3 +154,16 @@ def test_topspin_integral_regions():
     raw = [core.integrate(s, lo, hi) for lo, hi in regs]
     assert abs(raw[-1] / raw[2] - 6 / 2) < 0.1  # 6H Isobutyl-CH3 zu 2H CH2 (Aromatenbereich enthält CHCl3)
     assert core.read_intrng(DATA / "ibuprofen_13c") == []
+
+
+def test_peak_sign():
+    s = core.load(DATA / "ibuprofen_13c")
+    s.complex_data = s.complex_data.copy()
+    s.complex_data[s.window(60, 10)] *= -1  # aliphatische Signale negativ wie CH2 im DEPT-135
+    s.update()
+    pos, neg, both = (core.pick_peaks(s, snr=8, psign=k) for k in (0, 1, 2))
+    assert pos and neg and all(p.height > 0 for p in pos) and all(p.height < 0 and p.ppm < 60 for p in neg)
+    assert len(both) == len(pos) + len(neg)
+    assert core.default_psign(s) == 0
+    s.pulprog = "dept135"
+    assert core.default_psign(s) == 2
