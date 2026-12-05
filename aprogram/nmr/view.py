@@ -12,7 +12,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from .. import chem
 from ..plot import make_plot
 from . import core
-from . import assign2d, core2d, fragments, relax, structure
+from . import assign2d, core2d, fragments, library, relax, structure
 from .assign_view import AssignDialog
 from . import literature as lit
 from .view2d import Dataset2D, Nmr2DPanel
@@ -75,6 +75,8 @@ class NmrView(QtWidgets.QWidget):
         self.sets: list[Dataset | Dataset2D] = []
         self.changed = False
         self.ds: Dataset | None = None
+        self.lib_path = Path(QtCore.QStandardPaths.writableLocation(
+            QtCore.QStandardPaths.StandardLocation.AppDataLocation)) / "nmr_bibliothek.json"
         self._overlay: list[pg.GraphicsObject] = []
 
         # links: geladene Experimente
@@ -394,6 +396,13 @@ class NmrView(QtWidgets.QWidget):
         btn = QtWidgets.QPushButton("Abgleichen")
         btn.clicked.connect(self._match)
         row.addWidget(btn)
+        v.addLayout(row)
+        row = QtWidgets.QHBoxLayout()
+        for text, fn in [("In Bibliothek aufnehmen", self.add_to_library), ("In Bibliothek suchen", self.library_search),
+                         ("Import aus Textdatei …", self.library_import)]:
+            b = QtWidgets.QPushButton(text)
+            b.clicked.connect(lambda _=False, fn=fn: fn())
+            row.addWidget(b)
         v.addLayout(row)
         self.verdict = QtWidgets.QLabel()
         self.verdict.setWordWrap(True)
@@ -1125,6 +1134,53 @@ class NmrView(QtWidgets.QWidget):
         self._set(match=lit.match(self.ds.spec, sigs, self.lit_tol.value()) if sigs else None)
         if not sigs:
             self.verdict.setText("Keine Verschiebungen im Text gefunden.")
+
+    def add_to_library(self, name: str | None = None) -> None:
+        """Signale des aktuellen Spektrums (Multipletts bzw. Peakliste) mit Lösungsmittel und SMILES ablegen."""
+        text = self.report.toPlainText() or self.peak_report.toPlainText()
+        if not self.ds or not text:
+            QtWidgets.QMessageBox.information(self, "Eigene Bibliothek", "Erst Multipletts bzw. Peaks bestimmen.")
+            return
+        if name is None:
+            name, ok = QtWidgets.QInputDialog.getText(self, "Eigene Bibliothek", "Name:", text=self.ds.spec.path.parent.name)
+            if not ok or not name.strip():
+                return
+        s = self.ds.spec
+        library.add_entry(self.lib_path, name.strip(), text, s.nucleus, s.solvent or "", self.smiles.text().strip())
+        self.verdict.setText(f"„{name.strip()}“ in der eigenen Bibliothek gespeichert ({self.lib_path}).")
+
+    def library_search(self) -> list[dict]:
+        """Aktuelles Spektrum gegen alle Einträge desselben Kerns; Doppelklick lädt den Eintrag als Literaturtext."""
+        if not self.ds:
+            return []
+        hits = library.search(self.lib_path, self.ds.spec)
+        if not hits:
+            QtWidgets.QMessageBox.information(self, "Eigene Bibliothek", f"Keine {self.ds.spec.nucleus}-Einträge vorhanden.")
+            return []
+        d = QtWidgets.QDialog(self)
+        d.setWindowTitle("Eigene Bibliothek")
+        d.resize(650, 350)
+        lay = QtWidgets.QVBoxLayout(d)
+        t = _table(["Name", "Bewertung", "Signale", "SMILES"])
+        _fill(t, [[h["name"], h["verdict"], f"{h['found']} von {h['total']}", h["smiles"]] for h in hits])
+        t.cellDoubleClicked.connect(lambda row, _c: (self.load_entry(hits[row]), d.close()))
+        lay.addWidget(t)
+        lay.addWidget(QtWidgets.QLabel("Doppelklick: als Literaturtext laden und abgleichen."))
+        d.show()
+        self._lib_dialog = d
+        return hits
+
+    def load_entry(self, entry: dict) -> None:
+        self.lit_text.setPlainText(entry["text"])
+        self._match()
+
+    def library_import(self, f: str | None = None) -> None:
+        if f is None:
+            f, _ = QtWidgets.QFileDialog.getOpenFileName(self, "Literaturzeilen importieren", "", "Text (*.txt);;Alle (*)")
+        if not f:
+            return
+        n = library.import_text(self.lib_path, Path(f).read_text(encoding="utf-8"))
+        self.verdict.setText(f"{n} Einträge in die eigene Bibliothek übernommen.")
 
     def _assign(self) -> None:
         if not self.ds:

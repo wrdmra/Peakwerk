@@ -78,7 +78,7 @@ Dieser Plan ergänzt nur, was fehlt.
   - Dateien: `aprogram/chem.py`, `aprogram/nmr/structure.py`, `aprogram/nmr/view.py`, `aprogram/session.py`,
     ggf. `pyproject.toml`, `tests/test_chem.py`, `tests/test_structure.py`.
 
-- [ ] **N3 – Eigene NMR-Vergleichsbibliothek.** Neues Modul `aprogram/nmr/library.py`.
+- [x] **N3 – Eigene NMR-Vergleichsbibliothek.** Neues Modul `aprogram/nmr/library.py`.
   - Speicherort: JSON-Datei im Benutzerdatenordner. Den Pfad gibt die Oberfläche vor
     (`QStandardPaths.AppDataLocation`), der Kern bekommt ihn als Argument.
   - **„In Bibliothek aufnehmen“:** Name, Lösungsmittel, Kern, Signale (Multipletts bzw. 13C-Liste), optional SMILES.

@@ -54,6 +54,10 @@ Unter **Actions → Windows-Build → letzter Lauf → Artifacts** (bei Versione
 - **Literatur:** Literaturdaten einfügen (`δ 7.21 (d, J = 8.1 Hz, 2H), …` oder 13C-Liste) → jedes Signal wird gesucht,
   bei 1H werden die Integrale verglichen, zusätzliche starke Signale gemeldet: *Verbindung bestätigt*,
   *Wahrscheinlich* oder *Passt nicht*.
+- **NMR-Bibliothek (Tab Literatur):** „In Bibliothek aufnehmen“ speichert die Signale mit Name, Lösungsmittel und SMILES
+  im Benutzerdatenordner (`nmr_bibliothek.json`). „In Bibliothek suchen“ vergleicht mit allen Einträgen desselben Kerns
+  (Rangliste mit Bewertung, Doppelklick lädt den Eintrag als Literaturtext). „Import aus Textdatei“: eine Verbindung pro
+  Absatz, erste Zeile = Name.
 - **Zuordnung:** Multipletts/Peaks typischen Strukturgruppen nach ihrer Verschiebung zuordnen (Lösungsmittel und Wasser erkannt).
 - **Fragmente (Tab Zuordnung):** Aus den 1H-Multipletts werden Kopplungspartner (gleiches J, n+1-Regel) und typische
   Signale erkannt: Ethyl, Isopropyl, Isobutyl, CH3–CH, tert-Butyl, OCH3, Acetyl/Ar-CH3, para-Aromat, Phenyl, Vinyl,
