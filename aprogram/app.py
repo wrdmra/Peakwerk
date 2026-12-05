@@ -62,10 +62,10 @@ class MainWindow(QtWidgets.QMainWindow):
         if p.suffix.lower() == SESSION:
             return self.load(p)
         self._remember(p)
-        if p.is_file() and p.suffix.lower() in IR_SUFFIXES:
+        if p.is_file() and p.suffix.lower() in IR_SUFFIXES and not core.is_nmr_jcamp(p):
             self._show(IrView).open_path(p)
         else:
-            self._show(NmrView).open_path(p if p.is_dir() else p.parent)
+            self._show(NmrView).open_path(p if p.is_dir() or core.is_nmr_jcamp(p) else p.parent)
 
     # ------------------------------------------------------------ zuletzt geöffnet
 

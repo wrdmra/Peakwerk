@@ -206,3 +206,17 @@ def test_jcamp_roundtrip(tmp_path):
     assert np.abs(y - s.real).max() < 1e-6 * np.abs(s.real).max()  # nur Rundung der ganzen Zahlen
     x = float(dic["FIRSTX"][0]) / float(dic[".OBSERVEFREQUENCY"][0])
     assert abs(x - s.ppm[0]) < 1e-6
+
+
+def test_jcamp_import(tmp_path):
+    import numpy as np
+    s = core.load(DATA / "ibuprofen_1h")
+    f = tmp_path / "ibu.jdx"
+    core.write_jcamp(s, f)
+    assert core.is_nmr_jcamp(f)
+    r = core.read_jcamp(f)
+    assert (r.nucleus, r.solvent, round(r.mhz, 2)) == ("1H", s.solvent, round(s.mhz, 2))
+    assert np.abs(r.ppm - s.ppm).max() < 1e-6 and np.abs(r.real - s.real).max() < 1e-5 * s.real.max()
+    ir = tmp_path / "ir.jdx"
+    ir.write_text("##TITLE=x\n##JCAMP-DX=4.24\n##DATA TYPE=INFRARED SPECTRUM\n##XYDATA=(X++(Y..Y))\n##END=\n")
+    assert not core.is_nmr_jcamp(ir)

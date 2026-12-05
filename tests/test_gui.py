@@ -127,3 +127,21 @@ def test_auto_integrals_and_zoom():
     (x0, x1), _ = v.vb.viewRange()
     assert 3.4 < min(x0, x1) < 3.6 and 3.8 < max(x0, x1) < 4.0
     app.processEvents()
+
+
+def test_open_nmr_jcamp(tmp_path):
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    f = tmp_path / "ibu.jdx"
+    core.write_jcamp(core.load(DATA / "ibuprofen_1h"), f)
+    w = MainWindow()
+    w.open_path(f)
+    v = w.views[0]
+    assert w.tabs.currentWidget() is v and len(v.sets) == 1 and v.ds.spec.nucleus == "1H"
+    v._auto()
+    assert "0.90 (d, J = 6.6 Hz, 6H)" in v.report.toPlainText()
+    w.session_path = tmp_path / "j.aprog"
+    assert w.save()
+    w2 = MainWindow()
+    w2.load(w.session_path)
+    assert [m.text() for m in w2.views[0].sets[0].mults] == [m.text() for m in v.ds.mults]
+    app.processEvents()

@@ -78,7 +78,7 @@ def load(window, path: Path) -> list[str]:
                 d2 = Dataset2D(s2, level=e["level"], peaks=[core2d.CrossPeak(*x) for x in e["peaks"]])
                 v.add(d2)
             else:
-                s = core.load(p, from_fid=e["from_fid"], lb=e.get("lb"), proc=e.get("proc"))
+                s = core.read_jcamp(p) if core.is_nmr_jcamp(p) else                     core.load(p, from_fid=e["from_fid"], lb=e.get("lb"), proc=e.get("proc"))
                 s.ph0, s.ph1, s.baseline = e["ph0"], e["ph1"], e["baseline"]
                 s.update()
                 s.ppm = s.ppm + (e["ppm0"] - s.ppm[0])
