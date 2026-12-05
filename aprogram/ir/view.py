@@ -220,16 +220,17 @@ class IrView(QtWidgets.QWidget):
                 self.ref = None
         if autorange:
             self.vb.autoRange()
-        (x0, x1), _ = self.vb.viewRange()
-        sep = 0.02 * abs(x1 - x0)  # etwa eine Beschriftungsbreite
-        last, level = None, 0
-        for p in sorted((self.res or {}).get("peaks", []), key=lambda p: p["cm-1"]):
+        sep = 36 * abs(self.vb.viewPixelSize()[0])  # Breite einer zweizeiligen, gedrehten Beschriftung (2 × 16 px + Rand)
+        placed: list[float] = []
+        # stärkste Banden zuerst: sie behalten den Gruppennamen, schwächere Nachbarn bekommen nur die Wellenzahl
+        for p in sorted((self.res or {}).get("peaks", []), key=lambda p: -p["rel_int"]):
             # dicht liegende Banden: Beschriftungen treppenartig versetzen (wie im NMR)
-            level = (level + 1) % 4 if last is not None and abs(last - p["cm-1"]) < sep else 0
-            last = p["cm-1"]
+            level = min(sum(abs(x - p["cm-1"]) < sep for x in placed), 3)
+            placed.append(p["cm-1"])
             off = -4.0 * level if tr else 0.04 * level  # Versatz in y-Einheiten (T in %, A normiert)
             best = p["candidates"][0]["group"] if p["candidates"] else ""
-            text = f"{p['cm-1']}" + (f"\n{best}" if best and p["rel_int"] > 0.2 else "")
+            # gedrehte Texte nebeneinander lassen sich nicht stapeln: bei dichten Banden nur die Wellenzahl
+            text = f"{p['cm-1']}" + (f"\n{best}" if best and p["rel_int"] > 0.2 and level == 0 else "")
             y = (100 * (1 - p["rel_int"]) - 2 + off) if tr else p["rel_int"] + 0.02 + off
             # Transmission: Text läuft nach unten; reicht der Platz bis zur Achse nicht, steht er über der Bande
             room = y - self.vb.viewRange()[1][0]

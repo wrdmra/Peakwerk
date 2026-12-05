@@ -162,4 +162,6 @@ Dieser Plan ergänzt nur, was fehlt.
 Keine Aufgabe übersprungen. Hinweise:
 - N2: Ibuprofen hat 10 (nicht 11) 13C-Umgebungen; der Test prüft 10. Die frühere „CDCl3-Linie bei 76,7 ppm“
   kam vom nicht referenzierten Spektrum; `core.drop_solvent` folgt jetzt dem gemessenen Lösungsmittelsignal (erledigt).
-- I2–I4, X1: IR-Seite nur mit synthetischen Spektren geprüft.
+- I2–I4, X1: IR-Seite jetzt zusätzlich mit fünf echten NIST-Gasphasenspektren geprüft (`tests/test_ir_real.py`).
+  Dabei gefunden und behoben: Benzonitril ergab „C≡C unerwartet“, weil Nitril- und Alkinbande zusammenfallen.
+  Breite O–H-Banden aus der kondensierten Phase sind nicht getestet, weil passende freie Spektren fehlen.
