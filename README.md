@@ -73,6 +73,9 @@ Unter **Actions → Windows-Build → letzter Lauf → Artifacts** (bei Versione
 - **Integral kalibrieren**: Signal wählen → „Integral kalibrieren …“, H-Zahl in der Tabelle überschreiben oder im
   Modus „Integral“ auf ein Integral im Spektrum klicken. Alle anderen Integrale und H-Zahlen folgen derselben Einheit;
   die Kalibrierung bleibt beim erneuten Auswerten und in der `.aprog`-Datei erhalten.
+- **Quantitativ?** „Alles automatisch“ schätzt aus Pulswinkel und Wiederholzeit (D1 + AQ), wie stark langsam
+  relaxierende H (Aromaten, T1 ≈ 3 s angenommen) unterschätzt werden, und meldet ab 10 % einen Hinweis mit dem
+  nötigen D1 (z. B. 90°-Puls alle 3,5 s: ~29 % zu klein; zg30 mit D1 1 s: praktisch quantitativ).
 - **CHCl3 in konzentrierten Proben**: wie viel der Linie bei 7.26 wirklich CHCl3 ist, wird aus den
   13C-Satelliten (±104,5 Hz, je 0,555 %) geschätzt; nur dieser Anteil wird abgezogen.
 - **Fremdsignale** (CDCl3, Fulmer 2010): Wasser, Aceton, Ethylacetat, Hexan/Fett, Toluol, THF, Silikonfett …
