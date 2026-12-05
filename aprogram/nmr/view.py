@@ -40,6 +40,9 @@ class Dataset:
         return f"{p.parent.name} / {p.name}  –  {self.spec.nucleus}  {self.spec.pulprog}"
 
 
+SI_K = [8, 16, 32, 64, 128, 256]  # wählbare SI in k-Punkten (Obergrenze wie in core.load: 256k)
+
+
 def _table(headers: list[str]) -> QtWidgets.QTableWidget:
     t = QtWidgets.QTableWidget(0, len(headers))
     t.setHorizontalHeaderLabels(headers)
@@ -170,12 +173,16 @@ class NmrView(QtWidgets.QWidget):
         self.wdw.addItems(core.WINDOWS)
         self.gb = QtWidgets.QDoubleSpinBox(decimals=3, minimum=0, maximum=1, singleStep=0.05)
         self.ssb = QtWidgets.QDoubleSpinBox(decimals=1, minimum=0, maximum=64, singleStep=1)
+        self.si = QtWidgets.QComboBox()  # Zero-Filling wie TopSpins SI; 0 = doppelte FID-Länge
+        self.si.addItems(["automatisch"] + [f"{k}k" for k in SI_K])
+        self.si.setToolTip("Spektrumgröße SI (Zero-Filling); automatisch = 2 × Zahl der FID-Punkte")
         refid = QtWidgets.QPushButton("Aus FID neu verarbeiten")
         refid.clicked.connect(self._reprocess)
         f.addRow("Fensterfunktion (WDW)", self.wdw)
         f.addRow("Linienverbreiterung LB (Hz)", self.lb)
         f.addRow("Gauß-Anteil GB (GM)", self.gb)
         f.addRow("Sinus-Verschiebung SSB", self.ssb)
+        f.addRow("Größe SI (Zero-Filling)", self.si)
         f.addRow(refid)
         self.ph0 = QtWidgets.QDoubleSpinBox(decimals=1, minimum=-720, maximum=720, singleStep=1, wrapping=False)
         self.ph1 = QtWidgets.QDoubleSpinBox(decimals=1, minimum=-7200, maximum=7200, singleStep=5)
@@ -473,6 +480,8 @@ class NmrView(QtWidgets.QWidget):
         self.lb.setValue(p.get("LB", 0.3 if s.nucleus == "1H" else 1.0))
         self.gb.setValue(p.get("GB", 0.0))
         self.ssb.setValue(p.get("SSB", 0.0))
+        k = int(p.get("SI", 0)) // 1024
+        self.si.setCurrentIndex(SI_K.index(k) + 1 if k in SI_K else 0)
         self.psign.setCurrentIndex(core.default_psign(s))
         self.lit_tol.setValue(0.03 if s.nucleus == "1H" else 0.5)
         self.lit_text.setPlainText(self.ds.lit_text)
@@ -792,7 +801,8 @@ class NmrView(QtWidgets.QWidget):
         if not ds:
             return
         try:
-            proc = {"WDW": self.wdw.currentIndex(), "GB": self.gb.value(), "SSB": self.ssb.value()}
+            proc = {"WDW": self.wdw.currentIndex(), "GB": self.gb.value(), "SSB": self.ssb.value(),
+                    "SI": 1024 * SI_K[self.si.currentIndex() - 1] if self.si.currentIndex() else 0}
             new = core.load(ds.spec.path, from_fid=True, lb=self.lb.value(), proc=proc)
         except Exception as e:
             QtWidgets.QMessageBox.warning(self, "FID", str(e))

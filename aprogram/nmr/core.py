@@ -343,8 +343,8 @@ def load(path: Path, from_fid: bool = False, lb: float | None = None, proc: dict
     proc = {**proc, "LB": float(lb)}
     data = apodize(data, proc, sw)
     size = int(proc.get("SI", 0)) or 2 * len(data)  # SI aus procs, sonst einmal Zero-Filling
-    size = min(1 << int(np.ceil(np.log2(max(size, len(data), 2)))), 1 << 18)
-    data = ng.proc_base.fft(ng.proc_base.zf_size(data, size))[::-1]
+    size = min(1 << int(np.ceil(np.log2(max(size, 2)))), 1 << 18)
+    data = ng.proc_base.fft(ng.proc_base.zf_size(data[:size], size))[::-1]  # SI < TD: FID abschneiden wie TopSpin
     udic = ng.bruker.guess_udic(dic, data)
     ppm = np.asarray(ng.fileiobase.uc_from_udic(udic).ppm_scale(), dtype=np.float64)
     spec = Spectrum(complex_data=data, ppm=ppm, mhz=float(_p(dic, "acqus", "SFO1", 0.0)), from_fid=True, lb=lb,

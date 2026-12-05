@@ -148,6 +148,10 @@ def test_auto_integrals_and_zoom():
     v._zoom_row(v.int_table, 2, None)
     (x0, x1), _ = v.vb.viewRange()
     assert 3.4 < min(x0, x1) < 3.6 and 3.8 < max(x0, x1) < 4.0
+    assert v.si.currentText() == "64k"  # SI aus procs
+    v.si.setCurrentText("16k")
+    v._reprocess()
+    assert len(v.ds.spec.real) == 16384 and v.si.currentText() == "16k"
     app.processEvents()
 
 
