@@ -34,7 +34,9 @@ def to_dict(window, base: Path) -> dict:
                         "int_ref": d.int_ref, "mults": [asdict(m) for m in d.mults], "h_user": d.h_user,
                         "lit_text": d.lit_text})
     ir = window.views[1]
-    return {"version": VERSION, "nmr": nmr, "current": window.views[0].list.currentRow(),
+    v = window.views[0]
+    qnmr = {k: sb.value() for k, sb in v.q.items()} | {"purity": v.q_purity.value()}
+    return {"version": VERSION, "nmr": nmr, "current": window.views[0].list.currentRow(), "qnmr": qnmr,
             "ir": {"path": str(ir.path) if ir.path else None, "formula": ir.formula.text(), "atr": ir.atr.isChecked(),
                    "baseline": ir.base.isChecked(), "trans": ir.trans.isChecked(), "prom": ir.prom.value(),
                    "analysed": ir.res is not None},
@@ -91,6 +93,12 @@ def load(window, path: Path) -> list[str]:
             errors.append(f"{p}: {ex}")
     if v.sets:
         v.list.setCurrentRow(min(max(data.get("current", 0), 0), len(v.sets) - 1))
+    q = data.get("qnmr") or {}
+    for k, sb in v.q.items():
+        if k in q:
+            sb.setValue(q[k])
+    if "purity" in q:
+        v.q_purity.setValue(q["purity"])
     ir = data.get("ir") or {}
     iv = window.views[1]
     iv.formula.setText(ir.get("formula", ""))

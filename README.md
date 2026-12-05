@@ -59,7 +59,7 @@ oben und links, sonst die Maximalprojektion.
 ## Auswertung speichern
 
 **Datei → Auswertung speichern** (Strg+S) legt eine `.aprog`-Datei an: Verarbeitung, Referenz, Peaks, Integrale,
-Multipletts, Literaturtext, 2D-Schwellen und Kreuzpeaks, IR-Einstellungen. Die Spektren werden beim Öffnen wieder
+Multipletts, Literaturtext, qNMR-Eingaben, 2D-Schwellen und Kreuzpeaks, IR-Einstellungen. Die Spektren werden beim Öffnen wieder
 aus den Bruker-Ordnern gelesen (auch wenn Ordner und Auswertung zusammen verschoben wurden). Beim Beenden fragt das
 Programm nach, wenn etwas ungespeichert ist. **Strg+E** exportiert das Spektrum als PNG (2400 px) oder SVG.
 **Datei → 1D-Spektrum als JCAMP-DX exportieren** schreibt ein `.jdx` (JCAMP-DX 5.01) für MestReNova, ACD/Labs
