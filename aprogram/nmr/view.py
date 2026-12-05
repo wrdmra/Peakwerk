@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -134,6 +135,14 @@ class NmrView(QtWidgets.QWidget):
         allauto = bar.addAction("Alles automatisch", self.auto_all)  # Knopf in der eigenen Leiste (app.py bleibt unberührt)
         allauto.setToolTip("Phase, Basislinie, Referenz, Multipletts, Integrale, Fragmente, Strukturabgleich und "
                            "Bibliothekssuche für 1H und 13C der Probe in einem Schritt")
+        bar.addSeparator()
+        self.cmd = QtWidgets.QLineEdit()
+        self.cmd.setPlaceholderText("Befehl, z. B. lb 1 · efp · help")
+        self.cmd.setMaximumWidth(220)
+        self.cmd.returnPressed.connect(lambda: self.cmd_out.setText(self.run_command(self.cmd.text())) or self.cmd.clear())
+        bar.addWidget(self.cmd)
+        self.cmd_out = QtWidgets.QLabel()
+        bar.addWidget(self.cmd_out)
         page1d = QtWidgets.QWidget()
         cl = QtWidgets.QVBoxLayout(page1d)
         cl.setContentsMargins(0, 0, 0, 0)
@@ -148,6 +157,8 @@ class NmrView(QtWidgets.QWidget):
         self.tabs.addTab(self._mult_tab(), "Multipletts")
         self.tabs.addTab(self._lit_tab(), "Literatur")
         self.tabs.addTab(self._assign_tab(), "Zuordnung")
+        self.tabs.addTab(self._param_tab(), "Parameter")
+        self.cmd.setCompleter(QtWidgets.QCompleter(sorted(self._commands()) + ["help"]))  # braucht die Felder der Tabs
         for t, col, editable in ((self.peak_table, 0, ()), (self.int_table, None, (2,)), (self.mult_table, 0, (3,)),
                                  (self.lit_table, 1, ()), (self.assign_table, 0, ())):
             t.cellDoubleClicked.connect(lambda r, c, t=t, col=col, ed=editable: c not in ed and self._zoom_row(t, r, col))
@@ -447,6 +458,29 @@ class NmrView(QtWidgets.QWidget):
         v.addWidget(self.struct_table)
         return w
 
+    def _param_tab(self) -> QtWidgets.QWidget:
+        w = QtWidgets.QWidget()
+        v = QtWidgets.QVBoxLayout(w)
+        self.param_filter = QtWidgets.QLineEdit()
+        self.param_filter.setPlaceholderText("Filter, z. B. NS, SW, P oder procs")
+        self.param_filter.setClearButtonEnabled(True)
+        self.param_filter.textChanged.connect(self._param_show)
+        v.addWidget(self.param_filter)
+        self.param_table = _table(["Datei", "Name", "Wert"])
+        v.addWidget(self.param_table)
+        self._params: list[tuple[str, str, str]] = []
+        self._param_path = None
+        return w
+
+    def _param_show(self, *_) -> None:
+        """Parameter des gewählten Experiments (nur lesen); lädt neu, wenn ein anderes Experiment gewählt ist."""
+        path = None if self.ds is None or self.ds.spec.derived else self.ds.spec.path
+        if path != self._param_path:
+            self._param_path, self._params = path, core.parameters(path) if path else []
+        f = self.param_filter.text().strip().lower()
+        _fill(self.param_table, [list(r) for r in self._params
+                                 if not f or f in r[1].lower() or f == r[0].lower()])
+
     # ------------------------------------------------------------ Laden
 
     def open_dialog(self) -> None:
@@ -528,6 +562,7 @@ class NmrView(QtWidgets.QWidget):
         self.psign.setCurrentIndex(core.default_psign(s))
         self.lit_tol.setValue(0.03 if s.nucleus == "1H" else 0.5)
         self.lit_text.setPlainText(self.ds.lit_text)
+        self._param_show()
         self.redraw(autorange=True)
 
     def _projection(self, sample: Path, nucleus: str) -> tuple[np.ndarray, np.ndarray] | None:
@@ -928,6 +963,91 @@ class NmrView(QtWidgets.QWidget):
             QtWidgets.QMessageBox.warning(self, "FID", str(e))
             return
         self._replace(Dataset(new))
+
+    # ------------------------------------------------------------ Kommandozeile (TopSpin-Namen)
+
+    def _commands(self) -> dict:
+        """Befehl -> (Funktion(arg), Hilfe). Werte setzen die Felder im Tab Verarbeitung."""
+        def num(box):
+            def f(a):
+                if a is None:
+                    return f"= {box.value():g}"
+                box.setValue(float(a.replace(",", ".")))
+                return f"= {box.value():g}"
+            return f
+
+        def si(a):
+            if a is None:
+                return f"= {self.si.currentText()}"
+            k = int(float(a.lower().rstrip("k")) * (1 if a.lower().endswith("k") else 1 / 1024))
+            if k not in SI_K:
+                raise ValueError(f"SI {a}: möglich sind {', '.join(f'{x}k' for x in SI_K)}")
+            self.si.setCurrentIndex(SI_K.index(k) + 1)
+            return f"= {k}k"
+
+        def wdw(a):
+            if a is None:
+                return f"= {self.wdw.currentText()}"
+            names = [w.lower() for w in core.WINDOWS]
+            a = "keine" if a.lower() in ("no", "none") else a.lower()
+            if a not in names:
+                raise ValueError(f"WDW {a}: möglich sind no, em, gm, sine, qsine, trap")
+            self.wdw.setCurrentIndex(names.index(a))
+            return f"= {self.wdw.currentText()}"
+
+        def ft(phase):
+            def f(_):
+                self._reprocess()
+                if phase:
+                    self._autophase()
+                return "aus FID verarbeitet" + (" und gephast" if phase else "")
+            return f
+
+        def do(fn, text):
+            return lambda _: (fn(), text)[1]
+
+        return {
+            "lb": (num(self.lb), "Linienverbreiterung in Hz"), "gb": (num(self.gb), "Gauß-Anteil (GM)"),
+            "ssb": (num(self.ssb), "Sinus-Verschiebung"), "si": (si, "Spektrumgröße, z. B. si 64k"),
+            "wdw": (wdw, "Fensterfunktion: no, em, gm, sine, qsine, trap"),
+            "ph0": (num(self.ph0), "Phase 0. Ordnung (°)"), "ph1": (num(self.ph1), "Phase 1. Ordnung (°)"),
+            "ef": (ft(False), "Fenster + FT"), "ft": (ft(False), "Fenster + FT"), "em": (ft(False), "Fenster + FT"),
+            "efp": (ft(True), "Fenster + FT + Autophase"), "fp": (ft(True), "Fenster + FT + Autophase"),
+            "apk": (do(self._autophase, "automatisch gephast"), "automatische Phase"),
+            "abs": (do(lambda: self.bl.setChecked(True), "Basislinie korrigiert"), "Basislinienkorrektur"),
+            "sref": (do(self._ref_solvent, "auf Lösungsmittel referenziert"), "Referenz auf Lösungsmittel"),
+            "pp": (do(self._pick, "Peaks gepickt"), "Peakpicking im sichtbaren Bereich"),
+            "int": (do(self._auto_integrals, "Integrale gesetzt"), "automatische Integrale"),
+            "mana": (do(self._auto, "Multipletts bestimmt"), "Multiplettanalyse"),
+            "sino": (do(self._sino, "S/N im Tab Verarbeitung"), "Signal/Rauschen"),
+            ".all": (do(self.vb.autoRange, "ganzes Spektrum"), "ganzes Spektrum zeigen"),
+        }
+
+    def run_command(self, text: str) -> str:
+        """Führt einen TopSpin-artigen Befehl aus („lb 1“, „efp“, „si 64k“). Unbekannte Namen werden als Parameter
+        des Experiments gesucht und angezeigt (nur lesen). Gibt die Rückmeldung als Text zurück."""
+        parts = text.strip().split()
+        if not parts:
+            return ""
+        name, arg = parts[0].lower(), (parts[1] if len(parts) > 1 else None)
+        cmds = self._commands()
+        if name in ("help", "?"):
+            return "Befehle: " + ", ".join(sorted(cmds))
+        if not self.ds:
+            return "Zuerst ein 1D-Spektrum öffnen."
+        if name in cmds:
+            try:
+                return f"{name} {cmds[name][0](arg)}"
+            except ValueError as e:
+                return str(e)
+        hits = [r for r in self._params if r[1].lower() == name]
+        m = re.fullmatch(r"([a-z]+)(\d+)", name)
+        if not hits and m:  # d1 = D[1], p1 = P[1] wie in TopSpin
+            hits = [(f, f"{n}{m[2]}", (re.search(rf"\[{m[2]}\]=(\S+)", v) or [0, "0"])[1])
+                    for f, n, v in self._params if n.lower() == m[1] and v.startswith(("[", "–"))]
+        if hits:
+            return "  ·  ".join(f"{n} = {v} ({f})" for f, n, v in hits)
+        return f"Unbekannt: {name} (help zeigt alle Befehle)"
 
     def _pick(self) -> None:
         if not self.ds:

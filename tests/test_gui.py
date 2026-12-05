@@ -175,3 +175,24 @@ def test_open_nmr_jcamp(tmp_path):
     w2.load(w.session_path)
     assert [m.text() for m in w2.views[0].sets[0].mults] == [m.text() for m in v.ds.mults]
     app.processEvents()
+
+
+def test_command_line_and_parameters():
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = MainWindow()
+    w.open_path(DATA)
+    v = w.views[0]
+    v.list.setCurrentRow(0)  # 13C mit pdata
+    assert any(r[1] == "NS" and r[2] == "1024" for r in v._params)
+    v.param_filter.setText("ns")
+    assert all("ns" in v.param_table.item(r, 1).text().lower() for r in range(v.param_table.rowCount()))
+    assert v.run_command("ns").startswith("NS = 1024") and v.run_command("d1") == "D1 = 1 (acqus)"
+    assert v.run_command("lb 2,5") == "lb = 2.5" and v.lb.value() == 2.5
+    assert v.run_command("si 32k") == "si = 32k"
+    assert "möglich" in v.run_command("si 3k") and "möglich" in v.run_command("wdw foo")
+    assert v.run_command("wdw gm") == "wdw = GM"
+    assert v.run_command("wdw em") == "wdw = EM"
+    assert v.run_command("efp") == "efp aus FID verarbeitet und gephast"
+    assert len(v.ds.spec.real) == 32768 and v.ds.spec.from_fid and v.lb.value() == 2.5
+    assert v.run_command("pp") == "pp Peaks gepickt" and v.ds.peaks
+    assert v.run_command("xyz").startswith("Unbekannt") and "efp" in v.run_command("help")
