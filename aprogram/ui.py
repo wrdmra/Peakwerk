@@ -48,8 +48,12 @@ def inspector(*sections: QtWidgets.QWidget, width: int = 300) -> QtWidgets.QScro
     area.setWidget(inner)
     area.setWidgetResizable(True)
     area.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-    area.setMinimumWidth(width - 40)
-    area.setMaximumWidth(width + 80)
+    # feste Breite: aufklappende Abschnitte dürfen die Spalte nicht verbreitern; Zahlenfelder und Listen
+    # teilen sich den Platz, statt mit ihrer Wunschbreite (größter Wert) herauszuragen
+    for w in inner.findChildren(QtWidgets.QAbstractSpinBox) + inner.findChildren(QtWidgets.QComboBox):
+        w.setMinimumWidth(48)
+        w.setSizePolicy(QtWidgets.QSizePolicy.Policy.Ignored, w.sizePolicy().verticalPolicy())
+    area.setFixedWidth(width)
     return area
 
 

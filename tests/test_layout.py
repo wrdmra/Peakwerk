@@ -127,3 +127,27 @@ def test_signal_table_shows_assignment():
     v.list.setCurrentRow(0)
     v.evaluate()
     assert t.rowCount() == len(v.ds.peaks) and t.isColumnHidden(col["H"]) and not t.isColumnHidden(col["Strukturumgebung"])
+
+
+def test_auto_all_fills_groups_and_inspector_keeps_width():
+    """„Ganze Probe auswerten“ füllt auch die typischen Gruppen; aufklappende Abschnitte (qNMR) verbreitern die
+    rechte Spalte nicht."""
+    from aprogram import ui
+
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = MainWindow()
+    w.resize(1400, 900)
+    w.show()
+    w.open_path(DATA)
+    v = w.views[0]
+    v.list.setCurrentRow(1)
+    before = v.right_1d.width()
+    v.auto_all()
+    v.list.setCurrentRow(1)
+    t = v.sig_table
+    col = {t.horizontalHeaderItem(c).text(): c for c in range(t.columnCount())}
+    assert any(t.item(r, col["typische Gruppe"]).text() for r in range(t.rowCount()))
+    for s in v.right_1d.findChildren(ui.Section):
+        s.head.setChecked(True)
+    app.processEvents()
+    assert v.right_1d.width() == before == 300
