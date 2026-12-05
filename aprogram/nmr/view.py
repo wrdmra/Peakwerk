@@ -9,9 +9,10 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
+from .. import chem
 from ..plot import make_plot
 from . import core
-from . import assign2d, core2d, fragments, relax
+from . import assign2d, core2d, fragments, relax, structure
 from .assign_view import AssignDialog
 from . import literature as lit
 from .view2d import Dataset2D, Nmr2DPanel
@@ -416,6 +417,18 @@ class NmrView(QtWidgets.QWidget):
         self.frag_table.itemDoubleClicked.connect(self._frag_mark)
         v.addWidget(self.frag_table)
         self._frags: list[fragments.Fragment] = []
+        row = QtWidgets.QHBoxLayout()
+        row.addWidget(QtWidgets.QLabel("Struktur (SMILES)"))
+        self.smiles = QtWidgets.QLineEdit()
+        self.smiles.setPlaceholderText("z. B. CC(C)Cc1ccc(cc1)C(C)C(=O)O")
+        self.smiles.editingFinished.connect(self._struct)
+        row.addWidget(self.smiles)
+        v.addLayout(row)
+        self.struct_sum = QtWidgets.QLabel()
+        self.struct_sum.setWordWrap(True)
+        v.addWidget(self.struct_sum)
+        self.struct_table = _table(["Umgebung", "erwartet (ppm)", "gemessen", "passt"])
+        v.addWidget(self.struct_table)
         return w
 
     # ------------------------------------------------------------ Laden
@@ -698,6 +711,36 @@ class NmrView(QtWidgets.QWidget):
         self._frags = self._fragments()
         _fill(self.frag_table, [[f.name, ", ".join(f"{ds.mults[i].center:.2f}" for i in f.mult_indices), f.evidence]
                                 for f in self._frags])
+        self._struct()
+
+    def _struct(self) -> None:
+        """Strukturabgleich des aktuellen 1H- bzw. 13C-Spektrums mit dem SMILES-Feld."""
+        ds, text = self.ds, self.smiles.text().strip()
+        res, msg = None, ""
+        if text and ds:
+            try:
+                mol = chem.parse_smiles(text)
+                if ds.spec.nucleus == "1H":
+                    res = structure.match_h(mol, ds.mults)
+                elif ds.spec.nucleus == "13C":
+                    res = structure.match_c(mol, [p.ppm for p in core.drop_solvent(ds.spec, ds.peaks)])
+                else:
+                    msg = "Strukturabgleich nur für 1H und 13C."
+                if res:
+                    msg = f"{chem.formula(mol)}, DBE {chem.dbe(mol):g}. {res.summary()}"
+            except ValueError as e:
+                msg = str(e)
+        self.struct_sum.setText(msg)
+        rows = []
+        for r in (res.rows if res else []):
+            e = r.env
+            rows.append([f"{e.label} ({e.n}{'H' if e.nucleus == '1H' else ' C'})", f"{e.lo:.1f}–{e.hi:.1f}",
+                         "—" if r.ppm is None else f"{r.ppm:.2f}" + ("" if r.nh is None else f" ({r.nh:.1f} H)"),
+                         ("passt" if r.ok else "passt nicht" if r.ok is False else "") + (f" {r.note}" if r.note else "")])
+        _fill(self.struct_table, rows)
+        for k, r in enumerate(res.rows if res else []):
+            if r.ok is not None:
+                self.struct_table.item(k, 3).setBackground(QtGui.QColor("#d5f5e3" if r.ok else "#fadbd8"))
 
     def _fragments(self) -> list[fragments.Fragment]:
         ds = self.ds

@@ -58,6 +58,9 @@ Unter **Actions → Windows-Build → letzter Lauf → Artifacts** (bei Versione
 - **Fragmente (Tab Zuordnung):** Aus den 1H-Multipletts werden Kopplungspartner (gleiches J, n+1-Regel) und typische
   Signale erkannt: Ethyl, Isopropyl, Isobutyl, CH3–CH, tert-Butyl, OCH3, Acetyl/Ar-CH3, para-Aromat, Phenyl, Vinyl,
   Aldehyd, COOH/OH/NH. Doppelklick markiert die Signale, die Namen stehen an den Multiplett-Beschriftungen.
+- **Strukturabgleich (SMILES, Tab Zuordnung):** Summenformel, DBE und Gruppen gleichwertiger H/C aus dem SMILES
+  (eigener Parser in `aprogram/chem.py`, ohne RDKit). Multipletts bzw. 13C-Peaks werden den Umgebungen zugeordnet;
+  Tabelle mit erwartetem Bereich, Messwert und „passt“, dazu die H-Bilanz. Das SMILES wird in der Auswertung gespeichert.
 
 ## 2D-NMR
 

@@ -55,7 +55,7 @@ Dieser Plan ergänzt nur, was fehlt.
     para-disubstituierte Aromat gefunden. Es gibt keine falschen Fragmente.
   - Dateien: `aprogram/nmr/fragments.py`, `aprogram/nmr/view.py`, `tests/test_fragments.py`.
 
-- [ ] **N2 – Strukturabgleich mit SMILES.** Neues gemeinsames Modul `aprogram/chem.py`.
+- [x] **N2 – Strukturabgleich mit SMILES.** Neues gemeinsames Modul `aprogram/chem.py`.
   - **SMILES lesen:**
     - Bevorzugt mit RDKit, aber nur wenn `pip install rdkit` unter Python 3.14 in `.venv` klappt und PyInstaller es
       bündeln kann (`.github/workflows/windows.yml` prüfen).
