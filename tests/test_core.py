@@ -241,3 +241,25 @@ def test_peaklist_xml(tmp_path):
         '    <Peak1D F1="180.6000" intensity="3.0" type="0"/>\n  </PeakList1D>\n</PeakList>')
     assert [(p.ppm, p.height) for p in core.read_peaklist(exp)] == [(180.6, 3.0), (77.16, 12.5)]
     assert core.read_peaklist(DATA / "ibuprofen_1h") == []
+
+
+def test_deconvolve():
+    import numpy as np
+    ppm = np.linspace(2.0, 1.0, 4096)
+    hz = ppm * 500
+    lor = lambda c, h, w: h / (1 + ((hz - c) / (w / 2)) ** 2)
+    y = lor(750.0, 2.0, 1.5) + lor(753.0, 1.0, 1.5)  # 3 Hz Abstand, überlappend, Fläche 2 : 1
+    y = y + np.random.default_rng(1).normal(0, 2e-3, len(y))
+    s = core.Spectrum(path=DATA / "x", complex_data=y.astype(complex), ppm=ppm, nucleus="1H", mhz=500.0,
+                      solvent=None, pulprog="", title="", from_fid=False)
+    lines, fit = core.deconvolve(s, 1.49, 1.52)
+    assert len(lines) == 2 and abs(lines[0].ppm - 1.506) < 2e-4 and abs(lines[1].ppm - 1.5) < 2e-4
+    assert abs(lines[1].area / lines[0].area - 2) < 0.05 and lines[1].eta > 0.8 and abs(lines[1].fwhm_hz - 1.5) < 0.1
+    # Fläche passt zu integrate() über einen weiten Bereich
+    total = core.integrate(s, 1.3, 1.7)
+    assert abs(sum(l.area for l in lines) / total - 1) < 0.05
+    # echtes Spektrum: Dublett bei 0.90 → zwei gleich große Linien, J = 6.6 Hz
+    h1 = core.load(DATA / "ibuprofen_1h")
+    lines, _ = core.deconvolve(h1, 0.87, 0.93)
+    assert len(lines) == 2 and abs(lines[0].area / lines[1].area - 1) < 0.1
+    assert abs((lines[0].ppm - lines[1].ppm) * h1.mhz - 6.6) < 0.2

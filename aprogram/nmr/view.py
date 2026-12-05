@@ -30,6 +30,7 @@ class Dataset:
     assigned: list[tuple[float, list[str]]] = field(default_factory=list)
     h_user: bool = False  # Protonenzahl von Hand gesetzt
     lit_text: str = ""
+    decon: list[core.Line] = field(default_factory=list)  # Linienzerlegung
 
     @property
     def name(self) -> str:
@@ -262,6 +263,13 @@ class NmrView(QtWidgets.QWidget):
         row.addWidget(auto)
         row.addWidget(rm)
         v.addLayout(row)
+        dbtn = QtWidgets.QPushButton("Linienzerlegung im sichtbaren Bereich")
+        dbtn.setToolTip("Wie TopSpin dcon: überlappende Signale als Lorentz/Gauß-Linien anpassen → Fläche je Linie")
+        dbtn.clicked.connect(self._deconvolve)
+        v.addWidget(dbtn)
+        self.decon_table = _table(["δ (ppm)", "Breite (Hz)", "Lorentz", "Integral"])
+        self.decon_table.setMaximumHeight(140)
+        v.addWidget(self.decon_table)
         v.addWidget(self._qnmr_box())
         return w
 
@@ -512,6 +520,16 @@ class NmrView(QtWidgets.QWidget):
                             anchor=(0 if up > 0 else 1, 0.5))
             t.setPos(p.ppm, p.height + up * (0.02 + 0.1 * level) * top)
             add(t)
+        for ln in ds.decon:  # Linienzerlegung: Einzellinien grau, Summe grün gestrichelt
+            x = np.linspace(ln.ppm - 8 * ln.fwhm_hz / s.mhz, ln.ppm + 8 * ln.fwhm_hz / s.mhz, 400)
+            add(pg.PlotDataItem(x, core._pvoigt(x * s.mhz, ln.ppm * s.mhz, ln.height, ln.fwhm_hz / 2, ln.eta),
+                                pen=pg.mkPen("#7f8c8d", width=1)))
+        if ds.decon:
+            lo = min(l.ppm for l in ds.decon) - 8 * max(l.fwhm_hz for l in ds.decon) / s.mhz
+            hi = max(l.ppm for l in ds.decon) + 8 * max(l.fwhm_hz for l in ds.decon) / s.mhz
+            x = np.linspace(lo, hi, 1500)
+            y = sum(core._pvoigt(x * s.mhz, l.ppm * s.mhz, l.height, l.fwhm_hz / 2, l.eta) for l in ds.decon)
+            add(pg.PlotDataItem(x, y, pen=pg.mkPen(GREEN, width=1.5, style=QtCore.Qt.PenStyle.DashLine)))
         # Integrale: Summenkurve über dem Bereich, Wert darunter
         for lo, hi, raw in ds.integrals:
             sl = s.window(lo, hi)
@@ -601,6 +619,8 @@ class NmrView(QtWidgets.QWidget):
             ds.int_ref = ds.integrals[0][2]
         _fill(self.int_table, [[f"{hi:.3f}", f"{lo:.3f}", self._int_text(raw)] for lo, hi, raw in ds.integrals], {2})
         self._qnmr()
+        _fill(self.decon_table, [[f"{l.ppm:.4f}", f"{l.fwhm_hz:.2f}", f"{l.eta:.2f}", self._int_text(l.area)]
+                                 for l in ds.decon])
         _fill(self.mult_table, [[f"{m.center:.3f}" if m.kind != "m" else f"{m.hi:.2f}–{m.lo:.2f}", m.kind,
                                  ", ".join(f"{j:.1f}" for j in m.js), "" if m.nh is None else f"{m.nh:.2f}"]
                                 for m in ds.mults], {3})
@@ -758,6 +778,15 @@ class NmrView(QtWidgets.QWidget):
         lo, hi = self._visible()
         self._set(peaks=core.pick_peaks(self.ds.spec, lo, hi, snr=5, min_rel=self.peak_min.value() / 100,
                                               psign=self.psign.currentIndex()))
+
+    def _deconvolve(self) -> None:
+        if not self.ds:
+            return
+        lines, _ = core.deconvolve(self.ds.spec, *self._visible())
+        if not lines:
+            QtWidgets.QMessageBox.information(self, "Linienzerlegung", "Im sichtbaren Bereich keine Signale gefunden.")
+            return
+        self._set(decon=lines)
 
     def _peaks_from_topspin(self) -> None:
         if not self.ds:
