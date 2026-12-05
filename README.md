@@ -9,6 +9,20 @@ Unter **Actions → Windows-Build → letzter Lauf → Artifacts** (bei Versione
 - `aprogram-setup.exe` – Installer (ohne Administratorrechte, Startmenü, optional Desktop-Symbol, öffnet `.aprog`-Dateien per Doppelklick),
 - `aprogram-windows.zip` – portable Version: entpacken, `aprogram\aprogram.exe` starten.
 
+## Aufbau des Fensters
+
+- **Links:** die geöffneten Spektren. Ist die Liste leer, ist sie eine Ablagefläche: Bruker-Ordner einfach hineinziehen
+  (Ablegen funktioniert überall im Fenster, auch über dem Spektrum).
+- **Mitte:** Werkzeugleiste, Spektrum, Befehlszeile; darunter die Tabellen in Reitern. Der erste Reiter
+  **„Signale & Zuordnung“** ist die Hauptansicht: „Automatisch auswerten“ und das SMILES-Feld stehen direkt darüber,
+  je Signal zeigt die Tabelle δ, Typ, J, H, Fragment, Strukturumgebung (grün = passt, rot = passt nicht),
+  Literatur und typische Gruppe. Klick markiert das Signal im Spektrum, Doppelklick zoomt hin.
+  Weitere Reiter: Peaks, Integrale (mit Linienzerlegung), Literatur & Bibliothek, Struktur-Details, Parameter.
+- **Rechts:** schmaler Inspektor mit aufklappbaren Abschnitten – Spektrum-Infos, Verarbeitung, Experimentalteil
+  (fertige Zeile zum Kopieren), Werkzeuge (Serie, T1/T2, Linienzerlegung), qNMR.
+- **IR** gleich aufgebaut: Spektrum, darunter „Analysieren“ mit SMILES und die Ergebnisse (funktionelle Gruppen,
+  Struktur, Banden, Hinweise), rechts Öffnen/Einfügen, Einstellungen und Vergleich & Bibliothek.
+
 ## NMR
 
 - **Öffnen:** Probenordner (mit den Experimentnummern 1, 2, …) oder einzelnes Experiment wählen bzw. ins Fenster ziehen.

@@ -75,3 +75,55 @@ def test_nmr_rows_and_zoom():
     assert v.vb.mode == "integral"
     v._set_mode("zoom")
     assert v.vb.mode == "zoom" and [a.data() for a in v.modes.actions() if a.isChecked()] == ["zoom"]
+
+
+def test_drop_folder_on_spectrum():
+    """Bruker-Ordner auf das Spektrum ziehen öffnet ihn (die Grafikansicht fängt Ablagen sonst ab)."""
+    from PySide6 import QtGui
+
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = MainWindow()
+    w.show()
+    v = w.views[0]
+    assert v.list_stack.currentIndex() == 0  # leer: Ablagefläche
+    mime = QtCore.QMimeData()
+    mime.setUrls([QtCore.QUrl.fromLocalFile(str(DATA / "ibuprofen_1h"))])
+    target = v.plot.viewport()
+    pos = QtCore.QPointF(target.rect().center())
+    for cls in (QtGui.QDragEnterEvent, QtGui.QDropEvent):
+        if cls is QtGui.QDragEnterEvent:
+            ev = cls(pos.toPoint(), QtCore.Qt.DropAction.CopyAction, mime, QtCore.Qt.MouseButton.LeftButton,
+                     QtCore.Qt.KeyboardModifier.NoModifier)
+        else:
+            ev = cls(pos, QtCore.Qt.DropAction.CopyAction, mime, QtCore.Qt.MouseButton.LeftButton,
+                     QtCore.Qt.KeyboardModifier.NoModifier)
+        app.sendEvent(target, ev)
+        assert ev.isAccepted()
+    assert len(v.sets) == 1 and v.ds is not None and v.list_stack.currentIndex() == 1
+
+
+def test_signal_table_shows_assignment():
+    """Ein Klick „Automatisch auswerten“: Signaltabelle mit Fragment, Strukturumgebung und Gruppe je Signal."""
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = MainWindow()
+    w.open_path(DATA)
+    v = w.views[0]
+    v.list.setCurrentRow(1)  # 1H
+    v.smiles.setText("CC(C)Cc1ccc(cc1)C(C)C(=O)O")
+    v.evaluate()
+    t = v.sig_table
+    assert t.rowCount() == len(v.ds.mults) >= 6 and v.ds.integrals
+    col = {t.horizontalHeaderItem(c).text(): c for c in range(t.columnCount())}
+    frag = [t.item(r, col["Fragment"]).text() for r in range(t.rowCount())]
+    env = [t.item(r, col["Strukturumgebung"]).text() for r in range(t.rowCount())]
+    assert "Isobutyl" in frag and "CH3–CH" in frag
+    assert all(e and e != "—" for e in env)
+    assert t.item(0, col["Strukturumgebung"]).foreground().color().name() == "#1e8449"  # passt: grün
+    # Auswahl markiert das Signal im Spektrum
+    t.selectRow(2)
+    app.processEvents()
+    assert v.ds.frag_hl == [2]
+    # 13C: nur δ, Struktur, Literatur, Gruppe
+    v.list.setCurrentRow(0)
+    v.evaluate()
+    assert t.rowCount() == len(v.ds.peaks) and t.isColumnHidden(col["H"]) and not t.isColumnHidden(col["Strukturumgebung"])

@@ -10,7 +10,7 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from .. import chem
+from .. import chem, ui
 from ..plot import label_font, make_plot, spread, text_px
 from . import core
 from . import assign2d, core2d, fragments, library, relax, structure
@@ -57,6 +57,7 @@ def _table(headers: list[str]) -> QtWidgets.QTableWidget:
     t.setStyleSheet("QTableView::item { padding: 0px 6px; }")
     t.horizontalHeader().setStretchLastSection(True)
     t.verticalHeader().hide()
+    t.resizeColumnsToContents()  # Überschriften auch bei leerer Tabelle ganz lesbar
     t.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
     return t
 
@@ -71,6 +72,9 @@ def _fill(t: QtWidgets.QTableWidget, rows: list[list[str]], editable: set[int] =
                 it.setFlags(it.flags() & ~QtCore.Qt.ItemFlag.ItemIsEditable)
             t.setItem(r, c, it)
     t.resizeColumnsToContents()
+    h = t.horizontalHeader()  # nach dem Anpassen wieder bis zum Rand dehnen
+    h.setStretchLastSection(False)
+    h.setStretchLastSection(True)
     t.blockSignals(False)
 
 
@@ -89,7 +93,7 @@ class NmrView(QtWidgets.QWidget):
         self._ann_timer = QtCore.QTimer(self, singleShot=True, interval=0)
         self._ann_timer.timeout.connect(self._annotate)
 
-        # links: geladene Experimente
+        # links: Proben und Experimente; leer: große Ablagefläche für Bruker-Ordner
         self.list = QtWidgets.QListWidget()
         self.list.currentRowChanged.connect(self._select)
         self.list.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.ExtendedSelection)
@@ -97,20 +101,20 @@ class NmrView(QtWidgets.QWidget):
         self.list.setTextElideMode(QtCore.Qt.TextElideMode.ElideMiddle)
         self.list.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.list.setToolTip("Strg/Umschalt-Klick: mehrere 1D-Spektren gleichen Kerns übereinander zeigen")
-        open_btn = QtWidgets.QPushButton("Bruker-Ordner öffnen …")
-        open_btn.setProperty("primary", True)
-        open_btn.clicked.connect(self.open_dialog)
-        left = QtWidgets.QWidget()
-        ll = QtWidgets.QVBoxLayout(left)
-        ll.setContentsMargins(0, 0, 0, 0)
-        ll.addWidget(open_btn)
-        ll.addWidget(self.list)
-        sample_btn = QtWidgets.QPushButton("Probe zuordnen (1D + 2D) …")
-        sample_btn.setToolTip("1H, 13C, DEPT, HSQC, HMBC und COSY der Probe des gewählten Experiments kombinieren")
-        sample_btn.clicked.connect(self.assign_sample)
-        ll.addWidget(sample_btn)
+        self.list_stack = QtWidgets.QStackedWidget()
+        self.list_stack.addWidget(ui.drop_hint("NMR-Ordner hierher ziehen", self.open_dialog))
+        self.list_stack.addWidget(self.list)
+        head = QtWidgets.QLabel("Spektren")
+        head.setObjectName("paneTitle")
+        left = ui.column(
+            ui.row(head, ui.button("Öffnen …", self.open_dialog, "Bruker-Probenordner oder Experiment öffnen",
+                                   primary=True)),
+            self.list_stack,
+            ui.button("Probe zuordnen (1D + 2D) …", self.assign_sample,
+                      "1H, 13C, DEPT, HSQC, HMBC und COSY der Probe des gewählten Experiments kombinieren"),
+            margins=(8, 6, 4, 8))
 
-        # Mitte: Werkzeugleiste und Plot
+        # Mitte oben: Werkzeugleiste, Spektrum, Befehlszeile
         self.plot, self.vb = make_plot("δ / ppm")
         self.curve = self.plot.plot([], [], pen=pg.mkPen(BLUE, width=1))
         self.vb.on_range = self._range
@@ -138,16 +142,18 @@ class NmrView(QtWidgets.QWidget):
                         context=QtCore.Qt.ShortcutContext.WidgetWithChildrenShortcut)
         bar.addSeparator()
         bar.addAction("Ganzes Spektrum", self.vb.autoRange)
-        self.stack = bar.addAction("Gestapelt")
-        self.stack.setCheckable(True)
+        self.stack = QtWidgets.QCheckBox("Gestapelt")  # Schalter, kein Werkzeug: sieht anders aus als die Modi
         self.stack.setChecked(True)
         self.stack.setToolTip("Mehrere ausgewählte Spektren versetzt (an) oder direkt übereinander (aus)")
         self.stack.toggled.connect(lambda: self.redraw(keep=True))
+        bar.addWidget(self.stack)
         diff = bar.addAction("Differenz", self._difference)
         diff.setToolTip("Aktuelles Spektrum minus das zweite ausgewählte (Strg-Klick), automatisch skaliert – "
                         "z. B. Produkt − Edukt")
-        bar.addSeparator()
-        allauto = bar.addAction("Alles automatisch", self.auto_all)  # Knopf in der eigenen Leiste (app.py bleibt unberührt)
+        spacer = QtWidgets.QWidget()
+        spacer.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Preferred)
+        bar.addWidget(spacer)
+        allauto = bar.addAction("Ganze Probe auswerten", self.auto_all)
         allauto.setToolTip("Phase, Basislinie, Referenz, Multipletts, Integrale, Fragmente, Strukturabgleich und "
                            "Bibliothekssuche für 1H und 13C der Probe in einem Schritt")
         # Befehlszeile unter dem Spektrum wie in TopSpin
@@ -155,50 +161,58 @@ class NmrView(QtWidgets.QWidget):
         self.cmd.setPlaceholderText("Befehl, z. B. lb 1 · efp · si 64k · help")
         self.cmd.setFixedWidth(300)
         self.cmd.returnPressed.connect(lambda: self.cmd_out.setText(self.run_command(self.cmd.text())) or self.cmd.clear())
-        self.cmd_out = QtWidgets.QLabel()
-        self.cmd_out.setStyleSheet(f"color:{GREY}")
-        cmd_row = QtWidgets.QHBoxLayout()
-        cmd_row.addWidget(self.cmd)
-        cmd_row.addWidget(self.cmd_out, 1)
-        page1d = QtWidgets.QWidget()
-        cl = QtWidgets.QVBoxLayout(page1d)
-        cl.setContentsMargins(0, 0, 0, 0)
-        cl.addWidget(bar)
-        cl.addWidget(self.plot)
-        cl.addLayout(cmd_row)
+        self.cmd_out = ui.muted("")
+        self.cmd_out.setWordWrap(False)
+        page1d = ui.column(bar, self.plot, ui.row(self.cmd, self.cmd_out, stretch_last=True))
+        page1d.layout().setSpacing(4)
 
-        # rechts: Werkzeuge
+        # Mitte unten: Signale & Zuordnung (Hauptansicht) und die übrigen Tabellen
         self.tabs = QtWidgets.QTabWidget()
         self.tabs.setDocumentMode(True)
-        self.tabs.setUsesScrollButtons(False)  # sieben Reiter: Text kürzen statt Pfeile, alle bleiben sichtbar
-        self.tabs.setElideMode(QtCore.Qt.TextElideMode.ElideRight)
-        self.tabs.addTab(self._proc_tab(), "Verarbeitung")
-        self.tabs.addTab(self._peak_tab(), "Peaks")
-        self.tabs.addTab(self._int_tab(), "Integrale")
-        self.tabs.addTab(self._mult_tab(), "Multipletts")
-        self.tabs.addTab(self._lit_tab(), "Literatur")
-        self.tabs.addTab(self._assign_tab(), "Zuordnung")
-        self.tabs.addTab(self._param_tab(), "Parameter")
-        self.cmd.setCompleter(QtWidgets.QCompleter(sorted(self._commands()) + ["help"]))  # braucht die Felder der Tabs
+        self.tabs.setObjectName("bottomTabs")
+        self.tabs.addTab(self._signal_page(), "Signale && Zuordnung")
+        self.tabs.addTab(self._peak_page(), "Peaks")
+        self.tabs.addTab(self._int_page(), "Integrale")
+        self.tabs.addTab(self._lit_page(), "Literatur && Bibliothek")
+        self.tabs.addTab(self._detail_page(), "Struktur-Details")
+        self.tabs.addTab(self._param_page(), "Parameter")
         for t, col, editable in ((self.peak_table, 0, ()), (self.int_table, None, (2,)), (self.mult_table, 0, (3,)),
                                  (self.lit_table, 1, ()), (self.assign_table, 0, ())):
             t.cellDoubleClicked.connect(lambda r, c, t=t, col=col, ed=editable: c not in ed and self._zoom_row(t, r, col))
             t.setToolTip("Doppelklick: zum Signal springen")
 
+        vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
+        vsplit.addWidget(page1d)
+        vsplit.addWidget(self.tabs)
+        vsplit.setStretchFactor(0, 3)
+        vsplit.setStretchFactor(1, 2)
+        vsplit.setSizes([500, 380])
+
+        # rechts: schmaler Inspektor
+        self.right_1d = ui.inspector(
+            self._info_section(),
+            ui.Section("Verarbeitung", self._proc_form(), open_=False),
+            ui.Section("Experimentalteil", self._report_box()),
+            ui.Section("Werkzeuge", self._tools_box(), open_=False),
+            ui.Section("qNMR (interner Standard)", self._qnmr_box(), open_=False))
+        self.cmd.setCompleter(QtWidgets.QCompleter(sorted(self._commands()) + ["help"]))  # braucht die Felder des Inspektors
+
         self.panel2d = Nmr2DPanel()
         self.panel2d.reprocessed = self._replace
         self.center = QtWidgets.QStackedWidget()
-        self.center.addWidget(page1d)
+        self.center.addWidget(vsplit)
         self.center.addWidget(self.panel2d.center)
         self.right = QtWidgets.QStackedWidget()
-        self.right.addWidget(self.tabs)
+        self.right.addWidget(self.right_1d)
         self.right.addWidget(self.panel2d.side)
 
         split = QtWidgets.QSplitter()
         for w in (left, self.center, self.right):
             split.addWidget(w)
-        split.setSizes([240, 840, 480])
+        split.setStretchFactor(1, 1)
+        split.setSizes([250, 1000, 300])
         lay = QtWidgets.QHBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
         lay.addWidget(split)
         self.setEnabled(True)
 
@@ -210,14 +224,130 @@ class NmrView(QtWidgets.QWidget):
         cur = {"zoom": QtCore.Qt.CursorShape.ArrowCursor, "ref": QtCore.Qt.CursorShape.PointingHandCursor}
         self.plot.setCursor(cur.get(mode, QtCore.Qt.CursorShape.SplitHCursor))
 
-    # ------------------------------------------------------------ Tabs
+    # ------------------------------------------------------------ Seiten unten
 
-    def _proc_tab(self) -> QtWidgets.QWidget:
-        w = QtWidgets.QWidget()
-        f = QtWidgets.QFormLayout(w)
+    def _signal_page(self) -> QtWidgets.QWidget:
+        """Hauptansicht: je Signal Lage, Aufspaltung, H und alle Zuordnungen (Fragment, Struktur, Literatur, Gruppe)."""
+        self.smiles = QtWidgets.QLineEdit()
+        self.smiles.setPlaceholderText("Struktur als SMILES, z. B. CC(C)Cc1ccc(cc1)C(C)C(=O)O")
+        self.smiles.editingFinished.connect(self._struct_changed)
+        self.total_h = QtWidgets.QSpinBox(minimum=0, maximum=500, specialValueText="H aus Integralen")
+        self.total_h.setToolTip("Gesamtzahl H laut Summenformel (0: aus den Integralen bestimmen)")
+        self.struct_sum = ui.muted("")
+        self.mult_table = self.sig_table = _table(
+            ["δ (ppm)", "Typ", "J (Hz)", "H", "Fragment", "Strukturumgebung", "Literatur", "typische Gruppe"])
+        self.sig_table.itemChanged.connect(self._mult_edited)
+        self.sig_table.itemSelectionChanged.connect(self._signal_selected)
+        self.sig_table.setAlternatingRowColors(True)
+        self.sim = QtWidgets.QCheckBox("Simulation 1. Ordnung einblenden")
+        self.sim.setToolTip("Spektrum aus δ, J und H der Tabelle (Lorentzlinien) violett überlagern")
+        self.sim.toggled.connect(lambda: self.redraw())
+        self._sig_hint = ui.muted("H ändern = normieren · Klick markiert · Doppelklick zoomt")
+        return ui.column(
+            ui.row(ui.button("Automatisch auswerten", self.evaluate, "Signale, Multipletts, Integrale, Fragmente, "
+                             "Strukturabgleich und typische Gruppen für dieses Spektrum", primary=True),
+                   self.smiles, stretch_last=True),
+            ui.row(self.total_h, self.struct_sum, stretch_last=True),
+            self.sig_table,
+            ui.row(ui.button("Ausgewählte entfernen", lambda: self._remove(
+                self.sig_table, (self.ds.mults or self.ds.peaks) if self.ds else [])), self.sim,
+                   self._sig_hint),
+            margins=(0, 6, 0, 0))
+
+    def _peak_page(self) -> QtWidgets.QWidget:
+        self.peak_min = QtWidgets.QDoubleSpinBox(decimals=1, minimum=0.1, maximum=100, value=2.0, suffix=" %")
+        self.peak_min.setToolTip("Mindesthöhe relativ zum größten Peak im sichtbaren Bereich")
+        self.psign = QtWidgets.QComboBox()
+        self.psign.addItems(core.PEAK_SIGNS)
+        self.psign.setToolTip("Vorzeichen wie TopSpin PSIGN (DEPT/APT: beide)")
+        self.no_solvent = QtWidgets.QCheckBox("Lösungsmittel, Wasser, TMS auslassen")
+        self.no_solvent.setChecked(True)
+        self.peak_table = _table(["δ (ppm)", "Hz", "rel. Höhe", "Breite ½ (Hz)"])
+        return ui.column(
+            ui.row(ui.button("Peaks picken", self._pick, "Im sichtbaren Bereich"), "min.", self.peak_min,
+                   self.psign, self.no_solvent),
+            self.peak_table,
+            ui.row(ui.button("Löschen", lambda: self._set(peaks=[])), ui.button("Peakliste kopieren", self._copy_peaks),
+                   ui.button("Aus TopSpin", self._peaks_from_topspin, "Peaks aus pdata/1/peaklist.xml übernehmen"),
+                   ui.button("Als peaklist.xml …", self._save_peaklist, "Peakliste im TopSpin-Format speichern")),
+            margins=(0, 6, 0, 0))
+
+    def _int_page(self) -> QtWidgets.QWidget:
+        self.int_table = _table(["von", "bis", "Integral"])
+        self.int_table.itemChanged.connect(self._int_edited)
+        self.decon_table = _table(["δ (ppm)", "Breite (Hz)", "Lorentz", "Integral"])
+        tables = QtWidgets.QHBoxLayout()
+        tables.addWidget(self.int_table, 3)
+        tables.addWidget(self.decon_table, 2)
+        return ui.column(
+            ui.row(ui.button("Automatisch", lambda: self._auto_integrals(), "Alle Signalbereiche integrieren, normiert "
+                             "auf ganze H"),
+                   ui.button("Aus TopSpin", lambda: self._auto_integrals(
+                       core.read_intrng(self.ds.spec.path) if self.ds else []), "Bereiche aus pdata/1/intrng"),
+                   ui.button("Als intrng …", self._save_intrng, "Integralbereiche im TopSpin-Format speichern"),
+                   ui.button("Ausgewählte entfernen", lambda: self._remove(
+                       self.int_table, self.ds.integrals if self.ds else [])),
+                   ui.muted("Wert ändern = normieren · rechts: Linienzerlegung")),
+            tables, margins=(0, 6, 0, 0))
+
+    def _lit_page(self) -> QtWidgets.QWidget:
+        self.lit_text = QtWidgets.QPlainTextEdit()
+        self.lit_text.setPlaceholderText("Literaturdaten einfügen, z. B.\nδ 7.21 (d, J = 8.1 Hz, 2H), 3.70 (q, J = 7.2 Hz, 1H), …")
+        self.lit_tol = QtWidgets.QDoubleSpinBox(decimals=2, minimum=0.01, maximum=5, value=0.03, suffix=" ppm")
+        self.verdict = QtWidgets.QLabel()
+        self.verdict.setWordWrap(True)
+        self.lit_table = _table(["Literatur", "gefunden bei", "H/C lit.", "H gemessen"])
+        left = ui.column(
+            self.lit_text,
+            ui.row(ui.button("Abgleichen", self._match, primary=True), "Toleranz", self.lit_tol),
+            ui.row(ui.button("In Bibliothek aufnehmen", lambda: self.add_to_library()),
+                   ui.button("In Bibliothek suchen", self.library_search),
+                   ui.button("Import …", lambda: self.library_import(), "Textdatei: eine Verbindung pro Absatz, "
+                             "erste Zeile = Name")))
+        right = ui.column(self.verdict, self.lit_table)
+        page = QtWidgets.QWidget()
+        h = QtWidgets.QHBoxLayout(page)
+        h.setContentsMargins(0, 6, 0, 0)
+        h.addWidget(left, 2)
+        h.addWidget(right, 3)
+        return page
+
+    def _detail_page(self) -> QtWidgets.QWidget:
+        self.struct_table = _table(["Umgebung", "erwartet (ppm)", "gemessen", "passt"])
+        self.frag_table = _table(["Fragment", "Signale (δ)", "Beleg"])
+        self.frag_table.itemDoubleClicked.connect(self._frag_mark)
+        self._frags: list[fragments.Fragment] = []
+        self.assign_table = _table(["δ (ppm)", "mögliche Gruppen"])
+        page = QtWidgets.QWidget()
+        h = QtWidgets.QHBoxLayout(page)
+        h.setContentsMargins(0, 6, 0, 0)
+        for title, t, k in (("Struktur (SMILES) gegen Spektrum", self.struct_table, 3),
+                            ("Fragmente aus Kopplungspartnern", self.frag_table, 2),
+                            ("Typische Gruppen nach Verschiebung", self.assign_table, 2)):
+            h.addWidget(ui.column(ui.muted(title), t), k)
+        return page
+
+    def _param_page(self) -> QtWidgets.QWidget:
+        self.param_filter = QtWidgets.QLineEdit()
+        self.param_filter.setPlaceholderText("Filter, z. B. NS, SW, P oder procs")
+        self.param_filter.setClearButtonEnabled(True)
+        self.param_filter.textChanged.connect(self._param_show)
+        self.param_table = _table(["Datei", "Name", "Wert"])
+        self._params: list[tuple[str, str, str]] = []
+        self._param_path = None
+        return ui.column(self.param_filter, self.param_table, margins=(0, 6, 0, 0))
+
+    # ------------------------------------------------------------ Inspektor rechts
+
+    def _info_section(self) -> QtWidgets.QWidget:
         self.info = QtWidgets.QLabel("Kein Spektrum geladen.")
+        self.info.setObjectName("infoCard")
         self.info.setWordWrap(True)
-        f.addRow(self.info)
+        return self.info
+
+    def _proc_form(self) -> QtWidgets.QFormLayout:
+        f = QtWidgets.QFormLayout()
+        f.setLabelAlignment(QtCore.Qt.AlignmentFlag.AlignLeft)
         self.lb = QtWidgets.QDoubleSpinBox(decimals=2, minimum=0, maximum=50, singleStep=0.1, value=0.3)
         self.lb.setMinimum(-50)  # GM braucht LB < 0
         self.wdw = QtWidgets.QComboBox()
@@ -227,136 +357,66 @@ class NmrView(QtWidgets.QWidget):
         self.si = QtWidgets.QComboBox()  # Zero-Filling wie TopSpins SI; 0 = doppelte FID-Länge
         self.si.addItems(["automatisch"] + [f"{k}k" for k in SI_K])
         self.si.setToolTip("Spektrumgröße SI (Zero-Filling); automatisch = 2 × Zahl der FID-Punkte")
-        refid = QtWidgets.QPushButton("Aus FID neu verarbeiten")
-        refid.clicked.connect(self._reprocess)
-        f.addRow("Fensterfunktion (WDW)", self.wdw)
-        f.addRow("Linienverbreiterung LB (Hz)", self.lb)
-        f.addRow("Gauß-Anteil GB (GM)", self.gb)
-        f.addRow("Sinus-Verschiebung SSB", self.ssb)
-        f.addRow("Größe SI (Zero-Filling)", self.si)
-        f.addRow(refid)
+        f.addRow("Fenster (WDW)", self.wdw)
+        f.addRow("LB (Hz)", self.lb)
+        f.addRow("GB", self.gb)
+        f.addRow("SSB", self.ssb)
+        f.addRow("SI", self.si)
+        f.addRow(ui.button("Aus FID neu verarbeiten", self._reprocess, "wie TopSpin ef/efp"))
         self.ph0 = QtWidgets.QDoubleSpinBox(decimals=1, minimum=-720, maximum=720, singleStep=1, wrapping=False)
         self.ph1 = QtWidgets.QDoubleSpinBox(decimals=1, minimum=-7200, maximum=7200, singleStep=5)
         self.ph0_slider = QtWidgets.QSlider(QtCore.Qt.Orientation.Horizontal, minimum=-1800, maximum=1800)
         self.ph0_slider.valueChanged.connect(lambda v: self.ph0.setValue(v / 10))
         for sb in (self.ph0, self.ph1):
             sb.valueChanged.connect(self._phase_changed)
-        f.addRow("Phase 0. Ordnung (°)", self.ph0)
+        self.ph1.setToolTip("Pivot für die 1. Ordnung: größter Peak des Spektrums")
+        f.addRow("Phase 0 (°)", self.ph0)
         f.addRow(self.ph0_slider)
-        f.addRow("Phase 1. Ordnung (°)", self.ph1)
-        hint = QtWidgets.QLabel("Pivot für die 1. Ordnung: größter Peak des Spektrums.")
-        hint.setStyleSheet(f"color:{GREY}")
-        f.addRow(hint)
-        auto = QtWidgets.QPushButton("Automatische Phasenkorrektur")
-        auto.clicked.connect(self._autophase)
-        f.addRow(auto)
-        self.bl = QtWidgets.QCheckBox("Basislinienkorrektur (Polynom)")
+        f.addRow("Phase 1 (°)", self.ph1)
+        f.addRow(ui.button("Automatische Phase", self._autophase, "wie TopSpin apk"))
+        self.bl = QtWidgets.QCheckBox("Basislinienkorrektur")
         self.bl.toggled.connect(self._baseline)
         f.addRow(self.bl)
-        solv = QtWidgets.QPushButton("Auf Lösungsmittelsignal referenzieren")
-        solv.clicked.connect(self._ref_solvent)
-        f.addRow(solv)
-        snr = QtWidgets.QPushButton("Signal/Rauschen im sichtbaren Bereich (sino)")
-        snr.clicked.connect(self._sino)
-        f.addRow(snr)
-        self.snr = QtWidgets.QLabel("")
-        self.snr.setWordWrap(True)
+        f.addRow(ui.button("Auf Lösungsmittel referenzieren", self._ref_solvent, "Mitte des Restsignals, "
+                           "Werte nach Fulmer 2010"))
+        f.addRow(ui.button("Signal/Rauschen (sino)", self._sino, "Im sichtbaren Bereich"))
+        self.snr = ui.muted("")
         f.addRow(self.snr)
-        return w
+        return f
 
-    def _peak_tab(self) -> QtWidgets.QWidget:
-        w = QtWidgets.QWidget()
-        v = QtWidgets.QVBoxLayout(w)
-        row = QtWidgets.QHBoxLayout()
-        self.peak_min = QtWidgets.QDoubleSpinBox(decimals=1, minimum=0.1, maximum=100, value=2.0, suffix=" %")
-        self.peak_min.setToolTip("Mindesthöhe relativ zum größten Peak im sichtbaren Bereich")
-        self.psign = QtWidgets.QComboBox()
-        self.psign.addItems(core.PEAK_SIGNS)
-        self.psign.setToolTip("Vorzeichen wie TopSpin PSIGN (DEPT/APT: beide)")
-        btn = QtWidgets.QPushButton("Peaks im sichtbaren Bereich picken")
-        btn.clicked.connect(self._pick)
-        clear = QtWidgets.QPushButton("Löschen")
-        clear.clicked.connect(lambda: self._set(peaks=[]))
-        row.addWidget(QtWidgets.QLabel("min."))
-        row.addWidget(self.peak_min)
-        row.addWidget(self.psign)
-        row.addWidget(btn)
-        row.addWidget(clear)
-        v.addLayout(row)
-        self.no_solvent = QtWidgets.QCheckBox("Lösungsmittel, Wasser und TMS auslassen")
-        self.no_solvent.setChecked(True)
-        v.addWidget(self.no_solvent)
-        self.peak_table = _table(["δ (ppm)", "Hz", "rel. Höhe", "Breite ½ (Hz)"])
-        v.addWidget(self.peak_table)
-        row2 = QtWidgets.QHBoxLayout()
-        copy = QtWidgets.QPushButton("Peakliste kopieren")
-        copy.clicked.connect(self._copy_peaks)
-        ts_in = QtWidgets.QPushButton("Aus TopSpin")
-        ts_in.setToolTip("Peaks aus pdata/1/peaklist.xml übernehmen")
-        ts_in.clicked.connect(self._peaks_from_topspin)
-        ts_out = QtWidgets.QPushButton("Als peaklist.xml …")
-        ts_out.setToolTip("Peakliste im TopSpin-Format speichern")
-        ts_out.clicked.connect(self._save_peaklist)
-        for b in (copy, ts_in, ts_out):
-            row2.addWidget(b)
-        v.addLayout(row2)
-        v.addWidget(QtWidgets.QLabel("Für den Experimentalteil (13C, 19F, 31P …):"))
+    def _report_box(self) -> QtWidgets.QVBoxLayout:
+        """Fertige Zeilen für den Experimentalteil: 1H aus den Multipletts, 13C/19F/31P aus der Peakliste."""
+        v = QtWidgets.QVBoxLayout()
+        self.report = QtWidgets.QPlainTextEdit(readOnly=True)
+        self.report.setPlaceholderText("1H: erst auswerten")
+        self.report.setMaximumHeight(120)
         self.peak_report = QtWidgets.QPlainTextEdit(readOnly=True)
-        self.peak_report.setMaximumHeight(80)
-        v.addWidget(self.peak_report)
-        copy2 = QtWidgets.QPushButton("Kopieren")
-        copy2.clicked.connect(lambda: QtWidgets.QApplication.clipboard().setText(self.peak_report.toPlainText()))
-        v.addWidget(copy2)
-        return w
+        self.peak_report.setPlaceholderText("13C, 19F, 31P: erst Peaks picken")
+        self.peak_report.setMaximumHeight(70)
+        # je Kern nur das passende Feld (umgeschaltet in _select)
+        self._rep_h = ui.column(self.report, ui.button("Kopieren", lambda: QtWidgets.QApplication.clipboard().setText(
+            self.report.toPlainText())))
+        self._rep_p = ui.column(self.peak_report, ui.button("Kopieren", lambda: QtWidgets.QApplication.clipboard().setText(
+            self.peak_report.toPlainText())))
+        v.addWidget(self._rep_h)
+        v.addWidget(self._rep_p)
+        return v
 
-    def _int_tab(self) -> QtWidgets.QWidget:
-        w = QtWidgets.QWidget()
-        v = QtWidgets.QVBoxLayout(w)
-        v.addWidget(QtWidgets.QLabel("Modus „Integral“ wählen und Bereich im Spektrum ziehen.\n"
-                                     "Wert in der Spalte „Integral“ ändern, um darauf zu normieren."))
-        self.int_table = _table(["von", "bis", "Integral"])
-        self.int_table.itemChanged.connect(self._int_edited)
-        v.addWidget(self.int_table)
-        row = QtWidgets.QHBoxLayout()
-        auto = QtWidgets.QPushButton("Automatisch")
-        auto.setToolTip("Alle Signalbereiche integrieren, normiert auf ganze H")
-        auto.clicked.connect(lambda: self._auto_integrals())
-        topspin = QtWidgets.QPushButton("Aus TopSpin")
-        topspin.setToolTip("Integralbereiche aus pdata/1/intrng übernehmen, normiert auf ganze H")
-        topspin.clicked.connect(lambda: self._auto_integrals(core.read_intrng(self.ds.spec.path) if self.ds else []))
-        row.addWidget(topspin)
-        save = QtWidgets.QPushButton("Als intrng …")
-        save.setToolTip("Integralbereiche im TopSpin-Format speichern")
-        save.clicked.connect(self._save_intrng)
-        row.addWidget(save)
-        rm = QtWidgets.QPushButton("Ausgewählte entfernen")
-        rm.clicked.connect(lambda: self._remove(self.int_table, self.ds.integrals if self.ds else []))
-        row.addWidget(auto)
-        row.addWidget(rm)
-        v.addLayout(row)
-        t1 = QtWidgets.QPushButton("T1/T2 aus der Serie (Integralbereiche)")
-        t1.setToolTip("T1 (Pseudo-2D mit vdlist): I(t) = I0·(1 − 2A·exp(−t/T1)); "
-                      "T2 (CPMG mit vclist): I(t) = I0·exp(−t/T2) – je Integralbereich")
-        t1.clicked.connect(self._t1)
-        v.addWidget(t1)
-        series = QtWidgets.QPushButton("Serie: diese Bereiche in allen Spektren")
-        series.setToolTip("Gleiche Integralbereiche in allen 1D-Spektren dieses Kerns, je Spektrum relativ zu Bereich 1")
-        series.clicked.connect(self._series)
-        v.addWidget(series)
-        dbtn = QtWidgets.QPushButton("Linienzerlegung im sichtbaren Bereich")
-        dbtn.setToolTip("Wie TopSpin dcon: überlappende Signale als Lorentz/Gauß-Linien anpassen → Fläche je Linie")
-        dbtn.clicked.connect(self._deconvolve)
-        v.addWidget(dbtn)
-        self.decon_table = _table(["δ (ppm)", "Breite (Hz)", "Lorentz", "Integral"])
-        self.decon_table.setMaximumHeight(140)
-        v.addWidget(self.decon_table)
-        v.addWidget(self._qnmr_box())
-        return w
+    def _tools_box(self) -> QtWidgets.QVBoxLayout:
+        v = QtWidgets.QVBoxLayout()
+        for text, fn, tip in (
+                ("Linienzerlegung (sichtbarer Bereich)", self._deconvolve,
+                 "Wie TopSpin dcon: überlappende Signale als Lorentz/Gauß-Linien anpassen → Fläche je Linie"),
+                ("Serie: Integrale in allen Spektren", self._series,
+                 "Gleiche Integralbereiche in allen 1D-Spektren dieses Kerns, je Spektrum relativ zu Bereich 1"),
+                ("T1/T2 aus der Serie", self._t1,
+                 "T1 (vdlist): I0·(1 − 2A·exp(−t/T1)); T2 (vclist): I0·exp(−t/T2) – je Integralbereich")):
+            v.addWidget(ui.button(text, fn, tip))
+        return v
 
-    def _qnmr_box(self) -> QtWidgets.QGroupBox:
+    def _qnmr_box(self) -> QtWidgets.QGridLayout:
         """qNMR mit internem Standard: Integral-Nr. aus der Tabelle, H-Zahl, Molmasse, Einwaage."""
-        box = QtWidgets.QGroupBox("qNMR (interner Standard)")
-        g = QtWidgets.QGridLayout(box)
+        g = QtWidgets.QGridLayout()
         g.addWidget(QtWidgets.QLabel("Analyt"), 0, 1)
         g.addWidget(QtWidgets.QLabel("Standard"), 0, 2)
         self.q = {}
@@ -375,12 +435,11 @@ class NmrView(QtWidgets.QWidget):
                 g.addWidget(sb, r, c)
         self.q_purity = QtWidgets.QDoubleSpinBox(decimals=2, maximum=100, value=100, suffix=" %")
         self.q_purity.valueChanged.connect(self._qnmr)
-        g.addWidget(QtWidgets.QLabel("Reinheit Standard"), 5, 0)
+        g.addWidget(QtWidgets.QLabel("Reinheit Std."), 5, 0)
         g.addWidget(self.q_purity, 5, 2)
-        self.q_result = QtWidgets.QLabel("")
-        self.q_result.setWordWrap(True)
+        self.q_result = ui.muted("")
         g.addWidget(self.q_result, 6, 0, 1, 3)
-        return box
+        return g
 
     def _qnmr(self) -> None:
         ints = self.ds.integrals if self.ds else []
@@ -395,111 +454,6 @@ class NmrView(QtWidgets.QWidget):
             self.q_result.setText(str(e))
             return
         self.q_result.setText(f"<b>Gehalt Analyt: {p:.1f} %</b>")
-
-    def _mult_tab(self) -> QtWidgets.QWidget:
-        w = QtWidgets.QWidget()
-        v = QtWidgets.QVBoxLayout(w)
-        v.addWidget(QtWidgets.QLabel("Modus „Multiplett“ wählen und ein Signal umziehen – oder alles automatisch.\n"
-                                     "In der Spalte „H“ eine Protonenzahl eintragen, um zu normieren."))
-        row = QtWidgets.QHBoxLayout()
-        self.total_h = QtWidgets.QSpinBox(minimum=0, maximum=500, specialValueText="automatisch")
-        self.total_h.setToolTip("Gesamtzahl H laut Summenformel (0: aus den Integralen bestimmen)")
-        auto = QtWidgets.QPushButton("Automatisch analysieren")
-        auto.clicked.connect(self._auto)
-        row.addWidget(QtWidgets.QLabel("H gesamt"))
-        row.addWidget(self.total_h)
-        row.addWidget(auto)
-        v.addLayout(row)
-        self.mult_table = _table(["δ (ppm)", "Typ", "J (Hz)", "H"])
-        self.mult_table.itemChanged.connect(self._mult_edited)
-        v.addWidget(self.mult_table)
-        rm = QtWidgets.QPushButton("Ausgewählte entfernen")
-        rm.clicked.connect(lambda: self._remove(self.mult_table, self.ds.mults if self.ds else []))
-        v.addWidget(rm)
-        self.sim = QtWidgets.QCheckBox("Simulation 1. Ordnung einblenden (aus δ, J und H der Tabelle)")
-        self.sim.toggled.connect(lambda: self.redraw())
-        v.addWidget(self.sim)
-        self.report = QtWidgets.QPlainTextEdit(readOnly=True)
-        self.report.setMaximumHeight(110)
-        v.addWidget(QtWidgets.QLabel("Für den Experimentalteil:"))
-        v.addWidget(self.report)
-        copy = QtWidgets.QPushButton("Kopieren")
-        copy.clicked.connect(lambda: QtWidgets.QApplication.clipboard().setText(self.report.toPlainText()))
-        v.addWidget(copy)
-        return w
-
-    def _lit_tab(self) -> QtWidgets.QWidget:
-        w = QtWidgets.QWidget()
-        v = QtWidgets.QVBoxLayout(w)
-        v.addWidget(QtWidgets.QLabel("Literaturdaten einfügen, z. B.\n"
-                                     "δ 7.21 (d, J = 8.1 Hz, 2H), 3.70 (q, J = 7.2 Hz, 1H), …"))
-        self.lit_text = QtWidgets.QPlainTextEdit()
-        self.lit_text.setMaximumHeight(120)
-        v.addWidget(self.lit_text)
-        row = QtWidgets.QHBoxLayout()
-        self.lit_tol = QtWidgets.QDoubleSpinBox(decimals=2, minimum=0.01, maximum=5, value=0.03, suffix=" ppm")
-        row.addWidget(QtWidgets.QLabel("Toleranz"))
-        row.addWidget(self.lit_tol)
-        btn = QtWidgets.QPushButton("Abgleichen")
-        btn.clicked.connect(self._match)
-        row.addWidget(btn)
-        v.addLayout(row)
-        row = QtWidgets.QHBoxLayout()
-        for text, fn in [("In Bibliothek aufnehmen", self.add_to_library), ("In Bibliothek suchen", self.library_search),
-                         ("Import aus Textdatei …", self.library_import)]:
-            b = QtWidgets.QPushButton(text)
-            b.clicked.connect(lambda _=False, fn=fn: fn())
-            row.addWidget(b)
-        v.addLayout(row)
-        self.verdict = QtWidgets.QLabel()
-        self.verdict.setWordWrap(True)
-        v.addWidget(self.verdict)
-        self.lit_table = _table(["Literatur", "gefunden bei", "H/C lit.", "H gemessen"])
-        v.addWidget(self.lit_table)
-        return w
-
-    def _assign_tab(self) -> QtWidgets.QWidget:
-        w = QtWidgets.QWidget()
-        v = QtWidgets.QVBoxLayout(w)
-        v.addWidget(QtWidgets.QLabel("Ordnet Multipletts (sonst gepickte Peaks) typischen Strukturgruppen\n"
-                                     "nach ihrer Verschiebung zu. Hinweise, keine Beweise."))
-        btn = QtWidgets.QPushButton("Automatisch zuordnen")
-        btn.clicked.connect(self._assign)
-        v.addWidget(btn)
-        self.assign_table = _table(["δ (ppm)", "mögliche Gruppen"])
-        v.addWidget(self.assign_table)
-        v.addWidget(QtWidgets.QLabel("Fragmente aus Kopplungspartnern (1H-Multipletts; Doppelklick markiert):"))
-        self.frag_table = _table(["Fragment", "Signale (δ)", "Beleg"])
-        self.frag_table.itemDoubleClicked.connect(self._frag_mark)
-        v.addWidget(self.frag_table)
-        self._frags: list[fragments.Fragment] = []
-        row = QtWidgets.QHBoxLayout()
-        row.addWidget(QtWidgets.QLabel("Struktur (SMILES)"))
-        self.smiles = QtWidgets.QLineEdit()
-        self.smiles.setPlaceholderText("z. B. CC(C)Cc1ccc(cc1)C(C)C(=O)O")
-        self.smiles.editingFinished.connect(self._struct)
-        row.addWidget(self.smiles)
-        v.addLayout(row)
-        self.struct_sum = QtWidgets.QLabel()
-        self.struct_sum.setWordWrap(True)
-        v.addWidget(self.struct_sum)
-        self.struct_table = _table(["Umgebung", "erwartet (ppm)", "gemessen", "passt"])
-        v.addWidget(self.struct_table)
-        return w
-
-    def _param_tab(self) -> QtWidgets.QWidget:
-        w = QtWidgets.QWidget()
-        v = QtWidgets.QVBoxLayout(w)
-        self.param_filter = QtWidgets.QLineEdit()
-        self.param_filter.setPlaceholderText("Filter, z. B. NS, SW, P oder procs")
-        self.param_filter.setClearButtonEnabled(True)
-        self.param_filter.textChanged.connect(self._param_show)
-        v.addWidget(self.param_filter)
-        self.param_table = _table(["Datei", "Name", "Wert"])
-        v.addWidget(self.param_table)
-        self._params: list[tuple[str, str, str]] = []
-        self._param_path = None
-        return w
 
     def _param_show(self, *_) -> None:
         """Parameter des gewählten Experiments (nur lesen); lädt neu, wenn ein anderes Experiment gewählt ist."""
@@ -552,10 +506,12 @@ class NmrView(QtWidgets.QWidget):
     def add(self, ds: Dataset | Dataset2D) -> None:
         self.sets.append(ds)
         self.list.addItem(ds.name)
+        self.list_stack.setCurrentIndex(1)
 
     def clear(self) -> None:
         self.sets, self.ds = [], None
         self.list.clear()
+        self.list_stack.setCurrentIndex(0)
         self.redraw()
 
     def _select(self, row: int) -> None:
@@ -591,6 +547,14 @@ class NmrView(QtWidgets.QWidget):
         self.psign.setCurrentIndex(core.default_psign(s))
         self.lit_tol.setValue(0.03 if s.nucleus == "1H" else 0.5)
         self.lit_text.setPlainText(self.ds.lit_text)
+        h = s.nucleus == "1H"
+        self._rep_h.setVisible(h)
+        self._rep_p.setVisible(not h)
+        for col in (1, 2, 3, 4):  # Typ, J, H, Fragment gibt es nur bei 1H-Multipletts
+            self.sig_table.setColumnHidden(col, not h)
+        self.total_h.setVisible(h)
+        self.sim.setVisible(h)
+        self._sig_hint.setVisible(h)
         self._param_show()
         self.redraw(autorange=True)
 
@@ -661,7 +625,7 @@ class NmrView(QtWidgets.QWidget):
                 widths.append(float(np.median(ws)) if ws else 1.0)
             add(pg.PlotDataItem(s.ppm, core.simulate(s, ds.mults, widths), pen=pg.mkPen("#8e44ad", width=1.2)))
         # hervorgehobene Fragmente und Literaturabgleich: Fläche unter dem Signal, statt Balken über die ganze Höhe
-        fills = [((m.lo, m.hi), (31, 108, 159, 70)) for k, m in enumerate(ds.mults) if k in ds.frag_hl]
+        fills = []
         if ds.match:
             fills += [((g.lo - 0.01, g.hi + 0.01), (52, 101, 56, 70) if g.found else (159, 47, 45, 70))
                       for g in ds.match.signals]
@@ -670,6 +634,9 @@ class NmrView(QtWidgets.QWidget):
         for (a, b), c in fills:
             sl = s.window(a, b)
             add(pg.PlotDataItem(s.ppm[sl], s.real[sl], fillLevel=0, brush=c, pen=pg.mkPen(None)))
+        if self._strips() != getattr(self, "_last_strips", None):  # neue Beschriftungszeilen brauchen Platz
+            self._last_strips = self._strips()
+            self._fit_y()
         self._ann_timer.start()
         self._tables()
 
@@ -796,6 +763,10 @@ class NmrView(QtWidgets.QWidget):
                 text(t, INT_C, x, ybr - 3 * py, (0.5, 0))
                 if abs(x - (a + b) / 2) > 3 * px:
                     line(INT_C, [x, (a + b) / 2], [ybr - 3 * py, ybr])
+        for k in ds.frag_hl:  # markierte Signale (Tabelle/Fragment): Fläche unter dem Signal
+            if k < len(ds.mults):
+                sl = s.window(ds.mults[k].lo, ds.mults[k].hi)
+                add(pg.PlotDataItem(s.ppm[sl], s.real[sl], fillLevel=0, brush=(31, 108, 159, 70), pen=pg.mkPen(None)))
         for c, (xs, ys, conn) in lines.items():
             add(pg.PlotCurveItem(np.array(xs), np.array(ys), pen=pg.mkPen(c, width=1), connect=np.array(conn)))
 
@@ -866,9 +837,6 @@ class NmrView(QtWidgets.QWidget):
         self._qnmr()
         _fill(self.decon_table, [[f"{l.ppm:.4f}", f"{l.fwhm_hz:.2f}", f"{l.eta:.2f}", self._int_text(l.area)]
                                  for l in ds.decon])
-        _fill(self.mult_table, [[f"{m.center:.3f}" if m.kind != "m" else f"{m.hi:.2f}–{m.lo:.2f}", m.kind,
-                                 ", ".join(f"{j:.1f}" for j in m.js), "" if m.nh is None else f"{m.nh:.2f}"]
-                                for m in ds.mults], {3})
         self.report.setPlainText(core.report(s, ds.mults) if ds.mults else "")
         if ds.match:
             r = ds.match
@@ -887,6 +855,63 @@ class NmrView(QtWidgets.QWidget):
         _fill(self.frag_table, [[f.name, ", ".join(f"{ds.mults[i].center:.2f}" for i in f.mult_indices), f.evidence]
                                 for f in self._frags])
         self._struct()
+        self._fill_signals()
+
+    def _fill_signals(self) -> None:
+        """Signaltabelle: je Multiplett (13C u. a.: je Peak) Lage, Aufspaltung, H und alle Zuordnungen."""
+        ds, s = self.ds, self.ds.spec
+        res, _ = self._struct_result(ds)
+        envs = [r for r in (res.rows if res else []) if r.ppm is not None]
+        hits = [g for g in (ds.match.signals if ds.match else []) if g.found_ppm is not None]
+        names: dict[int, list[str]] = {}
+        for f in self._frags:
+            for i in f.mult_indices:
+                names.setdefault(i, []).append(f.name)
+        tol = 0.02 if s.nucleus == "1H" else 0.3
+        if ds.mults:
+            sig = [(m.center, m.lo, m.hi, f"{m.center:.3f}" if m.kind != "m" else f"{m.hi:.2f}–{m.lo:.2f}", m.kind,
+                    ", ".join(f"{j:.1f}" for j in m.js), "" if m.nh is None else f"{m.nh:.2f}") for m in ds.mults]
+        else:
+            sig = [(p.ppm, p.ppm, p.ppm, f"{p.ppm:.2f}", "", "", "") for p in ds.peaks]
+        rows, colors = [], []
+        for k, (x, lo, hi, d, kind, js, nh) in enumerate(sig):
+            e = [r for r in envs if abs(r.ppm - x) < 1e-6]
+            lits = [g for g in hits if lo - tol <= g.found_ppm <= hi + tol]
+            grp = next((g for y, g in ds.assigned if lo - tol <= y <= hi + tol), [])
+            env_txt = "; ".join(f"{r.env.label} ({r.env.n}{'H' if r.env.nucleus == '1H' else ' C'})" for r in e)
+            rows.append([d, kind, js, nh, ", ".join(names.get(k, [])), env_txt or ("—" if res else ""),
+                         ", ".join(g.label() for g in lits) or ("—" if ds.match else ""), "; ".join(grp)])
+            colors.append((None if not e else GREEN if all(r.ok for r in e) else RED,
+                           None if not ds.match else GREEN if lits else GREY))
+        _fill(self.sig_table, rows, {3} if ds.mults else set())
+        for k, (ce, cl) in enumerate(colors):
+            for col, c in ((5, ce), (6, cl)):
+                if c:
+                    self.sig_table.item(k, col).setForeground(QtGui.QColor(c))
+
+    def _signal_selected(self) -> None:
+        """Gewählte Zeilen der Signaltabelle im Spektrum farbig hinterlegen."""
+        if self.ds and self.ds.mults:
+            self.ds.frag_hl = sorted({i.row() for i in self.sig_table.selectedIndexes()})
+            self._ann_timer.start()
+
+    def _struct_changed(self) -> None:
+        if self.ds:
+            self._tables()
+
+    def evaluate(self) -> None:
+        """Ein Klick für das gewählte Spektrum: 1H → Multipletts, Integrale, Fragmente; sonst Peaks.
+        Danach typische Gruppen und – mit SMILES – der Strukturabgleich, alles in der Signaltabelle."""
+        if not self.ds:
+            return
+        if self.ds.spec.nucleus == "1H":
+            self._auto()
+            self._auto_integrals()
+        else:
+            self.vb.autoRange()
+            self._pick()
+        self._assign()
+        self.tabs.setCurrentIndex(0)
 
     def _struct(self) -> None:
         """Strukturabgleich des aktuellen 1H- bzw. 13C-Spektrums mit dem SMILES-Feld."""
@@ -1343,6 +1368,8 @@ class NmrView(QtWidgets.QWidget):
         self.redraw()
 
     def _mult_edited(self, item: QtWidgets.QTableWidgetItem) -> None:
+        if not self.ds or item.column() != 3 or item.row() >= len(self.ds.mults):
+            return
         try:
             val = float(item.text().replace(",", "."))
         except ValueError:

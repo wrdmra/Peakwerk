@@ -69,6 +69,19 @@ QScrollBar:horizontal {{ background: transparent; height: 10px; margin: 0; }}
 QScrollBar::handle:horizontal {{ background: #d6d5d0; border-radius: 4px; min-width: 24px; }}
 QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; }}
 QCheckBox {{ spacing: 6px; }}
+
+QLabel#muted {{ color: {MUTED}; }}
+QLabel#paneTitle {{ font-size: 11pt; font-weight: 600; }}
+QLabel#infoCard {{ background: #fbfbfa; border: 1px solid {LINE}; border-radius: 6px; padding: 8px 10px; }}
+QFrame#dropHint {{ border: 2px dashed #d2d0ca; border-radius: 10px; background: #fbfbfa; }}
+QLabel#dropTitle {{ font-size: 11pt; font-weight: 600; color: {TEXT}; }}
+QScrollArea#inspectorArea, QWidget#inspector {{ background: {SURFACE}; border: none; }}
+QScrollArea#inspectorArea {{ border-left: 1px solid {LINE}; }}
+QToolButton#sectionHead {{ border: none; border-bottom: 1px solid {LINE}; border-radius: 0; padding: 9px 0 7px 0;
+    font-weight: 600; background: transparent; color: {TEXT}; }}
+QToolButton#sectionHead:hover {{ color: #111111; background: transparent; }}
+QToolButton#sectionHead:checked {{ background: transparent; color: {TEXT}; }}
+QTabWidget#bottomTabs::pane {{ border: none; border-top: 1px solid {LINE}; background: {CANVAS}; }}
 """
 
 

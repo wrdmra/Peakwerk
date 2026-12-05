@@ -28,6 +28,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.setWindowTitle(f"aprogram {__version__} – Spektrenauswertung")
         self.resize(1500, 900)
         self.setAcceptDrops(True)
+        QtWidgets.QApplication.instance().installEventFilter(self)  # Ablegen über allen Teilfenstern
         self.setWindowIcon(QtGui.QIcon(str(Path(__file__).parent / "icon.png")))
         self.tabs = QtWidgets.QTabWidget()
         self.tabs.setDocumentMode(True)
@@ -201,13 +202,27 @@ class MainWindow(QtWidgets.QMainWindow):
         core.write_jcamp(ds.spec, Path(f))
         self.statusBar().showMessage(f"Exportiert: {f}", 5000)
 
-    def dragEnterEvent(self, e):  # noqa: N802
-        if e.mimeData().hasUrls():
-            e.acceptProposedAction()
+    def eventFilter(self, obj, e):  # noqa: N802
+        """Dateien und Ordner überall im Fenster annehmen – auch über dem Spektrum, das Ablagen sonst abfängt.
+        Text (z. B. Literaturdaten ins Textfeld) wird normal weitergereicht."""
+        t = e.type()
+        if t in (QtCore.QEvent.Type.DragEnter, QtCore.QEvent.Type.DragMove, QtCore.QEvent.Type.Drop):
+            paths = self._dropped(e.mimeData())
+            if paths and isinstance(obj, QtWidgets.QWidget) and obj.window() is self:
+                e.acceptProposedAction()
+                if t == QtCore.QEvent.Type.Drop:
+                    self.open_paths(paths)
+                return True
+        return super().eventFilter(obj, e)
 
-    def dropEvent(self, e):  # noqa: N802
-        for u in e.mimeData().urls():
-            self.open_path(Path(u.toLocalFile()))
+    @staticmethod
+    def _dropped(mime: QtCore.QMimeData) -> list[Path]:
+        return [Path(u.toLocalFile()) for u in mime.urls() if u.isLocalFile()] if mime.hasUrls() else []
+
+    def open_paths(self, paths: list[Path]) -> None:
+        for p in paths:
+            self.open_path(p)
+        self.statusBar().showMessage(f"Geöffnet: {', '.join(p.name for p in paths)}", 5000)
 
     def _help(self) -> None:
         QtWidgets.QMessageBox.information(self, "Bedienung", (
