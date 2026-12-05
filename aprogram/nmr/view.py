@@ -1,0 +1,543 @@
+"""NMR-Modul: Bruker-Daten öffnen, verarbeiten und auswerten."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+import pyqtgraph as pg
+from PySide6 import QtCore, QtGui, QtWidgets
+
+from ..plot import make_plot
+from . import core
+from . import literature as lit
+
+BLUE, RED, GREEN, GREY = "#1f4e9c", "#c0392b", "#1e8449", "#888888"
+
+
+@dataclass
+class Dataset:
+    spec: core.Spectrum
+    peaks: list[core.Peak] = field(default_factory=list)
+    integrals: list[list[float]] = field(default_factory=list)  # [lo, hi, Rohwert]
+    int_ref: float | None = None  # Rohwert, der 1 entspricht
+    mults: list[core.Multiplet] = field(default_factory=list)
+    match: lit.MatchResult | None = None
+    assigned: list[tuple[float, list[str]]] = field(default_factory=list)
+    h_user: bool = False  # Protonenzahl von Hand gesetzt
+
+    @property
+    def name(self) -> str:
+        p = self.spec.path
+        return f"{p.parent.name} / {p.name}  –  {self.spec.nucleus}  {self.spec.pulprog}"
+
+
+def _table(headers: list[str]) -> QtWidgets.QTableWidget:
+    t = QtWidgets.QTableWidget(0, len(headers))
+    t.setHorizontalHeaderLabels(headers)
+    t.horizontalHeader().setStretchLastSection(True)
+    t.verticalHeader().hide()
+    t.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
+    return t
+
+
+def _fill(t: QtWidgets.QTableWidget, rows: list[list[str]], editable: set[int] = frozenset()) -> None:
+    t.blockSignals(True)
+    t.setRowCount(len(rows))
+    for r, row in enumerate(rows):
+        for c, v in enumerate(row):
+            it = QtWidgets.QTableWidgetItem(v)
+            if c not in editable:
+                it.setFlags(it.flags() & ~QtCore.Qt.ItemFlag.ItemIsEditable)
+            t.setItem(r, c, it)
+    t.resizeColumnsToContents()
+    t.blockSignals(False)
+
+
+class NmrView(QtWidgets.QWidget):
+    title = "NMR"
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.sets: list[Dataset] = []
+        self.ds: Dataset | None = None
+        self._overlay: list[pg.GraphicsObject] = []
+
+        # links: geladene Experimente
+        self.list = QtWidgets.QListWidget()
+        self.list.currentRowChanged.connect(self._select)
+        open_btn = QtWidgets.QPushButton("Bruker-Ordner öffnen …")
+        open_btn.clicked.connect(self.open_dialog)
+        left = QtWidgets.QWidget()
+        ll = QtWidgets.QVBoxLayout(left)
+        ll.setContentsMargins(0, 0, 0, 0)
+        ll.addWidget(open_btn)
+        ll.addWidget(self.list)
+
+        # Mitte: Werkzeugleiste und Plot
+        self.plot, self.vb = make_plot("δ / ppm")
+        self.curve = self.plot.plot([], [], pen=pg.mkPen(BLUE, width=1))
+        self.vb.on_range = self._range
+        self.vb.on_click = self._click
+        bar = QtWidgets.QToolBar()
+        self.modes = QtGui.QActionGroup(self)
+        for key, text, tip in [
+            ("zoom", "Zoom", "Fenster aufziehen zum Zoomen · Doppelklick: ganzes Spektrum · Mausrad: Intensität"),
+            ("integral", "Integral", "Bereich ziehen: Integral"),
+            ("mult", "Multiplett", "Bereich ziehen: Multiplett analysieren (Typ, J, H)"),
+            ("ref", "Referenz", "Auf einen Peak klicken und den ppm-Wert eingeben"),
+        ]:
+            a = bar.addAction(text)
+            a.setCheckable(True)
+            a.setToolTip(tip)
+            a.setData(key)
+            a.setChecked(key == "zoom")
+            self.modes.addAction(a)
+        self.modes.triggered.connect(lambda a: setattr(self.vb, "mode", a.data()))
+        bar.addSeparator()
+        bar.addAction("Ganzes Spektrum", self.vb.autoRange)
+        center = QtWidgets.QWidget()
+        cl = QtWidgets.QVBoxLayout(center)
+        cl.setContentsMargins(0, 0, 0, 0)
+        cl.addWidget(bar)
+        cl.addWidget(self.plot)
+
+        # rechts: Werkzeuge
+        self.tabs = QtWidgets.QTabWidget()
+        self.tabs.addTab(self._proc_tab(), "Verarbeitung")
+        self.tabs.addTab(self._peak_tab(), "Peaks")
+        self.tabs.addTab(self._int_tab(), "Integrale")
+        self.tabs.addTab(self._mult_tab(), "Multipletts")
+        self.tabs.addTab(self._lit_tab(), "Literatur")
+        self.tabs.addTab(self._assign_tab(), "Zuordnung")
+
+        split = QtWidgets.QSplitter()
+        for w in (left, center, self.tabs):
+            split.addWidget(w)
+        split.setSizes([200, 820, 500])
+        lay = QtWidgets.QHBoxLayout(self)
+        lay.addWidget(split)
+        self.setEnabled(True)
+
+    # ------------------------------------------------------------ Tabs
+
+    def _proc_tab(self) -> QtWidgets.QWidget:
+        w = QtWidgets.QWidget()
+        f = QtWidgets.QFormLayout(w)
+        self.info = QtWidgets.QLabel("Kein Spektrum geladen.")
+        self.info.setWordWrap(True)
+        f.addRow(self.info)
+        self.lb = QtWidgets.QDoubleSpinBox(decimals=2, minimum=0, maximum=50, singleStep=0.1, value=0.3)
+        refid = QtWidgets.QPushButton("Aus FID neu verarbeiten")
+        refid.clicked.connect(self._reprocess)
+        f.addRow("Linienverbreiterung LB (Hz)", self.lb)
+        f.addRow(refid)
+        self.ph0 = QtWidgets.QDoubleSpinBox(decimals=1, minimum=-720, maximum=720, singleStep=1, wrapping=False)
+        self.ph1 = QtWidgets.QDoubleSpinBox(decimals=1, minimum=-7200, maximum=7200, singleStep=5)
+        self.ph0_slider = QtWidgets.QSlider(QtCore.Qt.Orientation.Horizontal, minimum=-1800, maximum=1800)
+        self.ph0_slider.valueChanged.connect(lambda v: self.ph0.setValue(v / 10))
+        for sb in (self.ph0, self.ph1):
+            sb.valueChanged.connect(self._phase_changed)
+        f.addRow("Phase 0. Ordnung (°)", self.ph0)
+        f.addRow(self.ph0_slider)
+        f.addRow("Phase 1. Ordnung (°)", self.ph1)
+        hint = QtWidgets.QLabel("Pivot für die 1. Ordnung: größter Peak des Spektrums.")
+        hint.setStyleSheet(f"color:{GREY}")
+        f.addRow(hint)
+        auto = QtWidgets.QPushButton("Automatische Phasenkorrektur")
+        auto.clicked.connect(self._autophase)
+        f.addRow(auto)
+        self.bl = QtWidgets.QCheckBox("Basislinienkorrektur (Polynom)")
+        self.bl.toggled.connect(self._baseline)
+        f.addRow(self.bl)
+        solv = QtWidgets.QPushButton("Auf Lösungsmittelsignal referenzieren")
+        solv.clicked.connect(self._ref_solvent)
+        f.addRow(solv)
+        return w
+
+    def _peak_tab(self) -> QtWidgets.QWidget:
+        w = QtWidgets.QWidget()
+        v = QtWidgets.QVBoxLayout(w)
+        row = QtWidgets.QHBoxLayout()
+        self.peak_min = QtWidgets.QDoubleSpinBox(decimals=1, minimum=0.1, maximum=100, value=2.0, suffix=" %")
+        self.peak_min.setToolTip("Mindesthöhe relativ zum größten Peak im sichtbaren Bereich")
+        btn = QtWidgets.QPushButton("Peaks im sichtbaren Bereich picken")
+        btn.clicked.connect(self._pick)
+        clear = QtWidgets.QPushButton("Löschen")
+        clear.clicked.connect(lambda: self._set(peaks=[]))
+        row.addWidget(QtWidgets.QLabel("min."))
+        row.addWidget(self.peak_min)
+        row.addWidget(btn)
+        row.addWidget(clear)
+        v.addLayout(row)
+        self.peak_table = _table(["δ (ppm)", "Hz", "rel. Höhe"])
+        v.addWidget(self.peak_table)
+        copy = QtWidgets.QPushButton("Peakliste kopieren")
+        copy.clicked.connect(self._copy_peaks)
+        v.addWidget(copy)
+        return w
+
+    def _int_tab(self) -> QtWidgets.QWidget:
+        w = QtWidgets.QWidget()
+        v = QtWidgets.QVBoxLayout(w)
+        v.addWidget(QtWidgets.QLabel("Modus „Integral“ wählen und Bereich im Spektrum ziehen.\n"
+                                     "Wert in der Spalte „Integral“ ändern, um darauf zu normieren."))
+        self.int_table = _table(["von", "bis", "Integral"])
+        self.int_table.itemChanged.connect(self._int_edited)
+        v.addWidget(self.int_table)
+        rm = QtWidgets.QPushButton("Ausgewählte entfernen")
+        rm.clicked.connect(lambda: self._remove(self.int_table, self.ds.integrals if self.ds else []))
+        v.addWidget(rm)
+        return w
+
+    def _mult_tab(self) -> QtWidgets.QWidget:
+        w = QtWidgets.QWidget()
+        v = QtWidgets.QVBoxLayout(w)
+        v.addWidget(QtWidgets.QLabel("Modus „Multiplett“ wählen und ein Signal umziehen.\n"
+                                     "In der Spalte „H“ eine Protonenzahl eintragen, um zu normieren."))
+        self.mult_table = _table(["δ (ppm)", "Typ", "J (Hz)", "H"])
+        self.mult_table.itemChanged.connect(self._mult_edited)
+        v.addWidget(self.mult_table)
+        rm = QtWidgets.QPushButton("Ausgewählte entfernen")
+        rm.clicked.connect(lambda: self._remove(self.mult_table, self.ds.mults if self.ds else []))
+        v.addWidget(rm)
+        self.report = QtWidgets.QPlainTextEdit(readOnly=True)
+        self.report.setMaximumHeight(110)
+        v.addWidget(QtWidgets.QLabel("Für den Experimentalteil:"))
+        v.addWidget(self.report)
+        copy = QtWidgets.QPushButton("Kopieren")
+        copy.clicked.connect(lambda: QtWidgets.QApplication.clipboard().setText(self.report.toPlainText()))
+        v.addWidget(copy)
+        return w
+
+    def _lit_tab(self) -> QtWidgets.QWidget:
+        w = QtWidgets.QWidget()
+        v = QtWidgets.QVBoxLayout(w)
+        v.addWidget(QtWidgets.QLabel("Literaturdaten einfügen, z. B.\n"
+                                     "δ 7.21 (d, J = 8.1 Hz, 2H), 3.70 (q, J = 7.2 Hz, 1H), …"))
+        self.lit_text = QtWidgets.QPlainTextEdit()
+        self.lit_text.setMaximumHeight(120)
+        v.addWidget(self.lit_text)
+        row = QtWidgets.QHBoxLayout()
+        self.lit_tol = QtWidgets.QDoubleSpinBox(decimals=2, minimum=0.01, maximum=5, value=0.03, suffix=" ppm")
+        row.addWidget(QtWidgets.QLabel("Toleranz"))
+        row.addWidget(self.lit_tol)
+        btn = QtWidgets.QPushButton("Abgleichen")
+        btn.clicked.connect(self._match)
+        row.addWidget(btn)
+        v.addLayout(row)
+        self.verdict = QtWidgets.QLabel()
+        self.verdict.setWordWrap(True)
+        v.addWidget(self.verdict)
+        self.lit_table = _table(["Literatur", "gefunden bei", "H/C lit.", "H gemessen"])
+        v.addWidget(self.lit_table)
+        return w
+
+    def _assign_tab(self) -> QtWidgets.QWidget:
+        w = QtWidgets.QWidget()
+        v = QtWidgets.QVBoxLayout(w)
+        v.addWidget(QtWidgets.QLabel("Ordnet Multipletts (sonst gepickte Peaks) typischen Strukturgruppen\n"
+                                     "nach ihrer Verschiebung zu. Hinweise, keine Beweise."))
+        btn = QtWidgets.QPushButton("Automatisch zuordnen")
+        btn.clicked.connect(self._assign)
+        v.addWidget(btn)
+        self.assign_table = _table(["δ (ppm)", "mögliche Gruppen"])
+        v.addWidget(self.assign_table)
+        return w
+
+    # ------------------------------------------------------------ Laden
+
+    def open_dialog(self) -> None:
+        d = QtWidgets.QFileDialog.getExistingDirectory(self, "Bruker-Ordner (Probe oder Experiment) wählen")
+        if d:
+            self.open_path(Path(d))
+
+    def open_path(self, path: Path) -> None:
+        exps = core.experiments(path)
+        if not exps:
+            QtWidgets.QMessageBox.warning(self, "Nichts gefunden",
+                                          f"In {path} wurde kein 1D-Bruker-Experiment gefunden (acqus fehlt).\n"
+                                          "2D-Spektren folgen in einer späteren Version.")
+            return
+        errors = []
+        for p in exps:
+            try:
+                ds = Dataset(core.load(p))
+            except Exception as e:  # ein defektes Experiment soll die anderen nicht blockieren
+                errors.append(f"{p.name}: {e}")
+                continue
+            self.sets.append(ds)
+            self.list.addItem(ds.name)
+        if errors:
+            QtWidgets.QMessageBox.warning(self, "Nicht alle Experimente geladen", "\n".join(errors))
+        if self.sets:
+            self.list.setCurrentRow(len(self.sets) - len(exps) + len(errors))
+
+    def _select(self, row: int) -> None:
+        self.ds = self.sets[row] if 0 <= row < len(self.sets) else None
+        if not self.ds:
+            return
+        s = self.ds.spec
+        self.info.setText(f"<b>{s.path.parent.name} / {s.path.name}</b><br>{s.nucleus}, {s.mhz:.2f} MHz, "
+                          f"{s.solvent or 'Lösungsmittel unbekannt'}, Pulsprogramm {s.pulprog}<br>"
+                          f"Quelle: {'aus FID verarbeitet' if s.from_fid else 'pdata/1 (TopSpin)'}"
+                          + (f"<br>{s.title}" if s.title else ""))
+        for sb, val in ((self.ph0, s.ph0), (self.ph1, s.ph1)):
+            sb.blockSignals(True)
+            sb.setValue(val)
+            sb.blockSignals(False)
+        self.bl.blockSignals(True)
+        self.bl.setChecked(s.baseline)
+        self.bl.blockSignals(False)
+        self.lb.setValue(0.3 if s.nucleus == "1H" else 1.0)
+        self.lit_tol.setValue(0.03 if s.nucleus == "1H" else 0.5)
+        self.redraw(autorange=True)
+
+    # ------------------------------------------------------------ Zeichnen
+
+    def redraw(self, autorange: bool = False) -> None:
+        for it in self._overlay:
+            self.plot.removeItem(it)
+        self._overlay = []
+        ds = self.ds
+        if ds is None:
+            self.curve.setData([], [])
+            return
+        s = ds.spec
+        self.curve.setData(s.ppm, s.real)
+        if autorange:
+            self.vb.autoRange()
+        top = float(s.real.max()) or 1.0
+
+        def add(item: pg.GraphicsObject) -> None:
+            self.plot.addItem(item, ignoreBounds=True)
+            self._overlay.append(item)
+
+        for p in ds.peaks[:300]:
+            t = pg.TextItem(f"{p.ppm:.{2 if s.nucleus != '1H' else 3}f}", color=RED, angle=90, anchor=(0, 0.5))
+            t.setPos(p.ppm, p.height + 0.02 * top)
+            add(t)
+        # Integrale: Summenkurve über dem Bereich, Wert darunter
+        for lo, hi, raw in ds.integrals:
+            sl = s.window(lo, hi)
+            cum = np.cumsum(s.real[sl][::-1])[::-1]
+            if cum[0]:
+                add(pg.PlotDataItem(s.ppm[sl], 0.6 * top + 0.3 * top * (1 - cum / cum[0]), pen=pg.mkPen(GREEN, width=1.5)))
+            t = pg.TextItem(self._int_text(raw), color=GREEN, anchor=(0.5, 0))
+            t.setPos((lo + hi) / 2, -0.02 * top)
+            add(t)
+        for k, m in enumerate(ds.mults):
+            add(pg.LinearRegionItem((m.lo, m.hi), movable=False, brush=(255, 160, 0, 40), pen=pg.mkPen(None)))
+            t = pg.TextItem(m.kind + (f" {m.nh:.1f}H" if m.nh is not None else ""), color="#b9770e", anchor=(0.5, 1))
+            # benachbarte Beschriftungen abwechselnd höher setzen, damit sie sich nicht überdecken
+            t.setPos(m.center, float(s.real[s.window(m.lo, m.hi)].max()) + (0.03 + 0.05 * (k % 2)) * top)
+            add(t)
+        if ds.match:
+            for sig in ds.match.signals:
+                c = (30, 132, 73, 50) if sig.found else (192, 57, 43, 50)
+                add(pg.LinearRegionItem((sig.lo - 0.01, sig.hi + 0.01), movable=False, brush=c, pen=pg.mkPen(None)))
+            for x in ds.match.extra:
+                add(pg.InfiniteLine(x, pen=pg.mkPen(RED, style=QtCore.Qt.PenStyle.DashLine)))
+        self._tables()
+
+    def _int_text(self, raw: float) -> str:
+        ref = self.ds.int_ref if self.ds and self.ds.int_ref else None
+        return f"{raw / ref:.2f}" if ref else "1.00"
+
+    def _tables(self) -> None:
+        ds = self.ds
+        s = ds.spec
+        top = max((p.height for p in ds.peaks), default=1.0)
+        _fill(self.peak_table, [[f"{p.ppm:.4f}", f"{p.ppm * s.mhz:.1f}", f"{p.height / top:.3f}"] for p in ds.peaks])
+        if ds.integrals and not ds.int_ref:
+            ds.int_ref = ds.integrals[0][2]
+        _fill(self.int_table, [[f"{hi:.3f}", f"{lo:.3f}", self._int_text(raw)] for lo, hi, raw in ds.integrals], {2})
+        _fill(self.mult_table, [[f"{m.center:.3f}" if m.kind != "m" else f"{m.hi:.2f}–{m.lo:.2f}", m.kind,
+                                 ", ".join(f"{j:.1f}" for j in m.js), "" if m.nh is None else f"{m.nh:.2f}"]
+                                for m in ds.mults], {3})
+        self.report.setPlainText(core.report(s, ds.mults) if ds.mults else "")
+        if ds.match:
+            r = ds.match
+            color = GREEN if r.verdict.startswith("Verbindung") else ("#b9770e" if r.verdict.startswith("Wahr") else RED)
+            self.verdict.setText(f"<b style='color:{color};font-size:14px'>{r.verdict}</b><br>{r.detail}")
+            _fill(self.lit_table, [[sg.label(), f"{sg.found_ppm:.3f}" if sg.found_ppm is not None else "—",
+                                    f"{sg.n:g}" if sg.n else "", f"{sg.measured_n:.2f}" if sg.measured_n else ""]
+                                   for sg in r.signals])
+            for row, sg in enumerate(r.signals):
+                self.lit_table.item(row, 0).setBackground(QtGui.QColor("#d5f5e3" if sg.found else "#fadbd8"))
+        else:
+            self.verdict.setText("")
+            _fill(self.lit_table, [])
+        _fill(self.assign_table, [[f"{x:.2f}", "; ".join(g) or "—"] for x, g in ds.assigned])
+
+    def _set(self, **kw) -> None:
+        if self.ds:
+            for k, v in kw.items():
+                setattr(self.ds, k, v)
+            self.redraw()
+
+    # ------------------------------------------------------------ Aktionen
+
+    def _visible(self) -> tuple[float, float]:
+        (a, b), _ = self.vb.viewRange()
+        return min(a, b), max(a, b)
+
+    def _range(self, lo: float, hi: float) -> None:
+        if not self.ds:
+            return
+        if self.vb.mode == "integral":
+            self.ds.integrals.append([lo, hi, core.integrate(self.ds.spec, lo, hi)])
+            self.ds.integrals.sort(key=lambda r: -r[0])
+        elif self.vb.mode == "mult":
+            m = core.analyse_multiplet(self.ds.spec, lo, hi)
+            self.ds.mults.append(m)
+            ref = next((x for x in self.ds.mults if x.nh), None) if self.ds.h_user else None
+            if ref:
+                m.nh = round(m.integral / ref.integral * ref.nh, 2)
+            else:  # bis der Nutzer eine Zahl einträgt: kleinstes Multiplett = 1 H
+                core.normalise(self.ds.mults, min(self.ds.mults, key=lambda x: x.integral), 1)
+            self.ds.mults.sort(key=lambda x: -x.center)
+        self.redraw()
+
+    def _click(self, x: float) -> None:
+        if not self.ds or self.vb.mode != "ref":
+            return
+        s = self.ds.spec
+        near = core.pick_peaks(s, x - 0.05 * (1 if s.nucleus == "1H" else 10), x + 0.05 * (1 if s.nucleus == "1H" else 10),
+                               snr=5)
+        if near:
+            x = min(near, key=lambda p: abs(p.ppm - x)).ppm
+        key = core.solvent_key(s.solvent)
+        default = core.SOLVENTS[key][s.nucleus][0] if key and core.SOLVENTS[key].get(s.nucleus) else 0.0
+        val, ok = QtWidgets.QInputDialog.getDouble(self, "Referenz setzen", f"Peak bei {x:.4f} ppm soll sein:",
+                                                   default, -1000, 1000, 4)
+        if ok:
+            self._shift(val - x)
+
+    def _shift(self, d: float) -> None:
+        ds = self.ds
+        ds.spec.ppm = ds.spec.ppm + d
+        for p in ds.peaks:
+            p.ppm += d
+        for r in ds.integrals:
+            r[0] += d
+            r[1] += d
+        for m in ds.mults:
+            m.lo, m.hi, m.center = m.lo + d, m.hi + d, m.center + d
+        ds.match, ds.assigned = None, []
+        self.redraw()
+
+    def _ref_solvent(self) -> None:
+        if not self.ds:
+            return
+        s = self.ds.spec
+        old = s.ppm.copy()
+        d = core.reference_to_solvent(s)
+        s.ppm = old
+        if d is None:
+            QtWidgets.QMessageBox.information(self, "Referenz", "Lösungsmittel unbekannt oder kein Signal gefunden.")
+            return
+        self._shift(d)
+
+    def _phase_changed(self) -> None:
+        if not self.ds:
+            return
+        s = self.ds.spec
+        s.ph0, s.ph1 = self.ph0.value(), self.ph1.value()
+        self.ph0_slider.blockSignals(True)
+        self.ph0_slider.setValue(int(round(self.ph0.value() * 10)) if abs(self.ph0.value()) <= 180 else 0)
+        self.ph0_slider.blockSignals(False)
+        s.update()
+        self._refresh_values()
+
+    def _autophase(self) -> None:
+        if self.ds:
+            self.ds.spec.autophase()
+            self._select(self.list.currentRow())
+            self._refresh_values()
+
+    def _baseline(self, on: bool) -> None:
+        if self.ds:
+            self.ds.spec.baseline = on
+            self.ds.spec.update()
+            self._refresh_values()
+
+    def _refresh_values(self) -> None:
+        """Nach Phase/Basislinie: Integrale neu berechnen, Kurve neu zeichnen."""
+        ds = self.ds
+        for r in ds.integrals:
+            r[2] = core.integrate(ds.spec, r[0], r[1])
+        if ds.integrals:
+            ds.int_ref = None
+        for m in ds.mults:
+            m.integral = core.integrate(ds.spec, m.lo, m.hi)
+        self.redraw()
+
+    def _reprocess(self) -> None:
+        ds = self.ds
+        if not ds:
+            return
+        try:
+            new = core.load(ds.spec.path, from_fid=True, lb=self.lb.value())
+        except Exception as e:
+            QtWidgets.QMessageBox.warning(self, "FID", str(e))
+            return
+        self.sets[self.list.currentRow()] = Dataset(new)
+        self._select(self.list.currentRow())
+
+    def _pick(self) -> None:
+        if not self.ds:
+            return
+        lo, hi = self._visible()
+        self._set(peaks=core.pick_peaks(self.ds.spec, lo, hi, snr=5, min_rel=self.peak_min.value() / 100))
+
+    def _copy_peaks(self) -> None:
+        if self.ds:
+            QtWidgets.QApplication.clipboard().setText(
+                "\n".join(f"{p.ppm:.4f}\t{p.height:.0f}" for p in self.ds.peaks))
+
+    def _remove(self, table: QtWidgets.QTableWidget, items: list) -> None:
+        for r in sorted({i.row() for i in table.selectedIndexes()}, reverse=True):
+            del items[r]
+        if self.ds and table is self.int_table:
+            self.ds.int_ref = None
+        self.redraw()
+
+    def _int_edited(self, item: QtWidgets.QTableWidgetItem) -> None:
+        try:
+            val = float(item.text().replace(",", "."))
+        except ValueError:
+            return self.redraw()
+        raw = self.ds.integrals[item.row()][2]
+        if val > 0:
+            self.ds.int_ref = raw / val
+        self.redraw()
+
+    def _mult_edited(self, item: QtWidgets.QTableWidgetItem) -> None:
+        try:
+            val = float(item.text().replace(",", "."))
+        except ValueError:
+            return self.redraw()
+        core.normalise(self.ds.mults, self.ds.mults[item.row()], val)
+        self.ds.h_user = True
+        self.redraw()
+
+    def _match(self) -> None:
+        if not self.ds:
+            return
+        sigs = lit.parse(self.lit_text.toPlainText())
+        self._set(match=lit.match(self.ds.spec, sigs, self.lit_tol.value()) if sigs else None)
+        if not sigs:
+            self.verdict.setText("Keine Verschiebungen im Text gefunden.")
+
+    def _assign(self) -> None:
+        if not self.ds:
+            return
+        s = self.ds.spec
+        if self.ds.mults:
+            xs = [m.center for m in self.ds.mults]
+        else:
+            peaks = self.ds.peaks or core.pick_peaks(s, snr=8, min_rel=0.02)
+            xs = lit._cluster([p.ppm for p in peaks], 0.08 if s.nucleus == "1H" else 0.2)
+        self._set(assigned=lit.assign(s, xs))

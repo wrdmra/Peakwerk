@@ -1,0 +1,50 @@
+name: Windows-Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Installieren
+        run: pip install .[dev]
+      - name: Tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: pytest -q
+      - name: Programm bauen
+        run: >
+          pyinstaller --noconfirm --windowed --name aprogram --paths .
+          --add-data "aprogram/ir/vendor;aprogram/ir/vendor"
+          aprogram/__main__.py
+      - name: Gebautes Programm starten (Rauchtest)
+        timeout-minutes: 3  # eine Fehlermeldung (Dialog) würde sonst ewig warten
+        shell: pwsh
+        run: |
+          $env:APROGRAM_SMOKE = "1"
+          $p = Start-Process dist/aprogram/aprogram.exe -ArgumentList "tests/data" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "aprogram.exe endete mit $($p.ExitCode)" }
+      - name: Zip
+        shell: pwsh
+        run: Compress-Archive -Path dist/aprogram -DestinationPath aprogram-windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aprogram-windows
+          path: aprogram-windows.zip
+      - name: Release (bei Tag v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: aprogram-windows.zip
