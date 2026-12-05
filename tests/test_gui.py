@@ -37,3 +37,18 @@ def test_open_and_analyse(tmp_path):
     w.views[1].analyse()
     assert w.views[1].res["peaks"]
     app.processEvents()
+
+
+def test_auto_and_sample_assignment():
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = MainWindow()
+    w.open_path(DATA)
+    v = w.views[0]
+    v.list.setCurrentRow(1)  # 1H
+    v._auto()
+    assert [m.kind for m in v.ds.mults] == ["d", "d", "q", "d", "m", "d", "d"]
+    assert "0.90 (d, J = 6.6 Hz, 6H)" in v.report.toPlainText()
+    v.assign_sample()
+    r = v._dialog.r
+    assert "COSY" in r.used and len(r.carbons) >= 9
+    app.processEvents()

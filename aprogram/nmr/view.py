@@ -11,7 +11,8 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..plot import make_plot
 from . import core
-from . import core2d
+from . import assign2d, core2d
+from .assign_view import AssignDialog
 from . import literature as lit
 from .view2d import Dataset2D, Nmr2DPanel
 
@@ -76,6 +77,10 @@ class NmrView(QtWidgets.QWidget):
         ll.setContentsMargins(0, 0, 0, 0)
         ll.addWidget(open_btn)
         ll.addWidget(self.list)
+        sample_btn = QtWidgets.QPushButton("Probe zuordnen (1D + 2D) …")
+        sample_btn.setToolTip("1H, 13C, DEPT, HSQC, HMBC und COSY der Probe des gewählten Experiments kombinieren")
+        sample_btn.clicked.connect(self.assign_sample)
+        ll.addWidget(sample_btn)
 
         # Mitte: Werkzeugleiste und Plot
         self.plot, self.vb = make_plot("δ / ppm")
@@ -205,8 +210,17 @@ class NmrView(QtWidgets.QWidget):
     def _mult_tab(self) -> QtWidgets.QWidget:
         w = QtWidgets.QWidget()
         v = QtWidgets.QVBoxLayout(w)
-        v.addWidget(QtWidgets.QLabel("Modus „Multiplett“ wählen und ein Signal umziehen.\n"
+        v.addWidget(QtWidgets.QLabel("Modus „Multiplett“ wählen und ein Signal umziehen – oder alles automatisch.\n"
                                      "In der Spalte „H“ eine Protonenzahl eintragen, um zu normieren."))
+        row = QtWidgets.QHBoxLayout()
+        self.total_h = QtWidgets.QSpinBox(minimum=0, maximum=500, specialValueText="automatisch")
+        self.total_h.setToolTip("Gesamtzahl H laut Summenformel (0: aus den Integralen bestimmen)")
+        auto = QtWidgets.QPushButton("Automatisch analysieren")
+        auto.clicked.connect(self._auto)
+        row.addWidget(QtWidgets.QLabel("H gesamt"))
+        row.addWidget(self.total_h)
+        row.addWidget(auto)
+        v.addLayout(row)
         self.mult_table = _table(["δ (ppm)", "Typ", "J (Hz)", "H"])
         self.mult_table.itemChanged.connect(self._mult_edited)
         v.addWidget(self.mult_table)
@@ -550,6 +564,46 @@ class NmrView(QtWidgets.QWidget):
         core.normalise(self.ds.mults, self.ds.mults[item.row()], val)
         self.ds.h_user = True
         self.redraw()
+
+    def _auto(self) -> None:
+        if not self.ds:
+            return
+        ms = core.auto_analyse(self.ds.spec, self.total_h.value() or None)
+        self.ds.h_user = bool(self.total_h.value())
+        self._set(mults=ms)
+
+    def _sample_sets(self) -> tuple[str, list]:
+        row = self.list.currentRow()
+        if not 0 <= row < len(self.sets):
+            return "", []
+        sample = self.sets[row].spec.path.parent
+        return sample.name, [d for d in self.sets if d.spec.path.parent == sample]
+
+    def assign_sample(self) -> None:
+        name, sets = self._sample_sets()
+        if not sets:
+            QtWidgets.QMessageBox.information(self, "Zuordnung", "Zuerst eine Probe öffnen.")
+            return
+        one = {}
+        for d in sets:
+            if isinstance(d, Dataset2D):
+                one.setdefault(d.spec.kind, d)
+            else:
+                pp = d.spec.pulprog.lower()
+                key = "dept135" if "dept135" in pp else "dept90" if "dept90" in pp else (
+                    "skip" if pp.startswith(("dept", "apt", "jmod")) else d.spec.nucleus)
+                one.setdefault(key, d)
+        h1 = one.get("1H")
+        spec = lambda k: one[k].spec if k in one else None  # noqa: E731
+        levels = {id(d.spec): d.level for d in sets if isinstance(d, Dataset2D)}
+        QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.CursorShape.WaitCursor)
+        try:
+            r = assign2d.assign(spec("1H"), spec("13C"), spec("dept135"), spec("dept90"), spec("HSQC"), spec("HMBC"),
+                                spec("COSY"), mults=h1.mults if h1 and h1.mults else None, levels=levels)
+        finally:
+            QtWidgets.QApplication.restoreOverrideCursor()
+        self._dialog = AssignDialog(self, name, r)  # nicht modal: neben den Spektren offen lassen
+        self._dialog.show()
 
     def _match(self) -> None:
         if not self.ds:
