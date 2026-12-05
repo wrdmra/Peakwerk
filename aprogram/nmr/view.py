@@ -373,6 +373,14 @@ class NmrView(QtWidgets.QWidget):
             (w.open_path if hasattr(w, "open_path") else self.open_path)(Path(d))  # Hauptfenster merkt sich den Ordner
 
     def open_path(self, path: Path) -> None:
+        if core.is_nmr_jcamp(path):
+            try:
+                self.add(Dataset(core.read_jcamp(path)))
+            except Exception as e:
+                QtWidgets.QMessageBox.warning(self, "JCAMP-DX", f"{path.name}: {e}")
+                return
+            self.list.setCurrentRow(len(self.sets) - 1)
+            return
         exps = core.experiments(path)
         if not exps:
             QtWidgets.QMessageBox.warning(self, "Nichts gefunden",

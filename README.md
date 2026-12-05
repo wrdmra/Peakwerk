@@ -63,7 +63,8 @@ Multipletts, Literaturtext, qNMR-Eingaben, 2D-Schwellen und Kreuzpeaks, IR-Einst
 aus den Bruker-Ordnern gelesen (auch wenn Ordner und Auswertung zusammen verschoben wurden). Beim Beenden fragt das
 Programm nach, wenn etwas ungespeichert ist. **Strg+E** exportiert das Spektrum als PNG (2400 px) oder SVG.
 **Datei → 1D-Spektrum als JCAMP-DX exportieren** schreibt ein `.jdx` (JCAMP-DX 5.01) für MestReNova, ACD/Labs
-und Datenbanken.
+und Datenbanken. NMR-Spektren als JCAMP-DX (`.jdx`, `.dx`; x in Hz oder ppm) lassen sich auch öffnen –
+sie landen automatisch im NMR-Teil, IR-JCAMP weiter im IR-Teil.
 „Zuletzt geöffnet“ merkt sich die letzten zehn Ordner/Dateien.
 
 ## IR

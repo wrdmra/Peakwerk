@@ -155,6 +155,50 @@ def write_jcamp(spec: Spectrum, path: Path) -> None:
     Path(path).write_text("\n".join(head + rows + ["##END="]) + "\n", encoding="ascii", errors="replace")
 
 
+JCAMP_SUFFIXES = (".jdx", ".dx", ".jcamp")
+
+
+def is_nmr_jcamp(path: Path) -> bool:
+    """JCAMP-DX-Datei mit einem NMR-Spektrum (nicht IR): ##DATA TYPE enthält NMR."""
+    path = Path(path)
+    if not path.is_file() or path.suffix.lower() not in JCAMP_SUFFIXES:
+        return False
+    with path.open(errors="replace") as f:
+        for _, line in zip(range(200), f):  # der Kopf steht vor den Daten
+            if line.split("=", 1)[0].replace(" ", "").upper() == "##DATATYPE":
+                return "NMR" in line.upper()
+    return False
+
+
+def read_jcamp(path: Path) -> Spectrum:
+    """1D-NMR-Spektrum aus JCAMP-DX (XYDATA oder NTUPLES mit Real-/Imaginärteil), x in Hz oder ppm."""
+    path = Path(path)
+    dic, data = ng.jcampdx.read(str(path))
+
+    def val(key: str, default: str = "") -> str:
+        v = dic.get(key, [default])
+        return (v[0] if isinstance(v, list) else str(v)).strip()
+
+    if "FID" in val("DATATYPE").upper():
+        raise ValueError("JCAMP-DX enthält eine FID, kein Spektrum")
+    if isinstance(data, list):  # NTUPLES: [Realteil, Imaginärteil]
+        cdata = np.asarray(data[0], float) + 1j * np.asarray(data[1], float)
+    else:
+        cdata = np.asarray(data, float).astype(complex)
+    mhz = float(val(".OBSERVEFREQUENCY", "0") or 0)
+    first, last = float(val("FIRSTX")), float(val("LASTX"))
+    x = np.linspace(first, last, len(cdata))
+    if val("XUNITS").upper() != "PPM":
+        if not mhz:
+            raise ValueError("JCAMP-DX: x-Achse in Hz, aber keine .OBSERVE FREQUENCY")
+        x = x / mhz
+    if x[0] < x[-1]:  # wie Bruker: links die höchste ppm
+        x, cdata = x[::-1], cdata[::-1]
+    return Spectrum(path=path, complex_data=cdata, ppm=x, nucleus=val(".OBSERVENUCLEUS", "1H").lstrip("^"),
+                    mhz=mhz, solvent=val(".SOLVENTNAME") or None, pulprog=val("$PULPROG"), title=val("TITLE"),
+                    from_fid=False)
+
+
 def baseline_poly(y: np.ndarray, order: int = 5, rounds: int = 8) -> np.ndarray:
     """Polynom durch die signalfreien Punkte (iterativ: Punkte über der Kurve fallen heraus)."""
     x = np.linspace(-1, 1, len(y))
