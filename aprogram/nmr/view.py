@@ -269,6 +269,10 @@ class NmrView(QtWidgets.QWidget):
         row.addWidget(auto)
         row.addWidget(rm)
         v.addLayout(row)
+        series = QtWidgets.QPushButton("Serie: diese Bereiche in allen Spektren")
+        series.setToolTip("Gleiche Integralbereiche in allen 1D-Spektren dieses Kerns, je Spektrum relativ zu Bereich 1")
+        series.clicked.connect(self._series)
+        v.addWidget(series)
         dbtn = QtWidgets.QPushButton("Linienzerlegung im sichtbaren Bereich")
         dbtn.setToolTip("Wie TopSpin dcon: überlappende Signale als Lorentz/Gauß-Linien anpassen → Fläche je Linie")
         dbtn.clicked.connect(self._deconvolve)
@@ -784,6 +788,29 @@ class NmrView(QtWidgets.QWidget):
         lo, hi = self._visible()
         self._set(peaks=core.pick_peaks(self.ds.spec, lo, hi, snr=5, min_rel=self.peak_min.value() / 100,
                                               psign=self.psign.currentIndex()))
+
+    def _series(self) -> None:
+        if not self.ds or not self.ds.integrals:
+            QtWidgets.QMessageBox.information(self, "Serie", "Zuerst im aktuellen Spektrum Integralbereiche setzen.")
+            return
+        nuc = self.ds.spec.nucleus
+        sets = [d for d in self.sets if isinstance(d, Dataset) and d.spec.nucleus == nuc]
+        regs = [(lo, hi) for lo, hi, _ in self.ds.integrals]
+        rows = core.series_table([d.spec for d in sets], regs)
+        head = ["Spektrum"] + [f"{hi:.2f}–{lo:.2f}" for lo, hi in regs]
+        body = [[d.name] + [f"{x:.3f}" for x in r] for d, r in zip(sets, rows)]
+        dlg = QtWidgets.QDialog(self, windowTitle=f"Serie ({nuc}): Integrale relativ zu Bereich 1")
+        lay = QtWidgets.QVBoxLayout(dlg)
+        t = _table(head)
+        _fill(t, body)
+        lay.addWidget(t)
+        copy = QtWidgets.QPushButton("Tabelle kopieren (für Excel)")
+        copy.clicked.connect(lambda: QtWidgets.QApplication.clipboard().setText(
+            "\n".join("\t".join(r) for r in [head] + body)))
+        lay.addWidget(copy)
+        dlg.resize(700, 300)
+        self._series_dialog = dlg  # nicht modal, neben den Spektren offen lassen
+        dlg.show()
 
     def _sino(self) -> None:
         if not self.ds:
