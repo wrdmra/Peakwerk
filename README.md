@@ -32,6 +32,8 @@ Unter **Actions → Windows-Build → letzter Lauf → Artifacts** (bei Versione
   (Binomialaufspaltung, Breite je Multiplett wie gemessen, Fläche = H × Integral pro H) als violette Überlagerung –
   falsche Kopplungen oder H-Zahlen fallen sofort auf. „m“ wird nicht simuliert, Dacheffekte auch nicht.
 - **Halbwertsbreite** jedes Peaks in Hz (Peak-Tabelle); „–“, wenn der Peak mit einem Nachbarn überlappt.
+- **Lösungsmittelfilter** beim Peakpicking (Tab Peaks, Vorgabe an): Restlösungsmittel samt 13C-Multiplett, Wasser
+  und TMS werden ausgelassen (Lagen nach Fulmer 2010).
 - **T1 (Inversion Recovery)**: Bruker-Pseudo-2D mit `vdlist` öffnen (wird als 1D mit Serie geladen, angezeigt die
   längste Wartezeit), Integralbereiche setzen, „T1 aus der Serie“ → Fit I(t) = I0·(1 − 2A·e^(−t/T1)) je Bereich.
 - **Linienzerlegung** (Tab Integrale, wie TopSpin `dcon`): überlappende Signale im sichtbaren Bereich als

@@ -39,6 +39,7 @@ def test_open_and_analyse(tmp_path):
     v._range(0.86, 0.95)
     v._pick()
     v._sino()
+    assert v.no_solvent.isChecked()
     assert v.peak_table.columnCount() == 4 and v.peak_table.item(0, 3).text()
     assert "S/N =" in v.snr.text()
     v.ph0.setValue(10)

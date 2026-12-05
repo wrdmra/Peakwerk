@@ -232,6 +232,9 @@ class NmrView(QtWidgets.QWidget):
         row.addWidget(btn)
         row.addWidget(clear)
         v.addLayout(row)
+        self.no_solvent = QtWidgets.QCheckBox("Lösungsmittel, Wasser und TMS auslassen")
+        self.no_solvent.setChecked(True)
+        v.addWidget(self.no_solvent)
         self.peak_table = _table(["δ (ppm)", "Hz", "rel. Höhe", "Breite ½ (Hz)"])
         v.addWidget(self.peak_table)
         row2 = QtWidgets.QHBoxLayout()
@@ -817,8 +820,9 @@ class NmrView(QtWidgets.QWidget):
         if not self.ds:
             return
         lo, hi = self._visible()
-        self._set(peaks=core.pick_peaks(self.ds.spec, lo, hi, snr=5, min_rel=self.peak_min.value() / 100,
-                                              psign=self.psign.currentIndex()))
+        peaks = core.pick_peaks(self.ds.spec, lo, hi, snr=5, min_rel=self.peak_min.value() / 100,
+                                psign=self.psign.currentIndex())
+        self._set(peaks=core.drop_solvent(self.ds.spec, peaks) if self.no_solvent.isChecked() else peaks)
 
     def write_pdf(self, path: Path) -> None:
         """Bericht für das aktuelle 1D-Spektrum als PDF (A4): Kopfdaten, Spektrum, Zeile für den Experimentalteil,
