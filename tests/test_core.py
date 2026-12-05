@@ -111,6 +111,25 @@ def test_fid_uses_procs():
     assert q.proc["WDW"] == 4
 
 
+def test_fid_dc_correction():
+    import numpy as np
+    fid = np.r_[np.exp(-np.arange(800) / 50) + 0j, np.zeros(200)] + (3 - 2j)
+    assert abs(core.dc_correct(fid, 2)[-1]) < 1e-6  # quad: Real- und Imaginärteil getrennt
+    single = core.dc_correct(fid, 1)[-1]
+    assert abs(single.real - 2.5) < 1e-6 and abs(single.imag + 2.5) < 1e-6  # gemeinsamer Offset 0.5
+    assert core.dc_correct(fid, 0) is fid
+
+
+def test_baseline_region():
+    import numpy as np
+    s = core.load(DATA / "ibuprofen_1h", from_fid=True)
+    s.complex_data = s.complex_data + 1e3 * s.real.max()  # großer Offset überall
+    s.proc.update(ABSF1=6.5, ABSF2=4.0, ABSG=1)  # signalfreier Bereich
+    s.update()
+    inside, outside = s.real[s.window(6.4, 4.1)], s.real[s.window(-0.4, -0.3)]
+    assert abs(np.median(inside)) < 10 * s.noise() < np.median(outside)  # nur im Bereich korrigiert
+
+
 def test_reference_uses_triplet_centre():
     s = core.load(DATA / "ibuprofen_13c")  # TopSpin hat hier auf 77.0 referenziert
     d = core.reference_to_solvent(s)

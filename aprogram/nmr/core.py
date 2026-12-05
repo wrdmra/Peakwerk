@@ -72,7 +72,17 @@ class Spectrum:
         """Phase (mit Pivotpunkt wie in TopSpin) und optional Basislinie anwenden."""
         n = len(self.complex_data)
         y = ng.proc_base.ps(self.complex_data, p0=self.ph0 - self.ph1 * self.pivot / n, p1=self.ph1).real
-        self.real = (y - baseline_poly(y) if self.baseline else y - np.median(y)).astype(np.float64)
+        if not self.baseline:
+            self.real = (y - np.median(y)).astype(np.float64)
+            return
+        # wie TopSpin „abs“: Polynom vom Grad ABSG nur zwischen ABSF1 und ABSF2 (ppm); ohne Bereich alles, Grad 5
+        p = self.proc
+        region = p.get("ABSF1", 0) != p.get("ABSF2", 0)
+        sl = self.window(p["ABSF1"], p["ABSF2"]) if region else slice(None)
+        order = min(max(int(p.get("ABSG", 5)), 0), 5) if region else 5
+        y = y.astype(np.float64)
+        y[sl] -= baseline_poly(y[sl], order)
+        self.real = y
 
     def autophase(self) -> None:
         try:
@@ -141,7 +151,20 @@ def is_2d(path: Path) -> bool:
 
 
 WINDOWS = ["keine", "EM", "GM", "SINE", "QSINE", "TRAP"]  # Index = TopSpin-WDW
-_PROC_KEYS = ("WDW", "LB", "GB", "SSB", "TM1", "TM2", "SI")
+_PROC_KEYS = ("WDW", "LB", "GB", "SSB", "TM1", "TM2", "SI", "BC_mod", "ABSF1", "ABSF2", "ABSG")
+
+
+def dc_correct(fid: np.ndarray, bc_mod: int) -> np.ndarray:
+    """FID-Offset wie TopSpin BC_mod, geschätzt aus dem letzten Viertel der FID (dort nur Rauschen):
+    1 = single (ein Offset für Real- und Imaginärteil), 2 = quad (je eigener Offset).
+    shortcut: spol/qpol/sfil/qfil (3–6) werden nicht korrigiert; nachrüsten, wenn Daten damit auftauchen."""
+    tail = fid[-max(len(fid) // 4, 1):]
+    if bc_mod == 1:
+        o = (tail.real.mean() + tail.imag.mean()) / 2
+        return fid - (o + 1j * o)
+    if bc_mod == 2:
+        return fid - tail.mean()
+    return fid
 
 
 def read_proc(path: Path) -> dict:
@@ -217,6 +240,7 @@ def load(path: Path, from_fid: bool = False, lb: float | None = None, proc: dict
     if not (path / "fid").is_file():
         raise FileNotFoundError(f"Weder pdata/1/1r noch fid in {path}")
     dic, data = ng.bruker.read(str(path))
+    data = dc_correct(data, int(proc.get("BC_mod", 0)))  # vor dem Filter: das FID-Ende ist dort reines Rauschen
     data = ng.bruker.remove_digital_filter(dic, data)
     sw = float(_p(dic, "acqus", "SW_h", 1.0))
     if lb is None:
