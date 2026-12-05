@@ -59,6 +59,9 @@ Unter **Actions → Windows-Build → letzter Lauf → Artifacts** (bei Versione
   (Rangliste mit Bewertung, Doppelklick lädt den Eintrag als Literaturtext). „Import aus Textdatei“: eine Verbindung pro
   Absatz, erste Zeile = Name.
 - **Zuordnung:** Multipletts/Peaks typischen Strukturgruppen nach ihrer Verschiebung zuordnen (Lösungsmittel und Wasser erkannt).
+- **Alles automatisch** (NMR-Werkzeugleiste): wertet 1H und 13C der Probe mit einem Klick aus (Phase aus FID,
+  Basislinie, Referenz auf das Lösungsmittel, Multipletts, Integrale, Peaks), dazu Fragmente, Strukturabgleich (SMILES)
+  und bester Treffer der eigenen Bibliothek als Übersicht. Der PDF-Bericht enthält Fragmente und Strukturabgleich.
 - **Fragmente (Tab Zuordnung):** Aus den 1H-Multipletts werden Kopplungspartner (gleiches J, n+1-Regel) und typische
   Signale erkannt: Ethyl, Isopropyl, Isobutyl, CH3–CH, tert-Butyl, OCH3, Acetyl/Ar-CH3, para-Aromat, Phenyl, Vinyl,
   Aldehyd, COOH/OH/NH. Doppelklick markiert die Signale, die Namen stehen an den Multiplett-Beschriftungen.

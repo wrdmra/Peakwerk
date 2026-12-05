@@ -127,6 +127,10 @@ class NmrView(QtWidgets.QWidget):
         diff = bar.addAction("Differenz", self._difference)
         diff.setToolTip("Aktuelles Spektrum minus das zweite ausgewählte (Strg-Klick), automatisch skaliert – "
                         "z. B. Produkt − Edukt")
+        bar.addSeparator()
+        allauto = bar.addAction("Alles automatisch", self.auto_all)  # Knopf in der eigenen Leiste (app.py bleibt unberührt)
+        allauto.setToolTip("Phase, Basislinie, Referenz, Multipletts, Integrale, Fragmente, Strukturabgleich und "
+                           "Bibliothekssuche für 1H und 13C der Probe in einem Schritt")
         page1d = QtWidgets.QWidget()
         cl = QtWidgets.QVBoxLayout(page1d)
         cl.setContentsMargins(0, 0, 0, 0)
@@ -724,7 +728,22 @@ class NmrView(QtWidgets.QWidget):
 
     def _struct(self) -> None:
         """Strukturabgleich des aktuellen 1H- bzw. 13C-Spektrums mit dem SMILES-Feld."""
-        ds, text = self.ds, self.smiles.text().strip()
+        res, msg = self._struct_result(self.ds)
+        self.struct_sum.setText(msg)
+        rows = []
+        for r in (res.rows if res else []):
+            e = r.env
+            rows.append([f"{e.label} ({e.n}{'H' if e.nucleus == '1H' else ' C'})", f"{e.lo:.1f}–{e.hi:.1f}",
+                         "—" if r.ppm is None else f"{r.ppm:.2f}" + ("" if r.nh is None else f" ({r.nh:.1f} H)"),
+                         ("passt" if r.ok else "passt nicht" if r.ok is False else "") + (f" {r.note}" if r.note else "")])
+        _fill(self.struct_table, rows)
+        for k, r in enumerate(res.rows if res else []):
+            if r.ok is not None:
+                self.struct_table.item(k, 3).setBackground(QtGui.QColor("#d5f5e3" if r.ok else "#fadbd8"))
+
+    def _struct_result(self, ds: Dataset | None) -> tuple[structure.Result | None, str]:
+        """Strukturabgleich von ``ds`` mit dem SMILES-Feld: (Ergebnis, Kurztext)."""
+        text = self.smiles.text().strip()
         res, msg = None, ""
         if text and ds:
             try:
@@ -739,17 +758,7 @@ class NmrView(QtWidgets.QWidget):
                     msg = f"{chem.formula(mol)}, DBE {chem.dbe(mol):g}. {res.summary()}"
             except ValueError as e:
                 msg = str(e)
-        self.struct_sum.setText(msg)
-        rows = []
-        for r in (res.rows if res else []):
-            e = r.env
-            rows.append([f"{e.label} ({e.n}{'H' if e.nucleus == '1H' else ' C'})", f"{e.lo:.1f}–{e.hi:.1f}",
-                         "—" if r.ppm is None else f"{r.ppm:.2f}" + ("" if r.nh is None else f" ({r.nh:.1f} H)"),
-                         ("passt" if r.ok else "passt nicht" if r.ok is False else "") + (f" {r.note}" if r.note else "")])
-        _fill(self.struct_table, rows)
-        for k, r in enumerate(res.rows if res else []):
-            if r.ok is not None:
-                self.struct_table.item(k, 3).setBackground(QtGui.QColor("#d5f5e3" if r.ok else "#fadbd8"))
+        return res, msg
 
     def _fragments(self) -> list[fragments.Fragment]:
         ds = self.ds
@@ -927,6 +936,8 @@ class NmrView(QtWidgets.QWidget):
 
         top = max((abs(p.height) for p in ds.peaks), default=1.0)
         line = self.report.toPlainText() or self.peak_report.toPlainText()
+        frags = self._fragments()
+        sres, smsg = self._struct_result(ds)
         parts = [
             f"<h2>{html.escape(ds.name)}</h2>",
             f"<p>{html.escape(s.nucleus)}, {s.mhz:.2f} MHz, {html.escape(s.solvent or 'Lösungsmittel unbekannt')}, "
@@ -943,8 +954,16 @@ class NmrView(QtWidgets.QWidget):
             if ds.mults else "",
             "<h3>Peaks</h3>" + table(["δ (ppm)", "rel. Höhe"], [[f"{p.ppm:.4f}", f"{p.height / top:.3f}"]
                                                               for p in ds.peaks[:200]]) if ds.peaks else "",
+            "<h3>Fragmente</h3>" + table(["Fragment", "Signale (δ)", "Beleg"], [
+                [f.name, ", ".join(f"{ds.mults[i].center:.2f}" for i in f.mult_indices), f.evidence]
+                for f in frags]) if frags else "",
+            f"<h3>Strukturabgleich</h3><p>{html.escape(smsg)}</p>" + table(["Umgebung", "erwartet (ppm)", "gemessen", "passt"], [
+                [f"{r.env.label} ({r.env.n}{'H' if r.env.nucleus == '1H' else ' C'})", f"{r.env.lo:.1f}–{r.env.hi:.1f}",
+                 "—" if r.ppm is None else f"{r.ppm:.2f}",
+                 "passt" if r.ok else "passt nicht" if r.ok is False else ""] for r in (sres.rows if sres else [])]) if smsg else "",
         ]
-        doc.setHtml("".join(parts))
+        self.report_html = "".join(parts)  # auch für Tests
+        doc.setHtml(self.report_html)
         w = QtGui.QPdfWriter(str(path))
         w.setPageSize(QtGui.QPageSize(QtGui.QPageSize.PageSizeId.A4))
         w.setResolution(150)
@@ -1092,6 +1111,57 @@ class NmrView(QtWidgets.QWidget):
         ms = core.auto_analyse(self.ds.spec, self.total_h.value() or None)
         self.ds.h_user = bool(self.total_h.value())
         self._set(mults=ms)
+
+    def auto_all(self, *_) -> str:
+        """Komplettauswertung der Probe des gewählten Experiments: für jedes 1H- und 13C-Spektrum Phase (nur aus FID),
+        Basislinie, Referenz, Multipletts+Integrale (1H) bzw. Peaks (13C), dazu Fragmente, Strukturabgleich und
+        Bibliothekssuche. Zeigt die Übersicht und gibt sie als Text zurück."""
+        _, sets = self._sample_sets()
+        todo = [d for d in sets if isinstance(d, Dataset) and d.spec.nucleus in ("1H", "13C")
+                and not d.spec.pulprog.lower().startswith(("dept", "apt", "jmod")) and d.spec.series is None]
+        todo = sorted({d.spec.nucleus: d for d in reversed(todo)}.values(), key=lambda d: d.spec.nucleus)  # je Kern das erste, 1H vor 13C
+        if not todo:
+            QtWidgets.QMessageBox.information(self, "Alles automatisch", "Zuerst ein 1H- oder 13C-Spektrum öffnen.")
+            return ""
+        back = self.list.currentRow()
+        out = []
+        for ds in todo:
+            self.list.setCurrentRow(next(i for i, d in enumerate(self.sets) if d is ds))
+            s = ds.spec
+            if s.from_fid:
+                s.autophase()
+            s.baseline = True
+            s.update()
+            old = s.ppm.copy()
+            d = core.reference_to_solvent(s)  # verschiebt s.ppm; _shift macht das für die ganze Probe
+            s.ppm = old
+            if d is not None:
+                self._shift(d)
+            self._refresh_values()
+            if s.nucleus == "1H":
+                ds.mults, ds.h_user = core.auto_analyse(s, self.total_h.value() or None), bool(self.total_h.value())
+                self._auto_integrals()
+                line = core.report(s, ds.mults) if ds.mults else ""
+                frags = [f"{f.name} ({f.evidence})" for f in self._fragments()]
+            else:
+                ds.peaks = core.drop_solvent(s, core.pick_peaks(s, snr=8, min_rel=0.02))
+                line, frags = core.peak_report(s, ds.peaks), []
+            self.redraw()
+            res, msg = self._struct_result(ds)
+            hits = library.search(self.lib_path, s, top=1)
+            out.append(f"{s.nucleus}: {line}" + (f"\nFragmente: {'; '.join(frags)}" if s.nucleus == "1H" else "")
+                       + (f"\nStrukturabgleich: {msg}" if msg else "")
+                       + (f"\nBibliothek: {hits[0]['name']} – {hits[0]['verdict']}" if hits else ""))
+        self.list.setCurrentRow(back)
+        self.auto_text = "\n\n".join(out)
+        dlg = QtWidgets.QDialog(self)
+        dlg.setWindowTitle("Alles automatisch – Übersicht")
+        dlg.resize(700, 400)
+        box = QtWidgets.QPlainTextEdit(self.auto_text, readOnly=True)
+        QtWidgets.QVBoxLayout(dlg).addWidget(box)
+        dlg.show()
+        self._auto_dialog = dlg
+        return self.auto_text
 
     def _sample_sets(self) -> tuple[str, list]:
         row = self.list.currentRow()
