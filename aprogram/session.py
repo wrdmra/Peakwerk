@@ -8,7 +8,7 @@ import json
 from dataclasses import asdict
 from pathlib import Path
 
-from .nmr import core, core2d
+from .nmr import core, core2d, relax
 from .nmr import literature as lit
 from .nmr.view import Dataset
 from .nmr.view2d import Dataset2D
@@ -81,6 +81,8 @@ def load(window, path: Path) -> list[str]:
             else:
                 if core.is_nmr_jcamp(p):
                     s = core.read_jcamp(p)
+                elif relax.is_relaxation(p):
+                    s = relax.load(p)
                 else:
                     s = core.load(p, from_fid=e["from_fid"], lb=e.get("lb"), proc=e.get("proc"))
                 s.ph0, s.ph1, s.baseline = e["ph0"], e["ph1"], e["baseline"]
