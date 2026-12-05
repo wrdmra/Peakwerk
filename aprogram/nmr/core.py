@@ -107,6 +107,8 @@ class Spectrum:
     series: np.ndarray | None = None  # Pseudo-2D (T1): ungephaste Spektren je Wartezeit, Zeile = delays[i]
     delays: np.ndarray | None = None  # Wartezeiten in s (vdlist)
     real: np.ndarray = field(init=False)
+    # Rauschen zu genau diesem real-Array (update() legt ein neues an): auto_analyse fragt es ~20-mal ab
+    _noise: tuple = field(default=(None, 0.0), init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         self.pivot = int(np.argmax(np.abs(self.complex_data)))  # wie TopSpin: größter Peak
@@ -157,7 +159,10 @@ class Spectrum:
     def noise(self) -> float:
         """Rauschen: Median der Standardabweichungen von 64 Abschnitten (die meisten sind signalfrei).
         Nicht über Punktdifferenzen, weil Linienverbreiterung und Zero-Filling Nachbarpunkte koppeln."""
-        return float(np.median([np.std(seg) for seg in np.array_split(self.real, 64)])) or 1e-12
+        # shortcut: Schreiben in real ohne update() bemerkt der Speicher nicht; dann real neu zuweisen
+        if self._noise[0] is not self.real:
+            self._noise = (self.real, float(np.median([np.std(seg) for seg in np.array_split(self.real, 64)])) or 1e-12)
+        return self._noise[1]
 
     def index(self, ppm: float) -> int:
         return int(np.argmin(np.abs(self.ppm - ppm)))

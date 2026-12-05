@@ -141,6 +141,15 @@ def test_autophase_recovers_rotation(name):
         assert np.corrcoef(good, s.real)[0, 1] > 0.99
 
 
+def test_noise_is_cached_until_reprocessed():
+    s = core.load(DATA / "ibuprofen_1h")
+    n = s.noise()
+    assert s.noise() == n
+    s.ph0 += 90  # stark verdreht: Dispersionsanteile heben das Rauschmaß
+    s.update()
+    assert s.noise() != n
+
+
 def test_acme_matches_nmrglue_and_rust_port():
     import nmrglue as ng
     from aprogram.nmr.phase.acme import acme
