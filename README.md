@@ -106,6 +106,9 @@ Probe bzw. Referenz vorkommen. **NIST-Bibliothek:** beim ersten Mal im Hintergru
 abschaltbar; dicht liegende Beschriftungen werden gestaffelt, Doppelklick auf eine Peak-Zeile zoomt zur Bande.
 **Einfügen:** zwei Spalten aus Excel (Tab, `;` oder `,`, auch Dezimalkomma) per Strg+V oder Knopf; sie werden als
 temporäre CSV im System-Temp geöffnet.
+**Eigene IR-Bibliothek:** „Zur eigenen Bibliothek …“ speichert das Spektrum mit Name und optional SMILES im
+Benutzerdatenordner (`ir_bibliothek.json`). „In eigener Bibliothek suchen“ liefert eine Rangliste nach Korrelation,
+ein Doppelklick überlagert den Treffer als Referenz.
 
 ## Entwicklung
 

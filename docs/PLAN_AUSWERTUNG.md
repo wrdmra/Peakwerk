@@ -115,7 +115,7 @@ Dieser Plan ergänzt nur, was fehlt.
     Komma.
   - Dateien: `aprogram/ir/view.py`, `tests/test_ir_view.py`.
 
-- [ ] **I2 – Eigene IR-Bibliothek.** Neues Modul `aprogram/ir/library.py`.
+- [x] **I2 – Eigene IR-Bibliothek.** Neues Modul `aprogram/ir/library.py`.
   - Speichert Spektren als Raster (`irlib.to_grid`) mit Namen und optional SMILES im Benutzerdatenordner.
   - Suche über `irlib.similarity`, Ergebnis als Rangliste.
   - „Als Referenz überlagern“ für einen Treffer.
