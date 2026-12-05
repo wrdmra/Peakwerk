@@ -24,6 +24,8 @@ Unter **Actions → Windows-Build → letzter Lauf → Artifacts** (bei Versione
   Rauschbereich aus `NOISF1/NOISF2` oder automatisch der ruhigste Abschnitt, linearer Trend herausgerechnet.
 - **Peaks**, **Integrale** (Bereich ziehen, „Automatisch“ oder „Aus TopSpin“ = Bereiche aus `pdata/1/intrng`, Wert eintragen = normieren), **Multipletts** (Bereich ziehen → s/d/t/q/dd/dt/…,
   J in Hz, H-Zahl) mit fertiger Zeile für den Experimentalteil. Doppelklick auf eine Tabellenzeile zoomt zum Signal.
+- **Serie** (Tab Integrale): die Integralbereiche des aktuellen Spektrums in allen 1D-Spektren desselben Kerns,
+  je Spektrum relativ zu Bereich 1 – z. B. Umsatz bei der Reaktionsverfolgung; Tabelle für Excel kopierbar.
 - **Linienzerlegung** (Tab Integrale, wie TopSpin `dcon`): überlappende Signale im sichtbaren Bereich als
   Lorentz/Gauß-Linien anpassen → Lage, Breite, Lorentz-Anteil und Integral je Linie; Linien im Spektrum eingezeichnet.
 - **qNMR** (Tab Integrale): Gehalt über einen internen Standard – Integral-Nr. von Analyt und Standard,

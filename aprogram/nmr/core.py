@@ -530,6 +530,16 @@ def read_intrng(path: Path) -> list[tuple[float, float]]:
     return sorted(out, key=lambda r: -r[1])
 
 
+def series_table(specs: list[Spectrum], regions: list[tuple[float, float]]) -> list[list[float]]:
+    """Integrale derselben Bereiche in mehreren Spektren, je Spektrum relativ zum ersten Bereich (= 1), damit
+    Konzentration und Scanzahl herausfallen – z. B. Umsatz bei der Reaktionsverfolgung."""
+    out = []
+    for s in specs:
+        raw = [integrate(s, lo, hi) for lo, hi in regions]
+        out.append([r / raw[0] if raw[0] else float("nan") for r in raw])
+    return out
+
+
 def integrate(spec: Spectrum, a: float, b: float) -> float:
     sl = spec.window(a, b)
     return float(np.sum(spec.real[sl]))  # Punktabstand ist konstant: Summe reicht für relative Integrale

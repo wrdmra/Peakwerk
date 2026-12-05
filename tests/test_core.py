@@ -278,3 +278,13 @@ def test_sino():
     assert core.sino(s, 4.9, 5.1)[1:] == (8.0, 9.0)
     c = core.load(DATA / "ibuprofen_13c")
     assert core.sino(c, 179, 182)[0] > 10  # Carbonyl deutlich über dem Rauschen
+
+
+def test_series_table():
+    from dataclasses import replace
+    s = core.load(DATA / "ibuprofen_1h")
+    regs = [(0.86, 0.95), (2.40, 2.50), (3.62, 3.78)]  # 6H, 2H, 1H
+    half = replace(s, complex_data=0.5 * s.complex_data)  # gleiche Probe, halbe Konzentration
+    rows = core.series_table([s, half], regs)
+    assert rows[0][0] == 1.0 and abs(rows[0][1] - 2 / 6) < 0.03 and abs(rows[0][2] - 1 / 6) < 0.03
+    assert all(abs(a - b) < 1e-9 for a, b in zip(rows[0], rows[1]))  # Konzentration fällt heraus

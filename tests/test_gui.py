@@ -73,6 +73,11 @@ def test_auto_and_sample_assignment():
     v._difference()
     assert v.ds.spec.derived and v.list.currentRow() == len(v.sets) - 1
     v.list.setCurrentRow(1)
+    v._auto_integrals()
+    v._series()  # beide 1H-Spektren
+    assert v._series_dialog.findChild(QtWidgets.QTableWidget).rowCount() == 3
+    v._series_dialog.close()
+    v.list.setCurrentRow(1)
     v.assign_sample()
     r = v._dialog.r
     assert "COSY" in r.used and len(r.carbons) >= 9
