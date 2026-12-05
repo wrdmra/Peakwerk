@@ -62,5 +62,13 @@ def compare(smiles: str, groups: list[dict], pmin: float = 0.5) -> list[dict]:
         if k in exp:
             rows.append({"group": k, "detail": exp[k], "status": "erwartet + gefunden" if k in found or (xh and k in ("O–H", "N–H")) else "erwartet, aber fehlt"})
         elif k in found:
+            # C≡N und C≡C liegen beide bei 2100–2260 cm⁻¹: das Modell meldet bei Nitrilen oft auch ein Alkin
+            # (echtes Benzonitril-Spektrum: Alkin p = 0,98); ist der Partner erwartet und gefunden, ist das kein Befund
+            twin = _TWINS.get(k)
+            if twin and twin in exp and twin in found:
+                continue
             rows.append({"group": k, "detail": "", "status": "unerwartet"})
     return rows
+
+
+_TWINS = {"C≡C": "C≡N", "C≡N": "C≡C"}

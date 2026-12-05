@@ -1,0 +1,65 @@
+"""IR mit echten Spektren aus dem NIST WebBook (Gasphase, Owner: NIST Standard Reference Data Program),
+siehe tests/data/ir/QUELLE.md."""
+import os
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from pathlib import Path  # noqa: E402
+
+import pytest  # noqa: E402
+from PySide6 import QtWidgets  # noqa: E402
+
+from aprogram import crosscheck  # noqa: E402
+from aprogram.ir import irlib, library  # noqa: E402
+from aprogram.ir import structure as irs  # noqa: E402
+from aprogram.ir.view import IrView  # noqa: E402
+
+IR = Path(__file__).parent / "data" / "ir"
+CASES = {"essigsaeure": "CC(=O)O", "ethanol": "CCO", "aceton": "CC(C)=O", "toluol": "Cc1ccccc1",
+         "benzonitril": "N#Cc1ccccc1"}
+# Hauptbande (cm⁻¹) je Verbindung im Gasphasenspektrum
+MAIN = {"essigsaeure": 1802, "ethanol": 1062, "aceton": 1738, "toluol": 726, "benzonitril": 2230}
+
+
+@pytest.fixture(scope="module")
+def results():
+    return {n: irlib.analyze(str(IR / f"{n}.jdx"), 0.05, None) for n in CASES}
+
+
+@pytest.mark.parametrize("name", CASES)
+def test_structure_matches_real_spectrum(results, name):
+    rows = irs.compare(CASES[name], results[name]["groups"])
+    assert rows and all(r["status"] == "erwartet + gefunden" for r in rows), rows
+    assert not [f for f in crosscheck.check(None, None, results[name]["groups"], CASES[name])
+                if f.status == crosscheck.BAD]
+
+
+@pytest.mark.parametrize("name, wrong", [("essigsaeure", "CCO"), ("ethanol", "CC(C)=O"), ("aceton", "CCO"),
+                                         ("toluol", "CCO"), ("benzonitril", "CC(C)=O")])
+def test_wrong_structure_is_flagged(results, name, wrong):
+    rows = irs.compare(wrong, results[name]["groups"])
+    assert any(r["status"] != "erwartet + gefunden" for r in rows)
+
+
+def test_main_bands(results):
+    for n, c in MAIN.items():
+        assert any(abs(p["cm-1"] - c) <= 15 for p in results[n]["peaks"]), n
+
+
+def test_own_library_finds_real_spectra(tmp_path):
+    lib = tmp_path / "ir.json"
+    for n in CASES:
+        xs, ys, _ = irlib.load(str(IR / f"{n}.jdx"))
+        library.add_spectrum(lib, n, xs, ys, CASES[n])
+    for n in CASES:
+        xs, ys, _ = irlib.load(str(IR / f"{n}.jdx"))
+        assert library.search(lib, xs, ys)[0]["name"] == n
+
+
+def test_view_with_real_spectrum():
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    v = IrView()
+    v.open_path(IR / "aceton.jdx")
+    v.smiles.setText("CC(C)=O")
+    v.analyse()
+    assert "1738" in v.exp_line() and v.peaks.rowCount() >= 3
