@@ -26,7 +26,7 @@ def to_dict(window, base: Path) -> dict:
                         "peaks": [[p.f2, p.f1, p.height] for p in d.peaks]})
         else:
             s = d.spec
-            nmr.append({"type": "1d", "path": str(s.path), "from_fid": s.from_fid, "lb": s.lb, "ph0": s.ph0,
+            nmr.append({"type": "1d", "path": str(s.path), "from_fid": s.from_fid, "lb": s.lb, "proc": s.proc, "ph0": s.ph0,
                         "ph1": s.ph1, "baseline": s.baseline, "ppm0": float(s.ppm[0]),
                         "peaks": [[p.ppm, p.height] for p in d.peaks], "integrals": d.integrals,
                         "int_ref": d.int_ref, "mults": [asdict(m) for m in d.mults], "h_user": d.h_user,
@@ -72,7 +72,7 @@ def load(window, path: Path) -> list[str]:
                 d2 = Dataset2D(s2, level=e["level"], peaks=[core2d.CrossPeak(*x) for x in e["peaks"]])
                 v.add(d2)
             else:
-                s = core.load(p, from_fid=e["from_fid"], lb=e.get("lb"))
+                s = core.load(p, from_fid=e["from_fid"], lb=e.get("lb"), proc=e.get("proc"))
                 s.ph0, s.ph1, s.baseline = e["ph0"], e["ph1"], e["baseline"]
                 s.update()
                 s.ppm = s.ppm + (e["ppm0"] - s.ppm[0])

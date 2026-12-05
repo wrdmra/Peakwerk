@@ -88,6 +88,29 @@ def test_c13_peak_report():
         "¹³C NMR (126 MHz, CDCl3) δ 180.7, 141.0, 137.1, 129.5, 127.4, 45.2, 45.1, 30.3, 22.5, 18.2.")  # CDCl3 = 77.16
 
 
+def test_window_functions():
+    import numpy as np
+    one = np.ones(1000, complex)
+    em = core.apodize(one, {"WDW": 1, "LB": 1.0}, sw=1000.0)  # AQ = 1 s
+    assert abs(em[-1].real - np.exp(-np.pi * 0.999)) < 1e-9
+    gm = core.apodize(one, {"WDW": 2, "LB": -2.0, "GB": 0.3}, sw=1000.0).real
+    assert abs(np.argmax(gm) - 300) <= 1 and gm.max() == 1  # Maximum bei GB·AQ
+    sine = core.apodize(one, {"WDW": 3, "SSB": 2}, sw=1000.0).real  # φ = π/2: Kosinus
+    assert sine[0] == 1 and abs(sine[-1]) < 0.01
+    trap = core.apodize(one, {"WDW": 5, "TM1": 0.1, "TM2": 0.8}, sw=1000.0).real
+    assert trap[0] == 0 and trap[500] == 1 and trap[-1] < 0.01
+    for bad in ({"WDW": 2, "LB": 1.0, "GB": 0.3}, {"WDW": 2, "LB": -1.0, "GB": 1.0}, {"WDW": 5, "TM1": 0.9, "TM2": 0.5}):
+        with pytest.raises(ValueError):
+            core.apodize(one, bad, sw=1000.0)
+
+
+def test_fid_uses_procs():
+    s = core.load(DATA / "ibuprofen_1h", from_fid=True)
+    assert s.proc["WDW"] == 1 and s.lb == 0.1 and len(s.real) == 65536  # LB und SI aus pdata/1/procs
+    q = core.load(DATA / "ibuprofen_1h", from_fid=True, proc={"WDW": 4, "SSB": 2})
+    assert q.proc["WDW"] == 4
+
+
 def test_reference_uses_triplet_centre():
     s = core.load(DATA / "ibuprofen_13c")  # TopSpin hat hier auf 77.0 referenziert
     d = core.reference_to_solvent(s)

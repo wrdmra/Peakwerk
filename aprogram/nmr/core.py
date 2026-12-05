@@ -57,6 +57,7 @@ class Spectrum:
     pivot: int = 0
     baseline: bool = False
     lb: float | None = None  # Linienverbreiterung, wenn aus der FID verarbeitet
+    proc: dict = field(default_factory=dict)  # Fensterfunktion wie in procs: WDW, LB, GB, SSB, TM1, TM2
     real: np.ndarray = field(init=False)
 
     def __post_init__(self) -> None:
@@ -139,11 +140,62 @@ def is_2d(path: Path) -> bool:
     return (Path(path) / "acqu2s").is_file()
 
 
-def load(path: Path, from_fid: bool = False, lb: float | None = None) -> Spectrum:
-    """Lädt ein Experiment: verarbeitetes Spektrum aus pdata/1, sonst (oder auf Wunsch) aus der FID."""
+WINDOWS = ["keine", "EM", "GM", "SINE", "QSINE", "TRAP"]  # Index = TopSpin-WDW
+_PROC_KEYS = ("WDW", "LB", "GB", "SSB", "TM1", "TM2", "SI")
+
+
+def read_proc(path: Path) -> dict:
+    """Fenster- und Größenparameter aus pdata/1/procs (leer, wenn es keine gibt)."""
+    f = Path(path) / "pdata" / "1" / "procs"
+    if not f.is_file():
+        return {}
+    pr = ng.bruker.read_jcamp(str(f))
+    return {k: float(pr[k]) for k in _PROC_KEYS if k in pr}
+
+
+def apodize(data: np.ndarray, proc: dict, sw: float) -> np.ndarray:
+    """Fensterfunktion wie TopSpin (WDW 0–5), t = n/SW, AQ = Länge der FID.
+    EM: exp(-π·LB·t); GM: exp(-a·t - b·t²) mit a = π·LB, b = -a/(2·GB·AQ) (Maximum bei GB·AQ);
+    SINE/QSINE: sin((π-φ)·t/AQ + φ) mit φ = π/SSB (SSB < 2: φ = 0), QSINE quadriert;
+    TRAP: Rampe 0→1 bis TM1·AQ, 1 bis TM2·AQ, dann →0."""
+    wdw = int(proc.get("WDW", 1))
+    lb, gb, ssb = (float(proc.get(k, 0)) for k in ("LB", "GB", "SSB"))
+    x = np.arange(len(data)) / len(data)  # t/AQ
+    aq = len(data) / sw
+    if wdw == 0:
+        return data
+    if wdw == 1:
+        w = np.exp(-np.pi * lb * x * aq)
+    elif wdw == 2:
+        if lb >= 0:
+            raise ValueError("GM: LB muss kleiner als 0 sein")
+        if not 0 < gb < 1:
+            raise ValueError("GM: GB muss zwischen 0 und 1 liegen")
+        a = np.pi * lb
+        w = np.exp(-a * x * aq + a / (2 * gb * aq) * (x * aq) ** 2)
+    elif wdw in (3, 4):
+        phi = np.pi / ssb if ssb >= 2 else 0.0
+        w = np.sin((np.pi - phi) * x + phi) ** (wdw - 2)
+    elif wdw == 5:
+        tm1, tm2 = float(proc.get("TM1", 0)), float(proc.get("TM2", 0))
+        if not 0 <= tm1 <= tm2 <= 1:
+            raise ValueError("TRAP: es muss 0 ≤ TM1 ≤ TM2 ≤ 1 gelten")
+        up = x / tm1 if tm1 else np.ones_like(x)
+        down = (1 - x) / (1 - tm2) if tm2 < 1 else np.ones_like(x)
+        w = np.clip(np.minimum(up, down), 0, 1)
+    else:
+        raise ValueError(f"Fensterfunktion WDW = {wdw} wird nicht unterstützt")
+    return data * w / max(float(w.max()), 1e-12)  # GM steigt erst an: auf 1 normieren
+
+
+def load(path: Path, from_fid: bool = False, lb: float | None = None, proc: dict | None = None) -> Spectrum:
+    """Lädt ein Experiment: verarbeitetes Spektrum aus pdata/1, sonst (oder auf Wunsch) aus der FID.
+    Die FID wird mit den Fensterparametern aus ``proc`` verarbeitet (Vorgabe: pdata/1/procs wie in TopSpin);
+    ``lb`` überschreibt LB."""
     path = Path(path)
     pdata = path / "pdata" / "1"
     acq = ng.bruker.read_acqus_file(str(path))
+    proc = {**read_proc(path), **(proc or {})}
     title = (pdata / "title").read_text(errors="replace").strip() if (pdata / "title").is_file() else ""
     meta = dict(
         path=path,
@@ -161,20 +213,23 @@ def load(path: Path, from_fid: bool = False, lb: float | None = None) -> Spectru
         pr = dic["procs"]
         n = len(cdata)
         ppm = pr["OFFSET"] - np.arange(n) * pr["SW_p"] / pr["SF"] / n
-        return Spectrum(complex_data=cdata, ppm=ppm, mhz=float(pr["SF"]), from_fid=False, **meta)
+        return Spectrum(complex_data=cdata, ppm=ppm, mhz=float(pr["SF"]), from_fid=False, proc=proc, **meta)
     if not (path / "fid").is_file():
         raise FileNotFoundError(f"Weder pdata/1/1r noch fid in {path}")
     dic, data = ng.bruker.read(str(path))
     data = ng.bruker.remove_digital_filter(dic, data)
     sw = float(_p(dic, "acqus", "SW_h", 1.0))
     if lb is None:
-        lb = 0.3 if meta["nucleus"] == "1H" else 1.0
-    data = ng.proc_base.em(data, lb=lb / sw)
-    size = min(1 << int(np.ceil(np.log2(max(len(data), 2))) + 1), 1 << 18)  # einmal Zero-Filling
+        lb = proc.get("LB", 0.3 if meta["nucleus"] == "1H" else 1.0)
+    proc = {**proc, "LB": float(lb)}
+    data = apodize(data, proc, sw)
+    size = int(proc.get("SI", 0)) or 2 * len(data)  # SI aus procs, sonst einmal Zero-Filling
+    size = min(1 << int(np.ceil(np.log2(max(size, len(data), 2)))), 1 << 18)
     data = ng.proc_base.fft(ng.proc_base.zf_size(data, size))[::-1]
     udic = ng.bruker.guess_udic(dic, data)
     ppm = np.asarray(ng.fileiobase.uc_from_udic(udic).ppm_scale(), dtype=np.float64)
-    spec = Spectrum(complex_data=data, ppm=ppm, mhz=float(_p(dic, "acqus", "SFO1", 0.0)), from_fid=True, lb=lb, **meta)
+    spec = Spectrum(complex_data=data, ppm=ppm, mhz=float(_p(dic, "acqus", "SFO1", 0.0)), from_fid=True, lb=lb,
+                    proc=proc, **meta)
     spec.autophase()
     spec.baseline = True
     spec.update()
