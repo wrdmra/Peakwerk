@@ -23,4 +23,4 @@ include = ["aprogram*"]
 "aprogram.ir" = ["vendor/scripts/*.py", "vendor/data/*", "vendor/README.md"]
 
 [tool.pytest.ini_options]
-pythonpath = ["."]
+pythonpath = [".", "rust/phase-rs/python"]

@@ -20,13 +20,22 @@ jobs:
           python-version: "3.12"
       - name: Installieren
         run: pip install .[dev]
+      - name: Rust-Modul bauen (rust/phase-rs)
+        shell: pwsh
+        run: |
+          cargo build --release --manifest-path rust/phase-rs/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { throw "cargo build fehlgeschlagen" }
+          Copy-Item rust/phase-rs/target/release/phase_rs.dll rust/phase-rs/python/phase_rs/_native.pyd
+          $env:PYTHONPATH = "rust/phase-rs/python"
+          python -c "import phase_rs; print('phase_rs geladen')"
       - name: Tests
         env:
           QT_QPA_PLATFORM: offscreen
         run: pytest -q
       - name: Programm bauen
         run: >
-          pyinstaller --noconfirm --windowed --name aprogram --paths .
+          pyinstaller --noconfirm --windowed --name aprogram --paths . --paths rust/phase-rs/python
+          --hidden-import phase_rs
           --add-data "aprogram/ir/vendor;aprogram/ir/vendor"
           --add-data "aprogram/icon.png;aprogram" --icon tools/icon.ico
           aprogram/__main__.py

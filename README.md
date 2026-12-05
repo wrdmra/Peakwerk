@@ -178,6 +178,20 @@ pytest
 python -m aprogram
 ```
 
+**Rust-Teil:** Die automatische Phasenkorrektur (ACME, `aprogram/nmr/phase/acme.py`) gibt es auch als Rust-Port
+in `rust/phase-rs` (PyO3, mit [rust-anything](https://crates.io/crates/rust-anything) übertragen und gegen das
+Python-Original geprüft: bitgleiche Phasen, etwa 2–3x schneller). Bauen (Rust und die Visual Studio Build Tools
+mit Windows SDK nötig):
+
+```powershell
+cargo build --release --manifest-path rust/phase-rs/Cargo.toml
+Copy-Item rust/phase-rs/target/release/phase_rs.dll rust/phase-rs/python/phase_rs/_native.pyd
+```
+
+Ist `rust/phase-rs/python` im Suchpfad (pytest setzt ihn, für `python -m aprogram` eine `.pth`-Datei in der venv),
+nimmt das Programm den Rust-Port, sonst die Python-Fassung. Neu aufzeichnen und prüfen nach Änderungen am
+Original: `rust-anything record rust/phase-rs`, dann `rust-anything gate rust/phase-rs`.
+
 `tests/test_refdata.py` prüft die Fragmenterkennung an sauberen Literaturspektren aus der
 [BMRB-Metabolomics-Datenbank](https://bmrb.io/metabolomics/) (Ethanol, Alanin, Valin, p-Kresol, Acetophenon …).
 Die Daten liegen nicht im Repository: die BMRB-Einträge (im Test aufgeführt) als ZIP laden, je in einen Ordner
