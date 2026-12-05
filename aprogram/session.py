@@ -23,7 +23,7 @@ def to_dict(window, base: Path) -> dict:
             s = d.spec
             nmr.append({"type": "2d", "path": str(s.path), "from_ser": s.from_ser, "sym": s.sym, "level": d.level,
                         "f1_0": float(s.f1[0]), "f2_0": float(s.f2[0]),
-                        "peaks": [[p.f2, p.f1, p.height] for p in d.peaks]})
+                        "peaks": [[p.f2, p.f1, p.height, p.volume] for p in d.peaks]})
         else:
             s = d.spec
             if s.derived:

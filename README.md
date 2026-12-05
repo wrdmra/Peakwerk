@@ -52,6 +52,8 @@ oben und links, sonst die Maximalprojektion.
   kleinere Wert – t1-Rauschen und einseitige Artefakte verschwinden.
 - **Kreuzpeaks picken** im sichtbaren Bereich (Linien eines Multipletts werden zusammengefasst, t1-Rauschstreifen
   und die COSY-Diagonale ausgelassen) → Tabelle (Doppelklick springt zum Peak), kopierbar.
+  Mit **Volumenintegral** (wie TopSpin `int2d`): Summe über das Konturgebiet des Peaks über der Konturschwelle,
+  relativ zum größten Peak – z. B. für NOESY-Abstände oder relative Mengen im HSQC.
 - **Probe zuordnen (1D + 2D):** kombiniert 1H, 13C, DEPT-135/90, HSQC, HMBC und COSY einer Probe: je Kohlenstoff
   Typ (C/CH/CH2/CH3 aus DEPT, sonst aus editiertem HSQC bzw. HSQC + Integral), direkt gebundene H, HMBC-Kontakte und
   Gruppenvorschlag; je H-Signal Kohlenstoff, COSY-Partner und HMBC-Kohlenstoffe; dazu eine C/H-Bilanz.

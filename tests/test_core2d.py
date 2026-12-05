@@ -64,3 +64,25 @@ def test_projections():
     assert pos.min() >= 0 and neg.min() >= 0 and np.allclose(absmax, np.maximum(pos, neg))
     j = int(np.argmin(np.abs(s.f2 - 4.5)))  # O-CH2: im negativen Kanal stärker
     assert neg[j] > pos[j] and len(core2d.projection(s, 1, 4)) == len(s.f1) and total.min() < 0
+
+
+def test_volumes():
+    from pathlib import Path as P
+    f = np.linspace(10, 0, 200)
+    g = lambda a, b, h: h * np.exp(-((f[:, None] - a) ** 2 + (f[None, :] - b) ** 2) / (2 * 0.15 ** 2))
+    d = g(7, 3, 2.0) + g(3, 7, 1.0) + g(5, 8, -1.0)  # Volumen 2 : 1, dazu ein negativer Peak
+    s = core2d.Spectrum2D(P("x"), d, f, f.copy(), "1H", "1H", 500.0, None, "noesy", "NOESY", False)
+    s.data = s.data + np.random.default_rng(0).normal(0, 1e-3, d.shape)
+    pk = core2d.pick_peaks(s, 0.05)
+    core2d.volumes(s, pk, 0.05)
+    v = {(round(p.f2), round(p.f1)): p.volume for p in pk}
+    # Konturgrenze schneidet den Rand ab: erfasst wird der Anteil 1 − Schwelle/Höhe (97.5 % bzw. 95 %)
+    assert abs(v[(3, 7)] / v[(7, 3)] - 2 * 0.975 / 0.95) < 0.01 and v[(8, 5)] < 0
+    y = core2d.symmetrize(core2d.load(DATA / "ibuprofen_cosy"))
+    level = 0.02 * y.data.max()
+    pk = core2d.pick_peaks(y, level)
+    core2d.volumes(y, pk, level)
+    for p in pk:  # Spiegelpeak hat dasselbe Volumen
+        q = min(pk, key=lambda q: abs(q.f2 - p.f1) + abs(q.f1 - p.f2))
+        if abs(q.f2 - p.f1) + abs(q.f1 - p.f2) < 0.02:
+            assert abs(q.volume - p.volume) < 0.02 * abs(p.volume)
