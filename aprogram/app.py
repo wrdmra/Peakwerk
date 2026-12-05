@@ -10,6 +10,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 from . import __version__, session
 from .ir.view import IrView
+from .nmr import core
 from .nmr.view import NmrView
 
 MODULES = [NmrView, IrView]
@@ -45,6 +46,7 @@ class MainWindow(QtWidgets.QMainWindow):
         m.addAction("Auswertung speichern unter …", self.save_as, QtGui.QKeySequence("Ctrl+Shift+S"))
         m.addSeparator()
         m.addAction("Spektrum als Bild exportieren …", self.export_image, QtGui.QKeySequence("Ctrl+E"))
+        m.addAction("1D-Spektrum als JCAMP-DX exportieren …", self.export_jcamp)
         m.addSeparator()
         m.addAction("Beenden", self.close, QtGui.QKeySequence.StandardKey.Quit)
         h = self.menuBar().addMenu("&Hilfe")
@@ -150,6 +152,20 @@ class MainWindow(QtWidgets.QMainWindow):
             e = ex.ImageExporter(item)
             e.parameters()["width"] = 2400  # druckfähig
             e.export(f if f.lower().endswith(".png") else f + ".png")
+        self.statusBar().showMessage(f"Exportiert: {f}", 5000)
+
+    def export_jcamp(self) -> None:
+        v = self.tabs.currentWidget()
+        ds = v.ds if isinstance(v, NmrView) else None
+        if ds is None:
+            QtWidgets.QMessageBox.information(self, "JCAMP-DX", "Zuerst ein 1D-NMR-Spektrum auswählen.")
+            return
+        f, _ = QtWidgets.QFileDialog.getSaveFileName(self, "JCAMP-DX exportieren", settings().value("last_dir", ""),
+                                                     "JCAMP-DX (*.jdx *.dx)")
+        if not f:
+            return
+        f = f if f.lower().endswith((".jdx", ".dx")) else f + ".jdx"
+        core.write_jcamp(ds.spec, Path(f))
         self.statusBar().showMessage(f"Exportiert: {f}", 5000)
 
     def dragEnterEvent(self, e):  # noqa: N802

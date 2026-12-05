@@ -192,3 +192,17 @@ def test_difference():
     assert [round(p.ppm, 1) for p in core.pick_peaks(d, snr=20, min_rel=0.2)] == [3.7] * 4
     with pytest.raises(ValueError):
         core.difference(a, core.load(DATA / "ibuprofen_13c"))
+
+
+def test_jcamp_roundtrip(tmp_path):
+    import nmrglue as ng
+    import numpy as np
+    s = core.load(DATA / "ibuprofen_1h")
+    f = tmp_path / "ibu.jdx"
+    core.write_jcamp(s, f)
+    dic, y = ng.jcampdx.read(str(f))
+    y = np.asarray(y, dtype=float)
+    assert dic["NPOINTS"] == [str(len(s.real))] and len(y) == len(s.real)
+    assert np.abs(y - s.real).max() < 1e-6 * np.abs(s.real).max()  # nur Rundung der ganzen Zahlen
+    x = float(dic["FIRSTX"][0]) / float(dic[".OBSERVEFREQUENCY"][0])
+    assert abs(x - s.ppm[0]) < 1e-6
