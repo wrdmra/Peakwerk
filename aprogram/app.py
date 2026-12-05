@@ -157,8 +157,8 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def export_pdf(self) -> None:
         v = self.tabs.currentWidget()
-        if not (isinstance(v, NmrView) and v.ds):
-            QtWidgets.QMessageBox.information(self, "Bericht", "Zuerst ein 1D-NMR-Spektrum auswählen.")
+        if not ((isinstance(v, NmrView) and v.ds) or (isinstance(v, IrView) and v.path)):
+            QtWidgets.QMessageBox.information(self, "Bericht", "Zuerst ein 1D-NMR- oder IR-Spektrum auswählen.")
             return
         f, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Bericht als PDF", settings().value("last_dir", ""),
                                                      "PDF (*.pdf)")

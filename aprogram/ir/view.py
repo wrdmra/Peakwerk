@@ -104,6 +104,14 @@ class IrView(QtWidgets.QWidget):
         self.peaks = _table(["cm⁻¹", "Int.", "Form", "wahrscheinlichste Zuordnung"])
         v.addWidget(self.peaks)
         self.peaks.cellDoubleClicked.connect(self._zoom_peak)
+        row = QtWidgets.QHBoxLayout()
+        for text, fn in (("Peaks kopieren", lambda: QtWidgets.QApplication.clipboard().setText(self.peaks_text())),
+                         ("Peaks als CSV …", self.export_csv), ("Experimentalteil kopieren",
+                         lambda: QtWidgets.QApplication.clipboard().setText(self.exp_line()))):
+            b = QtWidgets.QPushButton(text)
+            b.clicked.connect(fn)
+            row.addWidget(b)
+        v.addLayout(row)
         self.notes = QtWidgets.QLabel()
         self.notes.setWordWrap(True)
         v.addWidget(self.notes)
@@ -324,6 +332,69 @@ class IrView(QtWidgets.QWidget):
             n = len(irlib.library_load())
             self.compare.setText(f"NIST-Bibliothek fertig: {n} Spektren." if n else
                                  "Aufbau abgebrochen (Internet?). Erneut versuchen setzt fort.")
+
+    def _rows(self) -> list[list[str]]:
+        return [[self.peaks.item(r, c).text() for c in range(self.peaks.columnCount())] for r in range(self.peaks.rowCount())]
+
+    def peaks_text(self) -> str:
+        """Peak-Tabelle als Text mit Tabs (für Excel)."""
+        return "\n".join("\t".join(r) for r in [["cm-1", "Int.", "Form", "Zuordnung"]] + self._rows())
+
+    def export_csv(self, path: str | None = None) -> None:
+        if not self.res:
+            QtWidgets.QMessageBox.information(self, "Peaks", "Zuerst analysieren.")
+            return
+        if path is None:
+            path, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Peaks als CSV", "", "CSV (*.csv)")
+            if not path:
+                return
+        import csv
+        with open(path, "w", newline="", encoding="utf-8-sig") as f:  # BOM: Excel erkennt UTF-8
+            csv.writer(f, delimiter=";").writerows([["cm-1", "Int.", "Form", "Zuordnung"]] + self._rows())
+
+    def exp_line(self) -> str:
+        """Zeile für den Experimentalteil: IR (ATR): ν̃ = 2955 (m), 1710 (s), … cm⁻¹ (Peaks ab rel. Int. 0,2)."""
+        # shortcut: Stärke s/m/w nur aus der relativen Intensität (≥0,6 / ≥0,3), nicht aus Bandenbreite, bei Bedarf verfeinern
+        if not self.res:
+            return ""
+        ps = sorted((p for p in self.res["peaks"] if p["rel_int"] >= 0.2), key=lambda p: -p["cm-1"])
+        s = ", ".join(f"{p['cm-1']} ({'s' if p['rel_int'] >= 0.6 else 'm' if p['rel_int'] >= 0.3 else 'w'})" for p in ps)
+        return f"IR{' (ATR)' if self.atr.isChecked() else ''}: ν̃ = {s} cm⁻¹"
+
+    def write_pdf(self, path: Path) -> None:
+        """PDF-Bericht (A4): Spektrum, Experimentalzeile, Gruppen, Peaks, Hinweise."""
+        import datetime
+        import html
+
+        import pyqtgraph.exporters as ex
+
+        e = ex.ImageExporter(self.plot.getPlotItem())
+        e.parameters()["width"] = 1800
+        doc = QtGui.QTextDocument()
+        doc.addResource(QtGui.QTextDocument.ResourceType.ImageResource, QtCore.QUrl("spektrum.png"), e.export(toBytes=True))
+
+        def table(head: list[str], rows: list[list[str]]) -> str:
+            th = "".join(f"<th align='left'>{html.escape(h)}</th>" for h in head)
+            tr = "".join("<tr>" + "".join(f"<td>{html.escape(c)}</td>" for c in r) + "</tr>" for r in rows)
+            return f"<table border='1' cellspacing='0' cellpadding='3' width='100%'><tr>{th}</tr>{tr}</table>"
+
+        g = [[self.groups.item(r, c).text() for c in range(3)] for r in range(self.groups.rowCount())]
+        notes = [html.escape(n) for n in (self.res or {}).get("absent", []) + (self.res or {}).get("notes", [])]
+        doc.setHtml("".join([
+            f"<h2>{html.escape(self.path.name if self.path else 'IR')}</h2>",
+            f"<p>Erstellt {datetime.datetime.now():%d.%m.%Y %H:%M} mit aprogram</p>",
+            "<p><img src='spektrum.png' width='1000'></p>",
+            f"<h3>Experimentalteil</h3><p>{html.escape(self.exp_line())}</p>" if self.res else "",
+            "<h3>Funktionelle Gruppen</h3>" + table(["Gruppe", "p", "Belegbanden (cm⁻¹)"], g) if g else "",
+            "<h3>Peaks</h3>" + table(["cm⁻¹", "Int.", "Form", "Zuordnung"], self._rows()) if self.peaks.rowCount() else "",
+            "<h3>Hinweise</h3><ul>" + "".join(f"<li>{n}</li>" for n in notes) + "</ul>" if notes else "",
+        ]))
+        w = QtGui.QPdfWriter(str(path))
+        w.setPageSize(QtGui.QPageSize(QtGui.QPageSize.PageSizeId.A4))
+        w.setResolution(150)
+        w.setPageMargins(QtCore.QMarginsF(15, 15, 15, 15), QtGui.QPageLayout.Unit.Millimeter)
+        doc.setPageSize(QtCore.QSizeF(w.width(), w.height()))
+        doc.print_(w)
 
     def analyse(self) -> None:
         if not self.path:

@@ -123,7 +123,7 @@ Dieser Plan ergänzt nur, was fehlt.
     liefert es auf Platz 1.
   - Dateien: `aprogram/ir/library.py`, `aprogram/ir/view.py`, `tests/test_ir_library.py`.
 
-- [ ] **I3 – IR-Bericht und Export.**
+- [x] **I3 – IR-Bericht und Export.**
   - PDF-Bericht für das IR-Spektrum mit Bild, Peaks, Gruppen und Hinweisen. Er hängt sich an den bestehenden Eintrag
     „Bericht als PDF“ in `app.py` an, je nach aktivem Tab.
   - Die Peak-Tabelle lässt sich als CSV exportieren und kopieren.
