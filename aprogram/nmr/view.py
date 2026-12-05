@@ -220,9 +220,18 @@ class NmrView(QtWidgets.QWidget):
         v.addLayout(row)
         self.peak_table = _table(["δ (ppm)", "Hz", "rel. Höhe"])
         v.addWidget(self.peak_table)
+        row2 = QtWidgets.QHBoxLayout()
         copy = QtWidgets.QPushButton("Peakliste kopieren")
         copy.clicked.connect(self._copy_peaks)
-        v.addWidget(copy)
+        ts_in = QtWidgets.QPushButton("Aus TopSpin")
+        ts_in.setToolTip("Peaks aus pdata/1/peaklist.xml übernehmen")
+        ts_in.clicked.connect(self._peaks_from_topspin)
+        ts_out = QtWidgets.QPushButton("Als peaklist.xml …")
+        ts_out.setToolTip("Peakliste im TopSpin-Format speichern")
+        ts_out.clicked.connect(self._save_peaklist)
+        for b in (copy, ts_in, ts_out):
+            row2.addWidget(b)
+        v.addLayout(row2)
         v.addWidget(QtWidgets.QLabel("Für den Experimentalteil (13C, 19F, 31P …):"))
         self.peak_report = QtWidgets.QPlainTextEdit(readOnly=True)
         self.peak_report.setMaximumHeight(80)
@@ -749,6 +758,25 @@ class NmrView(QtWidgets.QWidget):
         lo, hi = self._visible()
         self._set(peaks=core.pick_peaks(self.ds.spec, lo, hi, snr=5, min_rel=self.peak_min.value() / 100,
                                               psign=self.psign.currentIndex()))
+
+    def _peaks_from_topspin(self) -> None:
+        if not self.ds:
+            return
+        peaks = core.read_peaklist(self.ds.spec.path)
+        if not peaks:
+            QtWidgets.QMessageBox.information(self, "Peaks", "Keine TopSpin-Peakliste (pdata/1/peaklist.xml).")
+            return
+        self._set(peaks=peaks)
+
+    def _save_peaklist(self) -> None:
+        if not self.ds or not self.ds.peaks:
+            QtWidgets.QMessageBox.information(self, "Peaks", "Zuerst Peaks picken.")
+            return
+        start = QtCore.QSettings("aprogram", "aprogram").value("last_dir", "")
+        f, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Peakliste speichern", str(Path(start) / "peaklist.xml"),
+                                                     "TopSpin-Peakliste (*.xml)")
+        if f:
+            core.write_peaklist(self.ds.spec, self.ds.peaks, Path(f))
 
     def _copy_peaks(self) -> None:
         if self.ds:
