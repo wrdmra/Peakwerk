@@ -8,12 +8,17 @@ from pathlib import Path
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from . import __version__
+from . import __version__, session
 from .ir.view import IrView
 from .nmr.view import NmrView
 
 MODULES = [NmrView, IrView]
 IR_SUFFIXES = {".csv", ".txt", ".dpt", ".jdx", ".dx", ".jcamp"}
+SESSION = ".aprog"
+
+
+def settings() -> QtCore.QSettings:
+    return QtCore.QSettings("aprogram", "aprogram")
 
 
 class MainWindow(QtWidgets.QMainWindow):
@@ -27,9 +32,18 @@ class MainWindow(QtWidgets.QMainWindow):
         for v in self.views:
             self.tabs.addTab(v, v.title)
         self.setCentralWidget(self.tabs)
+        self.session_path: Path | None = None
         m = self.menuBar().addMenu("&Datei")
         m.addAction("NMR öffnen …", lambda: self._show(NmrView).open_dialog(), QtGui.QKeySequence.StandardKey.Open)
         m.addAction("IR öffnen …", lambda: self._show(IrView).open_dialog())
+        self.recent_menu = m.addMenu("Zuletzt geöffnet")
+        self._fill_recent()
+        m.addSeparator()
+        m.addAction("Auswertung öffnen …", self.load_dialog, QtGui.QKeySequence("Ctrl+Shift+O"))
+        m.addAction("Auswertung speichern", self.save, QtGui.QKeySequence.StandardKey.Save)
+        m.addAction("Auswertung speichern unter …", self.save_as, QtGui.QKeySequence("Ctrl+Shift+S"))
+        m.addSeparator()
+        m.addAction("Spektrum als Bild exportieren …", self.export_image, QtGui.QKeySequence("Ctrl+E"))
         m.addSeparator()
         m.addAction("Beenden", self.close, QtGui.QKeySequence.StandardKey.Quit)
         h = self.menuBar().addMenu("&Hilfe")
@@ -42,10 +56,100 @@ class MainWindow(QtWidgets.QMainWindow):
         return v
 
     def open_path(self, p: Path) -> None:
+        if p.suffix.lower() == SESSION:
+            return self.load(p)
+        self._remember(p)
         if p.is_file() and p.suffix.lower() in IR_SUFFIXES:
             self._show(IrView).open_path(p)
         else:
             self._show(NmrView).open_path(p if p.is_dir() else p.parent)
+
+    # ------------------------------------------------------------ zuletzt geöffnet
+
+    def _remember(self, p: Path) -> None:
+        recent = [str(p)] + [x for x in settings().value("recent", [], list) if x != str(p)]
+        settings().setValue("recent", recent[:10])
+        settings().setValue("last_dir", str(p.parent if p.is_file() else p))
+        self._fill_recent()
+
+    def _fill_recent(self) -> None:
+        self.recent_menu.clear()
+        for x in settings().value("recent", [], list):
+            self.recent_menu.addAction(x, lambda x=x: self.open_path(Path(x)))
+        self.recent_menu.setEnabled(not self.recent_menu.isEmpty())
+
+    # ------------------------------------------------------------ Auswertung speichern/laden
+
+    def load_dialog(self) -> None:
+        f, _ = QtWidgets.QFileDialog.getOpenFileName(self, "Auswertung öffnen", settings().value("last_dir", ""),
+                                                     f"Auswertung (*{SESSION})")
+        if f:
+            self.load(Path(f))
+
+    def load(self, p: Path) -> None:
+        QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.CursorShape.WaitCursor)
+        try:
+            errors = session.load(self, p)
+        except Exception as e:
+            errors = [f"Datei nicht lesbar: {e}"]
+        finally:
+            QtWidgets.QApplication.restoreOverrideCursor()
+        self.session_path = p
+        self._remember(p)
+        self.setWindowTitle(f"aprogram {__version__} – {p.name}")
+        if errors:
+            QtWidgets.QMessageBox.warning(self, "Nicht alles geladen", "\n".join(errors))
+
+    def save(self) -> bool:
+        if not self.session_path:
+            return self.save_as()
+        session.save(self, self.session_path)
+        self.views[0].changed = False
+        self.statusBar().showMessage(f"Gespeichert: {self.session_path}", 5000)
+        return True
+
+    def save_as(self) -> bool:
+        start = str(self.session_path or Path(settings().value("last_dir", "")) / f"auswertung{SESSION}")
+        f, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Auswertung speichern", start, f"Auswertung (*{SESSION})")
+        if not f:
+            return False
+        self.session_path = Path(f).with_suffix(SESSION)
+        self.setWindowTitle(f"aprogram {__version__} – {self.session_path.name}")
+        return self.save()
+
+    def closeEvent(self, e):  # noqa: N802
+        if self.views[0].changed and not os.environ.get("APROGRAM_SMOKE"):
+            b = QtWidgets.QMessageBox.question(
+                self, "Auswertung speichern?", "Die Auswertung wurde geändert. Vor dem Beenden speichern?",
+                QtWidgets.QMessageBox.StandardButton.Save | QtWidgets.QMessageBox.StandardButton.Discard
+                | QtWidgets.QMessageBox.StandardButton.Cancel)
+            if b == QtWidgets.QMessageBox.StandardButton.Cancel or (
+                    b == QtWidgets.QMessageBox.StandardButton.Save and not self.save()):
+                e.ignore()
+                return
+        e.accept()
+
+    # ------------------------------------------------------------ Bild
+
+    def export_image(self) -> None:
+        import pyqtgraph.exporters as ex
+
+        v = self.tabs.currentWidget()
+        if isinstance(v, NmrView):
+            item = v.panel2d.center.scene() if v.center.currentIndex() == 1 else v.plot.getPlotItem()
+        else:
+            item = v.plot.getPlotItem()
+        f, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Spektrum exportieren", settings().value("last_dir", ""),
+                                                     "PNG (*.png);;SVG (*.svg)")
+        if not f:
+            return
+        if f.lower().endswith(".svg"):
+            ex.SVGExporter(item).export(f)
+        else:
+            e = ex.ImageExporter(item)
+            e.parameters()["width"] = 2400  # druckfähig
+            e.export(f if f.lower().endswith(".png") else f + ".png")
+        self.statusBar().showMessage(f"Exportiert: {f}", 5000)
 
     def dragEnterEvent(self, e):  # noqa: N802
         if e.mimeData().hasUrls():

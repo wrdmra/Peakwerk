@@ -52,3 +52,43 @@ def test_auto_and_sample_assignment():
     r = v._dialog.r
     assert "COSY" in r.used and len(r.carbons) >= 9
     app.processEvents()
+
+
+def test_session_roundtrip(tmp_path):
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = MainWindow()
+    w.open_path(DATA)
+    v = w.views[0]
+    v.list.setCurrentRow(1)
+    v._shift(0.01)
+    v._auto()
+    v.vb.mode = "integral"
+    v._range(0.86, 0.95)
+    v.lit_text.setPlainText("δ 7.21 (d, J = 8.1 Hz, 2H), 0.89 (d, J = 6.6 Hz, 6H)")
+    v._match()
+    v.panel2d.ds = None
+    v.sets[2].level *= 2
+    f = tmp_path / "a.aprog"
+    w.session_path = f
+    assert w.save() and not v.changed
+    w2 = MainWindow()
+    w2.load(f)
+    v2 = w2.views[0]
+    a, b = v.sets[1], v2.sets[1]
+    assert abs(a.spec.ppm[0] - b.spec.ppm[0]) < 1e-9 and [m.text() for m in a.mults] == [m.text() for m in b.mults]
+    assert b.integrals == a.integrals and b.match is not None and b.lit_text == a.lit_text
+    assert v2.sets[2].level == v.sets[2].level
+    app.processEvents()
+
+
+def test_ir_reference(tmp_path):
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = MainWindow()
+    for name, c in (("a.csv", 1715), ("b.csv", 1740)):
+        (tmp_path / name).write_text("x,y\n" + "\n".join(
+            f"{400 + 2 * i},{1.0 if abs(400 + 2 * i - c) > 10 else 0.2}" for i in range(1800)))
+    w.open_path(tmp_path / "a.csv")
+    iv = w.views[1]
+    iv.set_reference(tmp_path / "b.csv")
+    assert iv.ref is not None and "Korrelation" in iv.compare.text()
+    app.processEvents()

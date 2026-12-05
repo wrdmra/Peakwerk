@@ -1,0 +1,107 @@
+"""Auswertung speichern und laden (JSON, Endung .aprog): Verarbeitung, Referenz, Peaks, Integrale,
+Multipletts, Literaturtext, 2D-Schwellen und -Peaks, IR-Einstellungen. Die Spektren selbst werden
+beim Laden wieder aus den Bruker-Ordnern gelesen."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import asdict
+from pathlib import Path
+
+from .nmr import core, core2d
+from .nmr import literature as lit
+from .nmr.view import Dataset
+from .nmr.view2d import Dataset2D
+
+VERSION = 1
+
+
+def to_dict(window, base: Path) -> dict:
+    nmr = []
+    for d in window.views[0].sets:
+        if isinstance(d, Dataset2D):
+            s = d.spec
+            nmr.append({"type": "2d", "path": str(s.path), "from_ser": s.from_ser, "level": d.level,
+                        "f1_0": float(s.f1[0]), "f2_0": float(s.f2[0]),
+                        "peaks": [[p.f2, p.f1, p.height] for p in d.peaks]})
+        else:
+            s = d.spec
+            nmr.append({"type": "1d", "path": str(s.path), "from_fid": s.from_fid, "lb": s.lb, "ph0": s.ph0,
+                        "ph1": s.ph1, "baseline": s.baseline, "ppm0": float(s.ppm[0]),
+                        "peaks": [[p.ppm, p.height] for p in d.peaks], "integrals": d.integrals,
+                        "int_ref": d.int_ref, "mults": [asdict(m) for m in d.mults], "h_user": d.h_user,
+                        "lit_text": d.lit_text})
+    ir = window.views[1]
+    return {"version": VERSION, "nmr": nmr, "current": window.views[0].list.currentRow(),
+            "ir": {"path": str(ir.path) if ir.path else None, "formula": ir.formula.text(), "atr": ir.atr.isChecked(),
+                   "baseline": ir.base.isChecked(), "trans": ir.trans.isChecked(), "prom": ir.prom.value(),
+                   "analysed": ir.res is not None},
+            "tab": window.tabs.currentIndex(), "base": str(base)}
+
+
+def save(window, path: Path) -> None:
+    path = Path(path)
+    path.write_text(json.dumps(to_dict(window, path.parent), indent=1, ensure_ascii=False), encoding="utf-8")
+
+
+def _find(p: str, old_base: str, new_base: Path) -> Path:
+    """Pfad wie gespeichert; sonst relativ zum Speicherort (Ordner samt Auswertung verschoben)."""
+    q = Path(p)
+    if q.exists():
+        return q
+    try:
+        return new_base / q.relative_to(old_base)
+    except ValueError:
+        return q
+
+
+def load(window, path: Path) -> list[str]:
+    """Lädt die Auswertung in ``window``; gibt Fehlermeldungen für nicht gefundene Experimente zurück."""
+    path = Path(path)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    old_base = data.get("base", str(path.parent))
+    v = window.views[0]
+    v.clear()
+    errors = []
+    for e in data["nmr"]:
+        p = _find(e["path"], old_base, path.parent)
+        try:
+            if e["type"] == "2d":
+                s2 = core2d.load(p, from_ser=e["from_ser"])
+                s2.shift(e["f1_0"] - s2.f1[0], e["f2_0"] - s2.f2[0])
+                d2 = Dataset2D(s2, level=e["level"], peaks=[core2d.CrossPeak(*x) for x in e["peaks"]])
+                v.add(d2)
+            else:
+                s = core.load(p, from_fid=e["from_fid"], lb=e.get("lb"))
+                s.ph0, s.ph1, s.baseline = e["ph0"], e["ph1"], e["baseline"]
+                s.update()
+                s.ppm = s.ppm + (e["ppm0"] - s.ppm[0])
+                d = Dataset(s, peaks=[core.Peak(*x) for x in e["peaks"]], integrals=e["integrals"],
+                            int_ref=e["int_ref"], mults=[core.Multiplet(**m) for m in e["mults"]],
+                            h_user=e["h_user"], lit_text=e.get("lit_text", ""))
+                if d.lit_text:
+                    sigs = lit.parse(d.lit_text)
+                    d.match = lit.match(s, sigs) if sigs else None
+                v.add(d)
+        except Exception as ex:  # fehlende/verschobene Daten: Rest trotzdem laden
+            errors.append(f"{p}: {ex}")
+    if v.sets:
+        v.list.setCurrentRow(min(max(data.get("current", 0), 0), len(v.sets) - 1))
+    ir = data.get("ir") or {}
+    iv = window.views[1]
+    iv.formula.setText(ir.get("formula", ""))
+    iv.atr.setChecked(ir.get("atr", False))
+    iv.base.setChecked(ir.get("baseline", False))
+    iv.trans.setChecked(ir.get("trans", True))
+    iv.prom.setValue(ir.get("prom", 0.05))
+    if ir.get("path"):
+        p = _find(ir["path"], old_base, path.parent)
+        if p.exists():
+            iv.open_path(p)
+            if ir.get("analysed"):
+                iv.analyse()
+        else:
+            errors.append(f"{p}: nicht gefunden")
+    window.tabs.setCurrentIndex(data.get("tab", 0))
+    v.changed = False
+    return errors

@@ -56,6 +56,7 @@ class Spectrum:
     ph1: float = 0.0
     pivot: int = 0
     baseline: bool = False
+    lb: float | None = None  # Linienverbreiterung, wenn aus der FID verarbeitet
     real: np.ndarray = field(init=False)
 
     def __post_init__(self) -> None:
@@ -173,7 +174,7 @@ def load(path: Path, from_fid: bool = False, lb: float | None = None) -> Spectru
     data = ng.proc_base.fft(ng.proc_base.zf_size(data, size))[::-1]
     udic = ng.bruker.guess_udic(dic, data)
     ppm = np.asarray(ng.fileiobase.uc_from_udic(udic).ppm_scale(), dtype=np.float64)
-    spec = Spectrum(complex_data=data, ppm=ppm, mhz=float(_p(dic, "acqus", "SFO1", 0.0)), from_fid=True, **meta)
+    spec = Spectrum(complex_data=data, ppm=ppm, mhz=float(_p(dic, "acqus", "SFO1", 0.0)), from_fid=True, lb=lb, **meta)
     spec.autophase()
     spec.baseline = True
     spec.update()
@@ -190,7 +191,11 @@ def reference_to_solvent(spec: Spectrum, tol: float | None = None) -> float | No
     near = pick_peaks(spec, target - tol, target + tol, snr=10, min_rel=0.3)
     if not near:
         return None
-    old = min(near, key=lambda p: abs(p.ppm - target)).ppm  # nächster deutlicher Peak, nicht der größte
+    anchor = min(near, key=lambda p: abs(p.ppm - target))  # nächster deutlicher Peak, nicht der größte
+    # Mitte des Lösungsmittel-Multipletts (CDCl3-Triplett, DMSO-Septett …), nicht eine Außenlinie
+    span = 0.6 if spec.nucleus != "1H" else 0.005
+    group = [p for p in near if abs(p.ppm - anchor.ppm) <= span and p.height > 0.3 * anchor.height]
+    old = float(np.average([p.ppm for p in group], weights=[p.height for p in group]))
     spec.shift_reference(old, target)
     return target - old
 
@@ -408,3 +413,21 @@ def auto_analyse(spec: Spectrum, total_h: int | None = None, min_rel: float = 0.
     for m in mults:
         m.nh = round(m.integral / u, 2)
     return [m for m in mults if m.nh >= 0.4]  # kleinere Signale: Verunreinigung, 13C-Satelliten
+
+
+def peak_report(spec: Spectrum, peaks: list[Peak]) -> str:
+    """Zeile für den Experimentalteil aus einer Peakliste (13C, 19F, 31P …): Lösungsmittel ausgelassen,
+    Linien näher als 0,05 ppm zusammengefasst, z. B. ``¹³C NMR (126 MHz, CDCl3) δ 180.6, 140.8, 129.4.``"""
+    key = solvent_key(spec.solvent)
+    solv = SOLVENTS[key].get(spec.nucleus, []) if key else []
+    tol = 1.0 if spec.nucleus == "13C" else 0.05
+    xs = sorted((p.ppm for p in peaks if not any(abs(p.ppm - s) < tol for s in solv)), reverse=True)
+    merged: list[list[float]] = []
+    for x in xs:
+        if merged and merged[-1][-1] - x < 0.05:
+            merged[-1].append(x)
+        else:
+            merged.append([x])
+    digits = 1 if spec.nucleus == "13C" else 2
+    vals = ", ".join(f"{float(np.mean(g)):.{digits}f}" for g in merged)
+    return f"{_nuc(spec.nucleus)} NMR ({spec.mhz:.0f} MHz, {spec.solvent or '?'}) δ {vals}."

@@ -29,6 +29,7 @@ class Dataset:
     match: lit.MatchResult | None = None
     assigned: list[tuple[float, list[str]]] = field(default_factory=list)
     h_user: bool = False  # Protonenzahl von Hand gesetzt
+    lit_text: str = ""
 
     @property
     def name(self) -> str:
@@ -64,12 +65,16 @@ class NmrView(QtWidgets.QWidget):
     def __init__(self) -> None:
         super().__init__()
         self.sets: list[Dataset | Dataset2D] = []
+        self.changed = False
         self.ds: Dataset | None = None
         self._overlay: list[pg.GraphicsObject] = []
 
         # links: geladene Experimente
         self.list = QtWidgets.QListWidget()
         self.list.currentRowChanged.connect(self._select)
+        self.list.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.list.itemSelectionChanged.connect(lambda: self.ds and self.redraw(keep=True))
+        self.list.setToolTip("Strg/Umschalt-Klick: mehrere 1D-Spektren gleichen Kerns übereinander zeigen")
         open_btn = QtWidgets.QPushButton("Bruker-Ordner öffnen …")
         open_btn.clicked.connect(self.open_dialog)
         left = QtWidgets.QWidget()
@@ -104,6 +109,11 @@ class NmrView(QtWidgets.QWidget):
         self.modes.triggered.connect(lambda a: setattr(self.vb, "mode", a.data()))
         bar.addSeparator()
         bar.addAction("Ganzes Spektrum", self.vb.autoRange)
+        self.stack = bar.addAction("Gestapelt")
+        self.stack.setCheckable(True)
+        self.stack.setChecked(True)
+        self.stack.setToolTip("Mehrere ausgewählte Spektren versetzt (an) oder direkt übereinander (aus)")
+        self.stack.toggled.connect(lambda: self.redraw(keep=True))
         page1d = QtWidgets.QWidget()
         cl = QtWidgets.QVBoxLayout(page1d)
         cl.setContentsMargins(0, 0, 0, 0)
@@ -192,6 +202,13 @@ class NmrView(QtWidgets.QWidget):
         copy = QtWidgets.QPushButton("Peakliste kopieren")
         copy.clicked.connect(self._copy_peaks)
         v.addWidget(copy)
+        v.addWidget(QtWidgets.QLabel("Für den Experimentalteil (13C, 19F, 31P …):"))
+        self.peak_report = QtWidgets.QPlainTextEdit(readOnly=True)
+        self.peak_report.setMaximumHeight(80)
+        v.addWidget(self.peak_report)
+        copy2 = QtWidgets.QPushButton("Kopieren")
+        copy2.clicked.connect(lambda: QtWidgets.QApplication.clipboard().setText(self.peak_report.toPlainText()))
+        v.addWidget(copy2)
         return w
 
     def _int_tab(self) -> QtWidgets.QWidget:
@@ -274,9 +291,11 @@ class NmrView(QtWidgets.QWidget):
     # ------------------------------------------------------------ Laden
 
     def open_dialog(self) -> None:
-        d = QtWidgets.QFileDialog.getExistingDirectory(self, "Bruker-Ordner (Probe oder Experiment) wählen")
+        start = QtCore.QSettings("aprogram", "aprogram").value("last_dir", "")
+        d = QtWidgets.QFileDialog.getExistingDirectory(self, "Bruker-Ordner (Probe oder Experiment) wählen", start)
         if d:
-            self.open_path(Path(d))
+            w = self.window()
+            (w.open_path if hasattr(w, "open_path") else self.open_path)(Path(d))  # Hauptfenster merkt sich den Ordner
 
     def open_path(self, path: Path) -> None:
         exps = core.experiments(path)
@@ -291,12 +310,20 @@ class NmrView(QtWidgets.QWidget):
             except Exception as e:  # ein defektes Experiment soll die anderen nicht blockieren
                 errors.append(f"{p.name}: {e}")
                 continue
-            self.sets.append(ds)
-            self.list.addItem(ds.name)
+            self.add(ds)
         if errors:
             QtWidgets.QMessageBox.warning(self, "Nicht alle Experimente geladen", "\n".join(errors))
         if self.sets:
             self.list.setCurrentRow(len(self.sets) - len(exps) + len(errors))
+
+    def add(self, ds: Dataset | Dataset2D) -> None:
+        self.sets.append(ds)
+        self.list.addItem(ds.name)
+
+    def clear(self) -> None:
+        self.sets, self.ds = [], None
+        self.list.clear()
+        self.redraw()
 
     def _select(self, row: int) -> None:
         sel = self.sets[row] if 0 <= row < len(self.sets) else None
@@ -323,6 +350,7 @@ class NmrView(QtWidgets.QWidget):
         self.bl.blockSignals(False)
         self.lb.setValue(0.3 if s.nucleus == "1H" else 1.0)
         self.lit_tol.setValue(0.03 if s.nucleus == "1H" else 0.5)
+        self.lit_text.setPlainText(self.ds.lit_text)
         self.redraw(autorange=True)
 
     def _projection(self, sample: Path, nucleus: str) -> tuple[np.ndarray, np.ndarray] | None:
@@ -339,19 +367,22 @@ class NmrView(QtWidgets.QWidget):
 
     # ------------------------------------------------------------ Zeichnen
 
-    def redraw(self, autorange: bool = False) -> None:
+    def redraw(self, autorange: bool = False, keep: bool = False) -> None:
         for it in self._overlay:
             self.plot.removeItem(it)
         self._overlay = []
         ds = self.ds
+        if not autorange and not keep:
+            self.changed = True  # für die Rückfrage beim Schließen
         if ds is None:
             self.curve.setData([], [])
             return
         s = ds.spec
         self.curve.setData(s.ppm, s.real)
+        top = float(s.real.max()) or 1.0
+        self._overlays(top)
         if autorange:
             self.vb.autoRange()
-        top = float(s.real.max()) or 1.0
 
         def add(item: pg.GraphicsObject) -> None:
             self.plot.addItem(item, ignoreBounds=True)
@@ -384,6 +415,27 @@ class NmrView(QtWidgets.QWidget):
                 add(pg.InfiniteLine(x, pen=pg.mkPen(RED, style=QtCore.Qt.PenStyle.DashLine)))
         self._tables()
 
+    OVERLAY_COLORS = ["#c0392b", "#1e8449", "#8e44ad", "#d35400", "#16a085", "#7f8c8d"]
+
+    def _overlays(self, top: float) -> None:
+        """Weitere ausgewählte 1D-Spektren gleichen Kerns, auf dieselbe Höhe skaliert, ggf. versetzt."""
+        def add_item(item: pg.GraphicsObject) -> None:  # mit Bounds: „Ganzes Spektrum“ zeigt den Stapel
+            self.plot.addItem(item)
+            self._overlay.append(item)
+
+        others = [self.sets[i.row()] for i in self.list.selectedIndexes()]
+        others = [d for d in others if isinstance(d, Dataset) and d is not self.ds
+                  and d.spec.nucleus == self.ds.spec.nucleus]
+        for k, d in enumerate(others, 1):
+            y = d.spec.real / (float(d.spec.real.max()) or 1.0) * top
+            off = 0.35 * top * k if self.stack.isChecked() else 0.0
+            c = self.OVERLAY_COLORS[(k - 1) % len(self.OVERLAY_COLORS)]
+            add_item(pg.PlotDataItem(d.spec.ppm, y + off, pen=pg.mkPen(c, width=1)))
+            t = pg.TextItem(f"{d.spec.path.parent.name}/{d.spec.path.name} {d.spec.pulprog}", color=c, anchor=(0, 1))
+            t.setPos(float(d.spec.ppm[0]), off + 0.1 * top)
+            self.plot.addItem(t, ignoreBounds=True)
+            self._overlay.append(t)
+
     def _int_text(self, raw: float) -> str:
         ref = self.ds.int_ref if self.ds and self.ds.int_ref else None
         return f"{raw / ref:.2f}" if ref else "1.00"
@@ -393,6 +445,7 @@ class NmrView(QtWidgets.QWidget):
         s = ds.spec
         top = max((p.height for p in ds.peaks), default=1.0)
         _fill(self.peak_table, [[f"{p.ppm:.4f}", f"{p.ppm * s.mhz:.1f}", f"{p.height / top:.3f}"] for p in ds.peaks])
+        self.peak_report.setPlainText(core.peak_report(s, ds.peaks) if ds.peaks else "")
         if ds.integrals and not ds.int_ref:
             ds.int_ref = ds.integrals[0][2]
         _fill(self.int_table, [[f"{hi:.3f}", f"{lo:.3f}", self._int_text(raw)] for lo, hi, raw in ds.integrals], {2})
@@ -459,16 +512,34 @@ class NmrView(QtWidgets.QWidget):
             self._shift(val - x)
 
     def _shift(self, d: float) -> None:
-        ds = self.ds
-        ds.spec.ppm = ds.spec.ppm + d
-        for p in ds.peaks:
-            p.ppm += d
-        for r in ds.integrals:
-            r[0] += d
-            r[1] += d
-        for m in ds.mults:
-            m.lo, m.hi, m.center = m.lo + d, m.hi + d, m.center + d
-        ds.match, ds.assigned = None, []
+        """Referenz um d verschieben – auch bei allen anderen Spektren derselben Probe mit diesem Kern
+        (DEPT, 2D-Achsen), damit 1D und 2D zusammenpassen."""
+        nuc, sample = self.ds.spec.nucleus, self.ds.spec.path.parent
+        n = 0
+        for ds in self.sets:
+            if ds.spec.path.parent != sample:
+                continue
+            if isinstance(ds, Dataset2D):
+                d2, d1 = (d if ds.spec.nuc2 == nuc else 0.0), (d if ds.spec.nuc1 == nuc else 0.0)
+                if d1 or d2:
+                    ds.spec.shift(d1, d2)
+                    for p in ds.peaks:
+                        p.f1, p.f2 = p.f1 + d1, p.f2 + d2
+                    n += 1
+            elif ds.spec.nucleus == nuc:
+                ds.spec.ppm = ds.spec.ppm + d
+                for p in ds.peaks:
+                    p.ppm += d
+                for r in ds.integrals:
+                    r[0] += d
+                    r[1] += d
+                for m in ds.mults:
+                    m.lo, m.hi, m.center = m.lo + d, m.hi + d, m.center + d
+                ds.match, ds.assigned = None, []
+                n += 1
+        self.window().statusBar().showMessage(
+            f"Referenz um {d:+.4f} ppm verschoben ({n} Spektren der Probe mit {nuc})", 6000) \
+            if isinstance(self.window(), QtWidgets.QMainWindow) else None
         self.redraw()
 
     def _ref_solvent(self) -> None:
@@ -608,7 +679,8 @@ class NmrView(QtWidgets.QWidget):
     def _match(self) -> None:
         if not self.ds:
             return
-        sigs = lit.parse(self.lit_text.toPlainText())
+        self.ds.lit_text = self.lit_text.toPlainText()
+        sigs = lit.parse(self.ds.lit_text)
         self._set(match=lit.match(self.ds.spec, sigs, self.lit_tol.value()) if sigs else None)
         if not sigs:
             self.verdict.setText("Keine Verschiebungen im Text gefunden.")

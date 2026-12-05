@@ -79,3 +79,16 @@ def test_proton_unit():
     assert core.proton_unit([2.0, 1.0, 3.0, 6.0, 0.1]) == 1.0  # 0.1: Verunreinigung
     assert core.proton_unit([2.0, 2.0, 4.0]) == 2.0  # kleinste Zahl H, die passt
     assert core.proton_unit([3.0, 3.0], total_h=6) == 1.0
+
+
+def test_c13_peak_report():
+    s = core.load(DATA / "ibuprofen_13c")
+    core.reference_to_solvent(s)
+    assert core.peak_report(s, core.pick_peaks(s, snr=8)) == (
+        "¹³C NMR (126 MHz, CDCl3) δ 180.7, 141.0, 137.1, 129.5, 127.4, 45.2, 45.1, 30.3, 22.5, 18.2.")  # CDCl3 = 77.16
+
+
+def test_reference_uses_triplet_centre():
+    s = core.load(DATA / "ibuprofen_13c")  # TopSpin hat hier auf 77.0 referenziert
+    d = core.reference_to_solvent(s)
+    assert abs(d - 0.16) < 0.02

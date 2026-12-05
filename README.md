@@ -15,12 +15,16 @@ Unter **Actions → Windows-Build → letzter Lauf → Artifacts** liegt `aprogr
   verarbeitet: Exponentialfenster (LB), Zero-Filling, Fourier-Transformation, automatische Phase, Basislinie.
 - **Ansehen:** Fenster aufziehen = Zoom, Doppelklick = ganzes Spektrum, Mausrad = Intensität, Strg+Mausrad = Zoom in x.
 - **Verarbeitung:** Phase 0./1. Ordnung von Hand (Pivot: größter Peak) oder automatisch, Basislinie, Referenz
-  (Klick auf Peak oder automatisch auf das Lösungsmittelsignal).
+  (Klick auf Peak oder automatisch auf die Mitte des Lösungsmittelsignals, Werte nach Fulmer 2010, CDCl3 = 7.26/77.16).
+  Eine Referenzänderung gilt für alle Spektren der Probe mit diesem Kern (auch DEPT und 2D-Achsen).
 - **Peaks**, **Integrale** (Bereich ziehen, Wert eintragen = normieren), **Multipletts** (Bereich ziehen → s/d/t/q/dd/dt/…,
   J in Hz, H-Zahl) mit fertiger Zeile für den Experimentalteil.
 - **Automatisch analysieren** (Tab Multipletts): findet alle Signale, schneidet Lösungsmittel/TMS heraus, bestimmt
   Multipletts und die H-Zahlen (Einheit, bei der die Integrale ganzzahlig werden; optional „H gesamt“ aus der
   Summenformel) und schreibt die Zeile für den Experimentalteil.
+- **Mehrere Spektren** (Strg/Umschalt-Klick in der Liste): gleichen Kerns übereinander, gestapelt oder überlagert –
+  z. B. 13C/DEPT-135/DEPT-90 oder Rohprodukt gegen Produkt.
+- **Peak-Bericht** für 13C, 19F, 31P (Tab Peaks): `¹³C NMR (126 MHz, CDCl3) δ 180.7, 141.0, …`.
 - **Literatur:** Literaturdaten einfügen (`δ 7.21 (d, J = 8.1 Hz, 2H), …` oder 13C-Liste) → jedes Signal wird gesucht,
   bei 1H werden die Integrale verglichen, zusätzliche starke Signale gemeldet: *Verbindung bestätigt*,
   *Wahrscheinlich* oder *Passt nicht*.
@@ -42,10 +46,21 @@ oben und links, sonst die Maximalprojektion.
   DEPT wird automatisch auf das 13C ausgerichtet (es zeigt kein Lösungsmittelsignal).
 - Ohne `pdata/1/2rr` wird die SER verarbeitet (Betragsspektrum, Vorzeichen gehen dabei verloren).
 
+## Auswertung speichern
+
+**Datei → Auswertung speichern** (Strg+S) legt eine `.aprog`-Datei an: Verarbeitung, Referenz, Peaks, Integrale,
+Multipletts, Literaturtext, 2D-Schwellen und Kreuzpeaks, IR-Einstellungen. Die Spektren werden beim Öffnen wieder
+aus den Bruker-Ordnern gelesen (auch wenn Ordner und Auswertung zusammen verschoben wurden). Beim Beenden fragt das
+Programm nach, wenn etwas ungespeichert ist. **Strg+E** exportiert das Spektrum als PNG (2400 px) oder SVG.
+„Zuletzt geöffnet“ merkt sich die letzten zehn Ordner/Dateien.
+
 ## IR
 
 CSV (auch deutsches Excel mit `;` und Dezimalkomma) oder JCAMP-DX öffnen, optional Summenformel, ATR-Korrektur und
 Basislinie → Peaks mit Zuordnung und funktionelle Gruppen mit Wahrscheinlichkeit (Modell aus wrdmra/ir).
+**Referenz überlagern:** zweites Spektrum (Edukt, Literatur) in Orange, mit Korrelation und den Banden, die nur in
+Probe bzw. Referenz vorkommen. **NIST-Bibliothek:** beim ersten Mal im Hintergrund herunterladen (~500 Spektren,
+20–30 min), dann Bibliothekssuche mit Einschätzung (eindeutig/wahrscheinlich/unsicher).
 
 ## Entwicklung
 
