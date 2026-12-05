@@ -151,7 +151,7 @@ def is_2d(path: Path) -> bool:
 
 
 WINDOWS = ["keine", "EM", "GM", "SINE", "QSINE", "TRAP"]  # Index = TopSpin-WDW
-_PROC_KEYS = ("WDW", "LB", "GB", "SSB", "TM1", "TM2", "SI", "BC_mod", "ABSF1", "ABSF2", "ABSG")
+_PROC_KEYS = ("WDW", "LB", "GB", "SSB", "TM1", "TM2", "SI", "BC_mod", "ABSF1", "ABSF2", "ABSG", "PSIGN")
 
 
 def dc_correct(fid: np.ndarray, bc_mod: int) -> np.ndarray:
@@ -288,14 +288,30 @@ class Peak:
     height: float
 
 
+PEAK_SIGNS = ["positiv", "negativ", "beide"]  # Index = TopSpin-PSIGN
+
+
+def default_psign(spec: Spectrum) -> int:
+    """PSIGN aus procs; DEPT/APT/JMOD haben negative Signale, dort ohne Vorgabe beide."""
+    if "PSIGN" in spec.proc and spec.proc["PSIGN"]:
+        return int(spec.proc["PSIGN"])
+    return 2 if spec.pulprog.lower().startswith(("dept", "apt", "jmod")) else 0
+
+
 def pick_peaks(spec: Spectrum, lo: float | None = None, hi: float | None = None, snr: float = 8.0,
-               min_rel: float = 0.0) -> list[Peak]:
-    """Peaks über ``snr``·Rauschen (und über ``min_rel``·größter Peak im Bereich)."""
+               min_rel: float = 0.0, psign: int = 0) -> list[Peak]:
+    """Peaks über ``snr``·Rauschen (und über ``min_rel``·größter Peak im Bereich).
+    ``psign`` wie TopSpin: 0 positive, 1 negative (Höhe < 0), 2 beide Vorzeichen."""
     sl = spec.window(lo, hi) if lo is not None and hi is not None else slice(0, len(spec.real))
     y = spec.real[sl]
-    thr = max(snr * spec.noise(), min_rel * float(y.max(initial=0)))
-    idx, _ = find_peaks(y, height=thr, prominence=thr / 2)
-    return sorted((Peak(_interp(spec.ppm[sl], y, i), float(y[i])) for i in idx), key=lambda p: -p.ppm)
+    signs = {0: (1,), 1: (-1,), 2: (1, -1)}[psign]
+    top = max(float((s * y).max(initial=0)) for s in signs)
+    thr = max(snr * spec.noise(), min_rel * top)
+    out = []
+    for s in signs:
+        idx, _ = find_peaks(s * y, height=thr, prominence=thr / 2)
+        out += [Peak(_interp(spec.ppm[sl], s * y, i), float(y[i])) for i in idx]
+    return sorted(out, key=lambda p: -p.ppm)
 
 
 def _interp(x: np.ndarray, y: np.ndarray, i: int) -> float:

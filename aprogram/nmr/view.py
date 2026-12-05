@@ -200,12 +200,16 @@ class NmrView(QtWidgets.QWidget):
         row = QtWidgets.QHBoxLayout()
         self.peak_min = QtWidgets.QDoubleSpinBox(decimals=1, minimum=0.1, maximum=100, value=2.0, suffix=" %")
         self.peak_min.setToolTip("Mindesthöhe relativ zum größten Peak im sichtbaren Bereich")
+        self.psign = QtWidgets.QComboBox()
+        self.psign.addItems(core.PEAK_SIGNS)
+        self.psign.setToolTip("Vorzeichen wie TopSpin PSIGN (DEPT/APT: beide)")
         btn = QtWidgets.QPushButton("Peaks im sichtbaren Bereich picken")
         btn.clicked.connect(self._pick)
         clear = QtWidgets.QPushButton("Löschen")
         clear.clicked.connect(lambda: self._set(peaks=[]))
         row.addWidget(QtWidgets.QLabel("min."))
         row.addWidget(self.peak_min)
+        row.addWidget(self.psign)
         row.addWidget(btn)
         row.addWidget(clear)
         v.addLayout(row)
@@ -375,6 +379,7 @@ class NmrView(QtWidgets.QWidget):
         self.lb.setValue(p.get("LB", 0.3 if s.nucleus == "1H" else 1.0))
         self.gb.setValue(p.get("GB", 0.0))
         self.ssb.setValue(p.get("SSB", 0.0))
+        self.psign.setCurrentIndex(core.default_psign(s))
         self.lit_tol.setValue(0.03 if s.nucleus == "1H" else 0.5)
         self.lit_text.setPlainText(self.ds.lit_text)
         self.redraw(autorange=True)
@@ -421,8 +426,10 @@ class NmrView(QtWidgets.QWidget):
             # dicht liegende Peaks: Beschriftungen treppenartig höher setzen, damit sie lesbar bleiben
             level = (level + 1) % 4 if last is not None and abs(last - p.ppm) < sep else 0
             last = p.ppm
-            t = pg.TextItem(f"{p.ppm:.{2 if s.nucleus != '1H' else 3}f}", color=RED, angle=90, anchor=(0, 0.5))
-            t.setPos(p.ppm, p.height + (0.02 + 0.1 * level) * top)
+            up = 1 if p.height >= 0 else -1  # negative Peaks (DEPT): Beschriftung nach unten
+            t = pg.TextItem(f"{p.ppm:.{2 if s.nucleus != '1H' else 3}f}", color=RED, angle=90,
+                            anchor=(0 if up > 0 else 1, 0.5))
+            t.setPos(p.ppm, p.height + up * (0.02 + 0.1 * level) * top)
             add(t)
         # Integrale: Summenkurve über dem Bereich, Wert darunter
         for lo, hi, raw in ds.integrals:
@@ -506,7 +513,7 @@ class NmrView(QtWidgets.QWidget):
     def _tables(self) -> None:
         ds = self.ds
         s = ds.spec
-        top = max((p.height for p in ds.peaks), default=1.0)
+        top = max((abs(p.height) for p in ds.peaks), default=1.0)
         _fill(self.peak_table, [[f"{p.ppm:.4f}", f"{p.ppm * s.mhz:.1f}", f"{p.height / top:.3f}"] for p in ds.peaks])
         self.peak_report.setPlainText(core.peak_report(s, ds.peaks) if ds.peaks else "")
         if ds.integrals and not ds.int_ref:
@@ -667,7 +674,8 @@ class NmrView(QtWidgets.QWidget):
         if not self.ds:
             return
         lo, hi = self._visible()
-        self._set(peaks=core.pick_peaks(self.ds.spec, lo, hi, snr=5, min_rel=self.peak_min.value() / 100))
+        self._set(peaks=core.pick_peaks(self.ds.spec, lo, hi, snr=5, min_rel=self.peak_min.value() / 100,
+                                              psign=self.psign.currentIndex()))
 
     def _copy_peaks(self) -> None:
         if self.ds:
