@@ -271,6 +271,10 @@ class NmrView(QtWidgets.QWidget):
         topspin.setToolTip("Integralbereiche aus pdata/1/intrng übernehmen, normiert auf ganze H")
         topspin.clicked.connect(lambda: self._auto_integrals(core.read_intrng(self.ds.spec.path) if self.ds else []))
         row.addWidget(topspin)
+        save = QtWidgets.QPushButton("Als intrng …")
+        save.setToolTip("Integralbereiche im TopSpin-Format speichern")
+        save.clicked.connect(self._save_intrng)
+        row.addWidget(save)
         rm = QtWidgets.QPushButton("Ausgewählte entfernen")
         rm.clicked.connect(lambda: self._remove(self.int_table, self.ds.integrals if self.ds else []))
         row.addWidget(auto)
@@ -956,6 +960,16 @@ class NmrView(QtWidgets.QWidget):
                                                      "TopSpin-Peakliste (*.xml)")
         if f:
             core.write_peaklist(self.ds.spec, self.ds.peaks, Path(f))
+
+    def _save_intrng(self) -> None:
+        if not self.ds or not self.ds.integrals:
+            QtWidgets.QMessageBox.information(self, "Integrale", "Zuerst Integralbereiche setzen.")
+            return
+        start = QtCore.QSettings("aprogram", "aprogram").value("last_dir", "")
+        f, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Integralbereiche speichern", str(Path(start) / "intrng"),
+                                                     "TopSpin-Integralbereiche (intrng*)")
+        if f:
+            core.write_intrng([(lo, hi) for lo, hi, _ in self.ds.integrals], Path(f))
 
     def _copy_peaks(self) -> None:
         if self.ds:
