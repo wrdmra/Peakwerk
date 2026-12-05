@@ -130,6 +130,17 @@ def test_baseline_region():
     assert abs(np.median(inside)) < 10 * s.noise() < np.median(outside)  # nur im Bereich korrigiert
 
 
+@pytest.mark.parametrize("name", ["ibuprofen_1h", "ibuprofen_13c"])
+def test_autophase_recovers_rotation(name):
+    import numpy as np
+    s = core.load(DATA / name, from_fid=True)  # schon automatisch gephast
+    good = s.real.copy()
+    for rot in (137.0, 250.0):  # beliebig verdreht, auch fast gegenphasig
+        s.complex_data = s.complex_data * np.exp(1j * np.deg2rad(rot))
+        s.autophase()
+        assert np.corrcoef(good, s.real)[0, 1] > 0.99
+
+
 def test_reference_uses_triplet_centre():
     s = core.load(DATA / "ibuprofen_13c")  # TopSpin hat hier auf 77.0 referenziert
     d = core.reference_to_solvent(s)
