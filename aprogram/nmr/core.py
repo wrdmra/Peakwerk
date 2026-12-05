@@ -262,6 +262,24 @@ def dc_correct(fid: np.ndarray, bc_mod: int) -> np.ndarray:
     return fid
 
 
+def parameters(path: Path) -> list[tuple[str, str, str]]:
+    """Alle Parameter eines Experiments wie TopSpins Parameteransicht: ``(Datei, Name, Wert)`` aus acqus, acqu2s,
+    pdata/1/procs und proc2s. Von Listen (P, D, PLW, …) werden die Werte ≠ 0 als „[i]=v“ gezeigt."""
+    path = Path(path)
+    rows = []
+    for f in ("acqus", "acqu2s", "pdata/1/procs", "pdata/1/proc2s"):
+        if not (path / f).is_file():
+            continue
+        for k, v in sorted(ng.bruker.read_jcamp(str(path / f)).items()):
+            if k.startswith("_"):  # Kommentare/Kopf von nmrglue
+                continue
+            if isinstance(v, list):
+                v = "  ".join(f"[{i}]={str(x).strip('<>')}" for i, x in enumerate(v)
+                              if str(x).strip("<> ") not in ("", "0", "0.0")) or "–"
+            rows.append((Path(f).name, k, str(v).strip("<>")))
+    return rows
+
+
 def read_proc(path: Path) -> dict:
     """Fenster- und Größenparameter aus pdata/1/procs (leer, wenn es keine gibt)."""
     f = Path(path) / "pdata" / "1" / "procs"

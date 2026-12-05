@@ -16,6 +16,11 @@ Unter **Actions → Windows-Build → letzter Lauf → Artifacts** (bei Versione
   verarbeitet: Fensterfunktion wie in TopSpin (WDW: EM, GM, SINE, QSINE, TRAP mit LB, GB, SSB, TM1/TM2; Vorgabe und
   SI aus `pdata/1/procs`), FID-Offset nach `BC_mod` (single/quad), Zero-Filling, Fourier-Transformation, automatische
   Phase, Basislinie (Polynom vom Grad `ABSG` im Bereich `ABSF1`–`ABSF2` wie TopSpin `abs`, sonst über das ganze Spektrum).
+- **Befehlszeile** (Werkzeugleiste, TopSpin-Namen): `lb 1`, `gb`, `ssb`, `wdw em|gm|sine|qsine|trap|no`, `si 64k`,
+  `ph0`/`ph1`, `ef`/`ft` (Fenster + FT aus der FID), `efp`/`fp` (dazu Autophase), `apk`, `abs`, `sref`, `pp`, `int`,
+  `mana`, `sino`, `.all`, `help`. Ohne Wert zeigt ein Befehl den aktuellen Wert; jeder andere Name wird als Parameter
+  gesucht (z. B. `ns`, `d1`).
+- **Parameter** (Tab Parameter): alle Werte aus `acqus`, `acqu2s`, `procs`, `proc2s` mit Filter, nur lesen.
 - **Ansehen:** Fenster aufziehen = Zoom, Doppelklick = ganzes Spektrum, Mausrad = Intensität, Strg+Mausrad = Zoom in x.
 - **Verarbeitung:** Phase 0./1. Ordnung von Hand (Pivot: größter Peak) oder automatisch, Basislinie, Referenz
   (Klick auf Peak oder automatisch auf die Mitte des Lösungsmittelsignals, Werte nach Fulmer 2010, CDCl3 = 7.26/77.16).
