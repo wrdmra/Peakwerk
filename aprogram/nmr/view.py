@@ -1419,10 +1419,10 @@ class NmrView(QtWidgets.QWidget):
             else:
                 ds.peaks = core.drop_solvent(s, core.pick_peaks(s, snr=8, min_rel=0.02))
                 line, frags = core.peak_report(s, ds.peaks), []
-            self.redraw()
+            self._assign()  # typische Gruppen je Signal für die Signaltabelle (ruft redraw)
             res, msg = self._struct_result(ds)
             hits = library.search(self.lib_path, s, top=1)
-            out.append(f"{s.nucleus}: {line}" + (f"\nFragmente: {'; '.join(frags)}" if s.nucleus == "1H" else "")
+            out.append(f"{s.nucleus}: {line}" + (f"\nFragmente: {'; '.join(frags) or 'keine eindeutigen erkannt'}" if s.nucleus == "1H" else "")
                        + (f"\nStrukturabgleich: {msg}" if msg else "")
                        + (f"\nBibliothek: {hits[0]['name']} – {hits[0]['verdict']}" if hits else ""))
         self.list.setCurrentRow(back)

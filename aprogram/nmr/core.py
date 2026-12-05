@@ -655,8 +655,12 @@ def analyse_multiplet(spec: Spectrum, a: float, b: float) -> Multiplet:
     if not peaks:
         return Multiplet(lo, hi, (lo + hi) / 2, "m", [], integ)
     hz = np.array([p.ppm for p in peaks]) * spec.mhz
-    js = _jtree(sorted(zip(hz, [p.height for p in peaks])), tol=max(0.6, 2.5 * spec.hz_per_point))
+    lines, tol = sorted(zip(hz, [p.height for p in peaks])), max(0.6, 2.5 * spec.hz_per_point)
+    # zweiter Versuch mit mehr Spielraum: Linienüberlappung macht aus 1:3:3:1 schnell 1:2.8:2.8:1
+    js = _jtree(lines, tol)
     if js is None:
+        js = _jtree(lines, tol, rest=0.35)
+    if js is None or max(js, default=0) > 22:  # über ~20 Hz koppeln H praktisch nie: zwei getrennte Signale
         return Multiplet(lo, hi, float(np.average(hz, weights=[p.height for p in peaks])) / spec.mhz, "m", [], integ)
     center = float(np.mean(hz[[0, -1]])) / spec.mhz
     # gleiche Kopplungen zusammenfassen, Benennung von der größten zur kleinsten (dt = d groß, t klein)
@@ -737,7 +741,7 @@ def fwhm(spec: Spectrum, ppm: float) -> float:
     return float(abs(edges[1] - edges[0]) * spec.mhz)
 
 
-def _jtree(lines: list[tuple[float, float]], tol: float) -> list[float] | None:
+def _jtree(lines: list[tuple[float, float]], tol: float, rest: float = 0.2) -> list[float] | None:
     # Multipletts 1. Ordnung sind symmetrisch: Intensitäten spiegeln gleicht den Dacheffekt aus
     hs = [h for _, h in lines]
     lines = [[x, (h + hs[-1 - i]) / 2] for i, (x, h) in enumerate(lines)]
@@ -758,7 +762,7 @@ def _jtree(lines: list[tuple[float, float]], tol: float) -> list[float] | None:
             if k is None:
                 return None
             work[k][1] -= h
-            if work[k][1] <= 0.2 * orig[k]:  # Rest im Rahmen des Rauschens
+            if work[k][1] <= rest * orig[k]:  # Rest im Rahmen des Rauschens
                 alive.remove(k)
         # zusammenfallende Linien vereinen
         merged: list[list[float]] = []
@@ -817,6 +821,20 @@ def signal_regions(spec: Spectrum, min_rel: float = 0.015, merge_hz: float = 12.
             runs[-1][1] = i
         else:
             runs.append([i, i])
+    # Linien eines Multipletts liegen höchstens ~20 Hz auseinander (größte übliche H,H-Kopplung): Bereiche mit
+    # größeren Lücken zwischen Peaks an der tiefsten Stelle teilen, auch wenn ein breiter Fuß sie verbindet
+    split_pts = int(20.0 / hz)
+    idx = sorted(int(np.argmin(np.abs(spec.ppm - p.ppm))) for p in peaks)
+    split: list[list[int]] = []
+    for a, b in runs:
+        inner = [i for i in idx if a <= i <= b]
+        for i, k in zip(inner, inner[1:]):
+            if k - i > split_pts:
+                cut_at = i + int(np.argmin(y[i:k]))
+                split.append([a, cut_at])
+                a = cut_at + 1
+        split.append([a, b])
+    runs = split
     w = 6 / spec.mhz
     out = []
     for a, b in runs:
@@ -856,9 +874,28 @@ def proton_unit(integrals: list[float], total_h: int | None = None) -> float:
     return min({i / k for i in ints for k in (1, 2, 3)}, key=score)
 
 
+def _split_analyse(spec: Spectrum, lo: float, hi: float) -> list[Multiplet]:
+    """Bereich auswerten; ergibt er nur „m“, an der größten Lücke (> 20 Hz) zwischen den Linien teilen und die
+    Teile einzeln auswerten – so zerfallen zusammengewachsene Nachbarsignale (z. B. zwei Tripletts) wieder."""
+    m = analyse_multiplet(spec, lo, hi)
+    if m.kind != "m":
+        return [m]
+    xs = sorted(p.ppm for p in pick_peaks(spec, lo, hi, snr=5, min_rel=0.04))
+    gaps = [(b - a, a, b) for a, b in zip(xs, xs[1:])]
+    if not gaps or max(gaps)[0] * spec.mhz <= 20:
+        return [m]
+    _, a, b = max(gaps)
+    sl = spec.window(a, b)
+    cut = float(spec.ppm[sl][int(np.argmin(spec.real[sl]))])
+    return _split_analyse(spec, lo, cut) + _split_analyse(spec, cut, hi)
+
+
 def auto_analyse(spec: Spectrum, total_h: int | None = None, min_rel: float = 0.015) -> list[Multiplet]:
-    mults = [analyse_multiplet(spec, lo, hi) for lo, hi in signal_regions(spec, min_rel)]
-    u = proton_unit([m.integral for m in mults], total_h)
+    mults = sorted((m for lo, hi in signal_regions(spec, min_rel) for m in _split_analyse(spec, lo, hi)),
+                   key=lambda m: -m.hi)
+    # Einheit möglichst aus sauberen Multipletts 1. Ordnung: „m“-Bereiche und Singuletts enthalten oft Überlappung und Fremdsignale
+    clean = [m.integral for m in mults if m.kind not in ("m", "s")]  # s: oft Lösungsmittel, Wasser
+    u = proton_unit(clean if len(clean) >= 3 and not total_h else [m.integral for m in mults], total_h)
     for m in mults:
         m.nh = round(m.integral / u, 2)
     return [m for m in mults if m.nh >= 0.4]  # kleinere Signale: Verunreinigung, 13C-Satelliten

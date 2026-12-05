@@ -341,3 +341,25 @@ def test_drop_solvent():
         d = core.drop_solvent(s, p)
         removed = {round(x.ppm, 2) for x in p} - {round(x.ppm, 2) for x in d}
         assert gone <= removed and all(abs(x - 77.16) < 0.3 or x == 7.26 for x in removed)
+
+
+def test_auto_analyse_real_world_quartet_and_neighbours():
+    """Wie in echten Spektren: Quartett 1:2.8:2.8:1 (Linienüberlappung) und zwei Tripletts 38 Hz auseinander,
+    durch einen breiten Fuß verbunden – ergibt q und zwei t statt m bzw. „dt, J = 38 Hz“."""
+    import numpy as np
+    ppm = np.linspace(5.0, 0.0, 65536)
+    hz = ppm * 500
+
+    def lor(c, h, w=1.0):
+        return h / (1 + ((hz - c) / (w / 2)) ** 2)
+
+    y = sum(lor(2040 + d, h) for d, h in ((-9.9, 1), (-3.3, 2.8), (3.3, 2.8), (9.9, 1)))
+    y = y + sum(lor(532 + d, 3 * h) for d, h in ((-7, 1), (0, 2), (7, 1)))
+    y = y + sum(lor(494 + d, 3 * h) for d, h in ((-7, 1), (0, 2), (7, 1)))
+    y = y + lor(513, 0.05, 60)  # breiter Fuß zwischen den Tripletts
+    y = y + np.random.default_rng(0).normal(0, 1e-4, len(y))
+    s = core.Spectrum(path=DATA / "x", complex_data=y.astype(complex), ppm=ppm, nucleus="1H", mhz=500.0,
+                      solvent=None, pulprog="", title="", from_fid=False)
+    ms = core.auto_analyse(s)
+    assert [(m.kind, round(m.center, 2)) for m in ms] == [("q", 4.08), ("t", 1.06), ("t", 0.99)]
+    assert ms[0].js == [6.6] and ms[1].js == ms[2].js == [7.0]
