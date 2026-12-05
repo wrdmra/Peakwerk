@@ -160,6 +160,6 @@ Dieser Plan ergänzt nur, was fehlt.
 (Hier trägt der Orchestrator übersprungene Aufgaben mit Grund ein.)
 
 Keine Aufgabe übersprungen. Hinweise:
-- N2: Ibuprofen hat 10 (nicht 11) 13C-Umgebungen; der Test prüft 10. Eine CDCl3-Linie bei 76,7 ppm übersteht
-  `core.drop_solvent` (Toleranz 0,1 ppm) und erscheint im Abgleich als übriges Signal.
+- N2: Ibuprofen hat 10 (nicht 11) 13C-Umgebungen; der Test prüft 10. Die frühere „CDCl3-Linie bei 76,7 ppm“
+  kam vom nicht referenzierten Spektrum; `core.drop_solvent` folgt jetzt dem gemessenen Lösungsmittelsignal (erledigt).
 - I2–I4, X1: IR-Seite nur mit synthetischen Spektren geprüft.
