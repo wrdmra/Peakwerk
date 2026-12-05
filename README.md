@@ -126,6 +126,13 @@ und Hinweisen. Die Peak-Tabelle lässt sich kopieren oder als CSV speichern; „
 C–O, NO2) bestimmt und mit den gefundenen (p ≥ 0,5) verglichen: „erwartet + gefunden“, „erwartet, aber fehlt“,
 „unerwartet“. Das SMILES wird in der Auswertung gespeichert und steht im PDF-Bericht.
 
+## Probe gesamt prüfen (NMR + IR)
+
+**Datei → Probe gesamt prüfen …** (`aprogram/crosscheck.py`) prüft die offenen NMR-Daten gegen die IR-Gruppen:
+C=O ↔ 13C 160–220 ppm, C≡N ↔ 115–125 ppm, breite O–H/N–H ↔ austauschbares 1H, Aromat ↔ 1H 6,5–8,5 ppm. Mit SMILES
+kommen Summenformel/DBE, H-Bilanz und IR-Strukturabgleich dazu. Ausgabe: Befunde mit „stimmt überein“, „Hinweis“ oder
+„Widerspruch“.
+
 ## Entwicklung
 
 ```bash
