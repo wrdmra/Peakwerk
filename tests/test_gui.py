@@ -53,6 +53,11 @@ def test_auto_and_sample_assignment():
     assert "0.90 (d, J = 6.6 Hz, 6H)" in v.report.toPlainText()
     v._auto_integrals(core.read_intrng(v.ds.spec.path))  # Knopf „Aus TopSpin“
     assert len(v.ds.integrals) == 6 and v.int_table.rowCount() == 6
+    v.q["nra"].setValue(6)  # qNMR: Isobutyl-CH3 (6H) gegen CH2 (Zeile 3, 2H)
+    v.q["na"].setValue(6)
+    v.q["nrs"].setValue(3)
+    v.q["ns"].setValue(2)
+    assert "Gehalt Analyt: 10" in v.q_result.text() or "Gehalt Analyt: 9" in v.q_result.text()
     v.assign_sample()
     r = v._dialog.r
     assert "COSY" in r.used and len(r.carbons) >= 9

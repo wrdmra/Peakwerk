@@ -348,6 +348,16 @@ def integrate(spec: Spectrum, a: float, b: float) -> float:
     return float(np.sum(spec.real[sl]))  # Punktabstand ist konstant: Summe reicht für relative Integrale
 
 
+
+def qnmr_content(i_a: float, n_a: float, mw_a: float, w_a: float,
+                 i_s: float, n_s: float, mw_s: float, w_s: float, p_s: float = 100.0) -> float:
+    """Gehalt des Analyten in % (qNMR, interner Standard):
+    P_a = (I_a/I_s) · (N_s/N_a) · (M_a/M_s) · (m_s/m_a) · P_s
+    I Integral, N Zahl der H im Signal, M Molmasse (g/mol), m Einwaage, P Reinheit des Standards (%)."""
+    if min(n_a, mw_a, w_a, n_s, mw_s, w_s) <= 0 or i_s == 0:
+        raise ValueError("H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein")
+    return i_a / i_s * n_s / n_a * mw_a / mw_s * w_s / w_a * p_s
+
 # ---------------------------------------------------------------- Multipletts
 
 

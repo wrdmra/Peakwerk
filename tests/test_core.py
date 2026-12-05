@@ -167,3 +167,13 @@ def test_peak_sign():
     assert core.default_psign(s) == 0
     s.pulprog = "dept135"
     assert core.default_psign(s) == 2
+
+
+def test_qnmr_content():
+    assert abs(core.qnmr_content(2.0, 2, 200, 10, 1.0, 1, 100, 5, 99.0) - 99.0) < 1e-9
+    with pytest.raises(ValueError):
+        core.qnmr_content(1, 1, 100, 0, 1, 1, 100, 1)
+    # Ibuprofen gegen sich selbst: CH3-Dublett (6H) als Analyt, CH2 (2H) als „Standard“ → 100 %
+    s = core.load(DATA / "ibuprofen_1h")
+    ch3, ch2 = core.integrate(s, 0.86, 0.95), core.integrate(s, 2.40, 2.50)
+    assert abs(core.qnmr_content(ch3, 6, 206.28, 10, ch2, 2, 206.28, 10) - 100) < 3
