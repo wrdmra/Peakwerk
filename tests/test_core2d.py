@@ -86,3 +86,13 @@ def test_volumes():
         q = min(pk, key=lambda q: abs(q.f2 - p.f1) + abs(q.f1 - p.f2))
         if abs(q.f2 - p.f1) + abs(q.f1 - p.f2) < 0.02:
             assert abs(q.volume - p.volume) < 0.02 * abs(p.volume)
+
+
+def test_box_integral():
+    from pathlib import Path as P
+    f = np.linspace(10, 0, 201)  # 0.05 ppm Raster
+    d = 3.0 * np.exp(-((f[:, None] - 6) ** 2 + (f[None, :] - 4) ** 2) / (2 * 0.2 ** 2))
+    s = core2d.Spectrum2D(P("x"), d, f, f.copy(), "1H", "1H", 500.0, None, "noesy", "NOESY", False)
+    full = 3.0 * 2 * np.pi * 0.2 ** 2 / 0.05 ** 2  # analytisches Volumen in Punkten
+    assert abs(core2d.box_integral(s, 5, 3, 7, 5) / full - 1) < 1e-3  # Reihenfolge der Grenzen egal
+    assert core2d.box_integral(s, 9, 8, 9, 8) < 1e-6 * full and core2d.box_integral(s, 20, 30, 1, 2) == 0.0

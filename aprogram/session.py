@@ -23,7 +23,7 @@ def to_dict(window, base: Path) -> dict:
             s = d.spec
             nmr.append({"type": "2d", "path": str(s.path), "from_ser": s.from_ser, "sym": s.sym, "level": d.level,
                         "f1_0": float(s.f1[0]), "f2_0": float(s.f2[0]),
-                        "peaks": [[p.f2, p.f1, p.height, p.volume] for p in d.peaks]})
+                        "peaks": [[p.f2, p.f1, p.height, p.volume] for p in d.peaks], "regions": d.regions})
         else:
             s = d.spec
             if s.derived:
@@ -75,10 +75,14 @@ def load(window, path: Path) -> list[str]:
                 if e.get("sym"):
                     s2 = core2d.symmetrize(s2)
                 s2.shift(e["f1_0"] - s2.f1[0], e["f2_0"] - s2.f2[0])
-                d2 = Dataset2D(s2, level=e["level"], peaks=[core2d.CrossPeak(*x) for x in e["peaks"]])
+                d2 = Dataset2D(s2, level=e["level"], peaks=[core2d.CrossPeak(*x) for x in e["peaks"]],
+                               regions=e.get("regions", []))
                 v.add(d2)
             else:
-                s = core.read_jcamp(p) if core.is_nmr_jcamp(p) else                     core.load(p, from_fid=e["from_fid"], lb=e.get("lb"), proc=e.get("proc"))
+                if core.is_nmr_jcamp(p):
+                    s = core.read_jcamp(p)
+                else:
+                    s = core.load(p, from_fid=e["from_fid"], lb=e.get("lb"), proc=e.get("proc"))
                 s.ph0, s.ph1, s.baseline = e["ph0"], e["ph1"], e["baseline"]
                 s.update()
                 s.ppm = s.ppm + (e["ppm0"] - s.ppm[0])

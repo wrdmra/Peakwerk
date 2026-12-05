@@ -57,6 +57,8 @@ oben und links, sonst die Maximalprojektion.
   und die COSY-Diagonale ausgelassen) → Tabelle (Doppelklick springt zum Peak), kopierbar.
   Mit **Volumenintegral** (wie TopSpin `int2d`): Summe über das Konturgebiet des Peaks über der Konturschwelle,
   relativ zum größten Peak – z. B. für NOESY-Abstände oder relative Mengen im HSQC.
+- **Bereichsintegrale:** Rechteck aufziehen (Zoom), „Sichtbaren Bereich integrieren“ – Summe aller Punkte im Rechteck,
+  eingezeichnet und relativ zum ersten Bereich aufgelistet, in der Auswertung gespeichert.
 - **Probe zuordnen (1D + 2D):** kombiniert 1H, 13C, DEPT-135/90, HSQC, HMBC und COSY einer Probe: je Kohlenstoff
   Typ (C/CH/CH2/CH3 aus DEPT, sonst aus editiertem HSQC bzw. HSQC + Integral), direkt gebundene H, HMBC-Kontakte und
   Gruppenvorschlag; je H-Signal Kohlenstoff, COSY-Partner und HMBC-Kohlenstoffe; dazu eine C/H-Bilanz.
