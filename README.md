@@ -42,6 +42,8 @@ oben und links, sonst die Maximalprojektion.
 
 - **Mausrad:** Konturschwelle (wie in TopSpin), **Strg+Mausrad:** Zoom, Fenster aufziehen: Zoom, Doppelklick: ganzes Spektrum.
 - **Cursor:** Fadenkreuz mit F2/F1-Position.
+- **Symmetrisieren** (homonuklear, wie TopSpin `sym`): von jedem an der Diagonale gespiegelten Punktpaar bleibt der
+  kleinere Wert – t1-Rauschen und einseitige Artefakte verschwinden.
 - **Kreuzpeaks picken** im sichtbaren Bereich (Linien eines Multipletts werden zusammengefasst, t1-Rauschstreifen
   und die COSY-Diagonale ausgelassen) → Tabelle (Doppelklick springt zum Peak), kopierbar.
 - **Probe zuordnen (1D + 2D):** kombiniert 1H, 13C, DEPT-135/90, HSQC, HMBC und COSY einer Probe: je Kohlenstoff

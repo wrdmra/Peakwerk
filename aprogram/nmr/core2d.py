@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import nmrglue as ng
@@ -41,6 +41,7 @@ class Spectrum2D:
     pulprog: str
     kind: str
     from_ser: bool
+    sym: bool = False  # symmetrisiert
 
     @property
     def signed(self) -> bool:
@@ -115,6 +116,19 @@ def _from_ser(path: Path, meta: dict, size: tuple[int, int] = (1024, 2048)) -> S
     f2 = np.asarray(ng.fileiobase.uc_from_udic(udic, 1).ppm_scale(), dtype=np.float64)
     return Spectrum2D(data=mag.astype(np.float64), f1=f1, f2=f2, mhz2=float(_p(dic, "acqus", "SFO1", 0.0)),
                       from_ser=True, **meta)
+
+
+def symmetrize(spec: Spectrum2D) -> Spectrum2D:
+    """Wie TopSpin ``sym``: F1 auf das F2-Raster bringen (quadratisch), dann von jedem an der Diagonale
+    gespiegelten Punktpaar den betragsmäßig kleineren Wert behalten. Echte Kreuzpeaks liegen symmetrisch
+    und bleiben, t1-Rauschstreifen und einseitige Artefakte verschwinden. Nur homonuklear."""
+    if spec.nuc1 != spec.nuc2:
+        raise ValueError("Symmetrisieren geht nur bei homonuklearen Spektren (COSY, TOCSY, NOESY …)")
+    ax = spec.f2
+    x1 = spec.f1[::-1]  # np.interp braucht steigende x
+    sq = np.stack([np.interp(ax, x1, col[::-1], left=0.0, right=0.0) for col in spec.data.T], axis=1)
+    sq = np.where(np.abs(sq) <= np.abs(sq.T), sq, sq.T)
+    return replace(spec, data=sq, f1=ax.copy(), sym=True)
 
 
 @dataclass

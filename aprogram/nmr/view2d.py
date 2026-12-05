@@ -133,6 +133,10 @@ class Nmr2DPanel:
         reser = QtWidgets.QPushButton("Aus SER neu verarbeiten (Betrag)")
         reser.clicked.connect(self._reprocess)
         v.addWidget(reser)
+        self.sym = QtWidgets.QPushButton("Symmetrisieren (sym)")
+        self.sym.setToolTip("Wie TopSpin sym: entfernt t1-Rauschen und einseitige Artefakte (nur homonuklear)")
+        self.sym.clicked.connect(self._symmetrize)
+        v.addWidget(self.sym)
         pick = QtWidgets.QPushButton("Kreuzpeaks im sichtbaren Bereich picken")
         pick.clicked.connect(self._pick)
         v.addWidget(pick)
@@ -163,6 +167,7 @@ class Nmr2DPanel:
         self.ds = ds
         self.proj = (top, left)
         s = ds.spec
+        self.sym.setEnabled(s.nuc1 == s.nuc2 and not s.sym)
         self.info.setText(f"<b>{s.path.parent.name} / {s.path.name}</b> – {s.kind}<br>"
                           f"F2 {s.nuc2}, F1 {s.nuc1}, {s.mhz2:.0f} MHz, {s.solvent or '?'}, {s.pulprog}<br>"
                           f"Quelle: {'aus SER (Betrag)' if s.from_ser else 'pdata/1 (TopSpin)'}"
@@ -245,6 +250,16 @@ class Nmr2DPanel:
         if self.ds:
             QtWidgets.QApplication.clipboard().setText(
                 "\n".join(f"{p.f2:.3f}\t{p.f1:.3f}\t{p.height:.0f}" for p in self.ds.peaks))
+
+    def _symmetrize(self) -> None:
+        if not self.ds:
+            return
+        try:
+            new = Dataset2D(core2d.symmetrize(self.ds.spec), level=self.ds.level)
+        except ValueError as e:
+            QtWidgets.QMessageBox.warning(self.side, "Symmetrisieren", str(e))
+            return
+        self.reprocessed(new)
 
     def _reprocess(self) -> None:
         if not self.ds:

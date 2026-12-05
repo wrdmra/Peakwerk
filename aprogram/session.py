@@ -21,7 +21,7 @@ def to_dict(window, base: Path) -> dict:
     for d in window.views[0].sets:
         if isinstance(d, Dataset2D):
             s = d.spec
-            nmr.append({"type": "2d", "path": str(s.path), "from_ser": s.from_ser, "level": d.level,
+            nmr.append({"type": "2d", "path": str(s.path), "from_ser": s.from_ser, "sym": s.sym, "level": d.level,
                         "f1_0": float(s.f1[0]), "f2_0": float(s.f2[0]),
                         "peaks": [[p.f2, p.f1, p.height] for p in d.peaks]})
         else:
@@ -68,6 +68,8 @@ def load(window, path: Path) -> list[str]:
         try:
             if e["type"] == "2d":
                 s2 = core2d.load(p, from_ser=e["from_ser"])
+                if e.get("sym"):
+                    s2 = core2d.symmetrize(s2)
                 s2.shift(e["f1_0"] - s2.f1[0], e["f2_0"] - s2.f2[0])
                 d2 = Dataset2D(s2, level=e["level"], peaks=[core2d.CrossPeak(*x) for x in e["peaks"]])
                 v.add(d2)
