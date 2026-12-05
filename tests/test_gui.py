@@ -85,6 +85,8 @@ def test_session_roundtrip(tmp_path):
     v._match()
     v.panel2d.ds = None
     v.sets[2].level *= 2
+    v.q["mwa"].setValue(206.28)
+    v.q_purity.setValue(99.5)
     f = tmp_path / "a.aprog"
     w.session_path = f
     assert w.save() and not v.changed
@@ -95,6 +97,7 @@ def test_session_roundtrip(tmp_path):
     assert abs(a.spec.ppm[0] - b.spec.ppm[0]) < 1e-9 and [m.text() for m in a.mults] == [m.text() for m in b.mults]
     assert b.integrals == a.integrals and b.match is not None and b.lit_text == a.lit_text
     assert v2.sets[2].level == v.sets[2].level
+    assert v2.q["mwa"].value() == 206.28 and v2.q_purity.value() == 99.5
     app.processEvents()
 
 
