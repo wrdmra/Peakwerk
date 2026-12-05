@@ -158,6 +158,9 @@ def test_open_nmr_jcamp(tmp_path):
     assert w.tabs.currentWidget() is v and len(v.sets) == 1 and v.ds.spec.nucleus == "1H"
     v._auto()
     assert "0.90 (d, J = 6.6 Hz, 6H)" in v.report.toPlainText()
+    pdf = tmp_path / "bericht.pdf"
+    v.write_pdf(pdf)
+    assert pdf.read_bytes()[:5] == b"%PDF-" and pdf.stat().st_size > 20000  # mit Spektrumbild
     w.session_path = tmp_path / "j.aprog"
     assert w.save()
     w2 = MainWindow()

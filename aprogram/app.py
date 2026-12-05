@@ -47,6 +47,7 @@ class MainWindow(QtWidgets.QMainWindow):
         m.addSeparator()
         m.addAction("Spektrum als Bild exportieren …", self.export_image, QtGui.QKeySequence("Ctrl+E"))
         m.addAction("1D-Spektrum als JCAMP-DX exportieren …", self.export_jcamp)
+        m.addAction("Bericht als PDF …", self.export_pdf, QtGui.QKeySequence("Ctrl+P"))
         m.addSeparator()
         m.addAction("Beenden", self.close, QtGui.QKeySequence.StandardKey.Quit)
         h = self.menuBar().addMenu("&Hilfe")
@@ -153,6 +154,19 @@ class MainWindow(QtWidgets.QMainWindow):
             e.parameters()["width"] = 2400  # druckfähig
             e.export(f if f.lower().endswith(".png") else f + ".png")
         self.statusBar().showMessage(f"Exportiert: {f}", 5000)
+
+    def export_pdf(self) -> None:
+        v = self.tabs.currentWidget()
+        if not (isinstance(v, NmrView) and v.ds):
+            QtWidgets.QMessageBox.information(self, "Bericht", "Zuerst ein 1D-NMR-Spektrum auswählen.")
+            return
+        f, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Bericht als PDF", settings().value("last_dir", ""),
+                                                     "PDF (*.pdf)")
+        if not f:
+            return
+        f = f if f.lower().endswith(".pdf") else f + ".pdf"
+        v.write_pdf(Path(f))
+        self.statusBar().showMessage(f"Bericht gespeichert: {f}", 5000)
 
     def export_jcamp(self) -> None:
         v = self.tabs.currentWidget()

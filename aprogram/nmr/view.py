@@ -789,6 +789,56 @@ class NmrView(QtWidgets.QWidget):
         self._set(peaks=core.pick_peaks(self.ds.spec, lo, hi, snr=5, min_rel=self.peak_min.value() / 100,
                                               psign=self.psign.currentIndex()))
 
+    def write_pdf(self, path: Path) -> None:
+        """Bericht für das aktuelle 1D-Spektrum als PDF (A4): Kopfdaten, Spektrum, Zeile für den Experimentalteil,
+        Integrale, Multipletts und Peaks."""
+        import datetime
+        import html
+
+        import pyqtgraph.exporters as ex
+
+        ds = self.ds
+        s = ds.spec
+        e = ex.ImageExporter(self.plot.getPlotItem())
+        e.parameters()["width"] = 1800
+        img = e.export(toBytes=True)
+        doc = QtGui.QTextDocument()
+        doc.addResource(QtGui.QTextDocument.ResourceType.ImageResource, QtCore.QUrl("spektrum.png"), img)
+
+        def table(head: list[str], rows: list[list[str]]) -> str:
+            if not rows:
+                return ""
+            th = "".join(f"<th align='left'>{html.escape(h)}</th>" for h in head)
+            tr = "".join("<tr>" + "".join(f"<td>{html.escape(c)}</td>" for c in r) + "</tr>" for r in rows)
+            return f"<table border='1' cellspacing='0' cellpadding='3' width='100%'><tr>{th}</tr>{tr}</table>"
+
+        top = max((abs(p.height) for p in ds.peaks), default=1.0)
+        line = self.report.toPlainText() or self.peak_report.toPlainText()
+        parts = [
+            f"<h2>{html.escape(ds.name)}</h2>",
+            f"<p>{html.escape(s.nucleus)}, {s.mhz:.2f} MHz, {html.escape(s.solvent or 'Lösungsmittel unbekannt')}, "
+            f"Pulsprogramm {html.escape(s.pulprog)}<br>" + (f"{html.escape(s.title)}<br>" if s.title else "")
+            + f"Erstellt {datetime.datetime.now():%d.%m.%Y %H:%M} mit aprogram</p>",
+            "<p><img src='spektrum.png' width='1000'></p>",
+            f"<h3>Experimentalteil</h3><p>{html.escape(line)}</p>" if line else "",
+            "<h3>Integrale</h3>" + table(["von", "bis", "Integral"],
+                                         [[f"{hi:.3f}", f"{lo:.3f}", self._int_text(raw)] for lo, hi, raw in ds.integrals])
+            if ds.integrals else "",
+            "<h3>Multipletts</h3>" + table(["δ", "Typ", "J (Hz)", "H"], [
+                [f"{m.center:.3f}" if m.kind != "m" else f"{m.hi:.2f}–{m.lo:.2f}", m.kind,
+                 ", ".join(f"{j:.1f}" for j in m.js), "" if m.nh is None else f"{m.nh:.2f}"] for m in ds.mults])
+            if ds.mults else "",
+            "<h3>Peaks</h3>" + table(["δ (ppm)", "rel. Höhe"], [[f"{p.ppm:.4f}", f"{p.height / top:.3f}"]
+                                                              for p in ds.peaks[:200]]) if ds.peaks else "",
+        ]
+        doc.setHtml("".join(parts))
+        w = QtGui.QPdfWriter(str(path))
+        w.setPageSize(QtGui.QPageSize(QtGui.QPageSize.PageSizeId.A4))
+        w.setResolution(150)
+        w.setPageMargins(QtCore.QMarginsF(15, 15, 15, 15), QtGui.QPageLayout.Unit.Millimeter)
+        doc.setPageSize(QtCore.QSizeF(w.width(), w.height()))  # sonst wird die Seite winzig skaliert
+        doc.print_(w)
+
     def _series(self) -> None:
         if not self.ds or not self.ds.integrals:
             QtWidgets.QMessageBox.information(self, "Serie", "Zuerst im aktuellen Spektrum Integralbereiche setzen.")
