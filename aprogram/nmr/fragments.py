@@ -88,15 +88,16 @@ def find_fragments(mults: list[Multiplet], spec: Spectrum | None = None) -> list
                 out.append(Fragment(name, (i, k), f"{a.kind} {ha}H {a.center:.2f} ↔ {b.kind} {hb}H {b.center:.2f}, "
                                                   f"J = {_j(a):.1f}/{_j(b):.1f} Hz"))
 
-    # Isopropyl an einem Stereozentrum (Valin, Menthyl): zwei d gleicher Größe und gleichen J dicht beieinander
+    # Isopropyl an einem Stereozentrum (Valin, Menthyl): zwei d etwa gleicher Größe und J dicht beieinander.
+    # Etwas Spielraum (Größe bis 1,4×, J ±0,7 Hz): im Menthylrest liegt ein ringständiges H auf einem der d.
     for i in idx:
         for k in idx:
             a, b = mults[i], mults[k]
-            if i < k and a.kind == b.kind == "d" and a.nh and b.nh and abs(a.nh / b.nh - 1) < 0.2 \
-                    and abs(_j(a) - _j(b)) <= J_TOL and 5.5 <= _j(a) <= 7.5 and abs(a.center - b.center) < 0.2 \
-                    and max(a.center, b.center) < 1.4:
+            if i < k and a.kind == b.kind == "d" and a.nh and b.nh and max(a.nh, b.nh) / min(a.nh, b.nh) < 1.4 \
+                    and min(a.nh, b.nh) >= 2.5 and abs(_j(a) - _j(b)) <= 0.7 and 5.5 <= _j(a) <= 7.5 \
+                    and abs(a.center - b.center) < 0.2 and max(a.center, b.center) < 1.4:
                 out.append(Fragment("Isopropyl (diastereotope CH3)", (i, k),
-                                    f"2 × d {a.center:.2f}/{b.center:.2f}, J = {_j(a):.1f} Hz, gleich groß"))
+                                    f"2 × d {a.center:.2f}/{b.center:.2f}, J = {_j(a):.1f}/{_j(b):.1f} Hz"))
 
     # Isobutyl: d 6H – m 1H – d 2H. Das m hat keine J, deshalb sind die zwei d etwas großzügiger verglichen.
     for i in idx:
@@ -141,7 +142,7 @@ def find_fragments(mults: list[Multiplet], spec: Spectrum | None = None) -> list
 
     # monosubstituierter Phenylring: Aromaten-H zusammen 5, auch wenn sie in mehrere Bereiche zerfallen
     ar = [i for i in idx if 6.8 <= mults[i].center <= 8.3 and mults[i].nh is not None]
-    if len(ar) > 1 and abs(sum(mults[i].nh for i in ar) - 5) < 0.6 and not any(f.name.startswith("para") for f in out):
+    if len(ar) > 1 and abs(sum(mults[i].nh for i in ar) - 5) < 0.4 and not any(f.name.startswith("para") for f in out):
         out.append(Fragment("Phenyl", tuple(ar), f"Aromaten-H zusammen {sum(mults[i].nh for i in ar):.1f} "
                                                  f"({', '.join(f'{mults[i].center:.2f}' for i in ar)})"))
 
@@ -166,3 +167,25 @@ def find_fragments(mults: list[Multiplet], spec: Spectrum | None = None) -> list
 
 def _coupled_j(a: Multiplet, b: Multiplet) -> bool:
     return abs(_j(a) - _j(b)) <= J_TOL
+
+
+def cosy_check(frags: list[Fragment], mults: list[Multiplet], peaks) -> list[Fragment]:
+    """Fragmente aus Kopplungspaaren mit den Kreuzpeaks eines COSY (``core2d.CrossPeak``: f2, f1) prüfen:
+    hängt an die Begründung „COSY ✓“ oder „COSY: kein Kreuzpeak“ an. Einzelsignale bleiben unverändert."""
+    pad = 0.02
+
+    def cross(a: Multiplet, b: Multiplet) -> bool:
+        return any(a.lo - pad <= p.f2 <= a.hi + pad and b.lo - pad <= p.f1 <= b.hi + pad or
+                   b.lo - pad <= p.f2 <= b.hi + pad and a.lo - pad <= p.f1 <= a.hi + pad for p in peaks)
+
+    out = []
+    for f in frags:
+        # Nachbarn in der Kette (Isobutyl: CH3 – CH – CH2); dicht beieinander liegt auf der Diagonale
+        pairs = [(i, k) for i, k in zip(f.mult_indices, f.mult_indices[1:])
+                 if abs(mults[i].center - mults[k].center) > 0.1]
+        if f.name.startswith(("Isopropyl (dia", "para", "Phenyl")) or not pairs:
+            out.append(f)
+            continue
+        ok = all(cross(mults[i], mults[k]) for i, k in pairs)
+        out.append(Fragment(f.name, f.mult_indices, f.evidence + (" · COSY ✓" if ok else " · COSY: kein Kreuzpeak")))
+    return out

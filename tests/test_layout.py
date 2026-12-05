@@ -175,3 +175,24 @@ def test_calibrate_one_integral_sets_all():
         v._click(ds.mults[k].center)
     assert ds.mults[k].nh == 6 and round(next(m for m in ds.mults if abs(m.center - 1.50) < 0.05).nh) == 3
     app.processEvents()
+
+
+def test_calibration_survives_reevaluation(tmp_path):
+    """Eine Kalibrierung von Hand bleibt beim erneuten „Automatisch auswerten“ und im gespeicherten Stand."""
+    from aprogram import session
+
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = MainWindow()
+    w.open_path(DATA)
+    v = w.views[0]
+    v.list.setCurrentRow(1)
+    v.evaluate()
+    k = next(i for i, m in enumerate(v.ds.mults) if abs(m.center - 0.90) < 0.05)
+    v._calibrate(v.ds.mults[k].integral, 12)  # absichtlich verdoppelt
+    v.evaluate()
+    assert round(next(m for m in v.ds.mults if abs(m.center - 0.90) < 0.05).nh) == 12
+    assert round(float(v._int_text(v.ds.integrals[0][2]))) == 4  # Aromaten-d folgen: 4 statt 2
+    f = tmp_path / "a.aprog"
+    session.save(w, f)
+    assert '"calibrated"' in f.read_text(encoding="utf-8")
+    app.processEvents()

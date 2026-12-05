@@ -363,3 +363,32 @@ def test_auto_analyse_real_world_quartet_and_neighbours():
     ms = core.auto_analyse(s)
     assert [(m.kind, round(m.center, 2)) for m in ms] == [("q", 4.08), ("t", 1.06), ("t", 0.99)]
     assert ms[0].js == [6.6] and ms[1].js == ms[2].js == [7.0]
+
+
+def test_solvent_share_from_13c_satellites():
+    """CHCl3-Anteil aus den 13C-Satelliten: echtes CHCl3 → ~1; liegt ein Probensignal auf 7.26, kleiner."""
+    import numpy as np
+    ppm = np.linspace(8.0, 6.5, 32768)
+    hz = ppm * 500
+
+    def lor(c, h, w=1.0):
+        return h / (1 + ((hz - c) / (w / 2)) ** 2)
+
+    c = 7.26 * 500
+    base = lor(c - 104.5, core.SAT_13C) + lor(c + 104.5, core.SAT_13C) + 1e-6 * np.random.default_rng(1).normal(size=len(hz))
+    for extra, share in ((0.0, 1.0), (4.0, 0.2)):  # 4 Teile Probe auf der Linie → 1/5 Lösungsmittel
+        y = base + lor(c, 1.0 + extra)
+        s = core.Spectrum(path=DATA / "x", complex_data=y.astype(complex), ppm=ppm, nucleus="1H", mhz=500.0,
+                          solvent="CDCl3", pulprog="", title="", from_fid=False)
+        assert core.solvent_share(s, 7.26, 1.0 + extra) == pytest.approx(share, abs=0.03)
+
+
+def test_impurities_cdcl3():
+    m = core.Multiplet
+    ms = [m(4.10, 4.14, 4.12, "q", [7.1], 1, 2), m(2.04, 2.06, 2.05, "s", [], 1, 3), m(1.24, 1.28, 1.26, "t", [7.1], 1, 3),
+          m(1.60, 1.62, 1.61, "s", [], 1, 2), m(3.70, 3.74, 3.72, "q", [7.0], 1, 1)]
+    s = core.load(DATA / "ibuprofen_1h")
+    found = core.impurities(s, ms)
+    assert found[0] == ["Ethylacetat"] and found[1] == ["Ethylacetat"] and found[3] == ["Wasser"]
+    assert found[4] == ["Ethanol"]  # q 3.72 und t 1.25 vorhanden (das t teilt es sich mit Ethylacetat)
+    assert core.impurities(s, ms[:1]) == {}  # das q allein genügt nicht

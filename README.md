@@ -71,7 +71,15 @@ Unter **Actions → Windows-Build → letzter Lauf → Artifacts** (bei Versione
   Nachbarsignale, bestimmt Multipletts und die H-Zahlen (Einheit, bei der die Integrale ganzzahlig werden; optional
   „H gesamt“ aus der Summenformel) und schreibt die Zeile für den Experimentalteil.
 - **Integral kalibrieren**: Signal wählen → „Integral kalibrieren …“, H-Zahl in der Tabelle überschreiben oder im
-  Modus „Integral“ auf ein Integral im Spektrum klicken. Alle anderen Integrale und H-Zahlen folgen derselben Einheit.
+  Modus „Integral“ auf ein Integral im Spektrum klicken. Alle anderen Integrale und H-Zahlen folgen derselben Einheit;
+  die Kalibrierung bleibt beim erneuten Auswerten und in der `.aprog`-Datei erhalten.
+- **CHCl3 in konzentrierten Proben**: wie viel der Linie bei 7.26 wirklich CHCl3 ist, wird aus den
+  13C-Satelliten (±104,5 Hz, je 0,555 %) geschätzt; nur dieser Anteil wird abgezogen.
+- **Fremdsignale** (CDCl3, Fulmer 2010): Wasser, Aceton, Ethylacetat, Hexan/Fett, Toluol, THF, Silikonfett …
+  stehen als „Fremdsignal?“ in der Fragmentspalte (alle Linien eines Lösungsmittels mit passender Aufspaltung nötig).
+  Mit SMILES oder Literatur werden Signale ohne jede Zuordnung gelb markiert.
+- **COSY-Bestätigung**: liegt ein COSY derselben Probe vor, bekommt jedes Kopplungsfragment „COSY ✓“ oder
+  „COSY: kein Kreuzpeak“.
 - **Mehrere Spektren** (Strg/Umschalt-Klick in der Liste): gleichen Kerns übereinander, gestapelt oder überlagert –
   z. B. 13C/DEPT-135/DEPT-90 oder Rohprodukt gegen Produkt.
 - **Differenz** (Werkzeugleiste, wie TopSpin `sub`): aktuelles minus zweites ausgewähltes Spektrum, automatisch so

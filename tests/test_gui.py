@@ -145,7 +145,7 @@ def test_auto_integrals_and_zoom():
     v.list.setCurrentRow(1)
     v._auto_integrals()
     assert [v.int_table.item(r, 2).text() for r in range(v.int_table.rowCount())] == \
-        ["2.03", "1.99", "0.99", "1.98", "0.99", "3.00", "6.02"]  # mit Flanken integriert, CHCl3 abgezogen
+        ["2.05", "1.99", "0.99", "1.98", "0.99", "3.00", "6.02"]  # mit Flanken integriert, CHCl3 abgezogen
     v._zoom_row(v.int_table, 2, None)
     (x0, x1), _ = v.vb.viewRange()
     assert 3.4 < min(x0, x1) < 3.6 and 3.8 < max(x0, x1) < 4.0

@@ -76,3 +76,23 @@ def test_fragments_like_real_spectra():
     # ein Ethyl mit sauberem q wird nicht doppelt gemeldet
     ms = [_m(4.1, "q", [7.1], 2), _m(1.25, "t", [7.1], 3), _m(2.0, "m", [], 2)]
     assert [f.name for f in find_fragments(ms)] == ["Ethyl"]
+
+
+def test_fragments_confirmed_by_cosy():
+    """Liegt ein COSY der Probe vor, werden Kopplungspaare an den Kreuzpeaks geprüft."""
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = MainWindow()
+    w.open_path(DATA)  # Ibuprofen: 1H, 13C, COSY, …
+    v = w.views[0]
+    v.list.setCurrentRow(next(i for i, d in enumerate(v.sets) if d.spec.path.name == "ibuprofen_1h"))
+    v._auto()
+    ev = {f.name: f.evidence for f in v._fragments()}
+    assert ev["CH3–CH"].endswith("COSY ✓") and ev["Isobutyl"].endswith("COSY ✓")
+    assert "COSY" not in ev["para-disubstituierter Aromat"]
+    # ohne passenden Kreuzpeak
+    from aprogram.nmr.core2d import CrossPeak
+    frags = [f for f in v._fragments() if f.name == "CH3–CH"]
+    frags = [type(f)(f.name, f.mult_indices, f.evidence.split(" · ")[0]) for f in frags]
+    from aprogram.nmr.fragments import cosy_check
+    assert cosy_check(frags, v.ds.mults, [CrossPeak(7.2, 7.1, 1.0)])[0].evidence.endswith("kein Kreuzpeak")
+    app.processEvents()
