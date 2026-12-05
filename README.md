@@ -119,6 +119,9 @@ ein Doppelklick überlagert den Treffer als Referenz.
 **Bericht und Export:** „Bericht als PDF“ (Strg+P) erzeugt auch für IR einen A4-Bericht mit Spektrum, Gruppen, Peaks
 und Hinweisen. Die Peak-Tabelle lässt sich kopieren oder als CSV speichern; „Experimentalteil kopieren“ liefert
 `IR (ATR): ν̃ = 1710 (s), … cm⁻¹`.
+**Strukturabgleich (SMILES):** Aus dem SMILES werden die erwarteten Gruppen (C=O-Typen, O–H, N–H, C≡N, C≡C, Aromat,
+C–O, NO2) bestimmt und mit den gefundenen (p ≥ 0,5) verglichen: „erwartet + gefunden“, „erwartet, aber fehlt“,
+„unerwartet“. Das SMILES wird in der Auswertung gespeichert und steht im PDF-Bericht.
 
 ## Entwicklung
 
