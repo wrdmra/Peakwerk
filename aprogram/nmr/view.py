@@ -11,7 +11,9 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..plot import make_plot
 from . import core
+from . import core2d
 from . import literature as lit
+from .view2d import Dataset2D, Nmr2DPanel
 
 BLUE, RED, GREEN, GREY = "#1f4e9c", "#c0392b", "#1e8449", "#888888"
 
@@ -60,7 +62,7 @@ class NmrView(QtWidgets.QWidget):
 
     def __init__(self) -> None:
         super().__init__()
-        self.sets: list[Dataset] = []
+        self.sets: list[Dataset | Dataset2D] = []
         self.ds: Dataset | None = None
         self._overlay: list[pg.GraphicsObject] = []
 
@@ -97,8 +99,8 @@ class NmrView(QtWidgets.QWidget):
         self.modes.triggered.connect(lambda a: setattr(self.vb, "mode", a.data()))
         bar.addSeparator()
         bar.addAction("Ganzes Spektrum", self.vb.autoRange)
-        center = QtWidgets.QWidget()
-        cl = QtWidgets.QVBoxLayout(center)
+        page1d = QtWidgets.QWidget()
+        cl = QtWidgets.QVBoxLayout(page1d)
         cl.setContentsMargins(0, 0, 0, 0)
         cl.addWidget(bar)
         cl.addWidget(self.plot)
@@ -112,8 +114,17 @@ class NmrView(QtWidgets.QWidget):
         self.tabs.addTab(self._lit_tab(), "Literatur")
         self.tabs.addTab(self._assign_tab(), "Zuordnung")
 
+        self.panel2d = Nmr2DPanel()
+        self.panel2d.reprocessed = self._replace
+        self.center = QtWidgets.QStackedWidget()
+        self.center.addWidget(page1d)
+        self.center.addWidget(self.panel2d.center)
+        self.right = QtWidgets.QStackedWidget()
+        self.right.addWidget(self.tabs)
+        self.right.addWidget(self.panel2d.side)
+
         split = QtWidgets.QSplitter()
-        for w in (left, center, self.tabs):
+        for w in (left, self.center, self.right):
             split.addWidget(w)
         split.setSizes([200, 820, 500])
         lay = QtWidgets.QHBoxLayout(self)
@@ -257,13 +268,12 @@ class NmrView(QtWidgets.QWidget):
         exps = core.experiments(path)
         if not exps:
             QtWidgets.QMessageBox.warning(self, "Nichts gefunden",
-                                          f"In {path} wurde kein 1D-Bruker-Experiment gefunden (acqus fehlt).\n"
-                                          "2D-Spektren folgen in einer späteren Version.")
+                                          f"In {path} wurde kein Bruker-Experiment gefunden (acqus fehlt).")
             return
         errors = []
         for p in exps:
             try:
-                ds = Dataset(core.load(p))
+                ds = Dataset2D(core2d.load(p)) if core.is_2d(p) else Dataset(core.load(p))
             except Exception as e:  # ein defektes Experiment soll die anderen nicht blockieren
                 errors.append(f"{p.name}: {e}")
                 continue
@@ -275,7 +285,14 @@ class NmrView(QtWidgets.QWidget):
             self.list.setCurrentRow(len(self.sets) - len(exps) + len(errors))
 
     def _select(self, row: int) -> None:
-        self.ds = self.sets[row] if 0 <= row < len(self.sets) else None
+        sel = self.sets[row] if 0 <= row < len(self.sets) else None
+        is2d = isinstance(sel, Dataset2D)
+        self.center.setCurrentIndex(int(is2d))
+        self.right.setCurrentIndex(int(is2d))
+        self.ds = None if is2d else sel
+        if is2d:
+            s2 = sel.spec
+            self.panel2d.show(sel, self._projection(s2.path.parent, s2.nuc2), self._projection(s2.path.parent, s2.nuc1))
         if not self.ds:
             return
         s = self.ds.spec
@@ -293,6 +310,18 @@ class NmrView(QtWidgets.QWidget):
         self.lb.setValue(0.3 if s.nucleus == "1H" else 1.0)
         self.lit_tol.setValue(0.03 if s.nucleus == "1H" else 0.5)
         self.redraw(autorange=True)
+
+    def _projection(self, sample: Path, nucleus: str) -> tuple[np.ndarray, np.ndarray] | None:
+        """1D-Spektrum derselben Probe als Projektion (zg/zgpg bevorzugt, nicht DEPT)."""
+        cands = [d.spec for d in self.sets if isinstance(d, Dataset) and d.spec.path.parent == sample
+                 and d.spec.nucleus == nucleus and not d.spec.pulprog.lower().startswith(("dept", "jmod", "apt"))]
+        cands.sort(key=lambda s: not s.pulprog.lower().startswith("zg"))
+        return (cands[0].ppm, np.clip(cands[0].real, 0, None)) if cands else None
+
+    def _replace(self, new) -> None:
+        row = self.list.currentRow()
+        self.sets[row] = new
+        self._select(row)
 
     # ------------------------------------------------------------ Zeichnen
 
@@ -483,8 +512,7 @@ class NmrView(QtWidgets.QWidget):
         except Exception as e:
             QtWidgets.QMessageBox.warning(self, "FID", str(e))
             return
-        self.sets[self.list.currentRow()] = Dataset(new)
-        self._select(self.list.currentRow())
+        self._replace(Dataset(new))
 
     def _pick(self) -> None:
         if not self.ds:

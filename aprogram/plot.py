@@ -19,6 +19,8 @@ class SpectrumViewBox(pg.ViewBox):
         self.mode = "zoom"
         self.on_range: Callable[[float, float], None] | None = None
         self.on_click: Callable[[float], None] | None = None
+        self.on_wheel: Callable[[int], None] | None = None  # gesetzt (2D): Mausrad ändert die Konturschwelle
+        self.zoom_axis: int | None = 0  # Strg+Mausrad zoomt diese Achse (None: beide)
         self.setMouseMode(pg.ViewBox.RectMode)
         self.invertX(True)
         self._band = pg.LinearRegionItem(movable=False, brush=(80, 140, 255, 60))
@@ -50,9 +52,12 @@ class SpectrumViewBox(pg.ViewBox):
         super().mouseClickEvent(ev)
 
     def wheelEvent(self, ev, axis=None):  # noqa: N802
-        # Mausrad skaliert nur die Intensität (wie in TopSpin); mit Strg wird x gezoomt
+        # Mausrad skaliert die Intensität bzw. (2D) die Konturschwelle wie in TopSpin; mit Strg wird gezoomt
         if ev.modifiers() & QtCore.Qt.KeyboardModifier.ControlModifier:
-            return super().wheelEvent(ev, axis=0)
+            return super().wheelEvent(ev, axis=self.zoom_axis)
+        if self.on_wheel:
+            ev.accept()
+            return self.on_wheel(ev.delta())
         return super().wheelEvent(ev, axis=1)
 
 

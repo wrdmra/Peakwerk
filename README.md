@@ -23,7 +23,17 @@ Unter **Actions → Windows-Build → letzter Lauf → Artifacts** liegt `aprogr
   *Wahrscheinlich* oder *Passt nicht*.
 - **Zuordnung:** Multipletts/Peaks typischen Strukturgruppen nach ihrer Verschiebung zuordnen (Lösungsmittel und Wasser erkannt).
 
-2D-Spektren (COSY, HSQC, HMBC) werden noch nicht angezeigt.
+## 2D-NMR
+
+COSY, TOCSY, NOESY/ROESY, HSQC (auch editiert: CH2 rot, CH/CH3 blau), HMBC werden wie in TopSpin als Konturplot gezeigt
+(F2 waagrecht, F1 senkrecht nach unten steigend). Liegen 1D-Spektren derselben Probe vor, dienen sie als Projektionen
+oben und links, sonst die Maximalprojektion.
+
+- **Mausrad:** Konturschwelle (wie in TopSpin), **Strg+Mausrad:** Zoom, Fenster aufziehen: Zoom, Doppelklick: ganzes Spektrum.
+- **Cursor:** Fadenkreuz mit F2/F1-Position.
+- **Kreuzpeaks picken** im sichtbaren Bereich (Linien eines Multipletts werden zusammengefasst, t1-Rauschstreifen
+  und die COSY-Diagonale ausgelassen) → Tabelle (Doppelklick springt zum Peak), kopierbar.
+- Ohne `pdata/1/2rr` wird die SER verarbeitet (Betragsspektrum, Vorzeichen gehen dabei verloren).
 
 ## IR
 
@@ -38,7 +48,7 @@ pytest
 python -m aprogram
 ```
 
-Aufbau: `aprogram/nmr/core.py` und `literature.py` rechnen (ohne GUI, getestet), `aprogram/nmr/view.py` und
+Aufbau: `aprogram/nmr/core.py`, `core2d.py` und `literature.py` rechnen (ohne GUI, getestet), `aprogram/nmr/view.py` (mit `view2d.py`) und
 `aprogram/ir/view.py` sind die Oberflächen, `aprogram/app.py` das Hauptfenster.
 **Neue Analysemethode:** Widget mit `title` und `open_path(path)` schreiben und in `MODULES` in `app.py` eintragen.
 `aprogram/ir/vendor/` ist eine unveränderte Kopie aus wrdmra/ir (siehe README dort).

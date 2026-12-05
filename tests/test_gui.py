@@ -17,7 +17,12 @@ def test_open_and_analyse(tmp_path):
     w = MainWindow()
     w.open_path(DATA)
     v = w.views[0]
-    assert len(v.sets) == 2
+    assert len(v.sets) == 4
+    v.list.setCurrentRow(2)  # COSY
+    assert v.center.currentIndex() == 1 and v.panel2d.proj[0] is not None  # 1H der Probe als Projektion
+    v.panel2d._pick()
+    assert len(v.panel2d.ds.peaks) >= 8
+    v.panel2d._wheel(120)
     v.list.setCurrentRow(1)
     v.vb.mode = "mult"
     v._range(2.40, 2.50)

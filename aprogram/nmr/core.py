@@ -120,14 +120,18 @@ def _p(dic: dict, block: str, key: str, default=None):
 
 
 def experiments(folder: Path) -> list[Path]:
-    """Alle 1D-Experimente unter ``folder`` (Experimentordner oder Probenordner mit Nummern)."""
+    """Alle 1D- und 2D-Experimente unter ``folder`` (Experimentordner oder Probenordner mit Nummern)."""
     folder = Path(folder)
-    if (folder / "acqus").is_file():
-        return [folder] if not (folder / "acqu2s").exists() else []
     if folder.name.isdigit() and (folder / "procs").is_file():  # pdata/1 gewählt
-        return [folder.parent.parent]
-    found = [p.parent for p in folder.glob("*/acqus") if not (p.parent / "acqu2s").exists()]
+        folder = folder.parent.parent
+    if (folder / "acqus").is_file():
+        return [folder] if not (folder / "acqu3s").exists() else []
+    found = [p.parent for p in folder.glob("*/acqus") if not (p.parent / "acqu3s").exists()]
     return sorted(found, key=lambda p: (not p.name.isdigit(), int(p.name) if p.name.isdigit() else p.name))
+
+
+def is_2d(path: Path) -> bool:
+    return (Path(path) / "acqu2s").is_file()
 
 
 def load(path: Path, from_fid: bool = False, lb: float | None = None) -> Spectrum:
