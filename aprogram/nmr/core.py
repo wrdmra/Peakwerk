@@ -131,6 +131,30 @@ def difference(a: Spectrum, b: Spectrum, k: float | None = None) -> tuple[Spectr
                    proc=dict(a.proc), derived=True), k
 
 
+def write_jcamp(spec: Spectrum, path: Path) -> None:
+    """1D-Spektrum als JCAMP-DX 5.01 (NMR SPECTRUM, XYDATA=(X++(Y..Y)), x in Hz, y als ganze Zahlen mal YFACTOR,
+    zehn Werte pro Zeile) – lesbar z. B. in MestReNova, ACD/Labs und nmrglue."""
+    x = spec.ppm * spec.mhz
+    y = spec.real
+    yf = float(np.abs(y).max()) / 1e9 or 1.0  # ganze Zahlen bis 1e9 passen in 32 Bit
+    yi = np.rint(y / yf).astype(np.int64)
+    n = len(y)
+    dx = (x[-1] - x[0]) / (n - 1)
+    nuc = "^" + spec.nucleus
+    head = [
+        f"##TITLE={spec.title or f'{spec.path.parent.name} / {spec.path.name}'}",
+        "##JCAMP-DX=5.01", "##DATA TYPE=NMR SPECTRUM", "##DATA CLASS=XYDATA", "##ORIGIN=aprogram", "##OWNER=-",
+        f"##.OBSERVE FREQUENCY={spec.mhz:.6f}", f"##.OBSERVE NUCLEUS={nuc}",
+        f"##.SOLVENT NAME={spec.solvent or ''}", f"##$PULPROG={spec.pulprog}",
+        "##XUNITS=HZ", "##YUNITS=ARBITRARY UNITS", "##XFACTOR=1.0", f"##YFACTOR={yf:.10g}",
+        f"##FIRSTX={x[0]:.6f}", f"##LASTX={x[-1]:.6f}", f"##DELTAX={dx:.10g}", f"##NPOINTS={n}",
+        f"##FIRSTY={yi[0] * yf:.10g}", f"##MAXY={y.max():.10g}", f"##MINY={y.min():.10g}",
+        "##XYDATA=(X++(Y..Y))",
+    ]
+    rows = [f"{x[0] + i * dx:.6f} " + " ".join(str(v) for v in yi[i:i + 10]) for i in range(0, n, 10)]
+    Path(path).write_text("\n".join(head + rows + ["##END="]) + "\n", encoding="ascii", errors="replace")
+
+
 def baseline_poly(y: np.ndarray, order: int = 5, rounds: int = 8) -> np.ndarray:
     """Polynom durch die signalfreien Punkte (iterativ: Punkte über der Kurve fallen heraus)."""
     x = np.linspace(-1, 1, len(y))
