@@ -104,7 +104,7 @@ Dieser Plan ergänzt nur, was fehlt.
 
 ## Spur IR
 
-- [ ] **I1 – Darstellung und Einfügen.**
+- [x] **I1 – Darstellung und Einfügen.**
   - **Bandenbereiche** schattiert und abschaltbar: O–H/N–H 3200–3650, C–H 2800–3100, Dreifachbindung 2100–2270,
     C=O 1650–1820, C=C/Aromat 1450–1650, Fingerprint unter 1500.
   - **Beschriftungen** werden treppenartig versetzt, wenn sie zu dicht liegen (wie im NMR).

@@ -99,6 +99,10 @@ Basislinie → Peaks mit Zuordnung und funktionelle Gruppen mit Wahrscheinlichke
 **Referenz überlagern:** zweites Spektrum (Edukt, Literatur) in Orange, mit Korrelation und den Banden, die nur in
 Probe bzw. Referenz vorkommen. **NIST-Bibliothek:** beim ersten Mal im Hintergrund herunterladen (~500 Spektren,
 20–30 min), dann Bibliothekssuche mit Einschätzung (eindeutig/wahrscheinlich/unsicher).
+**Darstellung:** Bandenbereiche (O–H/N–H, C–H, Dreifachbindung, C=O, C=C/Aromat, Fingerprint) sind schattiert und
+abschaltbar; dicht liegende Beschriftungen werden gestaffelt, Doppelklick auf eine Peak-Zeile zoomt zur Bande.
+**Einfügen:** zwei Spalten aus Excel (Tab, `;` oder `,`, auch Dezimalkomma) per Strg+V oder Knopf; sie werden als
+temporäre CSV im System-Temp geöffnet.
 
 ## Entwicklung
 

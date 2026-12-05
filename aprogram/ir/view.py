@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+import tempfile
 import threading
 from pathlib import Path
 
 import pyqtgraph as pg
-from PySide6 import QtCore, QtWidgets
+from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..nmr.view import BLUE, RED, _fill, _table
 from ..plot import make_plot
 from . import irlib
+
+BANDS = [(3200, 3650, "O–H / N–H"), (2800, 3100, "C–H"), (2100, 2270, "Dreifachbindung"),
+         (1650, 1820, "C=O"), (1450, 1650, "C=C / Aromat"), (400, 1500, "Fingerprint")]
 
 
 class IrView(QtWidgets.QWidget):
@@ -33,6 +37,24 @@ class IrView(QtWidgets.QWidget):
         open_btn = QtWidgets.QPushButton("IR-Spektrum öffnen (CSV, JCAMP) …")
         open_btn.clicked.connect(self.open_dialog)
         v.addWidget(open_btn)
+        paste_btn = QtWidgets.QPushButton("Aus Zwischenablage einfügen (Strg+V)")
+        paste_btn.setToolTip("Zwei Spalten (Wellenzahl, Intensität) aus Excel o. ä.; Tab, ; oder , getrennt, auch Dezimalkomma")
+        paste_btn.clicked.connect(lambda: self.paste_clipboard())
+        v.addWidget(paste_btn)
+        QtGui.QShortcut(QtGui.QKeySequence("Ctrl+V"), self, activated=self.paste_clipboard,
+                        context=QtCore.Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        self.regions_cb = QtWidgets.QCheckBox("Bandenbereiche anzeigen")
+        self.regions_cb.setChecked(True)
+        self.regions: list[pg.LinearRegionItem] = []
+        for lo, hi, name in BANDS:
+            r = pg.LinearRegionItem((lo, hi), movable=False, brush=pg.mkBrush(150, 150, 150, 40),
+                                    pen=pg.mkPen(None))
+            r.setToolTip(f"{name} ({lo}–{hi} cm⁻¹)")
+            r.setZValue(-10)
+            self.plot.addItem(r, ignoreBounds=True)
+            self.regions.append(r)
+        self.regions_cb.toggled.connect(lambda on: [r.setVisible(on) for r in self.regions])
+        v.addWidget(self.regions_cb)
         self.name = QtWidgets.QLabel()
         self.name.setWordWrap(True)
         v.addWidget(self.name)
@@ -71,6 +93,7 @@ class IrView(QtWidgets.QWidget):
         v.addWidget(QtWidgets.QLabel("Peaks:"))
         self.peaks = _table(["cm⁻¹", "Int.", "Form", "wahrscheinlichste Zuordnung"])
         v.addWidget(self.peaks)
+        self.peaks.cellDoubleClicked.connect(self._zoom_peak)
         self.notes = QtWidgets.QLabel()
         self.notes.setWordWrap(True)
         v.addWidget(self.notes)
@@ -88,6 +111,34 @@ class IrView(QtWidgets.QWidget):
         if f:
             w = self.window()
             (w.open_path if hasattr(w, "open_path") else self.open_path)(Path(f))
+
+    def _zoom_peak(self, row: int, _col: int = 0) -> None:
+        c = float(self.peaks.item(row, 0).text())
+        self.vb.setXRange(c - 60, c + 60, padding=0)
+        self.redraw()  # Beschriftungsabstand hängt vom sichtbaren Bereich ab
+
+    def paste_clipboard(self, text: str | None = None) -> None:
+        """Zwei Spalten aus der Zwischenablage als temporäre CSV (System-Temp) öffnen."""
+        text = QtWidgets.QApplication.clipboard().text() if text is None else text
+        rows = []
+        for line in text.splitlines():
+            # shortcut: ',' trennt nur, wenn weder Tab noch ';' vorkommt (dann Dezimalpunkt), sonst ist ',' Dezimalkomma
+            sep = "\t" if "\t" in line else ";" if ";" in line else "," if "," in line else None
+            cells = line.split(sep)
+            if sep != ",":
+                cells = [c.replace(",", ".") for c in cells]
+            try:
+                rows.append((float(cells[0]), float(cells[1])))
+            except (ValueError, IndexError):
+                continue  # Kopfzeile o. ä.
+        if len(rows) < 10:
+            QtWidgets.QMessageBox.information(self, "Einfügen", "Keine zwei Zahlenspalten in der Zwischenablage gefunden.")
+            return
+        d = Path(tempfile.mkdtemp(prefix="aprogram_ir_"))
+        f = d / "Zwischenablage.csv"
+        f.write_text("x,y\n" + "\n".join(f"{a},{b}" for a, b in rows), encoding="utf-8")
+        w = self.window()
+        (w.open_path if hasattr(w, "open_path") else self.open_path)(f)
 
     def open_path(self, path: Path) -> None:
         self.path, self.res, self.ref = path, None, None
@@ -126,11 +177,18 @@ class IrView(QtWidgets.QWidget):
                 self.ref = None
         if autorange:
             self.vb.autoRange()
-        for p in (self.res or {}).get("peaks", []):
+        (x0, x1), _ = self.vb.viewRange()
+        sep = 0.02 * abs(x1 - x0)  # etwa eine Beschriftungsbreite
+        last, level = None, 0
+        for p in sorted((self.res or {}).get("peaks", []), key=lambda p: p["cm-1"]):
+            # dicht liegende Banden: Beschriftungen treppenartig versetzen (wie im NMR)
+            level = (level + 1) % 4 if last is not None and abs(last - p["cm-1"]) < sep else 0
+            last = p["cm-1"]
+            off = -4.0 * level if tr else 0.04 * level  # Versatz in y-Einheiten (T in %, A normiert)
             best = p["candidates"][0]["group"] if p["candidates"] else ""
             t = pg.TextItem(f"{p['cm-1']}" + (f"\n{best}" if best and p["rel_int"] > 0.2 else ""),
                             color=RED, angle=90 if not tr else -90, anchor=(0, 0.5))
-            t.setPos(p["cm-1"], 100 * (1 - p["rel_int"]) - 2 if tr else p["rel_int"] + 0.02)
+            t.setPos(p["cm-1"], (100 * (1 - p["rel_int"]) - 2 + off) if tr else p["rel_int"] + 0.02 + off)
             self.plot.addItem(t, ignoreBounds=True)
             self._labels.append(t)
 
