@@ -6,6 +6,8 @@ Spektrum, damit die Phase wie in TopSpin von Hand nachgestellt werden kann.
 
 from __future__ import annotations
 
+import datetime
+import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -396,6 +398,31 @@ def pick_peaks(spec: Spectrum, lo: float | None = None, hi: float | None = None,
         idx, _ = find_peaks(s * y, height=thr, prominence=thr / 2)
         out += [Peak(_interp(spec.ppm[sl], s * y, i), float(y[i])) for i in idx]
     return sorted(out, key=lambda p: -p.ppm)
+
+
+def read_peaklist(path: Path) -> list[Peak]:
+    """Peaks aus TopSpins peaklist.xml (Datei oder Experimentordner → pdata/1/peaklist.xml); leer, wenn keine."""
+    path = Path(path)
+    f = path if path.is_file() else path / "pdata" / "1" / "peaklist.xml"
+    if not f.is_file():
+        return []
+    root = ET.parse(f).getroot()
+    peaks = [Peak(float(e.get("F1")), float(e.get("intensity", 0))) for e in root.iter("Peak1D") if e.get("F1")]
+    return sorted(peaks, key=lambda p: -p.ppm)
+
+
+def write_peaklist(spec: Spectrum, peaks: list[Peak], path: Path) -> None:
+    """Peakliste im TopSpin-Format (PeakList/PeakList1D/Peak1D F1, intensity, type=0)."""
+    p = spec.path
+    root = ET.Element("PeakList")
+    lst = ET.SubElement(root, "PeakList1D")
+    ET.SubElement(lst, "PeakList1DHeader", creator="aprogram", date=str(datetime.datetime.now()),
+                  expNo=p.name if p.name.isdigit() else "1", name=p.parent.name, owner="", procNo="1",
+                  source=str(p.parent.parent))
+    for pk in sorted(peaks, key=lambda q: -q.ppm):
+        ET.SubElement(lst, "Peak1D", F1=f"{pk.ppm:.4f}", intensity=f"{pk.height:f}", type="0")
+    ET.indent(root, space="  ")
+    ET.ElementTree(root).write(path, encoding="UTF-8", xml_declaration=True)
 
 
 def _interp(x: np.ndarray, y: np.ndarray, i: int) -> float:

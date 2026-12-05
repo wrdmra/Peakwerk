@@ -220,3 +220,24 @@ def test_jcamp_import(tmp_path):
     ir = tmp_path / "ir.jdx"
     ir.write_text("##TITLE=x\n##JCAMP-DX=4.24\n##DATA TYPE=INFRARED SPECTRUM\n##XYDATA=(X++(Y..Y))\n##END=\n")
     assert not core.is_nmr_jcamp(ir)
+
+
+def test_peaklist_xml(tmp_path):
+    s = core.load(DATA / "ibuprofen_13c")
+    peaks = core.pick_peaks(s, snr=8)
+    f = tmp_path / "peaklist.xml"
+    core.write_peaklist(s, peaks, f)
+    back = core.read_peaklist(f)
+    assert [round(p.ppm, 4) for p in back] == [round(p.ppm, 4) for p in peaks]
+    assert all(abs(a.height - b.height) < 1e-3 * abs(b.height) + 1 for a, b in zip(back, peaks))
+    exp = tmp_path / "10"  # so wie TopSpin sie in pdata/1 ablegt
+    (exp / "pdata" / "1").mkdir(parents=True)
+    (exp / "pdata" / "1" / "peaklist.xml").write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>\n<PeakList>\n  <PeakList1D>\n'
+        '    <PeakList1DHeader creator="x" date="d" expNo="10" name="n" owner="" procNo="1" source="s">\n'
+        '      <PeakPickDetails>F1=0.000ppm, F2=0.000ppm, MI=0.00cm, MAXI=0.00cm, PC=0.000\n'
+        '      </PeakPickDetails>\n    </PeakList1DHeader>\n'
+        '    <Peak1D F1="77.1600" intensity="12.5" type="0"/>\n'
+        '    <Peak1D F1="180.6000" intensity="3.0" type="0"/>\n  </PeakList1D>\n</PeakList>')
+    assert [(p.ppm, p.height) for p in core.read_peaklist(exp)] == [(180.6, 3.0), (77.16, 12.5)]
+    assert core.read_peaklist(DATA / "ibuprofen_1h") == []
