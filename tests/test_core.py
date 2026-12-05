@@ -141,6 +141,17 @@ def test_autophase_recovers_rotation(name):
         assert np.corrcoef(good, s.real)[0, 1] > 0.99
 
 
+def test_acme_matches_nmrglue_and_rust_port():
+    import nmrglue as ng
+    from aprogram.nmr.phase.acme import acme
+    c = core.load(DATA / "ibuprofen_13c").complex_data
+    x = ng.proc_base.ps(c, p0=37, p1=12)
+    _, ref = ng.proc_autophase.autops(x, "acme", return_phases=True, disp=False)
+    assert acme(x.real, x.imag) == tuple(ref)  # Nachbau rechnet bitgleich
+    rs = pytest.importorskip("phase_rs")  # nur wenn rust/phase-rs gebaut ist
+    assert rs.acme(x.real, x.imag) == tuple(ref)
+
+
 def test_reference_uses_triplet_centre():
     s = core.load(DATA / "ibuprofen_13c")  # TopSpin hat hier auf 77.0 referenziert
     d = core.reference_to_solvent(s)

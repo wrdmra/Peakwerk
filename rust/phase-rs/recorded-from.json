@@ -1,0 +1,27 @@
+{
+  "unit": "aprogram/nmr/phase/",
+  "files": 2,
+  "fingerprint": "9f0bd56faab287c3",
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false
+  },
+  "cases": 212,
+  "cases_hash": "e73d844f41deb53d",
+  "coverage": {
+    "lines": 67,
+    "reached": 66,
+    "files": [
+      {
+        "file": "aprogram/nmr/phase/acme.py",
+        "lines": 67,
+        "reached": 66,
+        "missed": "72"
+      }
+    ]
+  },
+  "generated": 212,
+  "dropped": 0,
+  "inapplicable": 0
+}

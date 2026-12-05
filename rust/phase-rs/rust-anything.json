@@ -1,0 +1,37 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "aprogram/nmr/phase/",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "phase-rs",
+  "exports": [
+    {
+      "name": "acme",
+      "file": "aprogram/nmr/phase/acme.py",
+      "line": 27,
+      "params": [
+        {
+          "name": "re",
+          "ts_type": "number[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "im",
+          "ts_type": "number[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "end_state": "bindings"
+}
