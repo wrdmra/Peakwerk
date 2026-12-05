@@ -37,6 +37,7 @@ def to_dict(window, base: Path) -> dict:
     v = window.views[0]
     qnmr = {k: sb.value() for k, sb in v.q.items()} | {"purity": v.q_purity.value()}
     return {"version": VERSION, "nmr": nmr, "current": window.views[0].list.currentRow(), "qnmr": qnmr,
+            "smiles": v.smiles.text(),
             "ir": {"path": str(ir.path) if ir.path else None, "formula": ir.formula.text(), "atr": ir.atr.isChecked(),
                    "baseline": ir.base.isChecked(), "trans": ir.trans.isChecked(), "prom": ir.prom.value(),
                    "analysed": ir.res is not None},
@@ -106,6 +107,8 @@ def load(window, path: Path) -> list[str]:
             sb.setValue(q[k])
     if "purity" in q:
         v.q_purity.setValue(q["purity"])
+    v.smiles.setText(data.get("smiles", ""))
+    v._struct()
     ir = data.get("ir") or {}
     iv = window.views[1]
     iv.formula.setText(ir.get("formula", ""))
