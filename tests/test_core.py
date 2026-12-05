@@ -1,0 +1,69 @@
+from pathlib import Path
+
+import pytest
+
+from aprogram.nmr import core
+from aprogram.nmr import literature as lit
+
+DATA = Path(__file__).parent / "data"
+IBU_LIT = ("1H NMR (500 MHz, CDCl3) δ 7.21 (d, J = 8.1 Hz, 2H), 7.10 (d, J = 8.1 Hz, 2H), 3.70 (q, J = 7.2 Hz, 1H), "
+           "2.44 (d, J = 7.2 Hz, 2H), 1.84 (m, 1H), 1.49 (d, J = 7.2 Hz, 3H), 0.89 (d, J = 6.6 Hz, 6H).")
+REGIONS = [(7.17, 7.25), (7.05, 7.14), (3.62, 3.78), (2.40, 2.50), (1.76, 1.92), (1.45, 1.53), (0.86, 0.95)]
+
+
+@pytest.fixture(params=[False, True], ids=["pdata", "fid"])
+def h1(request):
+    s = core.load(DATA / "ibuprofen_1h", from_fid=request.param)
+    assert abs(core.reference_to_solvent(s)) < 0.01
+    return s
+
+
+def test_experiments_found():
+    assert [p.name for p in core.experiments(DATA)] == ["ibuprofen_13c", "ibuprofen_1h"]
+    assert core.experiments(DATA / "ibuprofen_1h" / "pdata" / "1") == [DATA / "ibuprofen_1h"]
+
+
+def test_multiplets_and_report(h1):
+    ms = [core.analyse_multiplet(h1, a, b) for a, b in REGIONS]
+    core.normalise(ms, ms[4], 1)
+    assert core.report(h1, ms) == (
+        "¹H NMR (500 MHz, CDCl3) δ 7.22 (d, J = 8.1 Hz, 2H), 7.10 (d, J = 8.1 Hz, 2H), 3.71 (q, J = 7.2 Hz, 1H), "
+        "2.45 (d, J = 7.2 Hz, 2H), 1.92 – 1.76 (m, 1H), 1.50 (d, J = 7.2 Hz, 3H), 0.90 (d, J = 6.6 Hz, 6H).")
+
+
+def test_jtree_patterns():
+    def kind(lines):
+        js = core._jtree(sorted(lines), tol=0.3)
+        return js and sorted(js)
+    assert kind([(0, 1), (7, 2), (14, 1)]) == [7, 7]  # t
+    assert kind([(0, 1), (2, 1), (8, 1), (10, 1)]) == [2, 8]  # dd
+    assert kind([(0, 1), (5, 1.2)]) == [5]  # d mit Dacheffekt
+    assert core._jtree([(0, 1), (3, 1), (10, 1)], tol=0.3) is None  # kein Muster 1. Ordnung
+
+
+def test_literature_match(h1):
+    r = lit.match(h1, lit.parse(IBU_LIT))
+    assert r.verdict == "Verbindung bestätigt", r.detail
+    assert all(abs(s.measured_n - s.n) < 0.3 + 0.25 * s.n for s in r.signals)
+    wrong = lit.match(h1, lit.parse("δ 7.80 (d, J = 8.0 Hz, 2H), 4.10 (q, J = 7.1 Hz, 2H), 1.25 (t, J = 7.1 Hz, 3H)"))
+    assert wrong.verdict == "Passt nicht"
+
+
+def test_parse_variants():
+    s = lit.parse("13C NMR (101 MHz, CDCl3) δ 181.2, 129,4 (2C), 45.1")
+    assert [(x.center, x.n) for x in s] == [(181.2, None), (129.4, 2), (45.1, None)]
+    m = lit.parse("δ 3.45 – 3.40 (m, 1H), 7.0 (dd, J = 8.2, 2.1 Hz, 1H)")
+    assert (m[0].lo, m[0].hi, m[0].kind, m[0].n) == (3.40, 3.45, "m", 1)
+    assert m[1].js == [8.2, 2.1] and m[1].kind == "dd"
+
+
+def test_c13_match():
+    s = core.load(DATA / "ibuprofen_13c")
+    core.reference_to_solvent(s)
+    r = lit.match(s, lit.parse("δ 180.6, 140.9, 137.0, 129.4, 127.3, 45.0, 44.9, 30.1, 22.4, 18.1"))
+    assert r.verdict == "Verbindung bestätigt", r.detail
+
+
+def test_assign_groups(h1):
+    groups = dict(lit.assign(h1, [7.26, 0.9]))
+    assert groups[7.26][0].startswith("Lösungsmittel") and "CH3 aliphatisch" in groups[0.9]

@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aprogram"
+version = "0.1.0"
+description = "Spektrenauswertung (NMR aus Bruker-Rohdaten, IR aus CSV/JCAMP) als Desktop-Programm"
+requires-python = ">=3.11"
+dependencies = ["PySide6>=6.6", "pyqtgraph>=0.13.7", "nmrglue>=0.12", "numpy>=1.24", "scipy>=1.10"]
+
+[project.optional-dependencies]
+dev = ["pytest>=7", "pyinstaller>=6"]
+
+[project.gui-scripts]
+aprogram = "aprogram.app:main"
+
+[tool.setuptools.packages.find]
+include = ["aprogram*"]
+
+[tool.setuptools.package-data]
+"aprogram.ir" = ["vendor/scripts/*.py", "vendor/data/*", "vendor/README.md"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

@@ -1,0 +1,326 @@
+"""NMR-Rechenkern ohne GUI: Bruker-Daten laden und verarbeiten, Peaks, Integrale, Multipletts.
+
+Die FID-Verarbeitung folgt ailsa.case.rawproc (wrdmra/nmr), behält aber das komplexe
+Spektrum, damit die Phase wie in TopSpin von Hand nachgestellt werden kann.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import nmrglue as ng
+import numpy as np
+from scipy.signal import find_peaks
+
+# Restsignal des Lösungsmittels (1H, 13C) und Wasser (1H); Werte nach Fulmer et al. 2010
+SOLVENTS: dict[str, dict[str, list[float]]] = {
+    "cdcl3": {"1H": [7.26], "13C": [77.16], "water": [1.56]},
+    "dmso": {"1H": [2.50], "13C": [39.52], "water": [3.33]},
+    "cd3od": {"1H": [3.31], "13C": [49.00], "water": [4.87]},
+    "acetone": {"1H": [2.05], "13C": [29.84, 206.26], "water": [2.84]},
+    "c6d6": {"1H": [7.16], "13C": [128.06], "water": [0.40]},
+    "cd2cl2": {"1H": [5.32], "13C": [53.84], "water": [1.52]},
+    "cd3cn": {"1H": [1.94], "13C": [1.32, 118.26], "water": [2.13]},
+    "d2o": {"1H": [4.79], "13C": [], "water": [4.79]},
+    "thf": {"1H": [1.72, 3.58], "13C": [25.31, 67.21], "water": [2.46]},
+}
+_ALIASES = {"chloroform": "cdcl3", "dmso-d6": "dmso", "dmsod6": "dmso", "meod": "cd3od",
+            "methanol": "cd3od", "acetone-d6": "acetone", "acetoned6": "acetone", "thf-d8": "thf"}
+
+
+def solvent_key(name: str | None) -> str | None:
+    k = (name or "").strip("<> ").lower()
+    k = _ALIASES.get(k, k)
+    return k if k in SOLVENTS else None
+
+
+@dataclass
+class Spectrum:
+    """Ein 1D-Spektrum. ``complex_data`` ist ungephast; ``real`` ist das angezeigte Spektrum."""
+
+    path: Path
+    complex_data: np.ndarray
+    ppm: np.ndarray
+    nucleus: str
+    mhz: float
+    solvent: str | None
+    pulprog: str
+    title: str
+    from_fid: bool
+    ph0: float = 0.0
+    ph1: float = 0.0
+    pivot: int = 0
+    baseline: bool = False
+    real: np.ndarray = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.pivot = int(np.argmax(np.abs(self.complex_data)))  # wie TopSpin: größter Peak
+        self.update()
+
+    @property
+    def hz_per_point(self) -> float:
+        return abs(self.ppm[1] - self.ppm[0]) * self.mhz
+
+    def update(self) -> None:
+        """Phase (mit Pivotpunkt wie in TopSpin) und optional Basislinie anwenden."""
+        n = len(self.complex_data)
+        y = ng.proc_base.ps(self.complex_data, p0=self.ph0 - self.ph1 * self.pivot / n, p1=self.ph1).real
+        self.real = (y - baseline_poly(y) if self.baseline else y - np.median(y)).astype(np.float64)
+
+    def autophase(self) -> None:
+        try:
+            _, (p0, p1) = ng.proc_autophase.autops(self.complex_data, "acme", return_phases=True, disp=False)
+        except Exception:  # Rauschen allein lässt sich nicht phasen
+            return
+        # autops liefert die Phase am ersten Punkt; hier gilt ph0 am Pivot
+        self.ph0, self.ph1 = float(p0 + p1 * self.pivot / len(self.complex_data)) % 360, float(p1)
+        self.update()
+        if self.real.min() < -0.5 * self.real.max():  # um 180° falsch herum
+            self.ph0 = (self.ph0 + 180) % 360
+            self.update()
+        if self.ph0 > 180:
+            self.ph0 -= 360
+            self.update()
+
+    def shift_reference(self, old_ppm: float, new_ppm: float) -> None:
+        self.ppm = self.ppm + (new_ppm - old_ppm)
+
+    def noise(self) -> float:
+        """Rauschen: Median der Standardabweichungen von 64 Abschnitten (die meisten sind signalfrei).
+        Nicht über Punktdifferenzen, weil Linienverbreiterung und Zero-Filling Nachbarpunkte koppeln."""
+        return float(np.median([np.std(seg) for seg in np.array_split(self.real, 64)])) or 1e-12
+
+    def index(self, ppm: float) -> int:
+        return int(np.argmin(np.abs(self.ppm - ppm)))
+
+    def window(self, a: float, b: float) -> slice:
+        i, j = sorted((self.index(a), self.index(b)))
+        return slice(i, j + 1)
+
+
+def baseline_poly(y: np.ndarray, order: int = 5, rounds: int = 8) -> np.ndarray:
+    """Polynom durch die signalfreien Punkte (iterativ: Punkte über der Kurve fallen heraus)."""
+    x = np.linspace(-1, 1, len(y))
+    mask = np.ones(len(y), bool)
+    fit = np.zeros_like(y)
+    for _ in range(rounds):
+        fit = np.polynomial.polynomial.polyval(x, np.polynomial.polynomial.polyfit(x[mask], y[mask], order))
+        r = y - fit
+        s = 1.4826 * np.median(np.abs(r[mask] - np.median(r[mask])))
+        mask = np.abs(r) < 3 * s
+        if mask.sum() < order + 2:
+            break
+    return fit
+
+
+def _p(dic: dict, block: str, key: str, default=None):
+    v = dic.get(block, {}).get(key, default)
+    return v.strip("<>") if isinstance(v, str) else v
+
+
+def experiments(folder: Path) -> list[Path]:
+    """Alle 1D-Experimente unter ``folder`` (Experimentordner oder Probenordner mit Nummern)."""
+    folder = Path(folder)
+    if (folder / "acqus").is_file():
+        return [folder] if not (folder / "acqu2s").exists() else []
+    if folder.name.isdigit() and (folder / "procs").is_file():  # pdata/1 gewählt
+        return [folder.parent.parent]
+    found = [p.parent for p in folder.glob("*/acqus") if not (p.parent / "acqu2s").exists()]
+    return sorted(found, key=lambda p: (not p.name.isdigit(), int(p.name) if p.name.isdigit() else p.name))
+
+
+def load(path: Path, from_fid: bool = False, lb: float | None = None) -> Spectrum:
+    """Lädt ein Experiment: verarbeitetes Spektrum aus pdata/1, sonst (oder auf Wunsch) aus der FID."""
+    path = Path(path)
+    pdata = path / "pdata" / "1"
+    acq = ng.bruker.read_acqus_file(str(path))
+    title = (pdata / "title").read_text(errors="replace").strip() if (pdata / "title").is_file() else ""
+    meta = dict(
+        path=path,
+        nucleus=_p(acq, "acqus", "NUC1", "1H"),
+        solvent=_p(acq, "acqus", "SOLVENT"),
+        pulprog=_p(acq, "acqus", "PULPROG", ""),
+        title=title,
+    )
+    if not from_fid and (pdata / "1r").is_file():
+        dic, data = ng.bruker.read_pdata(str(pdata), all_components=(pdata / "1i").is_file())
+        if isinstance(data, list):
+            cdata = data[0] + 1j * data[1]
+        else:
+            cdata = data.astype(complex)
+        pr = dic["procs"]
+        n = len(cdata)
+        ppm = pr["OFFSET"] - np.arange(n) * pr["SW_p"] / pr["SF"] / n
+        return Spectrum(complex_data=cdata, ppm=ppm, mhz=float(pr["SF"]), from_fid=False, **meta)
+    if not (path / "fid").is_file():
+        raise FileNotFoundError(f"Weder pdata/1/1r noch fid in {path}")
+    dic, data = ng.bruker.read(str(path))
+    data = ng.bruker.remove_digital_filter(dic, data)
+    sw = float(_p(dic, "acqus", "SW_h", 1.0))
+    if lb is None:
+        lb = 0.3 if meta["nucleus"] == "1H" else 1.0
+    data = ng.proc_base.em(data, lb=lb / sw)
+    size = min(1 << int(np.ceil(np.log2(max(len(data), 2))) + 1), 1 << 18)  # einmal Zero-Filling
+    data = ng.proc_base.fft(ng.proc_base.zf_size(data, size))[::-1]
+    udic = ng.bruker.guess_udic(dic, data)
+    ppm = np.asarray(ng.fileiobase.uc_from_udic(udic).ppm_scale(), dtype=np.float64)
+    spec = Spectrum(complex_data=data, ppm=ppm, mhz=float(_p(dic, "acqus", "SFO1", 0.0)), from_fid=True, **meta)
+    spec.autophase()
+    spec.baseline = True
+    spec.update()
+    return spec
+
+
+def reference_to_solvent(spec: Spectrum, tol: float | None = None) -> float | None:
+    """Größten Peak nahe dem Restsignal des Lösungsmittels auf seinen Literaturwert setzen."""
+    key = solvent_key(spec.solvent)
+    if key is None or not SOLVENTS[key].get(spec.nucleus):
+        return None
+    target = SOLVENTS[key][spec.nucleus][0]
+    tol = tol or (0.15 if spec.nucleus == "1H" else 1.5)
+    near = pick_peaks(spec, target - tol, target + tol, snr=10, min_rel=0.3)
+    if not near:
+        return None
+    old = min(near, key=lambda p: abs(p.ppm - target)).ppm  # nächster deutlicher Peak, nicht der größte
+    spec.shift_reference(old, target)
+    return target - old
+
+
+# ---------------------------------------------------------------- Peaks und Integrale
+
+
+@dataclass
+class Peak:
+    ppm: float
+    height: float
+
+
+def pick_peaks(spec: Spectrum, lo: float | None = None, hi: float | None = None, snr: float = 8.0,
+               min_rel: float = 0.0) -> list[Peak]:
+    """Peaks über ``snr``·Rauschen (und über ``min_rel``·größter Peak im Bereich)."""
+    sl = spec.window(lo, hi) if lo is not None and hi is not None else slice(0, len(spec.real))
+    y = spec.real[sl]
+    thr = max(snr * spec.noise(), min_rel * float(y.max(initial=0)))
+    idx, _ = find_peaks(y, height=thr, prominence=thr / 2)
+    return sorted((Peak(_interp(spec.ppm[sl], y, i), float(y[i])) for i in idx), key=lambda p: -p.ppm)
+
+
+def _interp(x: np.ndarray, y: np.ndarray, i: int) -> float:
+    """Peaklage zwischen den Datenpunkten (Parabel durch drei Punkte)."""
+    if 0 < i < len(y) - 1:
+        a, b, c = y[i - 1], y[i], y[i + 1]
+        d = a - 2 * b + c
+        off = 0.5 * (a - c) / d if d else 0.0
+        return float(x[i] + off * (x[i + 1] - x[i]))
+    return float(x[i])
+
+
+def integrate(spec: Spectrum, a: float, b: float) -> float:
+    sl = spec.window(a, b)
+    return float(np.sum(spec.real[sl]))  # Punktabstand ist konstant: Summe reicht für relative Integrale
+
+
+# ---------------------------------------------------------------- Multipletts
+
+
+@dataclass
+class Multiplet:
+    lo: float
+    hi: float
+    center: float
+    kind: str  # s, d, t, dd, dt, …, m
+    js: list[float]  # Kopplungskonstanten in Hz, absteigend
+    integral: float = 0.0
+    nh: float | None = None
+
+    def text(self) -> str:
+        n = ""
+        if self.nh is not None:  # ganze H; deutlich krumme Werte mit einer Nachkommastelle, damit sie auffallen
+            n = f", {self.nh:.0f}H" if abs(self.nh - round(self.nh)) < 0.25 else f", {self.nh:.1f}H"
+        if self.kind == "m":
+            return f"{self.hi:.2f} – {self.lo:.2f} (m{n})"
+        j = ""
+        if self.js:
+            j = ", J = " + ", ".join(f"{v:.1f}" for v in self.js) + " Hz"
+        return f"{self.center:.2f} ({self.kind}{j}{n})"
+
+
+_NAMES = {1: "d", 2: "t", 3: "q", 4: "p", 5: "sext", 6: "sept", 7: "oct", 8: "non"}
+
+
+def analyse_multiplet(spec: Spectrum, a: float, b: float) -> Multiplet:
+    """Multiplett 1. Ordnung im Bereich a–b: Linien schrittweise um die jeweils kleinste
+    Kopplung zurückfalten (J-Baum). Lässt sich das Muster nicht erklären, ist es ein „m“."""
+    lo, hi = sorted((a, b))
+    peaks = pick_peaks(spec, lo, hi, snr=5, min_rel=0.04)
+    integ = integrate(spec, lo, hi)
+    if not peaks:
+        return Multiplet(lo, hi, (lo + hi) / 2, "m", [], integ)
+    hz = np.array([p.ppm for p in peaks]) * spec.mhz
+    js = _jtree(sorted(zip(hz, [p.height for p in peaks])), tol=max(0.6, 2.5 * spec.hz_per_point))
+    if js is None:
+        return Multiplet(lo, hi, float(np.average(hz, weights=[p.height for p in peaks])) / spec.mhz, "m", [], integ)
+    center = float(np.mean(hz[[0, -1]])) / spec.mhz
+    # gleiche Kopplungen zusammenfassen, Benennung von der größten zur kleinsten (dt = d groß, t klein)
+    groups: list[list[float]] = []
+    for j in sorted(js, reverse=True):
+        if groups and abs(groups[-1][0] - j) < max(0.5, 0.1 * j):
+            groups[-1].append(j)
+        else:
+            groups.append([j])
+    if not groups:
+        return Multiplet(lo, hi, center, "s", [], integ)
+    kind = "".join(_NAMES.get(len(g), "m") for g in groups)
+    return Multiplet(lo, hi, center, kind, [round(float(np.mean(g)), 1) for g in groups], integ)
+
+
+def _jtree(lines: list[tuple[float, float]], tol: float) -> list[float] | None:
+    # Multipletts 1. Ordnung sind symmetrisch: Intensitäten spiegeln gleicht den Dacheffekt aus
+    hs = [h for _, h in lines]
+    lines = [[x, (h + hs[-1 - i]) / 2] for i, (x, h) in enumerate(lines)]
+    js: list[float] = []
+    while len(lines) > 1:
+        if len(js) > 7:
+            return None
+        j = lines[1][0] - lines[0][0]
+        work = [list(l) for l in lines]
+        orig = {i: l[1] for i, l in enumerate(work)}
+        new: list[list[float]] = []
+        alive = list(range(len(work)))
+        while alive:
+            i = alive.pop(0)
+            x, h = work[i]
+            new.append([x + j / 2, h])
+            k = next((k for k in alive if abs(work[k][0] - (x + j)) < tol), None)
+            if k is None:
+                return None
+            work[k][1] -= h
+            if work[k][1] <= 0.2 * orig[k]:  # Rest im Rahmen des Rauschens
+                alive.remove(k)
+        # zusammenfallende Linien vereinen
+        merged: list[list[float]] = []
+        for x, h in sorted(new):
+            if merged and abs(merged[-1][0] - x) < tol:
+                merged[-1][1] += h
+            else:
+                merged.append([x, h])
+        lines = merged
+        js.append(j)
+    return js
+
+
+def normalise(mults: list[Multiplet], ref: Multiplet, nh: float) -> None:
+    """Integrale so skalieren, dass ``ref`` ``nh`` Protonen entspricht."""
+    for m in mults:
+        m.nh = round(m.integral / ref.integral * nh, 2) if ref.integral else None
+
+
+def report(spec: Spectrum, mults: list[Multiplet]) -> str:
+    """Zeile für den Experimentalteil, z. B. ``1H NMR (500 MHz, CDCl3) δ 7.21 (d, J = 8.1 Hz, 2H), …``."""
+    head = f"{_nuc(spec.nucleus)} NMR ({spec.mhz:.0f} MHz, {spec.solvent or '?'}) δ "
+    return head + ", ".join(m.text() for m in sorted(mults, key=lambda m: -m.center)) + "."
+
+
+def _nuc(n: str) -> str:
+    return {"1H": "¹H", "13C": "¹³C", "19F": "¹⁹F", "31P": "³¹P"}.get(n, n)
