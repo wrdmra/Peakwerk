@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from . import __version__, crosscheck, session
+from . import __version__, crosscheck, session, style
 from .ir.view import IrView
 from .nmr import core
 from .nmr.view import NmrView
@@ -30,6 +30,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.setAcceptDrops(True)
         self.setWindowIcon(QtGui.QIcon(str(Path(__file__).parent / "icon.png")))
         self.tabs = QtWidgets.QTabWidget()
+        self.tabs.setDocumentMode(True)
         self.views = [cls() for cls in MODULES]
         for v in self.views:
             self.tabs.addTab(v, v.title)
@@ -211,13 +212,15 @@ class MainWindow(QtWidgets.QMainWindow):
     def _help(self) -> None:
         QtWidgets.QMessageBox.information(self, "Bedienung", (
             "Spektrum:\n"
-            "• Zoom: Fenster mit der linken Maustaste aufziehen\n"
+            "• Zoom: Bereich mit der linken Maustaste ziehen (nur waagrecht, die Höhe passt sich an)\n"
             "• Doppelklick: ganzes Spektrum\n"
-            "• Mausrad: Intensität, Strg + Mausrad: Zoom in x\n\n"
+            "• Mausrad: Intensität (die Basislinie bleibt stehen), Strg + Mausrad: Zoom in x\n"
+            "• Esc: zurück zum Zoom-Werkzeug\n\n"
             "NMR-Werkzeuge (Leiste über dem Spektrum):\n"
-            "• Integral / Multiplett: Bereich ziehen\n"
+            "• Integral / Multiplett: Bereiche nacheinander ziehen\n"
             "• Referenz: auf Peak klicken, Sollwert eingeben\n"
-            "• Literatur: Daten einfügen und abgleichen\n\n"
+            "• Literatur: Daten einfügen und abgleichen\n"
+            "• Befehlszeile unter dem Spektrum wie in TopSpin (lb, si, efp, apk, pp …, help)\n\n"
             "Plot exportieren: Rechtsklick ins Spektrum → Export."))
 
 
@@ -249,6 +252,7 @@ def main() -> None:
     QtCore.QCoreApplication.setOrganizationName("aprogram")
     QtCore.QCoreApplication.setApplicationName("aprogram")
     app = QtWidgets.QApplication(sys.argv)
+    style.apply(app)
     w = MainWindow()
     w.show()
     for arg in sys.argv[1:]:

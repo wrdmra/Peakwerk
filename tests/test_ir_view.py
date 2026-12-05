@@ -6,6 +6,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from pathlib import Path  # noqa: E402
 from tempfile import gettempdir  # noqa: E402
 
+import pyqtgraph as pg  # noqa: E402
 from PySide6 import QtWidgets  # noqa: E402
 
 from aprogram.ir.view import BANDS, IrView  # noqa: E402
@@ -37,7 +38,7 @@ def test_paste_semicolon_comma_and_zoom():
     assert not v.path.is_relative_to(Path(gettempdir()))
     v.analyse()
     assert v.res["peaks"] and any(abs(p["cm-1"] - 1715) < 15 for p in v.res["peaks"])
-    assert len(v._labels) == len(v.res["peaks"])
+    assert sum(isinstance(t, pg.TextItem) for t in v._labels) == len(v.res["peaks"])
     # Tab + Dezimalpunkt
     v.paste_clipboard("\n".join(f"{a}\t{b}" for a, b in PTS))
     assert v.path.exists()
@@ -55,7 +56,11 @@ def test_label_stagger():
     v = IrView()
     v.paste_clipboard("\n".join(f"{a},{b}" for a, b in PTS))
     v.analyse()
-    # künstlich dicht liegende Peaks: Beschriftungen müssen verschiedene Höhen haben
+    # künstlich dicht liegende Peaks: Beschriftungen in einer Zeile, nebeneinander mit Mindestabstand
     v.res["peaks"] = [{"cm-1": 1700 + 3 * i, "rel_int": 0.5, "candidates": []} for i in range(4)]
     v.redraw()
-    assert len({round(t.pos().y(), 3) for t in v._labels}) == 4
+    texts = [t for t in v._labels if isinstance(t, pg.TextItem)]
+    assert len(texts) == 4 and len({round(t.pos().y(), 6) for t in texts}) == 1
+    xs = sorted(t.pos().x() for t in texts)
+    px = abs(v.vb.viewPixelSize()[0])
+    assert all(b - a >= 12 * px for a, b in zip(xs, xs[1:]))

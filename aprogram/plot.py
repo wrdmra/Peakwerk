@@ -5,9 +5,9 @@ from __future__ import annotations
 from typing import Callable
 
 import pyqtgraph as pg
-from PySide6 import QtCore
+from PySide6 import QtCore, QtGui
 
-pg.setConfigOptions(antialias=True, background="w", foreground="k")
+pg.setConfigOptions(antialias=True, background="w", foreground="#5f5e5b")
 
 
 class SpectrumViewBox(pg.ViewBox):
@@ -21,13 +21,22 @@ class SpectrumViewBox(pg.ViewBox):
         self.on_click: Callable[[float], None] | None = None
         self.on_wheel: Callable[[int], None] | None = None  # gesetzt (2D): Mausrad ändert die Konturschwelle
         self.zoom_axis: int | None = 0  # Strg+Mausrad zoomt diese Achse (None: beide)
+        # gesetzt (1D): Zoomen wie TopSpin nur in x, danach passt fit_y die Höhe an; Mausrad skaliert um y_base
+        self.fit_y: Callable[[], None] | None = None
+        self.y_base = 0.0  # Mausrad skaliert um diese Höhe (Basislinie; IR-Transmission: 100 %)
         self.setMouseMode(pg.ViewBox.RectMode)
         self.invertX(True)
         self._band = pg.LinearRegionItem(movable=False, brush=(80, 140, 255, 60))
         self._band.setZValue(100)
 
+    def autoRange(self, *a, **k):  # noqa: N802
+        super().autoRange(*a, **k)
+        if self.fit_y:
+            self.fit_y()
+
     def mouseDragEvent(self, ev, axis=None):  # noqa: N802 (Qt-Name)
-        if self.mode == "zoom" or ev.button() != QtCore.Qt.MouseButton.LeftButton:
+        x_zoom = self.mode == "zoom" and self.fit_y is not None
+        if (self.mode == "zoom" and not x_zoom) or ev.button() != QtCore.Qt.MouseButton.LeftButton:
             return super().mouseDragEvent(ev, axis)
         ev.accept()
         a = self.mapSceneToView(ev.buttonDownScenePos()).x()
@@ -37,7 +46,12 @@ class SpectrumViewBox(pg.ViewBox):
         self._band.setRegion((a, b))
         if ev.isFinish():
             self.removeItem(self._band)
-            if self.on_range and abs(a - b) > 0:
+            if abs(a - b) <= 0:
+                return
+            if x_zoom:
+                self.setXRange(min(a, b), max(a, b), padding=0)
+                self.fit_y()
+            elif self.on_range:
                 self.on_range(min(a, b), max(a, b))
 
     def mouseClickEvent(self, ev):  # noqa: N802
@@ -58,13 +72,60 @@ class SpectrumViewBox(pg.ViewBox):
         if self.on_wheel:
             ev.accept()
             return self.on_wheel(ev.delta())
+        if self.fit_y:  # Intensität um die Basislinie (y = 0) skalieren, sie bleibt an ihrem Platz
+            ev.accept()
+            f = 1.25 ** (ev.delta() / 120)
+            (y0, y1), b = self.viewRange()[1], self.y_base
+            return self.setYRange(b + (y0 - b) / f, b + (y1 - b) / f, padding=0)
         return super().wheelEvent(ev, axis=1)
 
 
 def make_plot(xlabel: str) -> tuple[pg.PlotWidget, SpectrumViewBox]:
     vb = SpectrumViewBox()
-    w = pg.PlotWidget(viewBox=vb)
+    w = pg.PlotWidget(viewBox=vb, axisItems={"left": ClippedAxis("left")})
     w.setLabel("bottom", xlabel)
     w.getPlotItem().hideAxis("left")
     w.showGrid(x=False, y=False)
     return w, vb
+
+
+def spread(xs: list[float], gap: float) -> list[float]:
+    """Beschriftungen in einer Zeile: Positionen mit Mindestabstand ``gap``, möglichst nah an ``xs`` (sortiert).
+    Überlappende Gruppen werden um ihren Mittelwert zentriert und, falls nötig, mit Nachbargruppen vereinigt."""
+    groups: list[list[float]] = []  # [Start, Anzahl, Summe der Wunschpositionen]
+    for x in xs:
+        groups.append([x, 1, x])
+        while len(groups) > 1 and groups[-2][0] + groups[-2][1] * gap > groups[-1][0]:
+            n, tot = groups[-1][1], groups[-1][2]
+            groups.pop()
+            g = groups[-1]
+            g[1] += n
+            g[2] += tot
+            g[0] = g[2] / g[1] - (g[1] - 1) * gap / 2
+    return [g[0] + i * gap for g in groups for i in range(int(g[1]))]
+
+
+def label_font() -> QtGui.QFont:
+    """Schrift der Spektrenbeschriftung (8 pt)."""
+    f = QtGui.QFont(["Segoe UI Variable Text", "Segoe UI"])
+    f.setPointSizeF(8)
+    return f
+
+
+def text_px(text: str) -> float:
+    """Breite der längsten Zeile von ``text`` in Pixeln (für Abstände und die Höhe der Beschriftungszeilen)."""
+    fm = QtGui.QFontMetricsF(label_font())
+    return max((fm.horizontalAdvance(x) for x in text.split("\n")), default=0.0)
+
+
+class ClippedAxis(pg.AxisItem):
+    """Achse, die nur Werte in ``limits`` beschriftet (IR: keine Transmission unter 0 % in der Beschriftungszeile)."""
+
+    limits: tuple[float, float] | None = None
+
+    def tickValues(self, minVal, maxVal, size):  # noqa: N802, N803
+        out = super().tickValues(minVal, maxVal, size)
+        if self.limits is None:
+            return out
+        a, b = self.limits
+        return [(sp, [v for v in vals if a - 1e-9 <= v <= b + 1e-9]) for sp, vals in out]
