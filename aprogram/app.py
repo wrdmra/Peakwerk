@@ -27,6 +27,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.setWindowTitle(f"aprogram {__version__} – Spektrenauswertung")
         self.resize(1500, 900)
         self.setAcceptDrops(True)
+        self.setWindowIcon(QtGui.QIcon(str(Path(__file__).parent / "icon.png")))
         self.tabs = QtWidgets.QTabWidget()
         self.views = [cls() for cls in MODULES]
         for v in self.views:

@@ -5,8 +5,9 @@ Desktop-Programm (Windows) für NMR- und IR-Spektren. Baut auf [wrdmra/nmr](http
 
 ## Herunterladen
 
-Unter **Actions → Windows-Build → letzter Lauf → Artifacts** liegt `aprogram-windows.zip`
-(bei Versionen `v…` auch unter **Releases**). Entpacken, `aprogram\aprogram.exe` starten – keine Installation nötig.
+Unter **Actions → Windows-Build → letzter Lauf → Artifacts** (bei Versionen `v…` auch unter **Releases**) liegen:
+- `aprogram-setup.exe` – Installer (ohne Administratorrechte, Startmenü, optional Desktop-Symbol, öffnet `.aprog`-Dateien per Doppelklick),
+- `aprogram-windows.zip` – portable Version: entpacken, `aprogram\aprogram.exe` starten.
 
 ## NMR
 
@@ -17,8 +18,8 @@ Unter **Actions → Windows-Build → letzter Lauf → Artifacts** liegt `aprogr
 - **Verarbeitung:** Phase 0./1. Ordnung von Hand (Pivot: größter Peak) oder automatisch, Basislinie, Referenz
   (Klick auf Peak oder automatisch auf die Mitte des Lösungsmittelsignals, Werte nach Fulmer 2010, CDCl3 = 7.26/77.16).
   Eine Referenzänderung gilt für alle Spektren der Probe mit diesem Kern (auch DEPT und 2D-Achsen).
-- **Peaks**, **Integrale** (Bereich ziehen, Wert eintragen = normieren), **Multipletts** (Bereich ziehen → s/d/t/q/dd/dt/…,
-  J in Hz, H-Zahl) mit fertiger Zeile für den Experimentalteil.
+- **Peaks**, **Integrale** (Bereich ziehen oder „Automatisch“, Wert eintragen = normieren), **Multipletts** (Bereich ziehen → s/d/t/q/dd/dt/…,
+  J in Hz, H-Zahl) mit fertiger Zeile für den Experimentalteil. Doppelklick auf eine Tabellenzeile zoomt zum Signal.
 - **Automatisch analysieren** (Tab Multipletts): findet alle Signale, schneidet Lösungsmittel/TMS heraus, bestimmt
   Multipletts und die H-Zahlen (Einheit, bei der die Integrale ganzzahlig werden; optional „H gesamt“ aus der
   Summenformel) und schreibt die Zeile für den Experimentalteil.

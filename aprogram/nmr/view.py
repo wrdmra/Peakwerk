@@ -128,6 +128,10 @@ class NmrView(QtWidgets.QWidget):
         self.tabs.addTab(self._mult_tab(), "Multipletts")
         self.tabs.addTab(self._lit_tab(), "Literatur")
         self.tabs.addTab(self._assign_tab(), "Zuordnung")
+        for t, col, editable in ((self.peak_table, 0, ()), (self.int_table, None, (2,)), (self.mult_table, 0, (3,)),
+                                 (self.lit_table, 1, ()), (self.assign_table, 0, ())):
+            t.cellDoubleClicked.connect(lambda r, c, t=t, col=col, ed=editable: c not in ed and self._zoom_row(t, r, col))
+            t.setToolTip("Doppelklick: zum Signal springen")
 
         self.panel2d = Nmr2DPanel()
         self.panel2d.reprocessed = self._replace
@@ -219,9 +223,15 @@ class NmrView(QtWidgets.QWidget):
         self.int_table = _table(["von", "bis", "Integral"])
         self.int_table.itemChanged.connect(self._int_edited)
         v.addWidget(self.int_table)
+        row = QtWidgets.QHBoxLayout()
+        auto = QtWidgets.QPushButton("Automatisch")
+        auto.setToolTip("Alle Signalbereiche integrieren, normiert auf ganze H")
+        auto.clicked.connect(self._auto_integrals)
         rm = QtWidgets.QPushButton("Ausgewählte entfernen")
         rm.clicked.connect(lambda: self._remove(self.int_table, self.ds.integrals if self.ds else []))
-        v.addWidget(rm)
+        row.addWidget(auto)
+        row.addWidget(rm)
+        v.addLayout(row)
         return w
 
     def _mult_tab(self) -> QtWidgets.QWidget:
@@ -388,9 +398,15 @@ class NmrView(QtWidgets.QWidget):
             self.plot.addItem(item, ignoreBounds=True)
             self._overlay.append(item)
 
+        (x0, x1), _ = self.vb.viewRange()
+        sep = 0.012 * abs(x1 - x0)  # etwa eine Beschriftungsbreite
+        last, level = None, 0
         for p in ds.peaks[:300]:
+            # dicht liegende Peaks: Beschriftungen treppenartig höher setzen, damit sie lesbar bleiben
+            level = (level + 1) % 4 if last is not None and abs(last - p.ppm) < sep else 0
+            last = p.ppm
             t = pg.TextItem(f"{p.ppm:.{2 if s.nucleus != '1H' else 3}f}", color=RED, angle=90, anchor=(0, 0.5))
-            t.setPos(p.ppm, p.height + 0.02 * top)
+            t.setPos(p.ppm, p.height + (0.02 + 0.1 * level) * top)
             add(t)
         # Integrale: Summenkurve über dem Bereich, Wert darunter
         for lo, hi, raw in ds.integrals:
@@ -435,6 +451,34 @@ class NmrView(QtWidgets.QWidget):
             t.setPos(float(d.spec.ppm[0]), off + 0.1 * top)
             self.plot.addItem(t, ignoreBounds=True)
             self._overlay.append(t)
+
+    def _zoom_row(self, table: QtWidgets.QTableWidget, row: int, col: int | None) -> None:
+        """Zum Signal einer Tabellenzeile zoomen (ppm aus Spalte col, bei Integralen der Bereich)."""
+        if not self.ds:
+            return
+        try:
+            if col is None:
+                lo, hi = sorted(float(table.item(row, c).text()) for c in (0, 1))
+            else:
+                txt = table.item(row, col).text().replace("–", "-")
+                xs = [float(x) for x in txt.split("-") if x.strip() and x.strip() != "—"]
+                lo, hi = min(xs), max(xs)
+        except (ValueError, AttributeError):
+            return
+        w = 0.15 if self.ds.spec.nucleus == "1H" else 3.0
+        self.vb.setXRange(lo - w, hi + w, padding=0)
+        sl = self.ds.spec.window(lo - w, hi + w)
+        y = self.ds.spec.real[sl]
+        self.vb.setYRange(float(y.min()) - 0.05 * float(y.max()), 1.25 * float(y.max()), padding=0)
+
+    def _auto_integrals(self) -> None:
+        if not self.ds:
+            return
+        regs = core.signal_regions(self.ds.spec)
+        ints = [[lo, hi, core.integrate(self.ds.spec, lo, hi)] for lo, hi in regs]
+        self.ds.integrals = ints
+        self.ds.int_ref = core.proton_unit([r[2] for r in ints], self.total_h.value() or None) if ints else None
+        self.redraw()
 
     def _int_text(self, raw: float) -> str:
         ref = self.ds.int_ref if self.ds and self.ds.int_ref else None

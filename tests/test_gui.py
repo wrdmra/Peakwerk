@@ -92,3 +92,18 @@ def test_ir_reference(tmp_path):
     iv.set_reference(tmp_path / "b.csv")
     assert iv.ref is not None and "Korrelation" in iv.compare.text()
     app.processEvents()
+
+
+def test_auto_integrals_and_zoom():
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = MainWindow()
+    w.open_path(DATA)
+    v = w.views[0]
+    v.list.setCurrentRow(1)
+    v._auto_integrals()
+    assert [v.int_table.item(r, 2).text() for r in range(v.int_table.rowCount())] == \
+        ["1.97", "1.96", "0.98", "1.96", "0.98", "3.00", "6.06"]
+    v._zoom_row(v.int_table, 2, None)
+    (x0, x1), _ = v.vb.viewRange()
+    assert 3.4 < min(x0, x1) < 3.6 and 3.8 < max(x0, x1) < 4.0
+    app.processEvents()
