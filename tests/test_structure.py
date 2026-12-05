@@ -27,8 +27,8 @@ def test_ibuprofen_13c():
     ppms = [p.ppm for p in core.drop_solvent(s, core.pick_peaks(s))]
     r = structure.match_c(chem.parse_smiles(IBU), ppms)
     assert len(r.rows) == 10 and all(x.ppm is not None for x in r.rows)
-    # drop_solvent lässt die Linie bei 76,7 stehen (Referenz um 0,3 ppm verschoben): bleibt als übriges Signal
-    assert [round(x) for x in r.extra] == [77]
+    # nicht referenziert (CDCl3 um 0,16 ppm verschoben): drop_solvent folgt dem gemessenen Triplett
+    assert not r.extra
 
 
 def test_wrong_structure_flagged():

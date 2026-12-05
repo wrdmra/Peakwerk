@@ -361,6 +361,15 @@ def reference_to_solvent(spec: Spectrum, tol: float | None = None) -> float | No
     if key is None or not SOLVENTS[key].get(spec.nucleus) or spec.pulprog.lower().startswith(("dept", "apt", "jmod")):
         return None  # DEPT/APT zeigen das deuterierte Lösungsmittel nicht
     target = SOLVENTS[key][spec.nucleus][0]
+    old = _solvent_centre(spec, target, tol)
+    if old is None:
+        return None
+    spec.shift_reference(old, target)
+    return target - old
+
+
+def _solvent_centre(spec: Spectrum, target: float, tol: float | None = None) -> float | None:
+    """Gemessene Mitte des Lösungsmittelsignals nahe ``target`` (auch bei noch nicht referenziertem Spektrum)."""
     tol = tol or (0.15 if spec.nucleus == "1H" else 1.5)
     near = pick_peaks(spec, target - tol, target + tol, snr=10, min_rel=0.3)
     if not near:
@@ -369,9 +378,7 @@ def reference_to_solvent(spec: Spectrum, tol: float | None = None) -> float | No
     # Mitte des Lösungsmittel-Multipletts (CDCl3-Triplett, DMSO-Septett …), nicht eine Außenlinie
     span = 0.6 if spec.nucleus != "1H" else 0.005
     group = [p for p in near if abs(p.ppm - anchor.ppm) <= span and p.height > 0.3 * anchor.height]
-    old = float(np.average([p.ppm for p in group], weights=[p.height for p in group]))
-    spec.shift_reference(old, target)
-    return target - old
+    return float(np.average([p.ppm for p in group], weights=[p.height for p in group]))
 
 
 # ---------------------------------------------------------------- Peaks und Integrale
@@ -424,8 +431,12 @@ def drop_solvent(spec: Spectrum, peaks: list[Peak]) -> list[Peak]:
     else:
         spots, tol = [0.0] + table.get(spec.nucleus, []), 0.1
     spread = _CD_SPREAD.get(key, 63.0) / spec.mhz if spec.nucleus == "13C" and key else 0.0
+    # noch nicht referenziert: alle Lagen um den gemessenen Versatz des Lösungsmittelsignals verschieben
+    main = table.get(spec.nucleus, [])
+    seen = _solvent_centre(spec, main[0]) if main else None
+    off = seen - main[0] if seen is not None else 0.0
     return [p for p in peaks
-            if not any(abs(p.ppm - x) <= tol + (spread if x else 0.0) for x in spots)]
+            if not any(abs(p.ppm - x - off) <= tol + (spread if x else 0.0) for x in spots)]
 
 
 def read_peaklist(path: Path) -> list[Peak]:

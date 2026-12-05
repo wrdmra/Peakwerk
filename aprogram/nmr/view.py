@@ -609,14 +609,25 @@ class NmrView(QtWidgets.QWidget):
                 widths.append(float(np.median(ws)) if ws else 1.0)
             add(pg.PlotDataItem(s.ppm, core.simulate(s, ds.mults, widths), pen=pg.mkPen("#8e44ad", width=1.2)))
         # Integrale: Summenkurve über dem Bereich, Wert darunter
-        for lo, hi, raw in ds.integrals:
+        px, py = (abs(v) for v in self.vb.viewPixelSize())
+        rows: list[float] = []  # je Zeile unter dem Spektrum: rechte Kante (kleinstes ppm) des letzten Werts
+        for lo, hi, raw in sorted(ds.integrals, key=lambda r: -(r[0] + r[1])):
             sl = s.window(lo, hi)
             cum = np.cumsum(s.real[sl][::-1])[::-1]
             if cum[0]:
                 add(pg.PlotDataItem(s.ppm[sl], 0.6 * top + 0.3 * top * (1 - cum / cum[0]), pen=pg.mkPen(GREEN, width=1.5)))
-            t = pg.TextItem(self._int_text(raw), color=GREEN, anchor=(0.5, 0))
-            t.setPos((lo + hi) / 2, -0.02 * top)
+            text = self._int_text(raw)
+            c, half = (lo + hi) / 2, 3.5 * px * (len(text) + 1)  # etwa 7 px je Zeichen
+            # nahe Werte in die nächste Zeile darunter, damit „1.98“ und „3.00“ nicht ineinanderlaufen
+            row = next((k for k, edge in enumerate(rows) if c + half < edge), len(rows))
+            rows[row:row + 1] = [c - half]
+            t = pg.TextItem(text, color=GREEN, anchor=(0.5, 0))
+            t.setPos(c, -0.02 * top - row * 16 * py)
             add(t)
+        (_, _), (y0, y1) = self.vb.viewRange()
+        need = -0.02 * top - (len(rows) + 0.5) * 16 * py  # Unterkante der untersten Wertezeile
+        if rows and need < y0 and need > -0.2 * top:  # unten Platz für die Werte schaffen, höchstens 20 %
+            self.vb.setYRange(need, y1, padding=0)
         names: dict[int, list[str]] = {}
         for f in self._fragments():
             for i in f.mult_indices:
