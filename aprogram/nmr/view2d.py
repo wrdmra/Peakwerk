@@ -1,0 +1,260 @@
+"""2D-Ansicht: Konturdarstellung wie in TopSpin mit Projektionen, Cursor und Kreuzpeaks."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+import numpy as np
+import pyqtgraph as pg
+from PySide6 import QtCore, QtWidgets
+
+from ..plot import SpectrumViewBox
+from . import core2d
+
+N_LEVELS, FACTOR = 14, 1.4  # Konturniveaus: Schwelle · 1.4^k
+
+
+def _ramp(c0: tuple[int, int, int], c1: tuple[int, int, int]) -> np.ndarray:
+    t = np.linspace(0, 1, N_LEVELS)[:, None]
+    return (np.array(c0) * (1 - t) + np.array(c1) * t).astype(np.uint8)
+
+
+POS_COLORS = _ramp((140, 170, 255), (10, 30, 140))  # positiv: blau, hell → dunkel
+NEG_COLORS = _ramp((255, 160, 150), (150, 20, 10))  # negativ (z. B. CH2 im editierten HSQC): rot
+
+
+@dataclass
+class Dataset2D:
+    spec: core2d.Spectrum2D
+    level: float = 0.0  # Absolutwert der untersten Konturlinie
+    peaks: list[core2d.CrossPeak] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        if not self.level:
+            self.level = max(8 * self.spec.noise(), 0.01 * float(np.abs(self.spec.data).max()))
+
+    @property
+    def name(self) -> str:
+        s = self.spec
+        return f"{s.path.parent.name} / {s.path.name}  –  {s.kind}  {s.pulprog}"
+
+
+def contour_image(data: np.ndarray, level: float, negative: bool = True) -> np.ndarray:
+    """RGBA-Bild: Bänder zwischen geometrisch gestaffelten Niveaus (gefüllte Konturen)."""
+    rgba = np.zeros(data.shape + (4,), np.uint8)
+    for sign, colors in ((1, POS_COLORS), (-1, NEG_COLORS)):
+        if sign < 0 and not negative:
+            break
+        v = sign * data
+        mask = v >= level
+        k = np.minimum((np.log(v[mask] / level) / np.log(FACTOR)).astype(int), N_LEVELS - 1)
+        rgba[mask, :3] = colors[k]
+        rgba[mask, 3] = 255
+    return rgba
+
+
+class Nmr2DPanel:
+    """Liefert ``center`` (Plot mit Projektionen) und ``side`` (Werkzeuge) für die NMR-Ansicht."""
+
+    def __init__(self) -> None:
+        self.ds: Dataset2D | None = None
+        self.proj: tuple[tuple[np.ndarray, np.ndarray] | None, tuple[np.ndarray, np.ndarray] | None] = (None, None)
+
+        g = pg.GraphicsLayoutWidget()
+        self.center = g
+        self.top = g.addPlot(row=0, col=1)
+        self.left = g.addPlot(row=1, col=0)
+        self.vb = SpectrumViewBox()
+        self.vb.invertY(True)  # F1 wie in TopSpin: ppm nach unten steigend
+        self.vb.zoom_axis = None
+        self.vb.on_wheel = self._wheel
+        self.main = g.addPlot(row=1, col=1, viewBox=self.vb)
+        self.main.showAxis("right")
+        self.main.hideAxis("left")
+        lay = g.ci.layout
+        lay.setColumnStretchFactor(0, 1)
+        lay.setColumnStretchFactor(1, 6)
+        lay.setRowStretchFactor(0, 1)
+        lay.setRowStretchFactor(1, 5)
+        for p in (self.top, self.left):
+            p.hideAxis("left")
+            p.hideAxis("bottom")
+            p.setMouseEnabled(False, False)
+        # gleiche Achsenmaße wie im Hauptplot, sonst sind die verlinkten Projektionen gegeneinander verschoben
+        for p in (self.top, self.main):
+            p.showAxis("right")
+            p.getAxis("right").setWidth(55)
+        self.top.getAxis("right").setStyle(showValues=False)
+        for p in (self.left, self.main):
+            p.showAxis("top")
+            p.showAxis("bottom")
+            p.getAxis("top").setHeight(12)
+            p.getAxis("bottom").setHeight(35)
+            p.getAxis("top").setStyle(showValues=False)
+        self.left.getAxis("bottom").setStyle(showValues=False)
+        for ax in ("top", "bottom"):
+            self.left.getAxis(ax).setPen(pg.mkPen(None))
+        self.top.getAxis("right").setPen(pg.mkPen(None))
+        self.top.setXLink(self.main)
+        self.left.setYLink(self.main)
+        self.top.getViewBox().invertX(True)
+        self.left.getViewBox().invertX(True)  # Intensität nach links
+        self.left.getViewBox().invertY(True)
+        self.image = pg.ImageItem(axisOrder="row-major")
+        self.main.addItem(self.image)
+        self.top_curve = self.top.plot(pen=pg.mkPen("#1f4e9c"))
+        self.left_curve = self.left.plot(pen=pg.mkPen("#1f4e9c"))
+        self.peak_marks = pg.ScatterPlotItem(symbol="x", size=9, pen=pg.mkPen("#c0392b", width=1.5), brush=None)
+        self.main.addItem(self.peak_marks)
+        self.vline = pg.InfiniteLine(angle=90, pen=pg.mkPen((0, 0, 0, 90)))
+        self.hline = pg.InfiniteLine(angle=0, pen=pg.mkPen((0, 0, 0, 90)))
+        for ln in (self.vline, self.hline):
+            self.main.addItem(ln, ignoreBounds=True)
+        self.main.scene().sigMouseMoved.connect(self._moved)
+
+        side = QtWidgets.QWidget()
+        self.side = side
+        v = QtWidgets.QVBoxLayout(side)
+        self.info = QtWidgets.QLabel()
+        self.info.setWordWrap(True)
+        v.addWidget(self.info)
+        self.cursor = QtWidgets.QLabel("Cursor: –")
+        v.addWidget(self.cursor)
+        f = QtWidgets.QFormLayout()
+        self.level = QtWidgets.QDoubleSpinBox(decimals=1, minimum=0.1, maximum=1e6, singleStep=1, suffix=" × Rauschen")
+        self.level.setToolTip("Unterste Konturlinie. Mausrad im Spektrum: Schwelle ändern, Strg+Mausrad: Zoom")
+        self.level.valueChanged.connect(self._level_changed)
+        f.addRow("Konturschwelle", self.level)
+        self.neg = QtWidgets.QCheckBox("Negative Signale zeigen (rot)")
+        self.neg.setChecked(True)
+        self.neg.toggled.connect(self.redraw)
+        f.addRow(self.neg)
+        v.addLayout(f)
+        reser = QtWidgets.QPushButton("Aus SER neu verarbeiten (Betrag)")
+        reser.clicked.connect(self._reprocess)
+        v.addWidget(reser)
+        pick = QtWidgets.QPushButton("Kreuzpeaks im sichtbaren Bereich picken")
+        pick.clicked.connect(self._pick)
+        v.addWidget(pick)
+        self.table = QtWidgets.QTableWidget(0, 3)
+        self.table.verticalHeader().hide()
+        self.table.horizontalHeader().setStretchLastSection(True)
+        self.table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.cellDoubleClicked.connect(self._goto)
+        v.addWidget(self.table)
+        row = QtWidgets.QHBoxLayout()
+        copy = QtWidgets.QPushButton("Liste kopieren")
+        copy.clicked.connect(self._copy)
+        clear = QtWidgets.QPushButton("Löschen")
+        clear.clicked.connect(lambda: self._set_peaks([]))
+        row.addWidget(copy)
+        row.addWidget(clear)
+        v.addLayout(row)
+        hint = QtWidgets.QLabel("Fenster aufziehen: Zoom · Doppelklick: ganzes Spektrum · Mausrad: Konturschwelle · "
+                                "Strg+Mausrad: Zoom · Doppelklick in der Tabelle: zum Peak")
+        hint.setWordWrap(True)
+        hint.setStyleSheet("color:#888")
+        v.addWidget(hint)
+        self.reprocessed = lambda ds: None  # wird von der NMR-Ansicht gesetzt
+
+    # ------------------------------------------------------------ Anzeigen
+
+    def show(self, ds: Dataset2D, top: tuple | None, left: tuple | None) -> None:
+        self.ds = ds
+        self.proj = (top, left)
+        s = ds.spec
+        self.info.setText(f"<b>{s.path.parent.name} / {s.path.name}</b> – {s.kind}<br>"
+                          f"F2 {s.nuc2}, F1 {s.nuc1}, {s.mhz2:.0f} MHz, {s.solvent or '?'}, {s.pulprog}<br>"
+                          f"Quelle: {'aus SER (Betrag)' if s.from_ser else 'pdata/1 (TopSpin)'}"
+                          f"{'' if top is None else '<br>Projektionen: 1D-Spektren der Probe'}")
+        self.neg.setEnabled(s.signed)
+        self.level.blockSignals(True)
+        self.level.setValue(ds.level / s.noise())
+        self.level.blockSignals(False)
+        self.table.setHorizontalHeaderLabels([f"δ F2 ({s.nuc2})", f"δ F1 ({s.nuc1})", "Vorzeichen"])
+        self.redraw()  # erst das Bild setzen: setRect rechnet mit dessen Pixelzahl
+        f2a, f1a = np.sort(s.f2[[0, -1]]), np.sort(s.f1[[0, -1]])
+        self.image.setRect(QtCore.QRectF(f2a[0], f1a[0], f2a[1] - f2a[0], f1a[1] - f1a[0]))
+        self.vb.autoRange(padding=0)
+        self._projections()
+
+    def redraw(self) -> None:
+        ds = self.ds
+        if not ds:
+            return
+        s = ds.spec
+        img = contour_image(s.data, ds.level, s.signed and self.neg.isChecked())
+        self.image.setImage(img[::-1, ::-1], autoLevels=False)  # aufsteigende ppm für setRect
+        self.peak_marks.setData([p.f2 for p in ds.peaks], [p.f1 for p in ds.peaks])
+        self.table.setRowCount(len(ds.peaks))
+        for r, p in enumerate(ds.peaks):
+            for c, val in enumerate((f"{p.f2:.3f}", f"{p.f1:.2f}" if s.nuc1 != "1H" else f"{p.f1:.3f}",
+                                     "+" if p.height > 0 else "−")):
+                self.table.setItem(r, c, QtWidgets.QTableWidgetItem(val))
+
+    def _projections(self) -> None:
+        s = self.ds.spec
+        top, left = self.proj
+        if top is None:  # ohne 1D der Probe: Maximalprojektion
+            top = (s.f2, np.abs(s.data).max(axis=0))
+        if left is None:
+            left = (s.f1, np.abs(s.data).max(axis=1))
+        self.top_curve.setData(*top)
+        self.left_curve.setData(left[1], left[0])
+        self.top.getViewBox().setYRange(0, float(np.max(top[1])) * 1.05)
+        self.left.getViewBox().setXRange(0, float(np.max(left[1])) * 1.05)
+
+    # ------------------------------------------------------------ Aktionen
+
+    def _wheel(self, delta: int) -> None:
+        if self.ds:
+            self.level.setValue(self.level.value() * (1 / 1.25 if delta > 0 else 1.25))
+
+    def _level_changed(self, val: float) -> None:
+        if self.ds:
+            self.ds.level = val * self.ds.spec.noise()
+            self.redraw()
+
+    def _moved(self, pos) -> None:
+        if not self.ds or not self.main.sceneBoundingRect().contains(pos):
+            return
+        p = self.vb.mapSceneToView(pos)
+        self.vline.setPos(p.x())
+        self.hline.setPos(p.y())
+        self.cursor.setText(f"Cursor: F2 {p.x():.3f} ppm · F1 {p.y():.{2 if self.ds.spec.nuc1 != '1H' else 3}f} ppm")
+
+    def _pick(self) -> None:
+        if not self.ds:
+            return
+        (x0, x1), (y0, y1) = self.vb.viewRange()
+        pk = core2d.pick_peaks(self.ds.spec, self.ds.level)
+        self._set_peaks([p for p in pk if min(x0, x1) <= p.f2 <= max(x0, x1) and min(y0, y1) <= p.f1 <= max(y0, y1)])
+
+    def _set_peaks(self, peaks: list) -> None:
+        if self.ds:
+            self.ds.peaks = peaks
+            self.redraw()
+
+    def _goto(self, row: int, _col: int) -> None:
+        p = self.ds.peaks[row]
+        s = self.ds.spec
+        w2, w1 = 0.05 * abs(s.f2[0] - s.f2[-1]), 0.05 * abs(s.f1[0] - s.f1[-1])
+        self.vb.setRange(xRange=(p.f2 - w2, p.f2 + w2), yRange=(p.f1 - w1, p.f1 + w1), padding=0)
+
+    def _copy(self) -> None:
+        if self.ds:
+            QtWidgets.QApplication.clipboard().setText(
+                "\n".join(f"{p.f2:.3f}\t{p.f1:.3f}\t{p.height:.0f}" for p in self.ds.peaks))
+
+    def _reprocess(self) -> None:
+        if not self.ds:
+            return
+        QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.CursorShape.WaitCursor)
+        try:
+            new = Dataset2D(core2d.load(self.ds.spec.path, from_ser=True))
+        except Exception as e:
+            QtWidgets.QMessageBox.warning(self.side, "SER", str(e))
+            return
+        finally:
+            QtWidgets.QApplication.restoreOverrideCursor()
+        self.reprocessed(new)

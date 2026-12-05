@@ -1,0 +1,42 @@
+from pathlib import Path
+
+import numpy as np
+
+from aprogram.nmr import core2d
+
+DATA = Path(__file__).parent / "data"
+# Ibuprofen-COSY: erwartete Kopplungspartner (beide Seiten der Diagonale)
+COSY = {(7.22, 7.10), (3.71, 1.50), (2.45, 1.85), (1.85, 0.90)}
+
+
+def _pairs(peaks):
+    return {tuple(sorted((round(p.f2, 1), round(p.f1, 1)), reverse=True)) for p in peaks}
+
+
+def _has(pairs, a, b):
+    return any(abs(x - a) <= 0.1 and abs(y - b) <= 0.1 for x, y in pairs)
+
+
+def test_cosy_pdata_and_ser_agree():
+    for from_ser in (False, True):
+        s = core2d.load(DATA / "ibuprofen_cosy", from_ser=from_ser)
+        assert s.kind == "COSY" and not s.signed
+        assert s.f1[0] > s.f1[-1] and abs(s.f1[0] - 7.88) < 0.01  # Zeile 0 = höchste ppm, wie TopSpin
+        pairs = _pairs(core2d.pick_peaks(s, 0.02 * s.data.max()))
+        for a, b in COSY:
+            assert _has(pairs, a, b), (from_ser, a, b, pairs)
+
+
+def test_edited_hsqc_signs():
+    s = core2d.load(DATA / "psp_hsqc")
+    assert s.kind == "HSQC" and s.nuc1 == "13C" and s.signed
+    pk = core2d.pick_peaks(s, max(8 * s.noise(), 0.01 * np.abs(s.data).max()))
+    # O-CH2 bei 4.5/62 ppm ist negativ, aromatisches CH bei 7.85/130.7 positiv
+    assert any(abs(p.f2 - 4.5) < 0.1 and abs(p.f1 - 62.5) < 1.5 and p.height < 0 for p in pk)
+    assert any(abs(p.f2 - 7.85) < 0.05 and abs(p.f1 - 130.7) < 1 and p.height > 0 for p in pk)
+
+
+def test_experiment_type_names():
+    assert core2d.experiment_type("inv4gplplrndqf", "13C", "1H") == "HMBC"
+    assert core2d.experiment_type("inv4gpqf", "13C", "1H") == "HSQC"
+    assert core2d.experiment_type("hsqcedetgpsisp2.3", "13C", "1H") == "HSQC"

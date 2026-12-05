@@ -19,7 +19,7 @@ def h1(request):
 
 
 def test_experiments_found():
-    assert [p.name for p in core.experiments(DATA)] == ["ibuprofen_13c", "ibuprofen_1h"]
+    assert [p.name for p in core.experiments(DATA)] == ["ibuprofen_13c", "ibuprofen_1h", "ibuprofen_cosy", "psp_hsqc"]
     assert core.experiments(DATA / "ibuprofen_1h" / "pdata" / "1") == [DATA / "ibuprofen_1h"]
 
 

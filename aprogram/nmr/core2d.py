@@ -1,0 +1,162 @@
+"""2D-NMR ohne GUI: Bruker-2D laden (pdata/1/2rr oder ser), Rauschen, Kreuzpeaks."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+import nmrglue as ng
+import numpy as np
+from scipy.ndimage import maximum_filter, minimum_filter
+
+from .core import _p
+
+FNMODE_ECHO_ANTIECHO = 6
+FNMODE_STATES = (4, 5)
+
+
+def experiment_type(pulprog: str, f1: str, f2: str) -> str:
+    p = pulprog.lower()
+    for key, name in (("cosy", "COSY"), ("tocsy", "TOCSY"), ("mlev", "TOCSY"), ("dipsi", "TOCSY"),
+                      ("noesy", "NOESY"), ("roesy", "ROESY"), ("hmbc", "HMBC"), ("hsqc", "HSQC"), ("hmqc", "HMQC")):
+        if key in p:
+            return name
+    if f1 != f2:  # Bruker-Kurzname inv4gp… usw.: lr/lplrnd = Fernkopplung
+        return "HMBC" if ("lr" in p or "lplrnd" in p) else "HSQC"
+    return "2D"
+
+
+@dataclass
+class Spectrum2D:
+    """``data[i, j]``: Zeile i = F1 (oben = höchste ppm), Spalte j = F2 (links = höchste ppm)."""
+
+    path: Path
+    data: np.ndarray
+    f1: np.ndarray  # ppm, absteigend
+    f2: np.ndarray
+    nuc1: str  # F1
+    nuc2: str  # F2
+    mhz2: float
+    solvent: str | None
+    pulprog: str
+    kind: str
+    from_ser: bool
+
+    @property
+    def signed(self) -> bool:
+        """Phasensensitiv mit Vorzeichen (z. B. editiertes HSQC: CH2 negativ)."""
+        return bool(self.data.min() < -0.2 * self.data.max())
+
+    def noise(self) -> float:
+        """Rauschen: Median der Standardabweichungen von 16×16 Blöcken (die meisten sind signalfrei)."""
+        rows = np.array_split(self.data, 16, axis=0)
+        return float(np.median([np.std(b) for r in rows for b in np.array_split(r, 16, axis=1)])) or 1e-12
+
+    def shift(self, d1: float = 0.0, d2: float = 0.0) -> None:
+        self.f1 = self.f1 + d1
+        self.f2 = self.f2 + d2
+
+
+def _axis(p: dict, n: int) -> np.ndarray:
+    return p["OFFSET"] - np.arange(n) * p["SW_p"] / p["SF"] / n
+
+
+def load(path: Path, from_ser: bool = False) -> Spectrum2D:
+    path = Path(path)
+    pdata = path / "pdata" / "1"
+    acq = ng.bruker.read_acqus_file(str(path))
+    meta = dict(
+        path=path,
+        nuc1=_p(acq, "acqu2s", "NUC1", "1H"),
+        nuc2=_p(acq, "acqus", "NUC1", "1H"),
+        solvent=_p(acq, "acqus", "SOLVENT"),
+        pulprog=_p(acq, "acqus", "PULPROG", ""),
+    )
+    meta["kind"] = experiment_type(meta["pulprog"], meta["nuc1"], meta["nuc2"])
+    if not from_ser and (pdata / "2rr").is_file():
+        dic, data = ng.bruker.read_pdata(str(pdata))
+        data = np.asarray(data, dtype=np.float64)
+        return Spectrum2D(data=data, f1=_axis(dic["proc2s"], data.shape[0]), f2=_axis(dic["procs"], data.shape[1]),
+                          mhz2=float(dic["procs"]["SF"]), from_ser=False, **meta)
+    if not (path / "ser").is_file():
+        raise FileNotFoundError(f"Weder pdata/1/2rr noch ser in {path}")
+    return _from_ser(path, meta)
+
+
+def _f1(x: np.ndarray, size: int) -> np.ndarray:
+    x = ng.proc_base.sp(x.T, off=0.5, end=1.0, pow=2)
+    return np.asarray(ng.proc_base.fft(ng.proc_base.zf_size(x, size)).T)
+
+
+def _from_ser(path: Path, meta: dict, size: tuple[int, int] = (1024, 2048)) -> Spectrum2D:
+    """Betragsspektrum aus der SER (wie ailsa.case.rawproc.process_2d): quadrierter Sinus in beiden
+    Dimensionen, Zero-Filling, Echo-Antiecho bzw. States kombiniert. Vorzeichen gehen verloren."""
+    dic, data = ng.bruker.read(str(path))
+    data = ng.bruker.remove_digital_filter(dic, data)
+    fnmode = int(_p(dic, "acqu2s", "FnMODE", 0) or 0)
+    data = ng.proc_base.sp(data, off=0.5, end=1.0, pow=2)
+    data = ng.proc_base.fft(ng.proc_base.zf_size(data, size[1]))[:, ::-1]
+    if fnmode == FNMODE_ECHO_ANTIECHO:
+        echo, antiecho = data[::2], data[1::2]
+        real, imag = echo + antiecho, -1j * (echo - antiecho)
+    elif fnmode in FNMODE_STATES:
+        real, imag = data[::2], data[1::2]
+    else:
+        real, imag = data, None
+    if imag is None:
+        mag = np.abs(_f1(real, size[0]))
+    else:
+        mag = np.sqrt(np.abs(_f1(real.real + 1j * imag.real, size[0])) ** 2
+                      + np.abs(_f1(real.imag + 1j * imag.imag, size[0])) ** 2)
+    if fnmode in FNMODE_STATES + (FNMODE_ECHO_ANTIECHO,) or fnmode == 0:
+        mag = mag[::-1]  # F1 wie in TopSpin: Zeile 0 = höchste ppm
+    udic = ng.bruker.guess_udic(dic, mag)
+    f1 = np.asarray(ng.fileiobase.uc_from_udic(udic, 0).ppm_scale(), dtype=np.float64)
+    f2 = np.asarray(ng.fileiobase.uc_from_udic(udic, 1).ppm_scale(), dtype=np.float64)
+    return Spectrum2D(data=mag.astype(np.float64), f1=f1, f2=f2, mhz2=float(_p(dic, "acqus", "SFO1", 0.0)),
+                      from_ser=True, **meta)
+
+
+@dataclass
+class CrossPeak:
+    f2: float
+    f1: float
+    height: float  # mit Vorzeichen
+
+
+def pick_peaks(spec: Spectrum2D, threshold: float, size: int = 5) -> list[CrossPeak]:
+    """Lokale Maxima (und bei Vorzeichen auch Minima) über ``threshold`` (Absolutwert)."""
+    d = spec.data
+    # t1-Rauschen: Streifen entlang F1 an starken Signalen; ein Kreuzpeak muss deutlich über seiner Spalte liegen
+    streak = 1.4826 * np.median(np.abs(d), axis=0)[None, :]
+    out = []
+    for sign, filt in ((1, maximum_filter), (-1, minimum_filter)):
+        if sign < 0 and not spec.signed:
+            break
+        ext = filt(d, size=size, mode="nearest")
+        ii, jj = np.nonzero((d == ext) & (sign * d > threshold) & (np.abs(d) > 6 * streak))
+        out += [CrossPeak(float(spec.f2[j]), float(spec.f1[i]), float(d[i, j])) for i, j in zip(ii, jj)]
+    out = _merge(out, 0.03, 0.03 if spec.nuc1 == "1H" else 0.6)
+    if spec.kind in ("COSY", "TOCSY", "NOESY", "ROESY"):  # Diagonale ist kein Kreuzpeak
+        tol = 2.5 * abs(spec.f2[1] - spec.f2[0]) + 2.5 * abs(spec.f1[1] - spec.f1[0])
+        out = [p for p in out if abs(p.f1 - p.f2) > tol]
+    return sorted(out, key=lambda p: (-p.f2, -p.f1))
+
+
+def _merge(peaks: list[CrossPeak], tol2: float, tol1: float) -> list[CrossPeak]:
+    """Maxima eines Multipletts (Linien der J-Aufspaltung) zu einem Kreuzpeak zusammenfassen:
+    Lage = intensitätsgewichtetes Mittel, Höhe = stärkste Linie. Vorzeichen bleiben getrennt."""
+    groups: list[list[CrossPeak]] = []
+    for p in sorted(peaks, key=lambda p: -abs(p.height)):
+        g = next((g for g in groups if np.sign(g[0].height) == np.sign(p.height)
+                  and any(abs(q.f2 - p.f2) < tol2 and abs(q.f1 - p.f1) < tol1 for q in g)), None)
+        if g is None:
+            groups.append([p])
+        else:
+            g.append(p)
+    out = []
+    for g in groups:
+        w = np.abs([q.height for q in g])
+        out.append(CrossPeak(float(np.average([q.f2 for q in g], weights=w)),
+                             float(np.average([q.f1 for q in g], weights=w)), g[0].height))
+    return out
