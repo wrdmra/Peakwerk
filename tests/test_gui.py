@@ -24,6 +24,9 @@ def test_open_and_analyse(tmp_path):
     v.panel2d._pick()
     assert len(v.panel2d.ds.peaks) >= 8
     v.panel2d._wheel(120)
+    for m in range(5):  # alle Projektionsarten
+        v.panel2d.proj_mode.setCurrentIndex(m)
+    v.panel2d.proj_mode.setCurrentIndex(0)
     v.panel2d._symmetrize()
     assert v.panel2d.ds.spec.sym and not v.panel2d.sym.isEnabled()
     v.list.setCurrentRow(1)

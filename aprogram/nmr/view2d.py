@@ -129,6 +129,11 @@ class Nmr2DPanel:
         self.neg.setChecked(True)
         self.neg.toggled.connect(self.redraw)
         f.addRow(self.neg)
+        self.proj_mode = QtWidgets.QComboBox()
+        self.proj_mode.addItems(core2d.PROJECTIONS)
+        self.proj_mode.setToolTip("Was oben und links gezeigt wird; ohne 1D-Spektrum der Probe: Betrag-Maximum")
+        self.proj_mode.currentIndexChanged.connect(lambda _: self.ds and self._projections())
+        f.addRow("Projektionen", self.proj_mode)
         v.addLayout(f)
         reser = QtWidgets.QPushButton("Aus SER neu verarbeiten (Betrag)")
         reser.clicked.connect(self._reprocess)
@@ -199,15 +204,17 @@ class Nmr2DPanel:
 
     def _projections(self) -> None:
         s = self.ds.spec
-        top, left = self.proj
-        if top is None:  # ohne 1D der Probe: Maximalprojektion
-            top = (s.f2, np.abs(s.data).max(axis=0))
+        mode = self.proj_mode.currentIndex()
+        top, left = self.proj if mode == 0 else (None, None)
+        if top is None:  # ohne 1D der Probe: berechnete Projektion (Vorgabe Betrag-Maximum)
+            top = (s.f2, core2d.projection(s, 0, mode or 1))
         if left is None:
-            left = (s.f1, np.abs(s.data).max(axis=1))
+            left = (s.f1, core2d.projection(s, 1, mode or 1))
         self.top_curve.setData(*top)
         self.left_curve.setData(left[1], left[0])
-        self.top.getViewBox().setYRange(0, float(np.max(top[1])) * 1.05)
-        self.left.getViewBox().setXRange(0, float(np.max(left[1])) * 1.05)
+        for y, set_range in ((top[1], self.top.getViewBox().setYRange), (left[1], self.left.getViewBox().setXRange)):
+            lo, hi = min(0.0, float(np.min(y))), max(float(np.max(y)), 1e-12)  # Summe kann negativ sein
+            set_range(lo * 1.05, hi * 1.05)
 
     # ------------------------------------------------------------ Aktionen
 
