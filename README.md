@@ -35,7 +35,8 @@ Unter **Actions → Windows-Build → letzter Lauf → Artifacts** (bei Versione
 - **Lösungsmittelfilter** beim Peakpicking (Tab Peaks, Vorgabe an): Restlösungsmittel samt 13C-Multiplett, Wasser
   und TMS werden ausgelassen (Lagen nach Fulmer 2010).
 - **T1 (Inversion Recovery)**: Bruker-Pseudo-2D mit `vdlist` öffnen (wird als 1D mit Serie geladen, angezeigt die
-  längste Wartezeit), Integralbereiche setzen, „T1 aus der Serie“ → Fit I(t) = I0·(1 − 2A·e^(−t/T1)) je Bereich.
+  längste Wartezeit), Integralbereiche setzen, „T1/T2 aus der Serie“ → Fit I(t) = I0·(1 − 2A·e^(−t/T1)) je Bereich.
+- **T2 (CPMG)**: Pseudo-2D mit `vclist` (Zahl der Echos); Zeit = Echos × 2·D20, Fit I(t) = I0·e^(−t/T2).
 - **Linienzerlegung** (Tab Integrale, wie TopSpin `dcon`): überlappende Signale im sichtbaren Bereich als
   Lorentz/Gauß-Linien anpassen → Lage, Breite, Lorentz-Anteil und Integral je Linie; Linien im Spektrum eingezeichnet.
 - **qNMR** (Tab Integrale): Gehalt über einen internen Standard – Integral-Nr. von Analyt und Standard,
