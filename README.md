@@ -170,6 +170,11 @@ pytest
 python -m aprogram
 ```
 
+`tests/test_refdata.py` prüft die Fragmenterkennung an sauberen Literaturspektren aus der
+[BMRB-Metabolomics-Datenbank](https://bmrb.io/metabolomics/) (Ethanol, Alanin, Valin, p-Kresol, Acetophenon …).
+Die Daten liegen nicht im Repository: die BMRB-Einträge (im Test aufgeführt) als ZIP laden, je in einen Ordner
+`../aprogram_refdata/<name>` entpacken oder `APROGRAM_REFDATA` setzen; ohne die Daten wird der Test übersprungen.
+
 Aufbau: `aprogram/nmr/core.py`, `core2d.py` und `literature.py` rechnen (ohne GUI, getestet), `aprogram/nmr/view.py` (mit `view2d.py`) und
 `aprogram/ir/view.py` sind die Oberflächen, `aprogram/app.py` das Hauptfenster.
 **Neue Analysemethode:** Widget mit `title` und `open_path(path)` schreiben und in `MODULES` in `app.py` eintragen.

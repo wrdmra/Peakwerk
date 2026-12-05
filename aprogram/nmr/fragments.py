@@ -36,9 +36,16 @@ def _neighbours(m: Multiplet) -> int | None:
 
 
 def _coupled(a: Multiplet, b: Multiplet, tol: float = J_TOL) -> bool:
-    ja, jb = _j(a), _j(b)
-    return ja is not None and jb is not None and abs(ja - jb) <= tol and \
-        _neighbours(a) == _n(b) and _neighbours(b) == _n(a)
+    """Kopplungspartner nach der n+1-Regel: gleiches J, und die H-Zahlen passen zu den Nachbarzahlen (q neben d:
+    d hat 3 H, q 1 H). Entweder als ganze H-Zahlen oder – falls die H-Einheit falsch geraten ist – über das
+    Integralverhältnis, aber nur wenn eine H-Zahl krumm ist (Faktor 1,6 Spielraum: echte Spektren weichen ab,
+    z. B. durch Wasservorsättigung oder zu kurze Relaxationszeit)."""
+    ja, jb, na, nb = _j(a), _j(b), _neighbours(a), _neighbours(b)
+    if ja is None or jb is None or abs(ja - jb) > tol or not na or not nb or not a.nh or not b.nh:
+        return False
+    if _n(a) is not None and _n(b) is not None:
+        return na == _n(b) and nb == _n(a)
+    return abs(np.log((b.nh / a.nh) / (na / nb))) < np.log(1.6)
 
 
 _PAIRS = {(2, 3): "Ethyl", (1, 6): "Isopropyl", (1, 3): "CH3–CH"}  # (H des einen, H des anderen), sortiert
@@ -74,11 +81,22 @@ def find_fragments(mults: list[Multiplet], spec: Spectrum | None = None) -> list
         for k in idx:
             if i >= k or not _coupled(mults[i], mults[k]):
                 continue
-            name = _PAIRS.get(tuple(sorted((_n(mults[i]), _n(mults[k])))))  # type: ignore[arg-type]
+            a, b = mults[i], mults[k]
+            ha, hb = _neighbours(b), _neighbours(a)  # H-Zahlen aus den Nachbarzahlen des Partners
+            name = _PAIRS.get(tuple(sorted((ha, hb))))  # type: ignore[arg-type]
             if name:
-                a, b = mults[i], mults[k]
-                out.append(Fragment(name, (i, k), f"{a.kind} {_n(a)}H {a.center:.2f} ↔ {b.kind} {_n(b)}H {b.center:.2f}, "
+                out.append(Fragment(name, (i, k), f"{a.kind} {ha}H {a.center:.2f} ↔ {b.kind} {hb}H {b.center:.2f}, "
                                                   f"J = {_j(a):.1f}/{_j(b):.1f} Hz"))
+
+    # Isopropyl an einem Stereozentrum (Valin, Menthyl): zwei d gleicher Größe und gleichen J dicht beieinander
+    for i in idx:
+        for k in idx:
+            a, b = mults[i], mults[k]
+            if i < k and a.kind == b.kind == "d" and a.nh and b.nh and abs(a.nh / b.nh - 1) < 0.2 \
+                    and abs(_j(a) - _j(b)) <= J_TOL and 5.5 <= _j(a) <= 7.5 and abs(a.center - b.center) < 0.2 \
+                    and max(a.center, b.center) < 1.4:
+                out.append(Fragment("Isopropyl (diastereotope CH3)", (i, k),
+                                    f"2 × d {a.center:.2f}/{b.center:.2f}, J = {_j(a):.1f} Hz, gleich groß"))
 
     # Isobutyl: d 6H – m 1H – d 2H. Das m hat keine J, deshalb sind die zwei d etwas großzügiger verglichen.
     for i in idx:
@@ -112,13 +130,17 @@ def find_fragments(mults: list[Multiplet], spec: Spectrum | None = None) -> list
     for i in idx:
         for k in idx:
             a, b = mults[i], mults[k]
-            if i < k and a.kind == b.kind == "d" and _n(a) == _n(b) == 2 and _coupled_j(a, b) \
+            # gleich große Integrale genügen, wenn sonst kein Aromatensignal da ist (bei so wenigen Signalen kann die
+            # H-Einheit falsch geraten sein: 4-Hydroxybenzoesäure kommt als 1H/1H heraus)
+            others = [h for h in idx if h not in (i, k) and 6.0 <= mults[h].center <= 8.5]
+            same = bool(a.nh and b.nh and abs(a.nh / b.nh - 1) < 0.2) and (_n(a) == _n(b) == 2 or not others)
+            if i < k and a.kind == b.kind == "d" and same and _coupled_j(a, b) \
                     and 7.5 <= _j(a) <= 9.0 and 6.0 <= a.center <= 8.5 and 6.0 <= b.center <= 8.5:
                 out.append(Fragment("para-disubstituierter Aromat", (i, k),
                                     f"2 × d 2H {a.center:.2f}/{b.center:.2f}, J = {_j(a):.1f} Hz"))
 
     # monosubstituierter Phenylring: Aromaten-H zusammen 5, auch wenn sie in mehrere Bereiche zerfallen
-    ar = [i for i in idx if 6.8 <= mults[i].center <= 7.6 and mults[i].nh is not None]
+    ar = [i for i in idx if 6.8 <= mults[i].center <= 8.3 and mults[i].nh is not None]
     if len(ar) > 1 and abs(sum(mults[i].nh for i in ar) - 5) < 0.6 and not any(f.name.startswith("para") for f in out):
         out.append(Fragment("Phenyl", tuple(ar), f"Aromaten-H zusammen {sum(mults[i].nh for i in ar):.1f} "
                                                  f"({', '.join(f'{mults[i].center:.2f}' for i in ar)})"))
