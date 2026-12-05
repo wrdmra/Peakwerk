@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from . import __version__, session
+from . import __version__, crosscheck, session
 from .ir.view import IrView
 from .nmr import core
 from .nmr.view import NmrView
@@ -48,6 +48,7 @@ class MainWindow(QtWidgets.QMainWindow):
         m.addAction("Spektrum als Bild exportieren …", self.export_image, QtGui.QKeySequence("Ctrl+E"))
         m.addAction("1D-Spektrum als JCAMP-DX exportieren …", self.export_jcamp)
         m.addAction("Bericht als PDF …", self.export_pdf, QtGui.QKeySequence("Ctrl+P"))
+        m.addAction("Probe gesamt prüfen …", self.crosscheck)
         m.addSeparator()
         m.addAction("Beenden", self.close, QtGui.QKeySequence.StandardKey.Quit)
         h = self.menuBar().addMenu("&Hilfe")
@@ -167,6 +168,23 @@ class MainWindow(QtWidgets.QMainWindow):
         f = f if f.lower().endswith(".pdf") else f + ".pdf"
         v.write_pdf(Path(f))
         self.statusBar().showMessage(f"Bericht gespeichert: {f}", 5000)
+
+    def crosscheck_text(self) -> str:
+        """Befunde aus den offenen NMR-Datensätzen (1H mit Multipletts, 13C mit Peaks) und dem IR-Tab."""
+        nmr, ir = self.views
+        ones = [d for d in nmr.sets if hasattr(d, "mults")]  # ohne 2D-Datensätze
+        d1 = [d for d in ones if d.spec.nucleus == "1H" and d.mults]
+        d13 = [d for d in ones if d.spec.nucleus == "13C" and d.peaks]
+        d1 = [nmr.ds] if nmr.ds in d1 else d1  # gewählter Datensatz hat Vorrang
+        d13 = [nmr.ds] if nmr.ds in d13 else d13
+        groups = ir.res["groups"] if ir.res else None
+        smiles = nmr.smiles.text().strip() or ir.smiles.text().strip()
+        return crosscheck.report(crosscheck.check(
+            d1[0].mults if d1 else None, [p.ppm for p in core.drop_solvent(d13[0].spec, d13[0].peaks)] if d13 else None,
+            groups, smiles))
+
+    def crosscheck(self) -> None:
+        QtWidgets.QMessageBox.information(self, "Probe gesamt prüfen", self.crosscheck_text())
 
     def export_jcamp(self) -> None:
         v = self.tabs.currentWidget()

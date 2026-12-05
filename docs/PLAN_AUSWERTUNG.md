@@ -143,7 +143,7 @@ Dieser Plan ergänzt nur, was fehlt.
 
 ## Gemeinsam
 
-- [ ] **X1 – Probe gesamt prüfen (NMR + IR)** (erst nach N1, N2, I4). Neues Modul `aprogram/crosscheck.py` und ein
+- [x] **X1 – Probe gesamt prüfen (NMR + IR)** (erst nach N1, N2, I4). Neues Modul `aprogram/crosscheck.py` und ein
   Menüpunkt „Probe gesamt prüfen …“.
   - **Prüfungen:**
     - C=O im IR ↔ 13C 160–220 ppm
@@ -158,3 +158,8 @@ Dieser Plan ergänzt nur, was fehlt.
 ## Offen
 
 (Hier trägt der Orchestrator übersprungene Aufgaben mit Grund ein.)
+
+Keine Aufgabe übersprungen. Hinweise:
+- N2: Ibuprofen hat 10 (nicht 11) 13C-Umgebungen; der Test prüft 10. Eine CDCl3-Linie bei 76,7 ppm übersteht
+  `core.drop_solvent` (Toleranz 0,1 ppm) und erscheint im Abgleich als übriges Signal.
+- I2–I4, X1: IR-Seite nur mit synthetischen Spektren geprüft.
