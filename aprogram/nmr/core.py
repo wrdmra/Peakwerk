@@ -650,8 +650,15 @@ def analyse_multiplet(spec: Spectrum, a: float, b: float) -> Multiplet:
     """Multiplett 1. Ordnung im Bereich a–b: Linien schrittweise um die jeweils kleinste
     Kopplung zurückfalten (J-Baum). Lässt sich das Muster nicht erklären, ist es ein „m“."""
     lo, hi = sorted((a, b))
-    peaks = pick_peaks(spec, lo, hi, snr=5, min_rel=0.04)
-    integ = integrate(spec, lo, hi)
+    sol = [c for c in solvent_lines(spec) if lo < c < hi] if spec.nucleus == "1H" and hi - lo >= 0.05 else []
+    # Lösungsmittellinie im Bereich (CHCl3 neben einem Aromaten-d) gehört nicht zum Muster
+    rel = 0.04
+    if sol:  # Schwelle relativ zur größten Linie der Probe, nicht zur (oft riesigen) Lösungsmittellinie
+        every = pick_peaks(spec, lo, hi, snr=5)
+        own = [p.height for p in every if all(abs(p.ppm - c) * spec.mhz > 1.5 for c in sol)]
+        rel = 0.04 * max(own, default=0) / max((p.height for p in every), default=1)
+    peaks = [p for p in pick_peaks(spec, lo, hi, snr=5, min_rel=rel) if all(abs(p.ppm - c) * spec.mhz > 1.5 for c in sol)]
+    integ = signal_integral(spec, lo, hi)
     if not peaks:
         return Multiplet(lo, hi, (lo + hi) / 2, "m", [], integ)
     hz = np.array([p.ppm for p in peaks]) * spec.mhz
@@ -660,8 +667,13 @@ def analyse_multiplet(spec: Spectrum, a: float, b: float) -> Multiplet:
     js = _jtree(lines, tol)
     if js is None:
         js = _jtree(lines, tol, rest=0.35)
+    strong = [l for l in lines if l[1] >= 0.1 * max(h for _, h in lines)]
+    if js is None and 1 < len(strong) < len(lines):  # schwache Fremdlinie (Fett, Satellit) im Bereich weglassen
+        lines, hz = strong, np.array([x for x, _ in strong])
+        js = _jtree(lines, tol) or _jtree(lines, tol, rest=0.35)
     if js is None or max(js, default=0) > 22:  # über ~20 Hz koppeln H praktisch nie: zwei getrennte Signale
-        return Multiplet(lo, hi, float(np.average(hz, weights=[p.height for p in peaks])) / spec.mhz, "m", [], integ)
+        return Multiplet(lo, hi, float(np.average([x for x, _ in lines], weights=[h for _, h in lines])) / spec.mhz,
+                         "m", [], integ)
     center = float(np.mean(hz[[0, -1]])) / spec.mhz
     # gleiche Kopplungen zusammenfassen, Benennung von der größten zur kleinsten (dt = d groß, t klein)
     groups: list[list[float]] = []
@@ -800,18 +812,22 @@ def signal_regions(spec: Spectrum, min_rel: float = 0.015, merge_hz: float = 12.
     eines Multipletts) überbrückt. Lösungsmittelsignal und TMS werden herausgeschnitten (±6 Hz),
     Bereiche, in denen Wasser das stärkste Signal ist, entfallen."""
     y = spec.real
-    peaks = pick_peaks(spec, snr=10, min_rel=min_rel)
-    if not peaks:
+    # Schwelle relativ zum größten Probensignal: ein riesiges CHCl3-Signal (verdünnte Probe) soll kleine
+    # Linien der Probe nicht unterdrücken
+    every = pick_peaks(spec, snr=10)
+    if not every:
         return []
-    thr = max(5 * spec.noise(), 0.002 * float(y.max()))
+    sol = solvent_lines(spec, every)
+    top = max((p.height for p in every if all(abs(p.ppm - c) * spec.mhz > 1.5 for c in sol)),
+              default=max(p.height for p in every))
+    peaks = [p for p in every if p.height >= min_rel * top]
+    thr = max(5 * spec.noise(), 0.002 * top)
     hz = spec.hz_per_point
     key = solvent_key(spec.solvent)
-    table = [0.0] + (SOLVENTS[key].get(spec.nucleus, []) if key else [])
-    cut = []  # tatsächliche Lage der Lösungsmittellinien (Referenzierung kann leicht abweichen)
-    for x in table:
-        near = [p for p in peaks if abs(p.ppm - x) < 0.04]
-        if near:
-            cut.append(min(near, key=lambda p: abs(p.ppm - x)).ppm)
+    # Lösungsmittel mitten in einem Signal (CHCl3 in den Aromaten) wird nicht herausgeschnitten, sonst fehlen
+    # dem Signal H; signal_integral zieht dort nur die Lösungsmittellinie ab
+    near_hz = 15 / spec.mhz
+    cut = [c for c in sol if not any(1.5 / spec.mhz < abs(p.ppm - c) < near_hz for p in peaks)]
     water = SOLVENTS[key]["water"] if key and spec.nucleus == "1H" else []
     pad = max(1, int(1.5 / hz))  # 1.5 Hz Rand um jede Linie
     gap = max(1, int(merge_hz / hz))
@@ -854,6 +870,35 @@ def signal_regions(spec: Spectrum, min_rel: float = 0.015, merge_hz: float = 12.
     return sorted(out, key=lambda r: -r[1])
 
 
+def solvent_lines(spec: Spectrum, peaks: list[Peak] | None = None) -> list[float]:
+    """Tatsächliche Lage von TMS und Lösungsmittel-Restsignal im Spektrum (Referenzierung kann leicht abweichen)."""
+    key = solvent_key(spec.solvent)
+    peaks = peaks if peaks is not None else pick_peaks(spec, snr=10, min_rel=0.015)
+    out = []
+    for x in [0.0] + (SOLVENTS[key].get(spec.nucleus, []) if key else []):
+        near = [p for p in peaks if abs(p.ppm - x) < 0.04]
+        if near:
+            out.append(min(near, key=lambda p: abs(p.ppm - x)).ppm)
+    return out
+
+
+def signal_integral(spec: Spectrum, lo: float, hi: float) -> float:
+    """Integral eines Signalbereichs ohne darin liegendes Lösungsmittel-Restsignal (z. B. CHCl3 bei 7.26 mitten
+    in den Aromaten): die Lösungsmittellinie wird per Linienzerlegung bestimmt und abgezogen. Bereiche, die nur
+    das Lösungsmittel umfassen (schmaler als 0,05 ppm), bleiben unverändert."""
+    lo, hi = sorted((lo, hi))
+    total = integrate(spec, lo, hi)
+    if spec.nucleus != "1H" or hi - lo < 0.05:
+        return total
+    for c in solvent_lines(spec):
+        if lo < c < hi and c != 0.0:
+            lines, _ = deconvolve(spec, max(lo, c - 0.02), min(hi, c + 0.02))
+            near = [l for l in lines if abs(l.ppm - c) * spec.mhz < 1.5]
+            if near:
+                total -= max(near, key=lambda l: l.height).area
+    return total
+
+
 def proton_unit(integrals: list[float], total_h: int | None = None) -> float:
     """Integral pro Proton. Mit ``total_h`` direkt; sonst die Einheit (ein Signal / 1, 2 oder 3), bei der die
     Integrale am besten ganzzahlig werden. Signale unter einer halben Einheit gelten als Verunreinigung."""
@@ -893,7 +938,7 @@ def _split_analyse(spec: Spectrum, lo: float, hi: float) -> list[Multiplet]:
 def auto_analyse(spec: Spectrum, total_h: int | None = None, min_rel: float = 0.015) -> list[Multiplet]:
     mults = sorted((m for lo, hi in signal_regions(spec, min_rel) for m in _split_analyse(spec, lo, hi)),
                    key=lambda m: -m.hi)
-    # Einheit möglichst aus sauberen Multipletts 1. Ordnung: „m“-Bereiche und Singuletts enthalten oft Überlappung und Fremdsignale
+    # Einheit möglichst aus sauberen Multipletts 1. Ordnung: „m“ und s tragen oft Überlappung und Fremdsignale
     clean = [m.integral for m in mults if m.kind not in ("m", "s")]  # s: oft Lösungsmittel, Wasser
     u = proton_unit(clean if len(clean) >= 3 and not total_h else [m.integral for m in mults], total_h)
     for m in mults:

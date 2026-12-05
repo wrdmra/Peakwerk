@@ -61,3 +61,18 @@ def test_broad_by_linewidth():
     m = Multiplet(1.9, 2.1, 2.0, "m", [], 0.0, 1)
     assert [f.name for f in find_fragments([oh, m], s)] == ["OH/NH (breit)"]
     assert [f.name for f in find_fragments([oh, m])] == ["OH/NH (breit)"]  # ohne Spektrum: nur das breite s
+
+
+def test_fragments_like_real_spectra():
+    """Wie in echten Proben (Praktikumsdaten): CH2 als „m“ neben t, Phenyl in zwei Bereichen, Aromaten-m kein OH."""
+    # 1-Phenylpropan-1-ol: Ar 2H + 3H, CH-O t, CH2 als m (mit OH darunter: 3H), CH3 t
+    ms = [_m(7.27, "m", [], 2), _m(7.19, "m", [], 3, 0.1), _m(4.51, "t", [6.5], 1), _m(1.72, "m", [], 3, 0.25),
+          _m(0.84, "t", [7.4], 3)]
+    names = {f.name for f in find_fragments(ms)}
+    assert names == {"Phenyl", "Ethyl"}
+    # Diethylamin-Rest: NCH2 als m 4H, t 6H; dazu CH3–CH
+    ms = [_m(3.70, "q", [6.7], 1), _m(2.45, "m", [], 4, 0.18), _m(1.25, "d", [6.7], 3), _m(0.90, "t", [7.1], 6)]
+    assert sorted(f.name for f in find_fragments(ms)) == ["2 × Ethyl (z. B. NEt2)", "CH3–CH"]
+    # ein Ethyl mit sauberem q wird nicht doppelt gemeldet
+    ms = [_m(4.1, "q", [7.1], 2), _m(1.25, "t", [7.1], 3), _m(2.0, "m", [], 2)]
+    assert [f.name for f in find_fragments(ms)] == ["Ethyl"]

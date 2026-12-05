@@ -151,3 +151,27 @@ def test_auto_all_fills_groups_and_inspector_keeps_width():
         s.head.setChecked(True)
     app.processEvents()
     assert v.right_1d.width() == before == 300
+
+
+def test_calibrate_one_integral_sets_all():
+    """Ein Integral auf eine H-Zahl setzen: H-Spalte, Integraltabelle und Spektrum folgen alle derselben Einheit."""
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = MainWindow()
+    w.open_path(DATA)
+    v = w.views[0]
+    v.list.setCurrentRow(1)
+    v.evaluate()
+    ds = v.ds
+    assert len(ds.integrals) == len(ds.mults)  # gleiche Bereiche
+    k = next(i for i, m in enumerate(ds.mults) if abs(m.center - 0.90) < 0.05)  # Isobutyl-CH3, 6H
+    v._calibrate(ds.mults[k].integral, 12)  # absichtlich verdoppelt
+    assert ds.mults[k].nh == 12
+    assert [round(m.nh) for m in ds.mults] == [round(float(v._int_text(r[2]))) for r in ds.integrals]
+    assert round(next(m for m in ds.mults if abs(m.center - 1.50) < 0.05).nh) == 6
+    # Klick im Modus Integral öffnet den Dialog für genau dieses Integral
+    from unittest import mock
+    v._set_mode("integral")
+    with mock.patch.object(QtWidgets.QInputDialog, "getDouble", return_value=(6.0, True)):
+        v._click(ds.mults[k].center)
+    assert ds.mults[k].nh == 6 and round(next(m for m in ds.mults if abs(m.center - 1.50) < 0.05).nh) == 3
+    app.processEvents()

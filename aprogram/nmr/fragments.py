@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .core import _SPINS, Multiplet, Spectrum, fwhm
+from .core import _SPINS, Multiplet, Spectrum, fwhm, pick_peaks
 
 J_TOL = 0.4  # Hz: Kopplungspartner haben die gleiche Kopplung
 
@@ -52,6 +52,10 @@ def _broad(m: Multiplet, spec: Spectrum | None) -> bool:
     Singulett über ≥ 0,12 ppm. Die Bereichsbreite eines „m“ spiegelt Kopplungen, nicht die Linienbreite."""
     if m.kind not in ("s", "m"):
         return False
+    if m.kind == "m" and 6.5 <= m.center <= 8.5:  # Aromatenbereich: „m“ sind gekoppelte Ar-H, kein OH/NH
+        return False
+    if spec is not None and m.kind == "m" and len(pick_peaks(spec, m.lo, m.hi, snr=5, min_rel=0.2)) > 1:
+        return False  # mehr als eine deutliche Linie: aufgespaltenes Signal, kein breiter Buckel
     if spec is not None:
         sl = spec.window(m.lo, m.hi)
         top = float(spec.ppm[sl][int(np.argmax(spec.real[sl]))])
@@ -87,6 +91,23 @@ def find_fragments(mults: list[Multiplet], spec: Spectrum | None = None) -> list
                                                                      f"d 2H {b.center:.2f}, J = {_j(a):.1f}/{_j(b):.1f} Hz"))
                         break
 
+    # Ethyl, dessen CH2 kein sauberes q ist (diastereotop, an N/CH gekoppelt): t 3H (bzw. 6H) und ein „m“ mit
+    # 2/3 der H (darf ein überlagertes OH mittragen); nur wenn kein q-Partner die Gruppe schon erklärt
+    paired = {i for f in out for i in f.mult_indices}
+    for i in idx:
+        a = mults[i]
+        if i in paired or a.kind != "t" or _n(a) not in (3, 6) or not 6.0 <= _j(a) <= 8.0 or a.center > 1.6:
+            continue
+        want = 2 * _n(a) // 3
+        cand = [k for k in idx if k not in paired and mults[k].kind == "m" and mults[k].nh is not None
+                and want - 0.4 <= mults[k].nh <= want + 1.4 and 1.2 <= mults[k].center <= 4.5]
+        if cand:
+            k = min(cand, key=lambda k: abs(mults[k].nh - want))
+            name = "Ethyl" if _n(a) == 3 else "2 × Ethyl (z. B. NEt2)"
+            out.append(Fragment(name, (k, i), f"m {mults[k].nh:.0f}H {mults[k].center:.2f} ↔ t {_n(a)}H "
+                                              f"{a.center:.2f}, J = {_j(a):.1f} Hz (CH2 als m)"))
+            paired |= {i, k}
+
     # para-disubstituierter Aromat: zwei d 2H mit gleichem J 7.5–9
     for i in idx:
         for k in idx:
@@ -95,6 +116,12 @@ def find_fragments(mults: list[Multiplet], spec: Spectrum | None = None) -> list
                     and 7.5 <= _j(a) <= 9.0 and 6.0 <= a.center <= 8.5 and 6.0 <= b.center <= 8.5:
                 out.append(Fragment("para-disubstituierter Aromat", (i, k),
                                     f"2 × d 2H {a.center:.2f}/{b.center:.2f}, J = {_j(a):.1f} Hz"))
+
+    # monosubstituierter Phenylring: Aromaten-H zusammen 5, auch wenn sie in mehrere Bereiche zerfallen
+    ar = [i for i in idx if 6.8 <= mults[i].center <= 7.6 and mults[i].nh is not None]
+    if len(ar) > 1 and abs(sum(mults[i].nh for i in ar) - 5) < 0.6 and not any(f.name.startswith("para") for f in out):
+        out.append(Fragment("Phenyl", tuple(ar), f"Aromaten-H zusammen {sum(mults[i].nh for i in ar):.1f} "
+                                                 f"({', '.join(f'{mults[i].center:.2f}' for i in ar)})"))
 
     # Einzelsignale
     for i, m in enumerate(mults):

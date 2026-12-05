@@ -66,9 +66,12 @@ Unter **Actions → Windows-Build → letzter Lauf → Artifacts** (bei Versione
   Lorentz/Gauß-Linien anpassen → Lage, Breite, Lorentz-Anteil und Integral je Linie; Linien im Spektrum eingezeichnet.
 - **qNMR** (Tab Integrale): Gehalt über einen internen Standard – Integral-Nr. von Analyt und Standard,
   H-Zahl, Molmasse, Einwaage, Reinheit des Standards: P = (I_a/I_s)·(N_s/N_a)·(M_a/M_s)·(m_s/m_a)·P_s.
-- **Automatisch analysieren** (Tab Multipletts): findet alle Signale, schneidet Lösungsmittel/TMS heraus, bestimmt
-  Multipletts und die H-Zahlen (Einheit, bei der die Integrale ganzzahlig werden; optional „H gesamt“ aus der
-  Summenformel) und schreibt die Zeile für den Experimentalteil.
+- **Automatisch auswerten** (Signale & Zuordnung): findet alle Signale, schneidet Lösungsmittel/TMS heraus (liegt
+  CHCl3 mitten in den Aromaten, wird nur seine Linie per Linienzerlegung abgezogen), teilt zusammengewachsene
+  Nachbarsignale, bestimmt Multipletts und die H-Zahlen (Einheit, bei der die Integrale ganzzahlig werden; optional
+  „H gesamt“ aus der Summenformel) und schreibt die Zeile für den Experimentalteil.
+- **Integral kalibrieren**: Signal wählen → „Integral kalibrieren …“, H-Zahl in der Tabelle überschreiben oder im
+  Modus „Integral“ auf ein Integral im Spektrum klicken. Alle anderen Integrale und H-Zahlen folgen derselben Einheit.
 - **Mehrere Spektren** (Strg/Umschalt-Klick in der Liste): gleichen Kerns übereinander, gestapelt oder überlagert –
   z. B. 13C/DEPT-135/DEPT-90 oder Rohprodukt gegen Produkt.
 - **Differenz** (Werkzeugleiste, wie TopSpin `sub`): aktuelles minus zweites ausgewähltes Spektrum, automatisch so

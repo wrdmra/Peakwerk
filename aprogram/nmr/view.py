@@ -242,12 +242,15 @@ class NmrView(QtWidgets.QWidget):
         self.sim = QtWidgets.QCheckBox("Simulation 1. Ordnung einblenden")
         self.sim.setToolTip("Spektrum aus δ, J und H der Tabelle (Lorentzlinien) violett überlagern")
         self.sim.toggled.connect(lambda: self.redraw())
-        self._sig_hint = ui.muted("H ändern = normieren · Klick markiert · Doppelklick zoomt")
+        self._sig_hint = ui.muted("H ändern = kalibrieren · Klick markiert · Doppelklick zoomt")
+        self.cal_btn = ui.button("Integral kalibrieren …", lambda: self.calibrate_dialog(),
+                                 "Gewähltes Signal auf eine H-Zahl setzen, alle anderen Integrale folgen. "
+                                 "Im Modus „Integral“ geht das auch per Klick auf ein Integral im Spektrum.")
         return ui.column(
             ui.row(ui.button("Automatisch auswerten", self.evaluate, "Signale, Multipletts, Integrale, Fragmente, "
                              "Strukturabgleich und typische Gruppen für dieses Spektrum", primary=True),
                    self.smiles, stretch_last=True),
-            ui.row(self.total_h, self.struct_sum, stretch_last=True),
+            ui.row(self.total_h, self.cal_btn, self.struct_sum, stretch_last=True),
             self.sig_table,
             ui.row(ui.button("Ausgewählte entfernen", lambda: self._remove(
                 self.sig_table, (self.ds.mults or self.ds.peaks) if self.ds else [])), self.sim,
@@ -555,6 +558,7 @@ class NmrView(QtWidgets.QWidget):
         self.total_h.setVisible(h)
         self.sim.setVisible(h)
         self._sig_hint.setVisible(h)
+        self.cal_btn.setVisible(h)
         self._param_show()
         self.redraw(autorange=True)
 
@@ -811,14 +815,50 @@ class NmrView(QtWidgets.QWidget):
     def _auto_integrals(self, regs: list[tuple[float, float]] | None = None) -> None:
         if not self.ds:
             return
+        regs_given = regs is not None
         if regs is not None and not regs:
             QtWidgets.QMessageBox.information(self, "Integrale", "Keine TopSpin-Integralbereiche (pdata/1/intrng).")
             return
-        regs = regs or core.signal_regions(self.ds.spec)
-        ints = [[lo, hi, core.integrate(self.ds.spec, lo, hi)] for lo, hi in regs]
+        ms = [m for m in self.ds.mults if m.nh]
+        # gleiche Bereiche und gleiche H-Einheit wie die Multipletts, damit Tabelle und Spektrum übereinstimmen
+        regs = regs or [(m.lo, m.hi) for m in self.ds.mults] or core.signal_regions(self.ds.spec)
+        ints = [[lo, hi, core.signal_integral(self.ds.spec, lo, hi)] for lo, hi in regs]
         self.ds.integrals = ints
-        self.ds.int_ref = core.proton_unit([r[2] for r in ints], self.total_h.value() or None) if ints else None
+        if ms and not regs_given:
+            self.ds.int_ref = ms[0].integral / ms[0].nh
+        else:
+            self.ds.int_ref = core.proton_unit([r[2] for r in ints], self.total_h.value() or None) if ints else None
         self.redraw()
+
+    def _calibrate(self, raw: float, val: float) -> None:
+        """Ein Integral (Rohwert ``raw``) soll ``val`` H sein: Integrale und H-Zahlen aller Signale folgen."""
+        if not self.ds or val <= 0 or raw <= 0:
+            return self.redraw()
+        unit = raw / val
+        self.ds.int_ref = unit
+        for m in self.ds.mults:
+            m.nh = round(m.integral / unit, 2)
+        self.ds.h_user = True
+        self.redraw()
+
+    def calibrate_dialog(self, raw: float | None = None, where: str = "") -> None:
+        """H-Zahl für ein Integral eingeben; ohne ``raw`` das in der Signaltabelle gewählte Signal."""
+        ds = self.ds
+        if not ds:
+            return
+        if raw is None:
+            r = self.sig_table.currentRow()
+            if not (ds.mults and 0 <= r < len(ds.mults)):
+                QtWidgets.QMessageBox.information(self, "Integral kalibrieren", "Zuerst ein Signal in der Tabelle "
+                                                  "wählen oder im Modus „Integral“ auf ein Integral klicken.")
+                return
+            raw, where = ds.mults[r].integral, f"{ds.mults[r].center:.2f} ppm"
+        now = raw / ds.int_ref if ds.int_ref else 1.0
+        val, ok = QtWidgets.QInputDialog.getDouble(self, "Integral kalibrieren",
+                                                   f"Signal {where}: Anzahl H (alle anderen Integrale folgen)",
+                                                   round(now), 0.01, 1000, 2)
+        if ok:
+            self._calibrate(raw, val)
 
     def _int_text(self, raw: float) -> str:
         ref = self.ds.int_ref if self.ds and self.ds.int_ref else None
@@ -972,7 +1012,7 @@ class NmrView(QtWidgets.QWidget):
         if not self.ds:
             return
         if self.vb.mode == "integral":
-            self.ds.integrals.append([lo, hi, core.integrate(self.ds.spec, lo, hi)])
+            self.ds.integrals.append([lo, hi, core.signal_integral(self.ds.spec, lo, hi)])
             self.ds.integrals.sort(key=lambda r: -r[0])
         elif self.vb.mode == "mult":
             m = core.analyse_multiplet(self.ds.spec, lo, hi)
@@ -986,6 +1026,12 @@ class NmrView(QtWidgets.QWidget):
         self.redraw()
 
     def _click(self, x: float) -> None:
+        if self.ds and self.vb.mode in ("integral", "mult"):  # Klick auf ein Integral: kalibrieren
+            hit = [(lo, hi, raw) for lo, hi, raw in self.ds.integrals if lo <= x <= hi] or                   [(m.lo, m.hi, m.integral) for m in self.ds.mults if m.lo <= x <= m.hi]
+            if hit:
+                lo, hi, raw = hit[0]
+                self.calibrate_dialog(raw, f"{hi:.2f}–{lo:.2f} ppm")
+            return
         if not self.ds or self.vb.mode != "ref":
             return
         s = self.ds.spec
@@ -1070,11 +1116,11 @@ class NmrView(QtWidgets.QWidget):
         """Nach Phase/Basislinie: Integrale neu berechnen, Kurve neu zeichnen."""
         ds = self.ds
         for r in ds.integrals:
-            r[2] = core.integrate(ds.spec, r[0], r[1])
+            r[2] = core.signal_integral(ds.spec, r[0], r[1])
         if ds.integrals:
             ds.int_ref = None
         for m in ds.mults:
-            m.integral = core.integrate(ds.spec, m.lo, m.hi)
+            m.integral = core.signal_integral(ds.spec, m.lo, m.hi)
         self.redraw()
 
     def _reprocess(self) -> None:
@@ -1362,10 +1408,7 @@ class NmrView(QtWidgets.QWidget):
             val = float(item.text().replace(",", "."))
         except ValueError:
             return self.redraw()
-        raw = self.ds.integrals[item.row()][2]
-        if val > 0:
-            self.ds.int_ref = raw / val
-        self.redraw()
+        self._calibrate(self.ds.integrals[item.row()][2], val)
 
     def _mult_edited(self, item: QtWidgets.QTableWidgetItem) -> None:
         if not self.ds or item.column() != 3 or item.row() >= len(self.ds.mults):
@@ -1374,9 +1417,7 @@ class NmrView(QtWidgets.QWidget):
             val = float(item.text().replace(",", "."))
         except ValueError:
             return self.redraw()
-        core.normalise(self.ds.mults, self.ds.mults[item.row()], val)
-        self.ds.h_user = True
-        self.redraw()
+        self._calibrate(self.ds.mults[item.row()].integral, val)
 
     def _auto(self) -> None:
         if not self.ds:
