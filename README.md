@@ -22,6 +22,8 @@ Unter **Actions → Windows-Build → letzter Lauf → Artifacts** (bei Versione
   Eine Referenzänderung gilt für alle Spektren der Probe mit diesem Kern (auch DEPT und 2D-Achsen).
 - **Peaks**, **Integrale** (Bereich ziehen, „Automatisch“ oder „Aus TopSpin“ = Bereiche aus `pdata/1/intrng`, Wert eintragen = normieren), **Multipletts** (Bereich ziehen → s/d/t/q/dd/dt/…,
   J in Hz, H-Zahl) mit fertiger Zeile für den Experimentalteil. Doppelklick auf eine Tabellenzeile zoomt zum Signal.
+- **qNMR** (Tab Integrale): Gehalt über einen internen Standard – Integral-Nr. von Analyt und Standard,
+  H-Zahl, Molmasse, Einwaage, Reinheit des Standards: P = (I_a/I_s)·(N_s/N_a)·(M_a/M_s)·(m_s/m_a)·P_s.
 - **Automatisch analysieren** (Tab Multipletts): findet alle Signale, schneidet Lösungsmittel/TMS heraus, bestimmt
   Multipletts und die H-Zahlen (Einheit, bei der die Integrale ganzzahlig werden; optional „H gesamt“ aus der
   Summenformel) und schreibt die Zeile für den Experimentalteil.
