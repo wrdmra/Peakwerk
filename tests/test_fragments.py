@@ -46,3 +46,18 @@ def test_gui_fragments():
     assert v.frag_table.rowCount() == 3
     v._frag_mark(v.frag_table.item(0, 0))
     assert v.ds.frag_hl
+
+
+def test_broad_by_linewidth():
+    import numpy as np
+    ppm = np.linspace(12, -1, 65536)
+    hz = ppm * 500
+    lor = lambda c, w: 1 / (1 + ((hz - c * 500) / (w / 2)) ** 2)
+    # breites OH bei 5.0 ppm (30 Hz) und ein weit aufgespaltenes, aber scharfes m bei 2.0 ppm (Linien 1 Hz)
+    y = lor(5.0, 30) + sum(lor(2.0 + k * 0.016, 1.0) for k in range(-5, 6))
+    s = core.Spectrum(path=DATA / "x", complex_data=y.astype(complex), ppm=ppm, nucleus="1H", mhz=500.0,
+                      solvent=None, pulprog="", title="", from_fid=False)
+    oh = Multiplet(4.9, 5.1, 5.0, "s", [], 0.0, 1)
+    m = Multiplet(1.9, 2.1, 2.0, "m", [], 0.0, 1)
+    assert [f.name for f in find_fragments([oh, m], s)] == ["OH/NH (breit)"]
+    assert [f.name for f in find_fragments([oh, m])] == ["OH/NH (breit)"]  # ohne Spektrum: nur das breite s

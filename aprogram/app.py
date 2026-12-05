@@ -222,6 +222,9 @@ class MainWindow(QtWidgets.QMainWindow):
 
 
 def main() -> None:
+    # fester Name: sonst hängt der Benutzerdatenordner (Bibliotheken, eingefügte IR-Daten) am Programmnamen
+    QtCore.QCoreApplication.setOrganizationName("aprogram")
+    QtCore.QCoreApplication.setApplicationName("aprogram")
     app = QtWidgets.QApplication(sys.argv)
     w = MainWindow()
     w.show()

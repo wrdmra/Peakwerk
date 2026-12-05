@@ -48,6 +48,9 @@ SI_K = [8, 16, 32, 64, 128, 256]  # wählbare SI in k-Punkten (Obergrenze wie in
 def _table(headers: list[str]) -> QtWidgets.QTableWidget:
     t = QtWidgets.QTableWidget(0, len(headers))
     t.setHorizontalHeaderLabels(headers)
+    # Der Windows-11-Stil malt Zellen mit Innenrand, den die Breitenmessung nicht kennt → Zahlen wurden zu „0....“;
+    # mit Rand im Stylesheet misst Qt ihn mit
+    t.setStyleSheet("QTableView::item { padding: 0px 6px; }")
     t.horizontalHeader().setStretchLastSection(True)
     t.verticalHeader().hide()
     t.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
@@ -618,14 +621,26 @@ class NmrView(QtWidgets.QWidget):
         for f in self._fragments():
             for i in f.mult_indices:
                 names.setdefault(i, []).append(f.name)
-        for k, m in enumerate(ds.mults):
+        px, py = (abs(v) for v in self.vb.viewPixelSize())
+        line_h = 16 * py  # Zeilenhöhe der Beschriftung in Datenkoordinaten
+        placed: list[tuple[float, float, float, float]] = []  # (Mitte, halbe Breite, Unter-, Oberkante) gesetzter Texte
+        for k in sorted(range(len(ds.mults)), key=lambda k: -ds.mults[k].center):
+            m = ds.mults[k]
             hl = k in ds.frag_hl
             add(pg.LinearRegionItem((m.lo, m.hi), movable=False, pen=pg.mkPen(None),
                                     brush=(41, 128, 185, 90) if hl else (255, 160, 0, 40)))
-            t = pg.TextItem(m.kind + (f" {m.nh:.1f}H" if m.nh is not None else "") + "".join(f"\n{n}" for n in names.get(k, [])),
-                            color="#b9770e", anchor=(0.5, 1))
-            # benachbarte Beschriftungen abwechselnd höher setzen, damit sie sich nicht überdecken
-            t.setPos(m.center, float(s.real[s.window(m.lo, m.hi)].max()) + (0.03 + 0.05 * (k % 2)) * top)
+            text = m.kind + (f" {m.nh:.1f}H" if m.nh is not None else "") + "".join(f"\n{n}" for n in names.get(k, []))
+            t = pg.TextItem(text, color="#b9770e", anchor=(0.5, 1))
+            # nahe Beschriftungen über die vorige setzen, damit sie sich nicht überdecken
+            y = float(s.real[s.window(m.lo, m.hi)].max()) + 0.03 * top
+            half = 3.5 * px * max(len(x) for x in text.split("\n"))  # etwa 7 px je Zeichen
+            h = line_h * (1 + text.count("\n"))
+            for c, w, lo_, hi_ in sorted(placed, key=lambda q: q[2]):
+                if abs(c - m.center) < w + half and y < hi_ and y + h > lo_:
+                    y = hi_ + 0.2 * line_h
+            y = min(y, self.vb.viewRange()[1][1] - h)  # über dem höchsten Signal sonst außerhalb des Bildes
+            placed.append((m.center, half, y, y + h))
+            t.setPos(m.center, y)
             add(t)
         if ds.match:
             for sig in ds.match.signals:
@@ -762,7 +777,7 @@ class NmrView(QtWidgets.QWidget):
 
     def _fragments(self) -> list[fragments.Fragment]:
         ds = self.ds
-        return fragments.find_fragments(ds.mults) if ds and ds.spec.nucleus == "1H" else []
+        return fragments.find_fragments(ds.mults, ds.spec) if ds and ds.spec.nucleus == "1H" else []
 
     def _frag_mark(self, item: QtWidgets.QTableWidgetItem) -> None:
         if self.ds and item.row() < len(self._frags):
@@ -985,7 +1000,6 @@ class NmrView(QtWidgets.QWidget):
         t = _table(head)
         rows = [[f"{f.hi:.2f}–{f.lo:.2f}", f"{f.t1:.3f}"] + ([f"{f.a:.2f}"] if kind == "T1" else []) for f in fits]
         _fill(t, rows)
-        t.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.ResizeMode.ResizeToContents)
         t.setMinimumHeight(160)
         lay.addWidget(t)
         plot = pg.PlotWidget()

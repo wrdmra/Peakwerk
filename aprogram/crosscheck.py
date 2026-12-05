@@ -14,6 +14,7 @@ from .ir import structure as irs
 from .nmr import fragments, structure
 
 OK, BAD, HINT = "stimmt überein", "Widerspruch", "Hinweis"
+P_SURE = 0.9  # ab dieser Modell-Wahrscheinlichkeit gilt eine unerwartete IR-Gruppe als Widerspruch
 
 
 @dataclass
@@ -63,10 +64,18 @@ def check(mults: list | None = None, c_ppms: list[float] | None = None, ir_group
             add("H-Bilanz", ok, f"1H gemessen {r.h_measured:.1f}, erwartet {r.h_visible} sichtbar + "
                 f"{r.h_expected - r.h_visible} austauschbar" + ("" if ok else " – passt nicht"))
         if ir_groups is not None:
+            pmax: dict[str, float] = {}
+            for g in ir_groups:
+                for k in irs._FOUND.get(g["group"], []):
+                    pmax[k] = max(pmax.get(k, 0.0), g["p"])
             for r in irs.compare(smiles, ir_groups, pmin):
                 if r["status"] != "erwartet + gefunden":
-                    # fehlende Bande nur Hinweis (schwach/verdeckt), unerwartete Bande Widerspruch
-                    add(f"IR {r['group']}", None if "fehlt" in r["status"] else False, f"IR {r['group']} {r['status']}")
+                    # fehlende Bande: Hinweis (schwach/verdeckt); unerwartete Gruppe: das Modell schätzt nur
+                    # Wahrscheinlichkeiten, Widerspruch erst ab p ≥ 0,9
+                    p = pmax.get(r["group"], 0.0)
+                    bad = "fehlt" not in r["status"] and p >= P_SURE
+                    add(f"IR {r['group']}", False if bad else None,
+                        f"IR {r['group']} {r['status']}" + (f" (p = {p:.2f})" if "fehlt" not in r["status"] else ""))
     return out
 
 
