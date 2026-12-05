@@ -33,7 +33,7 @@ Dieser Plan ergänzt nur, was fehlt.
 
 ## Spur NMR
 
-- [ ] **N1 – Fragmente aus Kopplungspartnern (1H).** Neues Modul `aprogram/nmr/fragments.py`.
+- [x] **N1 – Fragmente aus Kopplungspartnern (1H).** Neues Modul `aprogram/nmr/fragments.py`.
   - **Eingabe:** die Multipletts (δ, Typ, J, H-Zahl), z. B. aus `core.auto_analyse`.
   - **Kopplungspartner:** Multipletts mit gleicher Kopplung (±0,4 Hz), deren Aufspaltung zur H-Zahl des Partners passt
     (n+1-Regel).
