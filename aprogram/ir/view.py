@@ -8,11 +8,12 @@ import tempfile
 import threading
 from pathlib import Path
 
+import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from ..nmr.view import BLUE, RED, _fill, _table
-from ..plot import make_plot
+from ..nmr.view import BLUE, PEAK_C, LEAD_C, _fill, _table
+from ..plot import label_font, make_plot, spread, text_px
 from . import irlib, library, structure
 
 BANDS = [(3200, 3650, "O–H / N–H"), (2800, 3100, "C–H"), (2100, 2270, "Dreifachbindung"),
@@ -32,6 +33,11 @@ class IrView(QtWidgets.QWidget):
         self.plot, self.vb = make_plot("Wellenzahl / cm⁻¹")
         self.curve = self.plot.plot([], [], pen=pg.mkPen(BLUE, width=1.2))
         self.ref_curve = self.plot.plot([], [], pen=pg.mkPen("#e67e22", width=1.2))
+        self._ann_timer = QtCore.QTimer(self, singleShot=True, interval=0)
+        self._ann_timer.timeout.connect(self._annotate)
+        self.vb.sigRangeChanged.connect(self._ann_timer.start)
+        self.vb.sigResized.connect(self._ann_timer.start)
+        self.vb.fit_y = self._fit_y
         self.ref: Path | None = None
         self._build: threading.Thread | None = None
         self.lib_path = Path(QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.StandardLocation.AppDataLocation)) / "ir_bibliothek.json"
@@ -39,6 +45,7 @@ class IrView(QtWidgets.QWidget):
         side = QtWidgets.QWidget()
         v = QtWidgets.QVBoxLayout(side)
         open_btn = QtWidgets.QPushButton("IR-Spektrum öffnen (CSV, JCAMP) …")
+        open_btn.setProperty("primary", True)
         open_btn.clicked.connect(self.open_dialog)
         v.addWidget(open_btn)
         paste_btn = QtWidgets.QPushButton("Aus Zwischenablage einfügen (Strg+V)")
@@ -104,6 +111,7 @@ class IrView(QtWidgets.QWidget):
         v.addWidget(self.compare)
         # Ergebnisse in Reitern: jede Tabelle bekommt die volle Höhe der Seitenleiste
         self.results = QtWidgets.QTabWidget()
+        self.results.setDocumentMode(True)
         v.addWidget(self.results, 1)
 
         def page(title: str, *widgets: QtWidgets.QWidget) -> QtWidgets.QVBoxLayout:
@@ -155,7 +163,7 @@ class IrView(QtWidgets.QWidget):
     def _zoom_peak(self, row: int, _col: int = 0) -> None:
         c = float(self.peaks.item(row, 0).text())
         self.vb.setXRange(c - 60, c + 60, padding=0)
-        self.redraw()  # Beschriftungsabstand hängt vom sichtbaren Bereich ab
+        self._fit_y()
 
     def paste_clipboard(self, text: str | None = None) -> None:
         """Zwei Spalten aus der Zwischenablage als CSV im Benutzerdatenordner ablegen und öffnen."""
@@ -218,28 +226,91 @@ class IrView(QtWidgets.QWidget):
                 self.ref_curve.setData(rx, [100 * (1 - v) for v in ry] if tr else ry)
             except (Exception, SystemExit):
                 self.ref = None
+        self.vb.y_base = 100.0 if tr else 0.0
+        self.plot.getAxis("left").limits = (0.0, 100.0) if tr else (0.0, 1.0)
         if autorange:
             self.vb.autoRange()
-        sep = 36 * abs(self.vb.viewPixelSize()[0])  # Breite einer zweizeiligen, gedrehten Beschriftung (2 × 16 px + Rand)
-        placed: list[float] = []
-        # stärkste Banden zuerst: sie behalten den Gruppennamen, schwächere Nachbarn bekommen nur die Wellenzahl
-        for p in sorted((self.res or {}).get("peaks", []), key=lambda p: -p["rel_int"]):
-            # dicht liegende Banden: Beschriftungen treppenartig versetzen (wie im NMR)
-            level = min(sum(abs(x - p["cm-1"]) < sep for x in placed), 3)
-            placed.append(p["cm-1"])
-            off = -4.0 * level if tr else 0.04 * level  # Versatz in y-Einheiten (T in %, A normiert)
+        else:
+            self._fit_y()  # Beschriftungszeile kann sich geändert haben (Analyse, Transmission/Absorbanz)
+        self._annotate()
+
+    def _label_texts(self) -> list[tuple[dict, str]]:
+        """(Peak, Text) je Bande; starke Banden (> 20 %) mit der wahrscheinlichsten Gruppe."""
+        out = []
+        for p in (self.res or {}).get("peaks", []):
             best = p["candidates"][0]["group"] if p["candidates"] else ""
-            # gedrehte Texte nebeneinander lassen sich nicht stapeln: bei dichten Banden nur die Wellenzahl
-            text = f"{p['cm-1']}" + (f"\n{best}" if best and p["rel_int"] > 0.2 and level == 0 else "")
-            y = (100 * (1 - p["rel_int"]) - 2 + off) if tr else p["rel_int"] + 0.02 + off
-            # Transmission: Text läuft nach unten; reicht der Platz bis zur Achse nicht, steht er über der Bande
-            room = y - self.vb.viewRange()[1][0]
-            need = 7 * abs(self.vb.viewPixelSize()[1]) * max(len(x) for x in text.split("\n"))
-            up = tr and room < need
-            t = pg.TextItem(text, color=RED, angle=90 if not tr else -90, anchor=(1 if up else 0, 0.5))
-            t.setPos(p["cm-1"], y + 4 if up else y)
-            self.plot.addItem(t, ignoreBounds=True)
-            self._labels.append(t)
+            out.append((p, f"{p['cm-1']}" + (f"  {best}" if best and p["rel_int"] > 0.2 else "")))
+        return out
+
+    def _strip(self) -> int:
+        """Höhe der Beschriftungszeile in Pixeln: längster senkrechter Text plus Platz für die Führungslinie."""
+        texts = self._label_texts()
+        return int(max(text_px(t) for _, t in texts)) + 30 if texts else 8
+
+    def _fit_y(self) -> None:
+        """Nach dem Zoomen: Höhe an die sichtbaren Banden anpassen, Platz für die Beschriftungszeile lassen
+        (Transmission unten, Absorbanz oben)."""
+        x, y = self.curve.getData()
+        if x is None or not len(x):
+            return
+        (a, b), _ = self.vb.viewRange()
+        y = y[(x >= min(a, b)) & (x <= max(a, b))]
+        if not len(y):
+            return
+        lo, hi = float(y.min()), float(y.max())
+        h = max(self.vb.rect().height(), 100.0)
+        strip, tr = self._strip(), self.trans.isChecked()
+        r = (hi - lo or 1.0) * h / max(h - strip - 8, 40.0)
+        if tr:
+            self.vb.setYRange(lo - strip / h * r, hi + 8 / h * r, padding=0)
+        else:
+            self.vb.setYRange(lo - 8 / h * r, hi + strip / h * r, padding=0)
+
+    def _annotate(self) -> None:
+        """Bandenbeschriftung in einer eigenen Zeile (Transmission unter den Banden, Absorbanz darüber),
+        senkrecht, ohne Überlappung verteilt und mit Führungslinie zur Bandenspitze – wie im NMR."""
+        for t in self._labels:
+            self.plot.removeItem(t)
+        self._labels = []
+        texts = self._label_texts()
+        if not self.path or not texts:
+            return
+        (x0, x1), (y0, y1) = self.vb.viewRange()
+        lo, hi = min(x0, x1), max(x0, x1)
+        px, py = (abs(v) for v in self.vb.viewPixelSize())
+        if not px or not py:
+            return
+        tr = self.trans.isChecked()
+        vis = sorted(((p, t) for p, t in texts if lo <= p["cm-1"] <= hi), key=lambda q: -q[0]["cm-1"])
+        room = int((hi - lo) / px / 13)
+        if len(vis) > room:  # zu viele: die stärksten beschriften
+            keep = {id(p) for p, _ in sorted(vis, key=lambda q: -q[0]["rel_int"])[:room]}
+            vis = [(p, t) for p, t in vis if id(p) in keep]
+        # x-Achse läuft rückwärts (hohe Wellenzahl links): Pixel ab linkem Rand = (hi - x) / px
+        xs = [hi - u * px for u in spread([(hi - p["cm-1"]) / px for p, _ in vis], 13)]
+        strip = self._strip()
+        font = label_font()
+        sgn = 1 if tr else -1  # Transmission: Beschriftung unten, Text läuft nach unten
+        edge = y0 if tr else y1
+        top = edge + sgn * (strip - 4) * py  # Textanfang (der Bande zugewandt)
+        lx, ly, conn = [], [], []
+        for (p, t), x in zip(vis, xs):
+            it = pg.TextItem(t, color=PEAK_C, angle=-90 if tr else 90, anchor=(0, 0.5) if tr else (1, 0.5))
+            it.setFont(font)
+            it.setPos(x, top if tr else edge - 4 * py)
+            self.plot.addItem(it, ignoreBounds=True)
+            self._labels.append(it)
+            tip = 100 * (1 - p["rel_int"]) if tr else p["rel_int"]
+            foot = (top + 2 * py) if tr else (edge - (text_px(t) + 10) * py)
+            knee = foot + sgn * 12 * py
+            end = tip - sgn * 3 * py
+            end = end if (end - knee) * sgn > 0 else knee
+            lx += [x, x, p["cm-1"], p["cm-1"]]
+            ly += [foot, foot + sgn * 4 * py, knee, end]
+            conn += [1, 1, 1, 0]
+        line = pg.PlotCurveItem(lx, ly, pen=pg.mkPen(LEAD_C, width=1), connect=np.array(conn))
+        self.plot.addItem(line, ignoreBounds=True)
+        self._labels.append(line)
 
     def reference_dialog(self) -> None:
         if not self.path:

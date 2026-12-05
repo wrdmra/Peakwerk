@@ -11,14 +11,17 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from .. import chem
-from ..plot import make_plot
+from ..plot import label_font, make_plot, spread, text_px
 from . import core
 from . import assign2d, core2d, fragments, library, relax, structure
 from .assign_view import AssignDialog
 from . import literature as lit
 from .view2d import Dataset2D, Nmr2DPanel
 
-BLUE, RED, GREEN, GREY = "#1f4e9c", "#c0392b", "#1e8449", "#888888"
+BLUE, RED, GREEN, GREY = "#1f4e9c", "#c0392b", "#1e8449", "#787774"
+# Beschriftung wie MestReNova/TopSpin: gedämpfte Farben, nur zur Unterscheidung
+PEAK_C, MULT_C, INT_C, HL_C = "#9f2f2d", "#956400", "#346538", "#1f6c9f"
+LEAD_C = "#d9a9a8"  # Führungslinien der Peak-Werte, blass, damit sie das Spektrum nicht überdecken
 
 
 @dataclass
@@ -82,14 +85,20 @@ class NmrView(QtWidgets.QWidget):
         self.lib_path = Path(QtCore.QStandardPaths.writableLocation(
             QtCore.QStandardPaths.StandardLocation.AppDataLocation)) / "nmr_bibliothek.json"
         self._overlay: list[pg.GraphicsObject] = []
+        self._ann: list[pg.GraphicsObject] = []  # Beschriftung, nach jedem Zoom in Pixeln neu gesetzt
+        self._ann_timer = QtCore.QTimer(self, singleShot=True, interval=0)
+        self._ann_timer.timeout.connect(self._annotate)
 
         # links: geladene Experimente
         self.list = QtWidgets.QListWidget()
         self.list.currentRowChanged.connect(self._select)
         self.list.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.ExtendedSelection)
         self.list.itemSelectionChanged.connect(lambda: self.ds and self.redraw(keep=True))
+        self.list.setTextElideMode(QtCore.Qt.TextElideMode.ElideMiddle)
+        self.list.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.list.setToolTip("Strg/Umschalt-Klick: mehrere 1D-Spektren gleichen Kerns übereinander zeigen")
         open_btn = QtWidgets.QPushButton("Bruker-Ordner öffnen …")
+        open_btn.setProperty("primary", True)
         open_btn.clicked.connect(self.open_dialog)
         left = QtWidgets.QWidget()
         ll = QtWidgets.QVBoxLayout(left)
@@ -106,13 +115,17 @@ class NmrView(QtWidgets.QWidget):
         self.curve = self.plot.plot([], [], pen=pg.mkPen(BLUE, width=1))
         self.vb.on_range = self._range
         self.vb.on_click = self._click
+        self.vb.sigRangeChanged.connect(self._ann_timer.start)
+        self.vb.sigResized.connect(self._ann_timer.start)
+        self.vb.fit_y = self._fit_y
         bar = QtWidgets.QToolBar()
         self.modes = QtGui.QActionGroup(self)
         for key, text, tip in [
-            ("zoom", "Zoom", "Fenster aufziehen zum Zoomen · Doppelklick: ganzes Spektrum · Mausrad: Intensität"),
-            ("integral", "Integral", "Bereich ziehen: Integral"),
-            ("mult", "Multiplett", "Bereich ziehen: Multiplett analysieren (Typ, J, H)"),
-            ("ref", "Referenz", "Auf einen Peak klicken und den ppm-Wert eingeben"),
+            ("zoom", "Zoom", "Bereich ziehen: hineinzoomen (Höhe passt sich an) · Doppelklick: ganzes Spektrum · "
+                             "Mausrad: Intensität · Strg+Mausrad: Zoom in x · Esc: zurück zum Zoom"),
+            ("integral", "Integral", "Bereiche nacheinander ziehen: je ein Integral · Esc: zurück zum Zoom"),
+            ("mult", "Multiplett", "Bereiche nacheinander ziehen: Multiplett (Typ, J, H) · Esc: zurück zum Zoom"),
+            ("ref", "Referenz", "Auf einen Peak klicken und den ppm-Wert eingeben · Esc: zurück zum Zoom"),
         ]:
             a = bar.addAction(text)
             a.setCheckable(True)
@@ -120,7 +133,9 @@ class NmrView(QtWidgets.QWidget):
             a.setData(key)
             a.setChecked(key == "zoom")
             self.modes.addAction(a)
-        self.modes.triggered.connect(lambda a: setattr(self.vb, "mode", a.data()))
+        self.modes.triggered.connect(lambda a: self._set_mode(a.data()))
+        QtGui.QShortcut(QtGui.QKeySequence("Esc"), self, activated=lambda: self._set_mode("zoom"),
+                        context=QtCore.Qt.ShortcutContext.WidgetWithChildrenShortcut)
         bar.addSeparator()
         bar.addAction("Ganzes Spektrum", self.vb.autoRange)
         self.stack = bar.addAction("Gestapelt")
@@ -135,22 +150,28 @@ class NmrView(QtWidgets.QWidget):
         allauto = bar.addAction("Alles automatisch", self.auto_all)  # Knopf in der eigenen Leiste (app.py bleibt unberührt)
         allauto.setToolTip("Phase, Basislinie, Referenz, Multipletts, Integrale, Fragmente, Strukturabgleich und "
                            "Bibliothekssuche für 1H und 13C der Probe in einem Schritt")
-        bar.addSeparator()
+        # Befehlszeile unter dem Spektrum wie in TopSpin
         self.cmd = QtWidgets.QLineEdit()
-        self.cmd.setPlaceholderText("Befehl, z. B. lb 1 · efp · help")
-        self.cmd.setMaximumWidth(220)
+        self.cmd.setPlaceholderText("Befehl, z. B. lb 1 · efp · si 64k · help")
+        self.cmd.setFixedWidth(300)
         self.cmd.returnPressed.connect(lambda: self.cmd_out.setText(self.run_command(self.cmd.text())) or self.cmd.clear())
-        bar.addWidget(self.cmd)
         self.cmd_out = QtWidgets.QLabel()
-        bar.addWidget(self.cmd_out)
+        self.cmd_out.setStyleSheet(f"color:{GREY}")
+        cmd_row = QtWidgets.QHBoxLayout()
+        cmd_row.addWidget(self.cmd)
+        cmd_row.addWidget(self.cmd_out, 1)
         page1d = QtWidgets.QWidget()
         cl = QtWidgets.QVBoxLayout(page1d)
         cl.setContentsMargins(0, 0, 0, 0)
         cl.addWidget(bar)
         cl.addWidget(self.plot)
+        cl.addLayout(cmd_row)
 
         # rechts: Werkzeuge
         self.tabs = QtWidgets.QTabWidget()
+        self.tabs.setDocumentMode(True)
+        self.tabs.setUsesScrollButtons(False)  # sieben Reiter: Text kürzen statt Pfeile, alle bleiben sichtbar
+        self.tabs.setElideMode(QtCore.Qt.TextElideMode.ElideRight)
         self.tabs.addTab(self._proc_tab(), "Verarbeitung")
         self.tabs.addTab(self._peak_tab(), "Peaks")
         self.tabs.addTab(self._int_tab(), "Integrale")
@@ -176,10 +197,18 @@ class NmrView(QtWidgets.QWidget):
         split = QtWidgets.QSplitter()
         for w in (left, self.center, self.right):
             split.addWidget(w)
-        split.setSizes([200, 820, 500])
+        split.setSizes([240, 840, 480])
         lay = QtWidgets.QHBoxLayout(self)
         lay.addWidget(split)
         self.setEnabled(True)
+
+    def _set_mode(self, mode: str) -> None:
+        """Werkzeug wie in TopSpin: Zoom, Integral, Multiplett oder Referenz; Mauszeiger zeigt den Modus."""
+        self.vb.mode = mode
+        for a in self.modes.actions():
+            a.setChecked(a.data() == mode)
+        cur = {"zoom": QtCore.Qt.CursorShape.ArrowCursor, "ref": QtCore.Qt.CursorShape.PointingHandCursor}
+        self.plot.setCursor(cur.get(mode, QtCore.Qt.CursorShape.SplitHCursor))
 
     # ------------------------------------------------------------ Tabs
 
@@ -615,18 +644,6 @@ class NmrView(QtWidgets.QWidget):
             self.plot.addItem(item, ignoreBounds=True)
             self._overlay.append(item)
 
-        (x0, x1), _ = self.vb.viewRange()
-        sep = 0.012 * abs(x1 - x0)  # etwa eine Beschriftungsbreite
-        last, level = None, 0
-        for p in ds.peaks[:300]:
-            # dicht liegende Peaks: Beschriftungen treppenartig höher setzen, damit sie lesbar bleiben
-            level = (level + 1) % 4 if last is not None and abs(last - p.ppm) < sep else 0
-            last = p.ppm
-            up = 1 if p.height >= 0 else -1  # negative Peaks (DEPT): Beschriftung nach unten
-            t = pg.TextItem(f"{p.ppm:.{2 if s.nucleus != '1H' else 3}f}", color=RED, angle=90,
-                            anchor=(0 if up > 0 else 1, 0.5))
-            t.setPos(p.ppm, p.height + up * (0.02 + 0.1 * level) * top)
-            add(t)
         for ln in ds.decon:  # Linienzerlegung: Einzellinien grau, Summe grün gestrichelt
             x = np.linspace(ln.ppm - 8 * ln.fwhm_hz / s.mhz, ln.ppm + 8 * ln.fwhm_hz / s.mhz, 400)
             add(pg.PlotDataItem(x, core._pvoigt(x * s.mhz, ln.ppm * s.mhz, ln.height, ln.fwhm_hz / 2, ln.eta),
@@ -643,58 +660,144 @@ class NmrView(QtWidgets.QWidget):
                 ws = [w for p in core.pick_peaks(s, m.lo, m.hi, snr=5) if np.isfinite(w := core.fwhm(s, p.ppm))]
                 widths.append(float(np.median(ws)) if ws else 1.0)
             add(pg.PlotDataItem(s.ppm, core.simulate(s, ds.mults, widths), pen=pg.mkPen("#8e44ad", width=1.2)))
-        # Integrale: Summenkurve über dem Bereich, Wert darunter
-        px, py = (abs(v) for v in self.vb.viewPixelSize())
-        rows: list[float] = []  # je Zeile unter dem Spektrum: rechte Kante (kleinstes ppm) des letzten Werts
-        for lo, hi, raw in sorted(ds.integrals, key=lambda r: -(r[0] + r[1])):
-            sl = s.window(lo, hi)
-            cum = np.cumsum(s.real[sl][::-1])[::-1]
-            if cum[0]:
-                add(pg.PlotDataItem(s.ppm[sl], 0.6 * top + 0.3 * top * (1 - cum / cum[0]), pen=pg.mkPen(GREEN, width=1.5)))
-            text = self._int_text(raw)
-            c, half = (lo + hi) / 2, 3.5 * px * (len(text) + 1)  # etwa 7 px je Zeichen
-            # nahe Werte in die nächste Zeile darunter, damit „1.98“ und „3.00“ nicht ineinanderlaufen
-            row = next((k for k, edge in enumerate(rows) if c + half < edge), len(rows))
-            rows[row:row + 1] = [c - half]
-            t = pg.TextItem(text, color=GREEN, anchor=(0.5, 0))
-            t.setPos(c, -0.02 * top - row * 16 * py)
-            add(t)
-        (_, _), (y0, y1) = self.vb.viewRange()
-        need = -0.02 * top - (len(rows) + 0.5) * 16 * py  # Unterkante der untersten Wertezeile
-        if rows and need < y0 and need > -0.2 * top:  # unten Platz für die Werte schaffen, höchstens 20 %
-            self.vb.setYRange(need, y1, padding=0)
-        names: dict[int, list[str]] = {}
-        for f in self._fragments():
-            for i in f.mult_indices:
-                names.setdefault(i, []).append(f.name)
-        px, py = (abs(v) for v in self.vb.viewPixelSize())
-        line_h = 16 * py  # Zeilenhöhe der Beschriftung in Datenkoordinaten
-        placed: list[tuple[float, float, float, float]] = []  # (Mitte, halbe Breite, Unter-, Oberkante) gesetzter Texte
-        for k in sorted(range(len(ds.mults)), key=lambda k: -ds.mults[k].center):
-            m = ds.mults[k]
-            hl = k in ds.frag_hl
-            add(pg.LinearRegionItem((m.lo, m.hi), movable=False, pen=pg.mkPen(None),
-                                    brush=(41, 128, 185, 90) if hl else (255, 160, 0, 40)))
-            text = m.kind + (f" {m.nh:.1f}H" if m.nh is not None else "") + "".join(f"\n{n}" for n in names.get(k, []))
-            t = pg.TextItem(text, color="#b9770e", anchor=(0.5, 1))
-            # nahe Beschriftungen über die vorige setzen, damit sie sich nicht überdecken
-            y = float(s.real[s.window(m.lo, m.hi)].max()) + 0.03 * top
-            half = 3.5 * px * max(len(x) for x in text.split("\n"))  # etwa 7 px je Zeichen
-            h = line_h * (1 + text.count("\n"))
-            for c, w, lo_, hi_ in sorted(placed, key=lambda q: q[2]):
-                if abs(c - m.center) < w + half and y < hi_ and y + h > lo_:
-                    y = hi_ + 0.2 * line_h
-            y = min(y, self.vb.viewRange()[1][1] - h)  # über dem höchsten Signal sonst außerhalb des Bildes
-            placed.append((m.center, half, y, y + h))
-            t.setPos(m.center, y)
-            add(t)
+        # hervorgehobene Fragmente und Literaturabgleich: Fläche unter dem Signal, statt Balken über die ganze Höhe
+        fills = [((m.lo, m.hi), (31, 108, 159, 70)) for k, m in enumerate(ds.mults) if k in ds.frag_hl]
         if ds.match:
-            for sig in ds.match.signals:
-                c = (30, 132, 73, 50) if sig.found else (192, 57, 43, 50)
-                add(pg.LinearRegionItem((sig.lo - 0.01, sig.hi + 0.01), movable=False, brush=c, pen=pg.mkPen(None)))
+            fills += [((g.lo - 0.01, g.hi + 0.01), (52, 101, 56, 70) if g.found else (159, 47, 45, 70))
+                      for g in ds.match.signals]
             for x in ds.match.extra:
-                add(pg.InfiniteLine(x, pen=pg.mkPen(RED, style=QtCore.Qt.PenStyle.DashLine)))
+                add(pg.InfiniteLine(x, pen=pg.mkPen(PEAK_C, style=QtCore.Qt.PenStyle.DashLine)))
+        for (a, b), c in fills:
+            sl = s.window(a, b)
+            add(pg.PlotDataItem(s.ppm[sl], s.real[sl], fillLevel=0, brush=c, pen=pg.mkPen(None)))
+        self._ann_timer.start()
         self._tables()
+
+    PEAK_H, MULT_H, INT_H = 60, 40, 36  # Höhe der Beschriftungszeilen in Pixeln
+
+    def _strips(self) -> tuple[int, int]:
+        """Platz oben (Peak- und Multiplettzeile) und unten (Integralzeile) in Pixeln."""
+        ds = self.ds
+        top = 10 + (self.PEAK_H if ds and ds.peaks else 0) + (self.MULT_H if ds and ds.mults else 0)
+        return top, 6 + (self.INT_H if ds and (ds.integrals or ds.mults) else 0)
+
+    def _fit_y(self) -> None:
+        """Höhe nach dem Zoomen wie in TopSpin: größtes sichtbares Signal reicht bis unter die Beschriftung,
+        die Basislinie sitzt über der Integralzeile."""
+        if not self.ds:
+            return
+        lo, hi = self._visible()
+        ys = []
+        for it in [self.curve] + [o for o in self._overlay if isinstance(o, pg.PlotDataItem)]:
+            x, y = it.getData()
+            if x is not None and len(x):
+                ys.append(y[(x >= lo) & (x <= hi)])
+        ys = [y for y in ys if len(y)]
+        if not ys:
+            return
+        ymax, ymin = max(float(y.max()) for y in ys), min(0.0, min(float(y.min()) for y in ys))
+        h = max(self.vb.rect().height(), 100.0)
+        top, bottom = self._strips()
+        r = (ymax - ymin or 1.0) * h / max(h - top - bottom, 40.0)
+        self.vb.setYRange(ymin - bottom / h * r, ymax + top / h * r, padding=0)
+
+    def _annotate(self) -> None:
+        """Beschriftung in festen Zeilen wie MestReNova: oben Peak-Werte (senkrecht, Führungslinien zum Peak),
+        darunter Multipletts (Klammer über dem Signal, „δ Typ“, Fragment), unten Integrale (Klammer + Wert)."""
+        for it in self._ann:
+            self.plot.removeItem(it)
+        self._ann = []
+        ds = self.ds
+        if ds is None:
+            return
+        s = ds.spec
+        (x0, x1), (y0, y1) = self.vb.viewRange()
+        lo, hi = min(x0, x1), max(x0, x1)
+        px, py = (abs(v) for v in self.vb.viewPixelSize())
+        if not px or not py:
+            return
+        font = label_font()
+        lines: dict[str, list[list]] = {}  # Farbe -> [xs, ys, verbinden?] aller Linienzüge
+
+        def add(it):
+            self.plot.addItem(it, ignoreBounds=True)
+            self._ann.append(it)
+
+        def text(t, color, x, y, anchor, angle=0):
+            it = pg.TextItem(t, color=color, anchor=anchor, angle=angle)
+            it.setFont(font)
+            it.setPos(x, y)
+            add(it)
+
+        def line(color, xs, ys):
+            xy = lines.setdefault(color, [[], [], []])
+            xy[0] += list(xs)
+            xy[1] += list(ys)
+            xy[2] += [1] * (len(xs) - 1) + [0]  # letzter Punkt nicht mit dem nächsten Zug verbinden
+
+        def bracket(color, a, b, y, up):  # waagrechte Klammer mit kurzen Enden (up: Enden nach oben)
+            d = (4 if up else -4) * py
+            line(color, [a, a, b, b], [y + d, y, y, y + d])
+
+        def place(xs, gap):  # Wunsch-x (ppm) -> x in einer Zeile ohne Überlappung
+            us = spread([(hi - x) / px for x in xs], gap)
+            return [hi - u * px for u in us]
+
+        row = y1 - 4 * py
+        if ds.peaks:
+            vis = sorted((p for p in ds.peaks if lo <= p.ppm <= hi), key=lambda p: -p.ppm)
+            room = int((hi - lo) / px / 12)
+            if len(vis) > room:  # zu viele: die höchsten beschriften
+                keep = set(id(p) for p in sorted(vis, key=lambda p: -abs(p.height))[:room])
+                vis = [p for p in vis if id(p) in keep]
+            foot = row - 44 * py  # Unterkante der senkrechten Werte
+            # die Multiplettzeile darunter bleibt frei: Führungslinie dort unterbrochen
+            gap_top, gap_bot = row - self.PEAK_H * py, row - (self.PEAK_H + self.MULT_H) * py
+            for p, x in zip(vis, place([p.ppm for p in vis], 12)):
+                text(f"{p.ppm:.{3 if s.nucleus == '1H' else 1}f}", PEAK_C, x, row, (1, 0.5), 90)
+                knee = foot - 12 * py
+                end = p.height + 3 * py if 0 < p.height < knee else knee
+                if not ds.mults or end >= gap_top:
+                    line(LEAD_C, [x, x, p.ppm, p.ppm], [foot, foot - 4 * py, knee, end])
+                    continue
+                line(LEAD_C, [x, x, p.ppm, p.ppm], [foot, foot - 4 * py, knee, gap_top])
+                if end < gap_bot:
+                    line(LEAD_C, [p.ppm, p.ppm], [gap_bot, end])
+            row -= self.PEAK_H * py
+        if ds.mults:
+            names: dict[int, list[str]] = {}
+            for f in self._fragments():
+                for i in f.mult_indices:
+                    names.setdefault(i, []).append(f.name)
+            ks = sorted((k for k in range(len(ds.mults)) if ds.mults[k].lo <= hi and ds.mults[k].hi >= lo),
+                        key=lambda k: -ds.mults[k].center)
+            labels = [f"{ds.mults[k].center:.2f} {ds.mults[k].kind}" + "".join(f"\n{n}" for n in names.get(k, []))
+                      for k in ks]
+            gap = 10 + max((text_px(t) for t in labels), default=20)
+            if len(ks) * gap > 0.8 * (hi - lo) / px:  # zu eng: Fragmentnamen erst beim Hineinzoomen zeigen
+                labels = [t.split("\n")[0] for t in labels]
+                gap = 10 + max((text_px(t) for t in labels), default=20)
+            ybr = row - (self.MULT_H - 6) * py
+            for k, t, x in zip(ks, labels, place([ds.mults[k].center for k in ks], gap)):
+                m, c = ds.mults[k], HL_C if k in ds.frag_hl else MULT_C
+                text(t, c, x, row, (0.5, 0))
+                bracket(c, m.lo, m.hi, ybr, False)
+                tb = row - (14 * (1 + t.count("\n")) + 1) * py
+                if abs(x - m.center) > 3 * px and tb > ybr:
+                    line(c, [x, m.center], [tb, ybr])
+        regs = ([(lo_, hi_, self._int_text(raw)) for lo_, hi_, raw in ds.integrals] if ds.integrals else
+                [(m.lo, m.hi, f"{m.nh:.1f} H" if m.nh is not None else "") for m in ds.mults])
+        regs = sorted((r for r in regs if r[0] <= hi and r[1] >= lo), key=lambda r: -(r[0] + r[1]))
+        if regs:
+            ybr = y0 + (self.INT_H - 2) * py
+            gap = 10 + max(text_px(r[2]) for r in regs)
+            for (a, b, t), x in zip(regs, place([(r[0] + r[1]) / 2 for r in regs], gap)):
+                bracket(INT_C, a, b, ybr, True)
+                text(t, INT_C, x, ybr - 3 * py, (0.5, 0))
+                if abs(x - (a + b) / 2) > 3 * px:
+                    line(INT_C, [x, (a + b) / 2], [ybr - 3 * py, ybr])
+        for c, (xs, ys, conn) in lines.items():
+            add(pg.PlotCurveItem(np.array(xs), np.array(ys), pen=pg.mkPen(c, width=1), connect=np.array(conn)))
 
     OVERLAY_COLORS = ["#c0392b", "#1e8449", "#8e44ad", "#d35400", "#16a085", "#7f8c8d"]
 
@@ -732,9 +835,7 @@ class NmrView(QtWidgets.QWidget):
             return
         w = 0.15 if self.ds.spec.nucleus == "1H" else 3.0
         self.vb.setXRange(lo - w, hi + w, padding=0)
-        sl = self.ds.spec.window(lo - w, hi + w)
-        y = self.ds.spec.real[sl]
-        self.vb.setYRange(float(y.min()) - 0.05 * float(y.max()), 1.25 * float(y.max()), padding=0)
+        self._fit_y()
 
     def _auto_integrals(self, regs: list[tuple[float, float]] | None = None) -> None:
         if not self.ds:
