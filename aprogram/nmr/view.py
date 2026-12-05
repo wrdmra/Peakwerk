@@ -11,7 +11,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..plot import make_plot
 from . import core
-from . import assign2d, core2d
+from . import assign2d, core2d, relax
 from .assign_view import AssignDialog
 from . import literature as lit
 from .view2d import Dataset2D, Nmr2DPanel
@@ -269,6 +269,10 @@ class NmrView(QtWidgets.QWidget):
         row.addWidget(auto)
         row.addWidget(rm)
         v.addLayout(row)
+        t1 = QtWidgets.QPushButton("T1 aus der Serie (Integralbereiche)")
+        t1.setToolTip("Nur bei T1-Messungen (Pseudo-2D mit vdlist): I(t) = I0·(1 − 2A·exp(−t/T1)) je Integralbereich")
+        t1.clicked.connect(self._t1)
+        v.addWidget(t1)
         series = QtWidgets.QPushButton("Serie: diese Bereiche in allen Spektren")
         series.setToolTip("Gleiche Integralbereiche in allen 1D-Spektren dieses Kerns, je Spektrum relativ zu Bereich 1")
         series.clicked.connect(self._series)
@@ -416,7 +420,10 @@ class NmrView(QtWidgets.QWidget):
         errors = []
         for p in exps:
             try:
-                ds = Dataset2D(core2d.load(p)) if core.is_2d(p) else Dataset(core.load(p))
+                if relax.is_relaxation(p):  # Pseudo-2D mit vdlist: T1-Serie, angezeigt als 1D
+                    ds = Dataset(relax.load(p))
+                else:
+                    ds = Dataset2D(core2d.load(p)) if core.is_2d(p) else Dataset(core.load(p))
             except Exception as e:  # ein defektes Experiment soll die anderen nicht blockieren
                 errors.append(f"{p.name}: {e}")
                 continue
@@ -838,6 +845,39 @@ class NmrView(QtWidgets.QWidget):
         w.setPageMargins(QtCore.QMarginsF(15, 15, 15, 15), QtGui.QPageLayout.Unit.Millimeter)
         doc.setPageSize(QtCore.QSizeF(w.width(), w.height()))  # sonst wird die Seite winzig skaliert
         doc.print_(w)
+
+    def _t1(self) -> None:
+        s = self.ds.spec if self.ds else None
+        if s is None or s.series is None or not self.ds.integrals:
+            QtWidgets.QMessageBox.information(self, "T1", "Eine T1-Messung (Pseudo-2D mit vdlist) öffnen und "
+                                              "Integralbereiche setzen (z. B. „Automatisch“).")
+            return
+        fits = relax.t1_regions(s, [(lo, hi) for lo, hi, _ in self.ds.integrals])
+        dlg = QtWidgets.QDialog(self, windowTitle="T1 (Inversion Recovery)")
+        lay = QtWidgets.QVBoxLayout(dlg)
+        t = _table(["Bereich (ppm)", "T1 (s)", "A (Inversion)"])
+        rows = [[f"{f.hi:.2f}–{f.lo:.2f}", f"{f.t1:.3f}", f"{f.a:.2f}"] for f in fits]
+        _fill(t, rows)
+        t.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.ResizeMode.ResizeToContents)
+        t.setMinimumHeight(160)
+        lay.addWidget(t)
+        plot = pg.PlotWidget()
+        plot.setLabel("bottom", "Wartezeit t / s")
+        plot.setLabel("left", "I / I0")
+        plot.addLegend()
+        tt = np.linspace(0, float(s.delays.max()), 300)
+        for k, f in enumerate(fits):
+            c = self.OVERLAY_COLORS[k % len(self.OVERLAY_COLORS)]
+            plot.plot(s.delays, f.ints / f.i0, pen=None, symbol="o", symbolBrush=c, name=f"{f.hi:.2f}–{f.lo:.2f}")
+            plot.plot(tt, 1 - 2 * f.a * np.exp(-tt / f.t1), pen=pg.mkPen(c))
+        lay.addWidget(plot)
+        copy = QtWidgets.QPushButton("Tabelle kopieren")
+        copy.clicked.connect(lambda: QtWidgets.QApplication.clipboard().setText(
+            "\n".join("\t".join(r) for r in [["Bereich", "T1 (s)", "A"]] + rows)))
+        lay.addWidget(copy)
+        dlg.resize(650, 550)
+        self._t1_dialog = dlg  # nicht modal
+        dlg.show()
 
     def _series(self) -> None:
         if not self.ds or not self.ds.integrals:

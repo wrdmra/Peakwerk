@@ -26,6 +26,8 @@ Unter **Actions → Windows-Build → letzter Lauf → Artifacts** (bei Versione
   J in Hz, H-Zahl) mit fertiger Zeile für den Experimentalteil. Doppelklick auf eine Tabellenzeile zoomt zum Signal.
 - **Serie** (Tab Integrale): die Integralbereiche des aktuellen Spektrums in allen 1D-Spektren desselben Kerns,
   je Spektrum relativ zu Bereich 1 – z. B. Umsatz bei der Reaktionsverfolgung; Tabelle für Excel kopierbar.
+- **T1 (Inversion Recovery)**: Bruker-Pseudo-2D mit `vdlist` öffnen (wird als 1D mit Serie geladen, angezeigt die
+  längste Wartezeit), Integralbereiche setzen, „T1 aus der Serie“ → Fit I(t) = I0·(1 − 2A·e^(−t/T1)) je Bereich.
 - **Linienzerlegung** (Tab Integrale, wie TopSpin `dcon`): überlappende Signale im sichtbaren Bereich als
   Lorentz/Gauß-Linien anpassen → Lage, Breite, Lorentz-Anteil und Integral je Linie; Linien im Spektrum eingezeichnet.
 - **qNMR** (Tab Integrale): Gehalt über einen internen Standard – Integral-Nr. von Analyt und Standard,

@@ -62,6 +62,8 @@ class Spectrum:
     lb: float | None = None  # Linienverbreiterung, wenn aus der FID verarbeitet
     proc: dict = field(default_factory=dict)  # Fensterfunktion wie in procs: WDW, LB, GB, SSB, TM1, TM2
     derived: bool = False  # berechnet (z. B. Differenz), nicht aus einem Bruker-Ordner
+    series: np.ndarray | None = None  # Pseudo-2D (T1): ungephaste Spektren je Wartezeit, Zeile = delays[i]
+    delays: np.ndarray | None = None  # Wartezeiten in s (vdlist)
     real: np.ndarray = field(init=False)
 
     def __post_init__(self) -> None:
@@ -72,10 +74,14 @@ class Spectrum:
     def hz_per_point(self) -> float:
         return abs(self.ppm[1] - self.ppm[0]) * self.mhz
 
+    def phased(self, c: np.ndarray) -> np.ndarray:
+        """Realteil von ``c`` mit der Phase dieses Spektrums (Pivot wie in TopSpin), z. B. für Serienzeilen."""
+        n = len(self.complex_data)
+        return ng.proc_base.ps(c, p0=self.ph0 - self.ph1 * self.pivot / n, p1=self.ph1).real
+
     def update(self) -> None:
         """Phase (mit Pivotpunkt wie in TopSpin) und optional Basislinie anwenden."""
-        n = len(self.complex_data)
-        y = ng.proc_base.ps(self.complex_data, p0=self.ph0 - self.ph1 * self.pivot / n, p1=self.ph1).real
+        y = self.phased(self.complex_data)
         if not self.baseline:
             self.real = (y - np.median(y)).astype(np.float64)
             return
