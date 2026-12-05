@@ -141,6 +141,13 @@ def test_autophase_recovers_rotation(name):
         assert np.corrcoef(good, s.real)[0, 1] > 0.99
 
 
+def test_saturation_hint():
+    # BMRB-Phenylalanin (zgcppr, D1 2 s + AQ 1,5 s): Aromaten-H gemessen ~26 % zu klein
+    assert 0.25 < core.saturation_loss(90, 3.5) < 0.33
+    assert core.saturation_loss(30, 1 + 3.28) < 0.05  # zg30 wie im Praktikum: praktisch quantitativ
+    assert core.quant_hint(core.load(DATA / "ibuprofen_1h")) is None  # zg30
+
+
 def test_noise_is_cached_until_reprocessed():
     s = core.load(DATA / "ibuprofen_1h")
     n = s.noise()

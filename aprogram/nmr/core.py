@@ -993,6 +993,35 @@ def solvent_share(spec: Spectrum, c: float, height: float) -> float:
     return float(min(1.0, max(0.0, top / (SAT_13C * height))))
 
 
+def saturation_loss(flip_deg: float, tr: float, t1_slow: float = 3.0, t1_fast: float = 1.0) -> float:
+    """Wie viel Signal verliert ein langsam relaxierendes H (Aromat, Olefin) gegenüber einem schnellen, wenn alle
+    ``tr`` Sekunden mit ``flip_deg`` gepulst wird? Steady State: S ∝ (1 − E)/(1 − cos α·E), E = exp(−tr/T1).
+    shortcut: T1 typischer kleiner Moleküle angenommen (3 s / 1 s), nicht gemessen; ein T1-Experiment wäre genauer."""
+    c = math.cos(math.radians(flip_deg))
+
+    def s(t1: float) -> float:
+        e = math.exp(-tr / t1)
+        return (1 - e) / (1 - c * e)
+
+    return 1 - s(t1_slow) / s(t1_fast)
+
+
+def quant_hint(spec: Spectrum) -> str | None:
+    """Hinweis, wenn Pulswinkel und Wiederholzeit (D1 + AQ) des 1H-Spektrums keine quantitativen Integrale zulassen."""
+    if spec.nucleus != "1H" or not (spec.path / "acqus").is_file():
+        return None
+    acq = ng.bruker.read_acqus_file(str(spec.path))["acqus"]
+    d1, aq = float(acq["D"][1]), float(acq["TD"]) / 2 / float(acq["SW_h"])
+    flip = 30.0 if "30" in spec.pulprog else 90.0  # zg30 & Co.; sonst wie zg, zgpr, noesypr1d ein 90°-Puls
+    loss = saturation_loss(flip, d1 + aq)
+    if loss < 0.10:
+        return None
+    need = next(d for d in range(1, 61) if saturation_loss(flip, d + aq) < 0.05)
+    return (f"Integrale nicht quantitativ: {flip:g}°-Puls alle {d1 + aq:.1f} s (D1 {d1:g} s + AQ {aq:.1f} s). "
+            f"Langsam relaxierende H (Aromaten, Olefine) erscheinen bis ~{loss * 100:.0f} % zu klein. "
+            f"Abhilfe: ein sicheres Integral kalibrieren oder neu messen mit D1 ≥ {need} s.")
+
+
 def proton_unit(integrals: list[float], total_h: int | None = None) -> float:
     """Integral pro Proton. Mit ``total_h`` direkt; sonst die Einheit (ein Signal / 1, 2 oder 3), bei der die
     Integrale am besten ganzzahlig werden. Signale unter einer halben Einheit gelten als Verunreinigung."""
