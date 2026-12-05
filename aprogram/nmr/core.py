@@ -7,6 +7,8 @@ Spektrum, damit die Phase wie in TopSpin von Hand nachgestellt werden kann.
 from __future__ import annotations
 
 import datetime
+import math
+import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -613,6 +615,71 @@ def analyse_multiplet(spec: Spectrum, a: float, b: float) -> Multiplet:
         return Multiplet(lo, hi, center, "s", [], integ)
     kind = "".join(_NAMES.get(len(g), "m") for g in groups)
     return Multiplet(lo, hi, center, kind, [round(float(np.mean(g)), 1) for g in groups], integ)
+
+
+_SPINS = {v: k for k, v in _NAMES.items()}
+
+
+def stick_lines(m: Multiplet) -> list[tuple[float, float]]:
+    """Linien (Hz relativ zur Mitte, relative Intensität, Summe 1) eines Multipletts 1. Ordnung: je Kopplung
+    n gleichwertige Spins → Binomialaufspaltung. Leer bei „m“ oder wenn Typ und J-Zahl nicht zusammenpassen."""
+    if m.kind == "s":
+        return [(0.0, 1.0)]
+    names = re.findall(r"sext|sept|oct|non|[dtqp]", m.kind)
+    if m.kind == "m" or "".join(names) != m.kind or len(names) != len(m.js):
+        return []
+    lines = {0.0: 1.0}
+    for name, j in zip(names, m.js):
+        n = _SPINS[name]
+        new: dict[float, float] = {}
+        for x, h in lines.items():
+            for k in range(n + 1):
+                pos = round(x + (k - n / 2) * j, 6)
+                new[pos] = new.get(pos, 0.0) + h * math.comb(n, k) / 2 ** n
+        lines = new
+    return sorted(lines.items())
+
+
+def simulate(spec: Spectrum, mults: list[Multiplet], fwhm_hz: float | list[float] = 1.0) -> np.ndarray:
+    """Spektrum 1. Ordnung (Lorentzlinien) aus den Multipletts auf der ppm-Achse von spec, wie die Simulation
+    aus der Multiplett-Tabelle. Fläche je Multiplett = H-Zahl × Integral pro H (sonst sein gemessenes Integral),
+    in derselben Einheit wie integrate(); so fallen falsche H-Zahlen und Kopplungen als Abweichung auf.
+    shortcut: nur 1. Ordnung (Δν ≫ J); Dacheffekte/AB-Systeme bräuchten eine Spin-Hamilton-Simulation."""
+    with_h = [m for m in mults if m.nh]
+    unit = sum(m.integral for m in with_h) / sum(m.nh for m in with_h) if with_h else None
+    hz = spec.ppm * spec.mhz
+    widths = fwhm_hz if isinstance(fwhm_hz, list) else [fwhm_hz] * len(mults)  # eine Breite je Multiplett
+    y = np.zeros_like(hz)
+    for m, width in zip(mults, widths):
+        w = width / 2
+        area = m.nh * unit if unit and m.nh else m.integral
+        h0 = area * spec.hz_per_point / (np.pi * w)  # Lorentz-Fläche h·π·w, in Datenpunkten gezählt
+        for x, rel in stick_lines(m):
+            y += h0 * rel / (1 + ((hz - m.center * spec.mhz - x) / w) ** 2)
+    return y
+
+
+def fwhm(spec: Spectrum, ppm: float) -> float:
+    """Halbwertsbreite (Hz) des Peaks bei ppm: von der Spitze bis zur halben Höhe nach beiden Seiten, linear
+    interpoliert. NaN, wenn eine Seite vorher in ein Nachbarsignal läuft (Tal über der halben Höhe)."""
+    y = spec.real
+    i = int(np.argmin(np.abs(spec.ppm - ppm)))
+    s = 1.0 if y[i] >= 0 else -1.0
+    y = s * y
+    half = y[i] / 2
+    edges = []
+    for step in (-1, 1):
+        k, low = i, y[i]
+        while 0 <= k + step < len(y) and y[k + step] > half:
+            k += step
+            low = min(low, y[k])
+            if y[k] - low > 0.1 * y[i]:
+                return float("nan")  # deutlich wieder ansteigend: überlappender Nachbar, kein Rauschzacken
+        if not 0 <= k + step < len(y):
+            return float("nan")
+        a, b = y[k], y[k + step]
+        edges.append(spec.ppm[k] + (spec.ppm[k + step] - spec.ppm[k]) * (a - half) / (a - b))
+    return float(abs(edges[1] - edges[0]) * spec.mhz)
 
 
 def _jtree(lines: list[tuple[float, float]], tol: float) -> list[float] | None:

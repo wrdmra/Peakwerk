@@ -39,6 +39,7 @@ def test_open_and_analyse(tmp_path):
     v._range(0.86, 0.95)
     v._pick()
     v._sino()
+    assert v.peak_table.columnCount() == 4 and v.peak_table.item(0, 3).text()
     assert "S/N =" in v.snr.text()
     v.ph0.setValue(10)
     assert v.ds.mults[0].kind == "d" and v.ds.integrals and v.ds.peaks
@@ -59,6 +60,8 @@ def test_auto_and_sample_assignment():
     v._auto()
     assert [m.kind for m in v.ds.mults] == ["d", "d", "q", "d", "m", "d", "d"]
     assert "0.90 (d, J = 6.6 Hz, 6H)" in v.report.toPlainText()
+    v.sim.setChecked(True)  # Simulation 1. Ordnung als Überlagerung
+    v.sim.setChecked(False)
     v._auto_integrals(core.read_intrng(v.ds.spec.path))  # Knopf „Aus TopSpin“
     assert len(v.ds.integrals) == 6 and v.int_table.rowCount() == 6
     v.q["nra"].setValue(6)  # qNMR: Isobutyl-CH3 (6H) gegen CH2 (Zeile 3, 2H)

@@ -26,6 +26,10 @@ Unter **Actions → Windows-Build → letzter Lauf → Artifacts** (bei Versione
   J in Hz, H-Zahl) mit fertiger Zeile für den Experimentalteil. Doppelklick auf eine Tabellenzeile zoomt zum Signal.
 - **Serie** (Tab Integrale): die Integralbereiche des aktuellen Spektrums in allen 1D-Spektren desselben Kerns,
   je Spektrum relativ zu Bereich 1 – z. B. Umsatz bei der Reaktionsverfolgung; Tabelle für Excel kopierbar.
+- **Simulation 1. Ordnung** (Tab Multipletts): aus δ, Typ, J und H der Tabelle ein Spektrum aus Lorentzlinien
+  (Binomialaufspaltung, Breite je Multiplett wie gemessen, Fläche = H × Integral pro H) als violette Überlagerung –
+  falsche Kopplungen oder H-Zahlen fallen sofort auf. „m“ wird nicht simuliert, Dacheffekte auch nicht.
+- **Halbwertsbreite** jedes Peaks in Hz (Peak-Tabelle); „–“, wenn der Peak mit einem Nachbarn überlappt.
 - **T1 (Inversion Recovery)**: Bruker-Pseudo-2D mit `vdlist` öffnen (wird als 1D mit Serie geladen, angezeigt die
   längste Wartezeit), Integralbereiche setzen, „T1 aus der Serie“ → Fit I(t) = I0·(1 − 2A·e^(−t/T1)) je Bereich.
 - **Linienzerlegung** (Tab Integrale, wie TopSpin `dcon`): überlappende Signale im sichtbaren Bereich als
