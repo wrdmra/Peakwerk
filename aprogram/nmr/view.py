@@ -159,9 +159,17 @@ class NmrView(QtWidgets.QWidget):
         self.info.setWordWrap(True)
         f.addRow(self.info)
         self.lb = QtWidgets.QDoubleSpinBox(decimals=2, minimum=0, maximum=50, singleStep=0.1, value=0.3)
+        self.lb.setMinimum(-50)  # GM braucht LB < 0
+        self.wdw = QtWidgets.QComboBox()
+        self.wdw.addItems(core.WINDOWS)
+        self.gb = QtWidgets.QDoubleSpinBox(decimals=3, minimum=0, maximum=1, singleStep=0.05)
+        self.ssb = QtWidgets.QDoubleSpinBox(decimals=1, minimum=0, maximum=64, singleStep=1)
         refid = QtWidgets.QPushButton("Aus FID neu verarbeiten")
         refid.clicked.connect(self._reprocess)
+        f.addRow("Fensterfunktion (WDW)", self.wdw)
         f.addRow("Linienverbreiterung LB (Hz)", self.lb)
+        f.addRow("Gauß-Anteil GB (GM)", self.gb)
+        f.addRow("Sinus-Verschiebung SSB", self.ssb)
         f.addRow(refid)
         self.ph0 = QtWidgets.QDoubleSpinBox(decimals=1, minimum=-720, maximum=720, singleStep=1, wrapping=False)
         self.ph1 = QtWidgets.QDoubleSpinBox(decimals=1, minimum=-7200, maximum=7200, singleStep=5)
@@ -358,7 +366,11 @@ class NmrView(QtWidgets.QWidget):
         self.bl.blockSignals(True)
         self.bl.setChecked(s.baseline)
         self.bl.blockSignals(False)
-        self.lb.setValue(0.3 if s.nucleus == "1H" else 1.0)
+        p = s.proc  # Vorgabe wie in TopSpin aus procs
+        self.wdw.setCurrentIndex(min(int(p.get("WDW", 1)), len(core.WINDOWS) - 1))
+        self.lb.setValue(p.get("LB", 0.3 if s.nucleus == "1H" else 1.0))
+        self.gb.setValue(p.get("GB", 0.0))
+        self.ssb.setValue(p.get("SSB", 0.0))
         self.lit_tol.setValue(0.03 if s.nucleus == "1H" else 0.5)
         self.lit_text.setPlainText(self.ds.lit_text)
         self.redraw(autorange=True)
@@ -637,7 +649,8 @@ class NmrView(QtWidgets.QWidget):
         if not ds:
             return
         try:
-            new = core.load(ds.spec.path, from_fid=True, lb=self.lb.value())
+            proc = {"WDW": self.wdw.currentIndex(), "GB": self.gb.value(), "SSB": self.ssb.value()}
+            new = core.load(ds.spec.path, from_fid=True, lb=self.lb.value(), proc=proc)
         except Exception as e:
             QtWidgets.QMessageBox.warning(self, "FID", str(e))
             return

@@ -13,7 +13,8 @@ Unter **Actions → Windows-Build → letzter Lauf → Artifacts** (bei Versione
 
 - **Öffnen:** Probenordner (mit den Experimentnummern 1, 2, …) oder einzelnes Experiment wählen bzw. ins Fenster ziehen.
   Liegt `pdata/1` vor, wird das TopSpin-Spektrum gelesen; sonst (oder mit „Aus FID neu verarbeiten“) wird die FID
-  verarbeitet: Exponentialfenster (LB), Zero-Filling, Fourier-Transformation, automatische Phase, Basislinie.
+  verarbeitet: Fensterfunktion wie in TopSpin (WDW: EM, GM, SINE, QSINE, TRAP mit LB, GB, SSB, TM1/TM2; Vorgabe und
+  SI aus `pdata/1/procs`), Zero-Filling, Fourier-Transformation, automatische Phase, Basislinie.
 - **Ansehen:** Fenster aufziehen = Zoom, Doppelklick = ganzes Spektrum, Mausrad = Intensität, Strg+Mausrad = Zoom in x.
 - **Verarbeitung:** Phase 0./1. Ordnung von Hand (Pivot: größter Peak) oder automatisch, Basislinie, Referenz
   (Klick auf Peak oder automatisch auf die Mitte des Lösungsmittelsignals, Werte nach Fulmer 2010, CDCl3 = 7.26/77.16).
