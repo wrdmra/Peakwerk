@@ -13,6 +13,7 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..nmr.view import BLUE, PEAK_C, LEAD_C, _fill, _table
+from .. import ui
 from ..plot import label_font, make_plot, spread, text_px
 from . import irlib, library, structure
 
@@ -42,34 +43,22 @@ class IrView(QtWidgets.QWidget):
         self._build: threading.Thread | None = None
         self.lib_path = Path(QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.StandardLocation.AppDataLocation)) / "ir_bibliothek.json"
 
-        side = QtWidgets.QWidget()
-        v = QtWidgets.QVBoxLayout(side)
-        open_btn = QtWidgets.QPushButton("IR-Spektrum öffnen (CSV, JCAMP) …")
-        open_btn.setProperty("primary", True)
-        open_btn.clicked.connect(self.open_dialog)
-        v.addWidget(open_btn)
-        paste_btn = QtWidgets.QPushButton("Aus Zwischenablage einfügen (Strg+V)")
-        paste_btn.setToolTip("Zwei Spalten (Wellenzahl, Intensität) aus Excel o. ä.; Tab, ; oder , getrennt, auch Dezimalkomma")
-        paste_btn.clicked.connect(lambda: self.paste_clipboard())
-        v.addWidget(paste_btn)
         QtGui.QShortcut(QtGui.QKeySequence("Ctrl+V"), self, activated=self.paste_clipboard,
                         context=QtCore.Qt.ShortcutContext.WidgetWithChildrenShortcut)
         self.regions_cb = QtWidgets.QCheckBox("Bandenbereiche anzeigen")
         self.regions_cb.setChecked(True)
         self.regions: list[pg.LinearRegionItem] = []
         for lo, hi, name in BANDS:
-            r = pg.LinearRegionItem((lo, hi), movable=False, brush=pg.mkBrush(150, 150, 150, 40),
+            r = pg.LinearRegionItem((lo, hi), movable=False, brush=pg.mkBrush(150, 150, 150, 28),
                                     pen=pg.mkPen(None))
             r.setToolTip(f"{name} ({lo}–{hi} cm⁻¹)")
             r.setZValue(-10)
             self.plot.addItem(r, ignoreBounds=True)
             self.regions.append(r)
         self.regions_cb.toggled.connect(lambda on: [r.setVisible(on) for r in self.regions])
-        v.addWidget(self.regions_cb)
-        self.name = QtWidgets.QLabel()
+        self.name = QtWidgets.QLabel("Kein Spektrum geladen.")
+        self.name.setObjectName("infoCard")
         self.name.setWordWrap(True)
-        v.addWidget(self.name)
-        f = QtWidgets.QFormLayout()
         self.formula = QtWidgets.QLineEdit(placeholderText="z. B. C8H8O (optional)")
         self.atr = QtWidgets.QCheckBox("ATR-Korrektur")
         self.base = QtWidgets.QCheckBox("Basislinie (Gummiband)")
@@ -77,80 +66,70 @@ class IrView(QtWidgets.QWidget):
         self.trans.setChecked(True)
         self.trans.toggled.connect(self.redraw)
         self.prom = QtWidgets.QDoubleSpinBox(decimals=2, minimum=0.01, maximum=0.5, singleStep=0.01, value=0.05)
-        f.addRow("Summenformel", self.formula)
-        self.smiles = QtWidgets.QLineEdit(placeholderText="SMILES der erwarteten Struktur (optional)")
+        self.prom.setToolTip("Mindest-Prominenz der Banden (Anteil der stärksten)")
+        self.smiles = QtWidgets.QLineEdit(placeholderText="Erwartete Struktur als SMILES (optional), z. B. CC(C)=O")
         self.smiles.editingFinished.connect(self._struct)
-        f.addRow("SMILES", self.smiles)
-        f.addRow("Mindest-Prominenz", self.prom)
-        f.addRow(self.atr)
-        f.addRow(self.base)
-        f.addRow(self.trans)
-        v.addLayout(f)
-        run = QtWidgets.QPushButton("Analysieren")
-        run.clicked.connect(self.analyse)
-        v.addWidget(run)
-        row = QtWidgets.QHBoxLayout()
-        ref_btn = QtWidgets.QPushButton("Referenz überlagern …")
-        ref_btn.setToolTip("Zweites Spektrum (z. B. Edukt oder Literatur) einblenden und vergleichen")
-        ref_btn.clicked.connect(self.reference_dialog)
-        lib_btn = QtWidgets.QPushButton("In NIST-Bibliothek suchen")
-        lib_btn.clicked.connect(self.library_search)
-        row.addWidget(ref_btn)
-        row.addWidget(lib_btn)
-        v.addLayout(row)
-        row = QtWidgets.QHBoxLayout()
-        add_btn = QtWidgets.QPushButton("Zur eigenen Bibliothek …")
-        add_btn.clicked.connect(self.add_to_library)
-        own_btn = QtWidgets.QPushButton("In eigener Bibliothek suchen")
-        own_btn.clicked.connect(self.own_search)
-        row.addWidget(add_btn)
-        row.addWidget(own_btn)
-        v.addLayout(row)
-        self.compare = QtWidgets.QLabel()
-        self.compare.setWordWrap(True)
-        v.addWidget(self.compare)
-        # Ergebnisse in Reitern: jede Tabelle bekommt die volle Höhe der Seitenleiste
+        settings = QtWidgets.QFormLayout()
+        settings.addRow("Summenformel", self.formula)
+        settings.addRow("Prominenz", self.prom)
+        for cb in (self.atr, self.base, self.trans, self.regions_cb):
+            settings.addRow(cb)
+        self.compare = ui.muted("")
+        compare = QtWidgets.QVBoxLayout()
+        for text, fn, tip in (("Referenz überlagern …", self.reference_dialog,
+                               "Zweites Spektrum (z. B. Edukt oder Literatur) einblenden und vergleichen"),
+                              ("In NIST-Bibliothek suchen", self.library_search, ""),
+                              ("In eigener Bibliothek suchen", self.own_search, ""),
+                              ("Zur eigenen Bibliothek …", self.add_to_library, "")):
+            compare.addWidget(ui.button(text, fn, tip))
+        compare.addWidget(self.compare)
+        side = ui.inspector(
+            ui.column(ui.button("IR-Spektrum öffnen …", self.open_dialog, "CSV, TXT, DPT, JCAMP-DX", primary=True),
+                      ui.button("Aus Zwischenablage einfügen (Strg+V)", lambda: self.paste_clipboard(),
+                                "Zwei Spalten (Wellenzahl, Intensität) aus Excel o. ä.; Tab, ; oder , getrennt, "
+                                "auch Dezimalkomma"),
+                      self.name),
+            ui.Section("Einstellungen", settings),
+            ui.Section("Vergleich & Bibliothek", compare))
+
+        # unten: Ergebnisse in Reitern, Analysieren und SMILES darüber
         self.results = QtWidgets.QTabWidget()
         self.results.setDocumentMode(True)
-        v.addWidget(self.results, 1)
-
-        def page(title: str, *widgets: QtWidgets.QWidget) -> QtWidgets.QVBoxLayout:
-            w = QtWidgets.QWidget()
-            lay = QtWidgets.QVBoxLayout(w)
-            lay.setContentsMargins(0, 4, 0, 0)
-            for x in widgets:
-                lay.addWidget(x)
-            self.results.addTab(w, title)
-            return lay
-
+        self.results.setObjectName("bottomTabs")
         self.groups = _table(["Gruppe", "p", "Belegbanden (cm⁻¹)"])
-        page("Gruppen", QtWidgets.QLabel("Modell aus 7209 NIST-Spektren"), self.groups)
-        self.struct_msg = QtWidgets.QLabel()
-        self.struct_msg.setWordWrap(True)
+        self.struct_msg = ui.muted("")
         self.struct = _table(["Gruppe (SMILES)", "Art", "Abgleich"])
-        page("Struktur", self.struct_msg, self.struct)
         self.peaks = _table(["cm⁻¹", "Int.", "Form", "wahrscheinlichste Zuordnung"])
         self.peaks.cellDoubleClicked.connect(self._zoom_peak)
-        peak_lay = page("Peaks", self.peaks)
         self.notes = QtWidgets.QLabel()
         self.notes.setWordWrap(True)
         self.notes.setAlignment(QtCore.Qt.AlignmentFlag.AlignTop)
-        page("Hinweise", self.notes)
-        v = peak_lay  # Export-Knöpfe unter die Peak-Tabelle
-        row = QtWidgets.QHBoxLayout()
-        for text, fn in (("Peaks kopieren", lambda: QtWidgets.QApplication.clipboard().setText(self.peaks_text())),
-                         ("Peaks als CSV …", self.export_csv), ("Experimentalteil kopieren",
-                         lambda: QtWidgets.QApplication.clipboard().setText(self.exp_line()))):
-            b = QtWidgets.QPushButton(text)
-            b.clicked.connect(fn)
-            row.addWidget(b)
-        v.addLayout(row)
+        self.results.addTab(ui.column(ui.muted("Modell aus 7209 NIST-Spektren"), self.groups, margins=(0, 6, 0, 0)),
+                            "Funktionelle Gruppen")
+        self.results.addTab(ui.column(self.struct_msg, self.struct, margins=(0, 6, 0, 0)), "Struktur")
+        self.results.addTab(ui.column(self.peaks, ui.row(
+            ui.button("Peaks kopieren", lambda: QtWidgets.QApplication.clipboard().setText(self.peaks_text())),
+            ui.button("Peaks als CSV …", self.export_csv),
+            ui.button("Experimentalteil kopieren", lambda: QtWidgets.QApplication.clipboard().setText(
+                self.exp_line()))), margins=(0, 6, 0, 0)), "Banden")
+        self.results.addTab(ui.column(self.notes, margins=(0, 6, 0, 0)), "Hinweise")
+        bottom = ui.column(ui.row(ui.button("Analysieren", self.analyse, primary=True), self.smiles,
+                                  stretch_last=True), self.results, margins=(0, 6, 0, 0))
 
+        vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
+        vsplit.addWidget(self.plot)
+        vsplit.addWidget(bottom)
+        vsplit.setStretchFactor(0, 3)
+        vsplit.setStretchFactor(1, 2)
+        vsplit.setSizes([540, 340])
         split = QtWidgets.QSplitter()
-        split.addWidget(self.plot)
+        split.addWidget(vsplit)
         split.addWidget(side)
-        split.setSizes([900, 600])
-        QtWidgets.QHBoxLayout(self).addWidget(split)
+        split.setStretchFactor(0, 1)
+        split.setSizes([1250, 300])
+        lay = QtWidgets.QHBoxLayout(self)
+        lay.setContentsMargins(8, 6, 0, 0)
+        lay.addWidget(split)
 
     def open_dialog(self) -> None:
         start = QtCore.QSettings("aprogram", "aprogram").value("last_dir", "")
@@ -194,7 +173,7 @@ class IrView(QtWidgets.QWidget):
         self.path, self.res, self.ref = path, None, None
         self.compare.setText("")
         self._struct()
-        self.name.setText(f"<b>{path.name}</b>")
+        self.name.setText(f"<b>{path.name}</b><br>{path.parent}")
         self.redraw(autorange=True)
 
     def _load(self):
