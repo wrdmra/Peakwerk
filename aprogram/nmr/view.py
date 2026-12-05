@@ -198,6 +198,12 @@ class NmrView(QtWidgets.QWidget):
         solv = QtWidgets.QPushButton("Auf Lösungsmittelsignal referenzieren")
         solv.clicked.connect(self._ref_solvent)
         f.addRow(solv)
+        snr = QtWidgets.QPushButton("Signal/Rauschen im sichtbaren Bereich (sino)")
+        snr.clicked.connect(self._sino)
+        f.addRow(snr)
+        self.snr = QtWidgets.QLabel("")
+        self.snr.setWordWrap(True)
+        f.addRow(self.snr)
         return w
 
     def _peak_tab(self) -> QtWidgets.QWidget:
@@ -778,6 +784,13 @@ class NmrView(QtWidgets.QWidget):
         lo, hi = self._visible()
         self._set(peaks=core.pick_peaks(self.ds.spec, lo, hi, snr=5, min_rel=self.peak_min.value() / 100,
                                               psign=self.psign.currentIndex()))
+
+    def _sino(self) -> None:
+        if not self.ds:
+            return
+        lo, hi = self._visible()
+        snr, nl, nh = core.sino(self.ds.spec, lo, hi)
+        self.snr.setText(f"<b>S/N = {snr:.1f}</b> (Signal {hi:.2f} – {lo:.2f} ppm, Rauschen {nh:.2f} – {nl:.2f} ppm)")
 
     def _deconvolve(self) -> None:
         if not self.ds:

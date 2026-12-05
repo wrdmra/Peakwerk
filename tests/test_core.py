@@ -263,3 +263,18 @@ def test_deconvolve():
     lines, _ = core.deconvolve(h1, 0.87, 0.93)
     assert len(lines) == 2 and abs(lines[0].area / lines[1].area - 1) < 0.1
     assert abs((lines[0].ppm - lines[1].ppm) * h1.mhz - 6.6) < 0.2
+
+
+def test_sino():
+    import numpy as np
+    ppm = np.linspace(10, 0, 32768)
+    y = 100 * np.exp(-((ppm - 5) / 0.002) ** 2) + np.random.default_rng(2).normal(0, 1, len(ppm)) + 0.3 * ppm
+    s = core.Spectrum(path=DATA / "x", complex_data=y.astype(complex), ppm=ppm, nucleus="1H", mhz=500.0,
+                      solvent=None, pulprog="", title="", from_fid=False)
+    snr, nl, nh = core.sino(s, 4.9, 5.1)
+    assert abs(snr / 50 - 1) < 0.1 and not (nl < 5.0 < nh)  # 100 / (2·1), Trend herausgerechnet
+    assert abs(core.sino(s, 0, 10)[0] / 50 - 1) < 0.1  # ganzes Spektrum als Signalbereich
+    s.proc = {"NOISF1": 9.0, "NOISF2": 8.0}
+    assert core.sino(s, 4.9, 5.1)[1:] == (8.0, 9.0)
+    c = core.load(DATA / "ibuprofen_13c")
+    assert core.sino(c, 179, 182)[0] > 10  # Carbonyl deutlich über dem Rauschen

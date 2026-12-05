@@ -20,6 +20,8 @@ Unter **Actions → Windows-Build → letzter Lauf → Artifacts** (bei Versione
 - **Verarbeitung:** Phase 0./1. Ordnung von Hand (Pivot: größter Peak) oder automatisch, Basislinie, Referenz
   (Klick auf Peak oder automatisch auf die Mitte des Lösungsmittelsignals, Werte nach Fulmer 2010, CDCl3 = 7.26/77.16).
   Eine Referenzänderung gilt für alle Spektren der Probe mit diesem Kern (auch DEPT und 2D-Achsen).
+- **Signal/Rauschen** (Tab Verarbeitung, wie TopSpin `sino`): größtes Signal im sichtbaren Bereich / (2 × Rauschen);
+  Rauschbereich aus `NOISF1/NOISF2` oder automatisch der ruhigste Abschnitt, linearer Trend herausgerechnet.
 - **Peaks**, **Integrale** (Bereich ziehen, „Automatisch“ oder „Aus TopSpin“ = Bereiche aus `pdata/1/intrng`, Wert eintragen = normieren), **Multipletts** (Bereich ziehen → s/d/t/q/dd/dt/…,
   J in Hz, H-Zahl) mit fertiger Zeile für den Experimentalteil. Doppelklick auf eine Tabellenzeile zoomt zum Signal.
 - **Linienzerlegung** (Tab Integrale, wie TopSpin `dcon`): überlappende Signale im sichtbaren Bereich als

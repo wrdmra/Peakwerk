@@ -38,6 +38,8 @@ def test_open_and_analyse(tmp_path):
     v.vb.mode = "integral"
     v._range(0.86, 0.95)
     v._pick()
+    v._sino()
+    assert "S/N =" in v.snr.text()
     v.ph0.setValue(10)
     assert v.ds.mults[0].kind == "d" and v.ds.integrals and v.ds.peaks
     csv = tmp_path / "ir.csv"
