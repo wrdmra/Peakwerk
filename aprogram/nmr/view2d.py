@@ -145,7 +145,7 @@ class Nmr2DPanel:
         pick = QtWidgets.QPushButton("Kreuzpeaks im sichtbaren Bereich picken")
         pick.clicked.connect(self._pick)
         v.addWidget(pick)
-        self.table = QtWidgets.QTableWidget(0, 3)
+        self.table = QtWidgets.QTableWidget(0, 4)
         self.table.verticalHeader().hide()
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -181,7 +181,7 @@ class Nmr2DPanel:
         self.level.blockSignals(True)
         self.level.setValue(ds.level / s.noise())
         self.level.blockSignals(False)
-        self.table.setHorizontalHeaderLabels([f"δ F2 ({s.nuc2})", f"δ F1 ({s.nuc1})", "Vorzeichen"])
+        self.table.setHorizontalHeaderLabels([f"δ F2 ({s.nuc2})", f"δ F1 ({s.nuc1})", "Vorzeichen", "Volumen (rel.)"])
         self.redraw()  # erst das Bild setzen: setRect rechnet mit dessen Pixelzahl
         f2a, f1a = np.sort(s.f2[[0, -1]]), np.sort(s.f1[[0, -1]])
         self.image.setRect(QtCore.QRectF(f2a[0], f1a[0], f2a[1] - f2a[0], f1a[1] - f1a[0]))
@@ -197,9 +197,10 @@ class Nmr2DPanel:
         self.image.setImage(img[::-1, ::-1], autoLevels=False)  # aufsteigende ppm für setRect
         self.peak_marks.setData([p.f2 for p in ds.peaks], [p.f1 for p in ds.peaks])
         self.table.setRowCount(len(ds.peaks))
+        vmax = max((abs(p.volume) for p in ds.peaks), default=0.0) or 1.0
         for r, p in enumerate(ds.peaks):
             for c, val in enumerate((f"{p.f2:.3f}", f"{p.f1:.2f}" if s.nuc1 != "1H" else f"{p.f1:.3f}",
-                                     "+" if p.height > 0 else "−")):
+                                     "+" if p.height > 0 else "−", f"{p.volume / vmax:.3f}")):
                 self.table.setItem(r, c, QtWidgets.QTableWidgetItem(val))
 
     def _projections(self) -> None:
@@ -240,6 +241,7 @@ class Nmr2DPanel:
             return
         (x0, x1), (y0, y1) = self.vb.viewRange()
         pk = core2d.pick_peaks(self.ds.spec, self.ds.level)
+        core2d.volumes(self.ds.spec, pk, self.ds.level)
         self._set_peaks([p for p in pk if min(x0, x1) <= p.f2 <= max(x0, x1) and min(y0, y1) <= p.f1 <= max(y0, y1)])
 
     def _set_peaks(self, peaks: list) -> None:
@@ -256,7 +258,7 @@ class Nmr2DPanel:
     def _copy(self) -> None:
         if self.ds:
             QtWidgets.QApplication.clipboard().setText(
-                "\n".join(f"{p.f2:.3f}\t{p.f1:.3f}\t{p.height:.0f}" for p in self.ds.peaks))
+                "\n".join(f"{p.f2:.3f}\t{p.f1:.3f}\t{p.height:.0f}\t{p.volume:.6g}" for p in self.ds.peaks))
 
     def _symmetrize(self) -> None:
         if not self.ds:

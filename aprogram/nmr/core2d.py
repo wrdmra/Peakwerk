@@ -7,7 +7,8 @@ from pathlib import Path
 
 import nmrglue as ng
 import numpy as np
-from scipy.ndimage import maximum_filter, minimum_filter
+from scipy.ndimage import label, maximum_filter, minimum_filter
+from scipy.ndimage import sum as label_sum
 
 from .core import _p
 
@@ -153,6 +154,7 @@ class CrossPeak:
     f2: float
     f1: float
     height: float  # mit Vorzeichen
+    volume: float = 0.0  # Volumenintegral (mit Vorzeichen), siehe volumes()
 
 
 def pick_peaks(spec: Spectrum2D, threshold: float, size: int = 5) -> list[CrossPeak]:
@@ -172,6 +174,27 @@ def pick_peaks(spec: Spectrum2D, threshold: float, size: int = 5) -> list[CrossP
         tol = 2.5 * abs(spec.f2[1] - spec.f2[0]) + 2.5 * abs(spec.f1[1] - spec.f1[0])
         out = [p for p in out if abs(p.f1 - p.f2) > tol]
     return sorted(out, key=lambda p: (-p.f2, -p.f1))
+
+
+def volumes(spec: Spectrum2D, peaks: list[CrossPeak], level: float) -> None:
+    """Volumenintegral jedes Kreuzpeaks (wie TopSpin int2d mit Konturbereichen): Summe über das zusammenhängende
+    Gebiet um den Peak, in dem das Signal mit gleichem Vorzeichen über ``level`` liegt. Verschmelzen zwei Peaks
+    bei dieser Schwelle, teilen sie sich ein Gebiet (dann die Konturschwelle erhöhen). Der Rand unter der
+    Schwelle fehlt (bei Gaußform der Anteil Schwelle/Höhe): schwache Peaks kommen etwas zu klein heraus.
+    Setzt ``p.volume``."""
+    d = spec.data
+    lab = {s: label(s * d >= level)[0] for s in (1, -1)}
+    for p in peaks:
+        s = 1 if p.height >= 0 else -1
+        i, j = int(np.argmin(np.abs(spec.f1 - p.f1))), int(np.argmin(np.abs(spec.f2 - p.f2)))
+        # zusammengefasste Multipletts: die Lage ist ein Mittel und liegt evtl. zwischen den Linien
+        win = (slice(max(i - 3, 0), i + 4), slice(max(j - 3, 0), j + 4))
+        cand = np.where(lab[s][win] > 0, s * d[win], -np.inf)
+        if not np.isfinite(cand.max()):
+            p.volume = 0.0
+            continue
+        k = lab[s][win][np.unravel_index(int(np.argmax(cand)), cand.shape)]
+        p.volume = float(label_sum(d, lab[s], k))
 
 
 def _merge(peaks: list[CrossPeak], tol2: float, tol1: float) -> list[CrossPeak]:

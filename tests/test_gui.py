@@ -23,6 +23,7 @@ def test_open_and_analyse(tmp_path):
     assert v.center.currentIndex() == 1 and v.panel2d.proj[0] is not None  # 1H der Probe als Projektion
     v.panel2d._pick()
     assert len(v.panel2d.ds.peaks) >= 8
+    assert all(p.volume > 0 for p in v.panel2d.ds.peaks) and v.panel2d.table.item(0, 3).text()
     v.panel2d._wheel(120)
     for m in range(5):  # alle Projektionsarten
         v.panel2d.proj_mode.setCurrentIndex(m)
