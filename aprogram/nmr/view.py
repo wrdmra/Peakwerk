@@ -283,8 +283,9 @@ class NmrView(QtWidgets.QWidget):
         row.addWidget(auto)
         row.addWidget(rm)
         v.addLayout(row)
-        t1 = QtWidgets.QPushButton("T1 aus der Serie (Integralbereiche)")
-        t1.setToolTip("Nur bei T1-Messungen (Pseudo-2D mit vdlist): I(t) = I0·(1 − 2A·exp(−t/T1)) je Integralbereich")
+        t1 = QtWidgets.QPushButton("T1/T2 aus der Serie (Integralbereiche)")
+        t1.setToolTip("T1 (Pseudo-2D mit vdlist): I(t) = I0·(1 − 2A·exp(−t/T1)); "
+                      "T2 (CPMG mit vclist): I(t) = I0·exp(−t/T2) – je Integralbereich")
         t1.clicked.connect(self._t1)
         v.addWidget(t1)
         series = QtWidgets.QPushButton("Serie: diese Bereiche in allen Spektren")
@@ -877,31 +878,33 @@ class NmrView(QtWidgets.QWidget):
     def _t1(self) -> None:
         s = self.ds.spec if self.ds else None
         if s is None or s.series is None or not self.ds.integrals:
-            QtWidgets.QMessageBox.information(self, "T1", "Eine T1-Messung (Pseudo-2D mit vdlist) öffnen und "
+            QtWidgets.QMessageBox.information(self, "T1/T2", "Eine T1- oder T2-Messung (Pseudo-2D mit vdlist bzw. vclist) öffnen und "
                                               "Integralbereiche setzen (z. B. „Automatisch“).")
             return
         fits = relax.t1_regions(s, [(lo, hi) for lo, hi, _ in self.ds.integrals])
-        dlg = QtWidgets.QDialog(self, windowTitle="T1 (Inversion Recovery)")
+        kind = relax.kind(s.path)
+        dlg = QtWidgets.QDialog(self, windowTitle="T1 (Inversion Recovery)" if kind == "T1" else "T2 (CPMG)")
         lay = QtWidgets.QVBoxLayout(dlg)
-        t = _table(["Bereich (ppm)", "T1 (s)", "A (Inversion)"])
-        rows = [[f"{f.hi:.2f}–{f.lo:.2f}", f"{f.t1:.3f}", f"{f.a:.2f}"] for f in fits]
+        head = ["Bereich (ppm)", f"{kind} (s)"] + (["A (Inversion)"] if kind == "T1" else [])
+        t = _table(head)
+        rows = [[f"{f.hi:.2f}–{f.lo:.2f}", f"{f.t1:.3f}"] + ([f"{f.a:.2f}"] if kind == "T1" else []) for f in fits]
         _fill(t, rows)
         t.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.ResizeMode.ResizeToContents)
         t.setMinimumHeight(160)
         lay.addWidget(t)
         plot = pg.PlotWidget()
-        plot.setLabel("bottom", "Wartezeit t / s")
+        plot.setLabel("bottom", "Wartezeit t / s" if kind == "T1" else "Echozeit t / s")
         plot.setLabel("left", "I / I0")
         plot.addLegend()
         tt = np.linspace(0, float(s.delays.max()), 300)
         for k, f in enumerate(fits):
             c = self.OVERLAY_COLORS[k % len(self.OVERLAY_COLORS)]
             plot.plot(s.delays, f.ints / f.i0, pen=None, symbol="o", symbolBrush=c, name=f"{f.hi:.2f}–{f.lo:.2f}")
-            plot.plot(tt, 1 - 2 * f.a * np.exp(-tt / f.t1), pen=pg.mkPen(c))
+            plot.plot(tt, relax.curve(f, tt, kind), pen=pg.mkPen(c))
         lay.addWidget(plot)
         copy = QtWidgets.QPushButton("Tabelle kopieren")
         copy.clicked.connect(lambda: QtWidgets.QApplication.clipboard().setText(
-            "\n".join("\t".join(r) for r in [["Bereich", "T1 (s)", "A"]] + rows)))
+            "\n".join("\t".join(r) for r in [head] + rows)))
         lay.addWidget(copy)
         dlg.resize(650, 550)
         self._t1_dialog = dlg  # nicht modal
