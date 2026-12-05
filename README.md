@@ -24,7 +24,7 @@ Unter **Actions → Windows-Build → letzter Lauf → Artifacts** (bei Versione
   SI kleiner als die FID schneidet sie ab wie in TopSpin.
 - **Signal/Rauschen** (Tab Verarbeitung, wie TopSpin `sino`): größtes Signal im sichtbaren Bereich / (2 × Rauschen);
   Rauschbereich aus `NOISF1/NOISF2` oder automatisch der ruhigste Abschnitt, linearer Trend herausgerechnet.
-- **Peaks**, **Integrale** (Bereich ziehen, „Automatisch“ oder „Aus TopSpin“ = Bereiche aus `pdata/1/intrng`, Wert eintragen = normieren), **Multipletts** (Bereich ziehen → s/d/t/q/dd/dt/…,
+- **Peaks**, **Integrale** (Bereich ziehen, „Automatisch“ oder „Aus TopSpin“ = Bereiche aus `pdata/1/intrng`, „Als intrng …“ speichert sie im TopSpin-Format, Wert eintragen = normieren), **Multipletts** (Bereich ziehen → s/d/t/q/dd/dt/…,
   J in Hz, H-Zahl) mit fertiger Zeile für den Experimentalteil. Doppelklick auf eine Tabellenzeile zoomt zum Signal.
 - **Serie** (Tab Integrale): die Integralbereiche des aktuellen Spektrums in allen 1D-Spektren desselben Kerns,
   je Spektrum relativ zu Bereich 1 – z. B. Umsatz bei der Reaktionsverfolgung; Tabelle für Excel kopierbar.

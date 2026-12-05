@@ -324,3 +324,10 @@ def test_fwhm_and_simulation(h1):
     assert corr > 0.95
     sim = core.simulate(h1, ms, w)
     assert sim[sl].sum() == pytest.approx(h1.real[sl].sum(), rel=0.15)
+
+
+def test_intrng_roundtrip(tmp_path):
+    regs = core.read_intrng(DATA / "ibuprofen_1h")
+    f = tmp_path / "intrng"
+    core.write_intrng(regs, f)
+    assert core.read_intrng(f) == regs and f.read_text().startswith("P 0\n7.518843   6.887786\n")

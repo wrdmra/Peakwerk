@@ -522,7 +522,8 @@ def sino(spec: Spectrum, lo: float, hi: float) -> tuple[float, float, float]:
 def read_intrng(path: Path) -> list[tuple[float, float]]:
     """Integralbereiche (lo, hi in ppm) aus TopSpins pdata/1/intrng; leer, wenn es keine gibt.
     shortcut: nur ppm-Bereiche (Kopfzeile „P …“ oder „A …“); Hz-Dateien („H …“) erst, wenn welche auftauchen."""
-    f = Path(path) / "pdata" / "1" / "intrng"
+    path = Path(path)
+    f = path if path.is_file() else path / "pdata" / "1" / "intrng"
     if not f.is_file():
         return []
     lines = f.read_text(errors="replace").split("\n")
@@ -536,6 +537,12 @@ def read_intrng(path: Path) -> list[tuple[float, float]]:
             continue  # Leer- oder Zusatzzeilen
         out.append((min(a, b), max(a, b)))
     return sorted(out, key=lambda r: -r[1])
+
+
+def write_intrng(regions: list[tuple[float, float]], path: Path) -> None:
+    """Integralbereiche im TopSpin-Format intrng: Kopfzeile „P 0“ (ppm), dann je Bereich „hoch  tief“."""
+    rows = sorted(((max(a, b), min(a, b)) for a, b in regions), reverse=True)
+    Path(path).write_text("P 0\n" + "".join(f"{hi:.6f}   {lo:.6f}\n" for hi, lo in rows))
 
 
 def series_table(specs: list[Spectrum], regions: list[tuple[float, float]]) -> list[list[float]]:
