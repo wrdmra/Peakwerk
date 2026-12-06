@@ -282,8 +282,9 @@ def experiments(folder: Path) -> list[Path]:
         folder = folder.parent.parent
     if (folder / "acqus").is_file():
         return [folder] if not (folder / "acqu3s").exists() else []
-    found = [p.parent for p in folder.glob("*/acqus") if not (p.parent / "acqu3s").exists()]
-    return sorted(found, key=lambda p: (not p.name.isdigit(), int(p.name) if p.name.isdigit() else p.name))
+    acqus = list(folder.glob("*/acqus")) or list(folder.glob("*/*/acqus"))  # sonst Datenordner mit mehreren Proben
+    found = [p.parent for p in acqus if not (p.parent / "acqu3s").exists()]
+    return sorted(found, key=lambda p: (p.parent.name, not p.name.isdigit(), int(p.name) if p.name.isdigit() else p.name))
 
 
 def is_2d(path: Path) -> bool:
