@@ -76,6 +76,8 @@ def test_fragments_like_real_spectra():
     # ein Ethyl mit sauberem q wird nicht doppelt gemeldet
     ms = [_m(4.1, "q", [7.1], 2), _m(1.25, "t", [7.1], 3), _m(2.0, "m", [], 2)]
     assert [f.name for f in find_fragments(ms)] == ["Ethyl"]
+    # CH3-t bei 0,70 ppm hängt nicht an einem O-CH2 bei 4,2 ppm (DADest2S)
+    assert not find_fragments([_m(4.18, "m", [], 2, 0.13), _m(0.70, "t", [7.4], 3)])
 
 
 def test_fragments_confirmed_by_cosy():

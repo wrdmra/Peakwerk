@@ -1070,7 +1070,9 @@ def auto_analyse(spec: Spectrum, total_h: int | None = None, min_rel: float = 0.
     for m, (lo, hi) in zip(mults, integration_bounds(spec, [(m.lo, m.hi) for m in mults])):
         m.integral = signal_integral(spec, lo, hi)
     # Einheit möglichst aus sauberen Multipletts 1. Ordnung: „m“ und s tragen oft Überlappung und Fremdsignale
-    clean = [m.integral for m in mults if m.kind not in ("m", "s")]  # s: oft Lösungsmittel, Wasser
+    # s: oft Lösungsmittel, Wasser; winzige d/t/q sind Verunreinigungen und dürfen die Einheit nicht bestimmen
+    clean = [m.integral for m in mults if m.kind not in ("m", "s")]
+    clean = [i for i in clean if i >= 0.1 * max(clean)]
     u = proton_unit(clean if len(clean) >= 3 and not total_h else [m.integral for m in mults], total_h)
     for m in mults:
         m.nh = round(m.integral / u, 2)
