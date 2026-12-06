@@ -82,6 +82,19 @@ def test_proton_unit():
     assert core.proton_unit([3.0, 3.0], total_h=6) == 1.0
 
 
+def test_auto_analyse_ignores_tiny_clean_multiplets(monkeypatch):
+    """Kleine d/t/q (Verunreinigung) bestimmen die H-Einheit nicht (DADest1: sonst CH3-t = 1H)."""
+    sig = [(7.27, "m", 1.75), (7.19, "m", 0.635), (4.62, "d", 0.068), (4.52, "m", 0.434), (2.93, "q", 0.03),
+           (1.72, "m", 1.344), (1.15, "t", 0.05), (0.84, "t", 1.386)]
+    monkeypatch.setattr(core, "signal_regions", lambda spec, min_rel: [(c - 0.01, c + 0.01) for c, _, _ in sig])
+    monkeypatch.setattr(core, "_split_analyse", lambda spec, lo, hi: [core.Multiplet(lo, hi, (lo + hi) / 2,
+                        next(k for c, k, _ in sig if abs(c - (lo + hi) / 2) < 1e-6), [7.0])])
+    monkeypatch.setattr(core, "integration_bounds", lambda spec, regs: regs)
+    monkeypatch.setattr(core, "signal_integral", lambda spec, lo, hi: next(i for c, _, i in sig if abs(c - (lo + hi) / 2) < 1e-6))
+    nh = {round(m.center, 2): m.nh for m in core.auto_analyse(None)}
+    assert round(nh[0.84]) == 3 and round(nh[4.52]) == 1
+
+
 def test_c13_peak_report():
     s = core.load(DATA / "ibuprofen_13c")
     core.reference_to_solvent(s)

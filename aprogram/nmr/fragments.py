@@ -119,7 +119,8 @@ def find_fragments(mults: list[Multiplet], spec: Spectrum | None = None) -> list
             continue
         want = 2 * _n(a) // 3
         cand = [k for k in idx if k not in paired and mults[k].kind == "m" and mults[k].nh is not None
-                and want - 0.4 <= mults[k].nh <= want + 1.4 and 1.2 <= mults[k].center <= 4.5]
+                and want - 0.4 <= mults[k].nh <= want + 1.4 and 1.2 <= mults[k].center <= 4.5
+                and (mults[k].center < 3.0 or a.center >= 1.0)]  # O-CH2: deren CH3 liegt bei ≥ 1,1 ppm
         if cand:
             k = min(cand, key=lambda k: abs(mults[k].nh - want))
             name = "Ethyl" if _n(a) == 3 else "2 × Ethyl (z. B. NEt2)"
