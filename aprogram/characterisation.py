@@ -1,4 +1,4 @@
-"""Charakterisierung einer Verbindung für den Experimentalteil: alle fertigen Zeilen (1H, 13C, 19F, 31P, IR, HRMS)
+"""Charakterisierung einer Verbindung für den Experimentalteil: alle fertigen Zeilen (1H, 13C, 19F, 31P, IR, UV/Vis, HRMS)
 in der üblichen Reihenfolge zu einem Absatz. Rechenkern ohne Oberfläche."""
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ def nmr_lines(sets: list, prefer=None) -> list[str]:
     return [best[k] for k in sorted(best, key=lambda k: ORDER.index(k) if k in ORDER else len(ORDER))]
 
 
-def paragraph(nmr: list[str], ir: str = "", hrms: str = "") -> str:
+def paragraph(nmr: list[str], ir: str = "", hrms: str = "", uv: str = "") -> str:
     """Ein Absatz, Zeilen mit „; “ verbunden, wie in den meisten Zeitschriften; Punkt am Ende."""
-    parts = [p.strip().rstrip(".;") for p in [*nmr, ir, hrms] if p and p.strip()]
+    parts = [p.strip().rstrip(".;") for p in [*nmr, ir, uv, hrms] if p and p.strip()]
     return "; ".join(parts) + "." if parts else ""

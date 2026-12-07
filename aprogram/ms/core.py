@@ -63,6 +63,11 @@ def mass(f: dict[str, int]) -> float:
     return sum(MONO[el] * k for el, k in f.items())
 
 
+def average_mass(f: dict[str, int]) -> float:
+    """Molmasse (g/mol) aus den mittleren Atommassen (Isotope nach Häufigkeit gewichtet)."""
+    return sum(k * sum(m * p for m, p in ISOTOPES[el]) / sum(p for _, p in ISOTOPES[el]) for el, k in f.items())
+
+
 def dbe(f: dict[str, int]) -> float:
     return 1 + sum(k * (VALENCE[el] - 2) for el, k in f.items()) / 2
 

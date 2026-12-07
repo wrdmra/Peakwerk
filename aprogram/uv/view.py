@@ -1,0 +1,189 @@
+"""UV/Vis-Modul: Spektrum (CSV/TXT) anzeigen, λmax, ε nach Lambert-Beer, Bandlücke, Experimentalzeile."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+import pyqtgraph as pg
+from PySide6 import QtCore, QtWidgets
+
+from .. import chem, ui
+from ..ms import core as ms
+from ..nmr.view import BLUE, PEAK_C, _fill, _table
+from ..plot import make_plot
+from . import core
+
+
+class UvView(QtWidgets.QWidget):
+    title = "UV/Vis"
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.path: Path | None = None
+        self.x = self.y = np.zeros(0)
+        self.bands: list[core.Band] = []
+        self._marks: list[pg.TextItem] = []
+
+        self.plot, self.vb = make_plot("λ / nm")
+        self.vb.invertX(False)
+        self.vb.fit_y = self._fit_y
+        self.plot.getPlotItem().showAxis("left")
+        self.plot.setLabel("left", "Extinktion")
+        self.curve = self.plot.plot([], [], pen=pg.mkPen(BLUE, width=1.4))
+
+        self.name = QtWidgets.QLabel("Kein Spektrum geladen.")
+        self.name.setObjectName("infoCard")
+        self.name.setWordWrap(True)
+        self.solvent = QtWidgets.QComboBox(editable=True)
+        self.solvent.addItems(["MeCN", "MeOH", "EtOH", "CH2Cl2", "CHCl3", "H2O", "THF", "DMSO", "Hexan", "Toluol"])
+        self.formula = QtWidgets.QLineEdit(placeholderText="Summenformel oder SMILES (für die Molmasse)")
+        self.conc = QtWidgets.QDoubleSpinBox(decimals=4, minimum=0, maximum=1000, value=0, suffix=" mg/mL")
+        self.conc_m = QtWidgets.QDoubleSpinBox(decimals=3, minimum=0, maximum=1e6, value=0, suffix=" µmol/L")
+        self.conc_m.setToolTip("Statt mg/mL direkt die Stoffmengenkonzentration (hat Vorrang)")
+        self.d = QtWidgets.QDoubleSpinBox(decimals=2, minimum=0.01, maximum=10, value=1.0, suffix=" cm")
+        self.lo = QtWidgets.QDoubleSpinBox(decimals=0, minimum=150, maximum=1000, value=200, suffix=" nm")
+        self.lo.setToolTip("Maxima erst ab dieser Wellenlänge (darunter absorbieren Lösungsmittel und Küvette)")
+        self.rel = QtWidgets.QDoubleSpinBox(decimals=2, minimum=0.01, maximum=0.5, singleStep=0.01, value=0.05)
+        self.rel.setToolTip("Mindest-Prominenz eines Maximums (Anteil der stärksten Extinktion)")
+        self.mw = ui.muted("")
+        for w in (self.conc, self.conc_m, self.d, self.lo, self.rel):
+            w.valueChanged.connect(lambda _: self.analyse())
+        self.formula.editingFinished.connect(self.analyse)
+        self.solvent.currentTextChanged.connect(lambda _: self.analyse())
+        f = QtWidgets.QFormLayout()
+        f.addRow("Lösungsmittel", self.solvent)
+        f.addRow("Formel", self.formula)
+        f.addRow(self.mw)
+        f.addRow("Konzentration", self.conc)
+        f.addRow("oder", self.conc_m)
+        f.addRow("Schichtdicke", self.d)
+        f.addRow("Maxima ab", self.lo)
+        f.addRow("Prominenz", self.rel)
+        side = ui.inspector(
+            ui.column(ui.button("UV/Vis-Spektrum öffnen …", self.open_dialog,
+                                "CSV/TXT: Wellenlänge (nm), Extinktion oder %T", primary=True), self.name),
+            ui.Section("Probe & Auswertung", f))
+
+        self.table = _table(["λmax / nm", "A", "ε / L mol⁻¹ cm⁻¹", "lg ε"])
+        self.table.cellDoubleClicked.connect(self._zoom)
+        self.line_edit = QtWidgets.QLineEdit(readOnly=True)
+        self.gap = ui.muted("")
+        bottom = ui.column(self.table, self.gap, ui.row(self.line_edit, ui.button(
+            "Kopieren", lambda: QtWidgets.QApplication.clipboard().setText(self.exp_line())), stretch_last=False),
+            margins=(0, 6, 0, 0))
+        self.line_edit.setMinimumWidth(500)
+
+        vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
+        vsplit.addWidget(self.plot)
+        vsplit.addWidget(bottom)
+        vsplit.setSizes([560, 300])
+        split = QtWidgets.QSplitter()
+        split.addWidget(vsplit)
+        split.addWidget(side)
+        split.setStretchFactor(0, 1)
+        lay = QtWidgets.QHBoxLayout(self)
+        lay.setContentsMargins(8, 6, 0, 0)
+        lay.addWidget(split)
+
+    def open_dialog(self) -> None:
+        start = QtCore.QSettings("aprogram", "aprogram").value("last_dir", "")
+        f, _ = QtWidgets.QFileDialog.getOpenFileName(self, "UV/Vis-Spektrum öffnen", start,
+                                                     "UV/Vis (*.csv *.txt *.dat);;Alle (*)")
+        if f:
+            self.open_path(Path(f))
+
+    def open_path(self, path: Path) -> None:
+        try:
+            self.x, self.y = core.load(path)
+        except (OSError, ValueError) as e:
+            QtWidgets.QMessageBox.warning(self, "UV/Vis", str(e))
+            return
+        self.path = path
+        self.name.setText(f"<b>{path.name}</b><br>{self.x.min():.0f}–{self.x.max():.0f} nm, {len(self.x)} Punkte")
+        self.curve.setData(self.x, self.y)
+        self.vb.autoRange()
+        self.analyse()
+
+    def _fit_y(self) -> None:
+        (a, b), _ = self.vb.viewRange()
+        m = (self.x >= a) & (self.x <= b)
+        if m.any():
+            lo, hi = float(self.y[m].min()), float(self.y[m].max())
+            self.vb.setYRange(min(0.0, lo), hi * 1.12 or 1.0, padding=0)
+
+    def _zoom(self, row: int, _col: int = 0) -> None:
+        nm = self.bands[row].nm
+        self.vb.setXRange(nm - 40, nm + 40, padding=0)
+        self._fit_y()
+
+    def molar_mass(self) -> float | None:
+        t = self.formula.text().strip()
+        if not t:
+            return None
+        try:
+            f = ms.parse_formula(t)
+        except ValueError:
+            try:
+                f = ms.parse_formula(chem.formula(chem.parse_smiles(t)))
+            except ValueError:
+                return None
+        return ms.average_mass(f)
+
+    def analyse(self) -> None:
+        mw = self.molar_mass()
+        self.mw.setText(f"M = {mw:.2f} g/mol" if mw else "")
+        if not len(self.x):
+            return
+        self.bands = core.bands(self.x, self.y, self.lo.value(), self.rel.value())
+        c = core.molar(self.conc.value(), mw, self.conc_m.value() * 1e-6)
+        for b in self.bands:
+            b.eps = core.epsilon(b.a, c, self.d.value()) if c else None
+        _fill(self.table, [[f"{b.nm:.1f}", f"{b.a:.3f}", f"{b.eps:,.0f}".replace(",", " ") if b.eps else "–",
+                            f"{b.lg_eps:.2f}" if b.lg_eps else "–"] for b in self.bands])
+        g = core.band_gap(self.x, self.y, self.bands[-1].nm) if self.bands else None  # langwelligste Bande
+        self.gap.setText(f"Absorptionskante (Wendetangente): {1239.84 / g:.0f} nm ≙ optische Bandlücke {g:.2f} eV"
+                         if g else "")
+        self.line_edit.setText(self.exp_line())
+        for t in self._marks:
+            self.plot.removeItem(t)
+        self._marks = []
+        for b in self.bands:
+            t = pg.TextItem(f"{b.nm:.0f}", color=PEAK_C, anchor=(0.5, 1.2))
+            t.setPos(b.nm, b.a)
+            self.plot.addItem(t)
+            self._marks.append(t)
+
+    def exp_line(self) -> str:
+        return core.exp_line(self.bands, self.solvent.currentText().strip())
+
+    def write_pdf(self, path: Path) -> None:
+        """PDF-Bericht (A4): Spektrum, Experimentalzeile, Banden mit ε, Bandlücke, Probenangaben."""
+        import html
+
+        c = (f"{self.conc_m.value():g} µmol/L" if self.conc_m.value() else
+             f"{self.conc.value():g} mg/mL" if self.conc.value() else "–")
+        ui.write_pdf(path, self.plot, "".join([
+            f"<h3>Experimentalteil</h3><p>{html.escape(self.exp_line())}</p>" if self.bands else "",
+            f"<p>Lösungsmittel {html.escape(self.solvent.currentText())}, Konzentration {c}, "
+            f"Schichtdicke {self.d.value():g} cm{html.escape(', ' + self.mw.text()) if self.mw.text() else ''}</p>",
+            "<h3>Banden</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
+            f"<p>{html.escape(self.gap.text())}</p>" if self.gap.text() else "",
+        ]), self.path.name if self.path else "UV/Vis")
+
+    def state(self) -> dict:
+        return {"path": str(self.path) if self.path else None, "solvent": self.solvent.currentText(),
+                "formula": self.formula.text(), "conc": self.conc.value(), "conc_m": self.conc_m.value(),
+                "d": self.d.value(), "lo": self.lo.value(), "rel": self.rel.value()}
+
+    def restore(self, s: dict, path: Path | None) -> None:
+        for w, k, default in ((self.conc, "conc", 0.0), (self.conc_m, "conc_m", 0.0), (self.d, "d", 1.0),
+                              (self.lo, "lo", 200.0), (self.rel, "rel", 0.05)):
+            w.blockSignals(True)
+            w.setValue(s.get(k, default))
+            w.blockSignals(False)
+        self.solvent.setCurrentText(s.get("solvent", "MeCN"))
+        self.formula.setText(s.get("formula", ""))
+        if path:
+            self.open_path(path)
+        self.analyse()
