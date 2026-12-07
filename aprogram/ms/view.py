@@ -67,11 +67,26 @@ class MsView(QtWidgets.QWidget):
         srch.addRow(ui.button("Summenformel suchen", self.search, "Formeln des neutralen M für das gemessene m/z "
                               "und das gewählte Ion; mit Spektrum auch nach Isotopenmuster sortiert", primary=True))
 
+        # Elementaranalyse (nutzt dieselbe Formel)
+        self.solvate = QtWidgets.QLineEdit(placeholderText="Solvat, z. B. 0.5 H2O (optional)")
+        self.ea = {e: QtWidgets.QLineEdit(placeholderText="gef. %") for e in core.EA_ELEMENTS}
+        self.ea_result = ui.muted("")
+        ea = QtWidgets.QFormLayout()
+        ea.addRow("Solvat", self.solvate)
+        for e, w in self.ea.items():
+            ea.addRow(e, w)
+            w.editingFinished.connect(self.calc_ea)
+        self.solvate.editingFinished.connect(self.calc_ea)
+        self.formula.editingFinished.connect(self.calc_ea)
+        ea.addRow(self.ea_result)
+        ea.addRow(ui.button("EA-Zeile kopieren", lambda: QtWidgets.QApplication.clipboard().setText(self.ea_line())))
+
         side = ui.inspector(
             ui.column(ui.button("Massenspektrum öffnen …", self.open_dialog, "CSV/TXT: m/z, Intensität", primary=True),
                       self.name),
             ui.Section("Exakte Masse & HRMS", calc),
-            ui.Section("Summenformel aus m/z", srch))
+            ui.Section("Summenformel aus m/z", srch),
+            ui.Section("Elementaranalyse (CHNS)", ea, open_=False))
 
         self.cand_t = _table(["Summenformel (M)", "Ion m/z", "Δ ppm", "DBE", "Isotopenmuster"])
         self.cand_t.cellDoubleClicked.connect(self._take_candidate)
@@ -196,13 +211,51 @@ class MsView(QtWidgets.QWidget):
         except (ValueError, KeyError):
             return ""  # Formel/SMILES nicht lesbar: Meldung steht schon im Ergebnisfeld
 
+    def _ea_found(self) -> dict[str, float]:
+        out = {}
+        for e, w in self.ea.items():
+            try:
+                out[e] = float(w.text().replace(",", "."))
+            except ValueError:
+                pass  # leer = nicht gemessen
+        return out
+
+    def calc_ea(self) -> None:
+        try:
+            f = self._formula()
+            if f is None:
+                self.ea_result.setText("")
+                return
+            calc = core.composition(core.with_solvate(f, self.solvate.text()))
+            chk = core.ea_check(f, self._ea_found(), self.solvate.text())
+        except (ValueError, KeyError) as e:
+            self.ea_result.setText(f"<span style='color:#c0392b'>{e}</span>")
+            return
+        rows = []
+        for e in core.EA_ELEMENTS:
+            if e in chk:
+                c, d, ok = chk[e]
+                rows.append(f"{e} {c:.2f} → <b style='color:{'#1e8449' if ok else '#c0392b'}'>{d:+.2f}</b>")
+            elif calc.get(e):
+                rows.append(f"{e} {calc[e]:.2f}")
+        self.ea_result.setText("berechnet → Abweichung (± 0,4):<br>" + ", ".join(rows))
+
+    def ea_line(self) -> str:
+        try:
+            f = self._formula()
+            return core.ea_line(f, self._ea_found(), self.solvate.text()) if f else ""
+        except (ValueError, KeyError):
+            return ""
+
     def write_pdf(self, path: Path) -> None:
-        """PDF-Bericht (A4): Spektrum, HRMS-Zeile, Isotopenmuster, Kandidaten, stärkste Peaks."""
+        """PDF-Bericht (A4): Spektrum, HRMS-Zeile, Elementaranalyse, Isotopenmuster, Kandidaten, stärkste Peaks."""
         import html
 
         line = self.line()
+        ea = self.ea_line() if self._ea_found() else ""
         ui.write_pdf(path, self.plot, "".join([
             f"<h3>Experimentalteil</h3><p>{html.escape(line)}</p>" if line else "",
+            f"<h3>Elementaranalyse</h3><p>{html.escape(ea)}</p>" if ea else "",
             "<h3>Isotopenmuster (berechnet)</h3>" + ui.html_table(self.iso_t) if self.iso_t.rowCount() else "",
             f"<h3>Summenformel-Kandidaten ({html.escape(self.elements.text())}, ± {self.tol.value():g} ppm)</h3>"
             + ui.html_table(self.cand_t, 15) if self.cand_t.rowCount() else "",
@@ -241,7 +294,8 @@ class MsView(QtWidgets.QWidget):
     def state(self) -> dict:
         return {"path": str(self.path) if self.path else None, "formula": self.formula.text(),
                 "adduct": self.adduct.currentText(), "method": self.method.currentText(), "found": self.found.text(),
-                "elements": self.elements.text(), "tol": self.tol.value()}
+                "elements": self.elements.text(), "tol": self.tol.value(), "solvate": self.solvate.text(),
+                "ea": {e: w.text() for e, w in self.ea.items()}}
 
     def restore(self, s: dict, path: Path | None) -> None:
         self.formula.setText(s.get("formula", ""))
@@ -250,6 +304,10 @@ class MsView(QtWidgets.QWidget):
         self.found.setText(s.get("found", ""))
         self.elements.setText(s.get("elements", "CHNO"))
         self.tol.setValue(s.get("tol", 5.0))
+        self.solvate.setText(s.get("solvate", ""))
+        for e, w in self.ea.items():
+            w.setText(s.get("ea", {}).get(e, ""))
+        self.calc_ea()
         if path:
             self.open_path(path)
         self.calculate()

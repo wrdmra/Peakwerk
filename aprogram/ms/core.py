@@ -106,6 +106,52 @@ def hrms_line(f: dict[str, int], name: str, found: float | None, method: str = "
     return s + (f", found {found:.4f} (Δ {ppm(found, calc):+.1f} ppm)." if found else ".")
 
 
+EA_ELEMENTS = ("C", "H", "N", "S")
+EA_TOL = 0.4  # übliche Zeitschriftenregel: gefunden innerhalb ± 0,4 % (absolut) vom berechneten Wert
+
+
+def with_solvate(f: dict[str, int], solvate: str = "") -> dict[str, float]:
+    """Formel plus Solvat, z. B. '0.5 H2O' oder '1/3 CH2Cl2' (Anteil, Leerzeichen, Formel); leer = ohne."""
+    out: dict[str, float] = dict(f)
+    s = solvate.strip().replace(",", ".")
+    if not s:
+        return out
+    m = re.fullmatch(r"(\d+(?:\.\d+)?(?:/\d+)?)?\s*([A-Za-z0-9]+)", s)
+    if not m:
+        raise ValueError(f"Solvat nicht lesbar: {solvate!r} (z. B. 0.5 H2O)")
+    n = m.group(1) or "1"
+    k = float(n.split("/")[0]) / float(n.split("/")[1]) if "/" in n else float(n)
+    for el, c in parse_formula(m.group(2)).items():
+        out[el] = out.get(el, 0) + k * c
+    return out
+
+
+def composition(f: dict[str, float]) -> dict[str, float]:
+    """Massenanteile in % (mittlere Atommassen)."""
+    w = {el: k * sum(m * p for m, p in ISOTOPES[el]) / sum(p for _, p in ISOTOPES[el]) for el, k in f.items()}
+    tot = sum(w.values())
+    return {el: 100 * v / tot for el, v in w.items()}
+
+
+def ea_line(f: dict[str, int], found: dict[str, float], solvate: str = "") -> str:
+    """'Anal. calcd for C13H18O2: C 75.69, H 8.80. Found: C 75.52, H 8.91.' – nur gemessene Elemente aus CHNS,
+    ohne Messwerte C, H und (falls enthalten) N/S."""
+    g = with_solvate(f, solvate)
+    comp = composition(g)
+    els = [e for e in EA_ELEMENTS if e in found] or [e for e in EA_ELEMENTS if g.get(e)]
+    name = hill(f) + (f"·{solvate.strip()}" if solvate.strip() else "")
+    s = f"Anal. calcd for {name}: " + ", ".join(f"{e} {comp.get(e, 0.0):.2f}" for e in els) + "."
+    if found:
+        s += " Found: " + ", ".join(f"{e} {found[e]:.2f}" for e in els if e in found) + "."
+    return s
+
+
+def ea_check(f: dict[str, int], found: dict[str, float], solvate: str = "") -> dict[str, tuple[float, float, bool]]:
+    """Je gemessenem Element: (berechnet, Abweichung gefunden − berechnet, innerhalb ± 0,4)."""
+    comp = composition(with_solvate(f, solvate))
+    return {e: (comp.get(e, 0.0), v - comp.get(e, 0.0), abs(v - comp.get(e, 0.0)) <= EA_TOL) for e, v in found.items()}
+
+
 def isotope_pattern(f: dict[str, int], name: str | None = None, min_rel: float = 1e-4,
                     merge: float = 0.005) -> list[tuple[float, float]]:
     """Isotopenmuster als (m/z, relative Intensität, größter Peak = 1). Linien näher als ``merge`` (Da) werden

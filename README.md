@@ -180,6 +180,9 @@ Reiter **MS** (`aprogram/ms/`), auch ohne Spektrum nutzbar:
 - **Massenspektrum** als CSV/TXT (m/z, Intensität; Tab, `;` oder `,`, auch Dezimalkomma), Profil oder Strichspektrum.
   Peaks werden gepickt, der stärkste wird als gemessener Wert vorgeschlagen; Doppelklick auf einen Peak übernimmt ihn.
   CSV-Dateien, die im MS-Reiter abgelegt werden, öffnen als Massenspektrum (sonst als IR).
+- **Elementaranalyse (CHNS):** C/H/N/S in % aus derselben Formel, optional mit Solvat (`0.5 H2O`, `1/3 CH2Cl2`);
+  gefundene Werte (auch mit Dezimalkomma) werden gegen die übliche Grenze ± 0,4 % geprüft (grün/rot), dazu die Zeile
+  `Anal. calcd for C13H18O2: C 75.69, H 8.80. Found: C 75.52, H 8.91.`
 - Eingaben und Spektrum werden in der `.aprog`-Auswertung gespeichert; **Bericht als PDF** (Strg+P) mit Spektrum,
   HRMS-Zeile, Isotopenmuster, Kandidaten und Peaks.
 
@@ -198,9 +201,13 @@ Reiter **UV/Vis** (`aprogram/uv/`): Spektrum als CSV/TXT (Wellenlänge in nm ode
 ## Charakterisierung für den Experimentalteil
 
 **Datei → Charakterisierung für den Experimentalteil …** (Strg+K, `aprogram/characterisation.py`) setzt alle fertigen
-Zeilen der offenen Auswertungen zu einem Absatz zusammen, in der üblichen Reihenfolge ¹H, ¹³C, ¹⁹F, ³¹P, IR, UV/Vis, HRMS
-(je Kern das gewählte Spektrum, DEPT/APT und Differenzspektren nicht). Der Text ist vor dem Kopieren bearbeitbar:
-`¹H NMR (500 MHz, CDCl3) δ 7.22 (d, J = 8.1 Hz, 2H), …; ¹³C NMR (126 MHz, CDCl3) δ 180.7, …; HRMS (ESI): m/z …`
+Zeilen der offenen Auswertungen zu einem Absatz zusammen, in der üblichen Reihenfolge Probe, ¹H, ¹³C, ¹⁹F, ³¹P, IR,
+UV/Vis, HRMS, Elementaranalyse (je Kern das gewählte Spektrum, DEPT/APT und Differenzspektren nicht). Oben im Fenster
+stehen die Probenangaben: **Ausbeute** (Masse und theoretische Stoffmenge; Molmasse aus der Formel im MS-Reiter oder
+dem SMILES), **Aussehen**, **Smp.**, **Rf** mit Laufmittel – sie werden in der Auswertung gespeichert. Der Text ist vor
+dem Kopieren bearbeitbar:
+`Yield: 85% (175 mg, 0.85 mmol); colourless solid; mp 75–77 °C; Rf = 0.30 (PE/EtOAc 4:1); ¹H NMR (500 MHz, CDCl3) δ 7.22 …;
+¹³C NMR (126 MHz, CDCl3) δ 180.7, …; HRMS (ESI): m/z …; Anal. calcd for C13H18O2: C 75.69, H 8.80. Found: C 75.52, H 8.91.`
 
 ## Probe gesamt prüfen (NMR + IR)
 

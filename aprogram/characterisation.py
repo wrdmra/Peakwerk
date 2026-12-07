@@ -1,4 +1,4 @@
-"""Charakterisierung einer Verbindung für den Experimentalteil: alle fertigen Zeilen (1H, 13C, 19F, 31P, IR, UV/Vis, HRMS)
+"""Charakterisierung einer Verbindung für den Experimentalteil: alle fertigen Zeilen (1H, 13C, 19F, 31P, IR, UV/Vis, HRMS, Elementaranalyse)
 in der üblichen Reihenfolge zu einem Absatz. Rechenkern ohne Oberfläche."""
 
 from __future__ import annotations
@@ -23,7 +23,25 @@ def nmr_lines(sets: list, prefer=None) -> list[str]:
     return [best[k] for k in sorted(best, key=lambda k: ORDER.index(k) if k in ORDER else len(ORDER))]
 
 
-def paragraph(nmr: list[str], ir: str = "", hrms: str = "", uv: str = "") -> str:
+def sample_line(mass_mg: float = 0.0, molar_mass: float | None = None, theo_mmol: float = 0.0, appearance: str = "",
+                mp: str = "", rf: str = "", eluent: str = "") -> str:
+    """Kopf des Absatzes: 'Yield: 85% (175 mg, 0.85 mmol); colourless solid; mp 75–77 °C; Rf = 0.30 (PE/EtOAc 4:1)'.
+    Ausbeute nur mit Masse und Molmasse; Prozent nur mit theoretischer Stoffmenge."""
+    parts = []
+    if mass_mg and molar_mass:
+        mmol = mass_mg / molar_mass
+        pct = f"{100 * mmol / theo_mmol:.0f}% " if theo_mmol else ""
+        parts.append(f"Yield: {pct}({mass_mg:g} mg, {mmol:.2f} mmol)")
+    if appearance.strip():
+        parts.append(appearance.strip())
+    if mp.strip():
+        parts.append(f"mp {mp.strip().replace('-', '–')} °C")
+    if rf.strip():
+        parts.append(f"Rf = {rf.strip().replace(',', '.')}" + (f" ({eluent.strip()})" if eluent.strip() else ""))
+    return "; ".join(parts)
+
+
+def paragraph(nmr: list[str], ir: str = "", hrms: str = "", uv: str = "", ea: str = "") -> str:
     """Ein Absatz, Zeilen mit „; “ verbunden, wie in den meisten Zeitschriften; Punkt am Ende."""
-    parts = [p.strip().rstrip(".;") for p in [*nmr, ir, uv, hrms] if p and p.strip()]
+    parts = [p.strip().rstrip(".;") for p in [*nmr, ir, uv, hrms, ea] if p and p.strip()]
     return "; ".join(parts) + "." if parts else ""
