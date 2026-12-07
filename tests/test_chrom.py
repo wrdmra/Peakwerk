@@ -1,0 +1,73 @@
+import os
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+import numpy as np  # noqa: E402
+import pytest  # noqa: E402
+
+from aprogram.chrom import core  # noqa: E402
+
+T = np.arange(0, 15, 0.005)  # min, 0,3 s Abstand
+
+
+def _g(t0, area, sigma=0.03):
+    """Gauß-Peak mit Fläche ``area`` (Signal·min)."""
+    return area / (sigma * np.sqrt(2 * np.pi)) * np.exp(-0.5 * ((T - t0) / sigma) ** 2)
+
+
+def _chrom(seed=0):
+    rng = np.random.default_rng(seed)
+    y = _g(1.0, 5.0) + _g(5.32, 98.0) + _g(5.55, 1.0) + _g(9.8, 1.0) + 0.5 * T  # Lösungsmittelpeak, Drift
+    return y + rng.normal(0, 0.05, len(T))
+
+
+def test_peaks_and_purity():
+    y = _chrom()
+    peaks = core.find(T, y, t_from=1.5)  # Totzeit/Lösungsmittel auslassen
+    assert [round(p.rt, 2) for p in peaks] == [5.32, 5.55, 9.8]
+    main = core.main_peak(peaks)
+    assert main.pct == pytest.approx(98.0, abs=0.4)  # Nachbar bei 5.55 per Lotfällung getrennt
+    assert peaks[2].pct == pytest.approx(1.0, abs=0.15)
+    assert core.exp_line(peaks, "HPLC", "254 nm", "C18, MeCN/H2O 60:40") == \
+        f"HPLC (C18, MeCN/H2O 60:40, 254 nm): tR = 5.32 min, purity {main.pct:.1f}% (area)"
+    assert len(core.find(T, y)) == 4  # ohne Zeitfenster auch der Lösungsmittelpeak
+
+
+def test_seconds_and_noise(tmp_path):
+    f = tmp_path / "c.csv"
+    y = _chrom(1)
+    f.write_text("s;mAU\n" + "\n".join(f"{a * 60:.2f};{b:.4f}".replace(".", ",") for a, b in zip(T, y)))
+    t, y2 = core.load(f)
+    assert t.max() == pytest.approx(T.max(), abs=0.01)
+    assert core.noise(y2) == pytest.approx(0.05, rel=0.15)
+
+
+def test_view_session_pdf(tmp_path):
+    from PySide6 import QtWidgets
+
+    from aprogram import session
+    from aprogram.app import MainWindow
+    from aprogram.chrom.view import ChromView
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = MainWindow()
+    v = w.views[4]
+    assert isinstance(v, ChromView)
+    f = tmp_path / "c.csv"
+    f.write_text("min,mAU\n" + "\n".join(f"{a},{b}" for a, b in zip(T, _chrom())))
+    w.tabs.setCurrentWidget(v)
+    w.open_path(f)  # CSV im HPLC/GC-Reiter → Chromatogramm
+    assert v.path == f and w.views[1].path is None and len(v.peaks) == 4
+    v.t_from.setValue(1.5)
+    v.detector.setText("254 nm")
+    v._line()
+    assert len(v.peaks) == 3 and v.exp_line().startswith("HPLC (254 nm): tR = 5.32 min, purity 98.")
+    assert "HPLC (254 nm)" in w.characterisation_text()
+    assert v.table_text().count("\n") == 3
+    v.write_pdf(tmp_path / "c.pdf")
+    assert (tmp_path / "c.pdf").read_bytes().startswith(b"%PDF-")
+    s = tmp_path / "a.aprog"
+    session.save(w, s)
+    w2 = MainWindow()
+    assert session.load(w2, s) == []
+    assert w2.views[4].exp_line() == v.exp_line()

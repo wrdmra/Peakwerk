@@ -1,6 +1,6 @@
 # aprogram – Spektrenauswertung für den Laboralltag
 
-Desktop-Programm (Windows) für NMR-, IR-, UV/Vis- und Massenspektren. Baut auf [wrdmra/nmr](https://github.com/wrdmra/nmr)
+Desktop-Programm (Windows) für NMR-, IR-, UV/Vis- und Massenspektren sowie Chromatogramme (HPLC/GC). Baut auf [wrdmra/nmr](https://github.com/wrdmra/nmr)
 (Bruker-Verarbeitung) und [wrdmra/ir](https://github.com/wrdmra/ir) (IR-Analyse) auf.
 
 ## Herunterladen
@@ -204,11 +204,23 @@ Reiter **UV/Vis** (`aprogram/uv/`): Spektrum als CSV/TXT (Wellenlänge in nm ode
 - **Experimentalteil:** `UV/Vis (MeCN): λmax (lg ε) = 254 (3.90), 310 nm (3.40).`; PDF-Bericht (Strg+P); alles in
   der `.aprog`-Auswertung. CSV-Dateien, die im UV/Vis-Reiter abgelegt werden, öffnen als UV/Vis-Spektrum.
 
+## HPLC/GC
+
+Reiter **HPLC/GC** (`aprogram/chrom/`): Chromatogramm als CSV/TXT/ASC (Zeit in min oder s – wird erkannt –, Signal;
+Tab, `;` oder `,`, auch Dezimalkomma).
+- **Peaks** ab S/N 10 (einstellbar); Grenzen vom Maximum abwärts bis auf Rauschniveau oder bis zum Tal zum Nachbarn
+  (Lotfällung), Fläche über der Geraden zwischen den Grenzpunkten (eingezeichnet und schattiert).
+- **Tabelle:** tR, Beginn, Ende, Höhe, Fläche, Flächen-% (Hauptpeak fett), für Excel kopierbar; Doppelklick zoomt.
+- **Zeitfenster** (Totzeit, Lösungsmittelpeak auslassen; auch „Sichtbaren Bereich als Fenster“) und Mindestfläche.
+- **Experimentalteil:** `HPLC (C18, MeCN/H2O 60:40, 1 mL/min, 254 nm): tR = 5.32 min, purity 98.0% (area)`;
+  PDF-Bericht (Strg+P), Einstellungen in der `.aprog`-Auswertung. Im HPLC/GC-Reiter abgelegte CSV-Dateien öffnen
+  als Chromatogramm.
+
 ## Charakterisierung für den Experimentalteil
 
 **Datei → Charakterisierung für den Experimentalteil …** (Strg+K, `aprogram/characterisation.py`) setzt alle fertigen
 Zeilen der offenen Auswertungen zu einem Absatz zusammen, in der üblichen Reihenfolge Probe, ¹H, ¹³C, ¹⁹F, ³¹P, IR,
-UV/Vis, HRMS, Elementaranalyse (je Kern das gewählte Spektrum, DEPT/APT und Differenzspektren nicht). Oben im Fenster
+UV/Vis, HRMS, Elementaranalyse, HPLC/GC (je Kern das gewählte Spektrum, DEPT/APT und Differenzspektren nicht). Oben im Fenster
 stehen die Probenangaben: **Ausbeute** (Masse und theoretische Stoffmenge; Molmasse aus der Formel im MS-Reiter oder
 dem SMILES), **Aussehen**, **Smp.**, **Rf** mit Laufmittel – sie werden in der Auswertung gespeichert. Der Text ist vor
 dem Kopieren bearbeitbar:
