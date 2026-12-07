@@ -1,6 +1,6 @@
 # aprogram – Spektrenauswertung für den Laboralltag
 
-Desktop-Programm (Windows) für NMR- und IR-Spektren. Baut auf [wrdmra/nmr](https://github.com/wrdmra/nmr)
+Desktop-Programm (Windows) für NMR-, IR- und Massenspektren. Baut auf [wrdmra/nmr](https://github.com/wrdmra/nmr)
 (Bruker-Verarbeitung) und [wrdmra/ir](https://github.com/wrdmra/ir) (IR-Analyse) auf.
 
 ## Herunterladen
@@ -165,6 +165,22 @@ und Hinweisen. Die Peak-Tabelle lässt sich kopieren oder als CSV speichern; „
 **Strukturabgleich (SMILES):** Aus dem SMILES werden die erwarteten Gruppen (C=O-Typen, O–H, N–H, C≡N, C≡C, Aromat,
 C–O, NO2) bestimmt und mit den gefundenen (p ≥ 0,5) verglichen: „erwartet + gefunden“, „erwartet, aber fehlt“,
 „unerwartet“. Das SMILES wird in der Auswertung gespeichert und steht im PDF-Bericht.
+
+## MS (HRMS)
+
+Reiter **MS** (`aprogram/ms/`), auch ohne Spektrum nutzbar:
+- **Exakte Masse & HRMS:** Summenformel oder SMILES, Ion ([M+H]+, [M+Na]+, [M+K]+, [M+NH4]+, [M]+, [M+2H]2+, [M−H]−,
+  [M+Cl]−, [M]−), Methode und gemessenes m/z → berechnetes m/z (Elektronenmasse berücksichtigt), Abweichung in ppm
+  (grün bis 5 ppm) und die Zeile für den Experimentalteil:
+  `HRMS (ESI): m/z [M+Na]+ calcd for C13H18NaO2 229.1199, found 229.1201 (Δ +0.9 ppm).`
+- **Isotopenmuster** des Ions (Tabelle und orange Striche im Spektrum, auf den gemessenen Peak skaliert).
+- **Summenformel aus m/z:** erlaubte Elemente (z. B. `CHNOSClBr`) und Toleranz → Kandidaten für das neutrale M nach
+  ppm sortiert; Regeln: DBE ganzzahlig ≥ 0, H/C 0,2–3,1, N/C ≤ 1,3, O/C ≤ 1,2. Ist ein Spektrum geladen, wird
+  zusätzlich das Muster M+1/M+2 verglichen (Cl, Br, S fallen so auf). Doppelklick übernimmt die Formel.
+- **Massenspektrum** als CSV/TXT (m/z, Intensität; Tab, `;` oder `,`, auch Dezimalkomma), Profil oder Strichspektrum.
+  Peaks werden gepickt, der stärkste wird als gemessener Wert vorgeschlagen; Doppelklick auf einen Peak übernimmt ihn.
+  CSV-Dateien, die im MS-Reiter abgelegt werden, öffnen als Massenspektrum (sonst als IR).
+- Eingaben und Spektrum werden in der `.aprog`-Auswertung gespeichert.
 
 ## Probe gesamt prüfen (NMR + IR)
 

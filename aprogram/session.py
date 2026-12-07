@@ -41,6 +41,7 @@ def to_dict(window, base: Path) -> dict:
             "ir": {"path": str(ir.path) if ir.path else None, "formula": ir.formula.text(), "smiles": ir.smiles.text(), "atr": ir.atr.isChecked(),
                    "baseline": ir.base.isChecked(), "trans": ir.trans.isChecked(), "prom": ir.prom.value(),
                    "analysed": ir.res is not None},
+            "ms": window.views[2].state(),
             "tab": window.tabs.currentIndex(), "base": str(base)}
 
 
@@ -125,6 +126,12 @@ def load(window, path: Path) -> list[str]:
                 iv.analyse()
         else:
             errors.append(f"{p}: nicht gefunden")
+    ms = data.get("ms") or {}
+    mp = _find(ms["path"], old_base, path.parent) if ms.get("path") else None
+    if mp and not mp.exists():
+        errors.append(f"{mp}: nicht gefunden")
+        mp = None
+    window.views[2].restore(ms, mp)
     window.tabs.setCurrentIndex(data.get("tab", 0))
     v.changed = False
     return errors

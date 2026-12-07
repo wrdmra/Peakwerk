@@ -1,0 +1,239 @@
+"""MS-Modul: exakte Masse und HRMS-Zeile, Isotopenmuster, Summenformelsuche, Massenspektrum (CSV) anzeigen."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+import pyqtgraph as pg
+from PySide6 import QtCore, QtWidgets
+
+from .. import chem, ui
+from ..nmr.view import BLUE, _fill, _table
+from ..plot import make_plot
+from . import core
+
+ORANGE = "#e67e22"
+
+
+class MsView(QtWidgets.QWidget):
+    title = "MS"
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.path: Path | None = None
+        self.x = self.y = np.zeros(0)
+        self.peaks: list[tuple[float, float]] = []
+        self.cands: list[core.Candidate] = []
+
+        self.plot, self.vb = make_plot("m/z")
+        self.vb.invertX(False)
+        self.vb.fit_y = self._fit_y
+        self.curve = self.plot.plot([], [], pen=pg.mkPen(BLUE, width=1.2))
+        self.sticks = pg.BarGraphItem(x=[], height=[], width=0.02, brush=ORANGE, pen=pg.mkPen(ORANGE))
+        self.plot.addItem(self.sticks)
+
+        self.name = QtWidgets.QLabel("Kein Spektrum geladen – Berechnung geht auch ohne.")
+        self.name.setObjectName("infoCard")
+        self.name.setWordWrap(True)
+        self.formula = QtWidgets.QLineEdit(placeholderText="Summenformel oder SMILES, z. B. C13H18O2")
+        self.adduct = QtWidgets.QComboBox()
+        self.adduct.addItems([a[0] for a in core.ADDUCTS])
+        self.adduct.setCurrentText("[M+Na]+")
+        self.method = QtWidgets.QComboBox(editable=True)
+        self.method.addItems(["ESI", "APCI", "EI", "MALDI", "FD", "CI"])
+        self.found = QtWidgets.QLineEdit(placeholderText="gemessen, z. B. 229.1201")
+        self.result = ui.muted("")
+        self.result.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
+        for w in (self.formula, self.found):
+            w.editingFinished.connect(self.calculate)
+        self.adduct.currentIndexChanged.connect(lambda _: self.calculate())
+        self.method.currentTextChanged.connect(lambda _: self.calculate())
+        calc = QtWidgets.QFormLayout()
+        calc.addRow("Formel", self.formula)
+        calc.addRow("Ion", self.adduct)
+        calc.addRow("Methode", self.method)
+        calc.addRow("m/z gef.", self.found)
+        calc.addRow(self.result)
+        calc.addRow(ui.button("HRMS-Zeile kopieren", lambda: QtWidgets.QApplication.clipboard().setText(
+            self.line())))
+
+        self.elements = QtWidgets.QLineEdit("CHNO")
+        self.elements.setToolTip("Erlaubte Elemente, z. B. CHNOS, CHNOClBr, CHNOPSF")
+        self.tol = QtWidgets.QDoubleSpinBox(decimals=1, minimum=0.1, maximum=50, value=5.0, suffix=" ppm")
+        srch = QtWidgets.QFormLayout()
+        srch.addRow("Elemente", self.elements)
+        srch.addRow("Toleranz", self.tol)
+        srch.addRow(ui.button("Summenformel suchen", self.search, "Formeln des neutralen M für das gemessene m/z "
+                              "und das gewählte Ion; mit Spektrum auch nach Isotopenmuster sortiert", primary=True))
+
+        side = ui.inspector(
+            ui.column(ui.button("Massenspektrum öffnen …", self.open_dialog, "CSV/TXT: m/z, Intensität", primary=True),
+                      self.name),
+            ui.Section("Exakte Masse & HRMS", calc),
+            ui.Section("Summenformel aus m/z", srch))
+
+        self.cand_t = _table(["Summenformel (M)", "Ion m/z", "Δ ppm", "DBE", "Isotopenmuster"])
+        self.cand_t.cellDoubleClicked.connect(self._take_candidate)
+        self.peak_t = _table(["m/z", "Int. %"])
+        self.peak_t.cellDoubleClicked.connect(self._take_peak)
+        self.iso_t = _table(["m/z", "rel. %"])
+        self.results = QtWidgets.QTabWidget()
+        self.results.setDocumentMode(True)
+        self.results.setObjectName("bottomTabs")
+        self.results.addTab(ui.column(ui.muted("Doppelklick übernimmt die Formel."), self.cand_t,
+                                      margins=(0, 6, 0, 0)), "Kandidaten")
+        self.results.addTab(ui.column(self.iso_t, margins=(0, 6, 0, 0)), "Isotopenmuster")
+        self.results.addTab(ui.column(ui.muted("Doppelklick übernimmt m/z als gemessenen Wert."), self.peak_t,
+                                      margins=(0, 6, 0, 0)), "Peaks")
+
+        vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
+        vsplit.addWidget(self.plot)
+        vsplit.addWidget(self.results)
+        vsplit.setSizes([540, 340])
+        split = QtWidgets.QSplitter()
+        split.addWidget(vsplit)
+        split.addWidget(side)
+        split.setStretchFactor(0, 1)
+        lay = QtWidgets.QHBoxLayout(self)
+        lay.setContentsMargins(8, 6, 0, 0)
+        lay.addWidget(split)
+
+    # ------------------------------------------------------------ Daten
+
+    def open_dialog(self) -> None:
+        start = QtCore.QSettings("aprogram", "aprogram").value("last_dir", "")
+        f, _ = QtWidgets.QFileDialog.getOpenFileName(self, "Massenspektrum öffnen", start,
+                                                     "Massenspektren (*.csv *.txt *.xy);;Alle (*)")
+        if f:
+            self.open_path(Path(f))
+
+    def open_path(self, path: Path) -> None:
+        try:
+            self.x, self.y = core.read_spectrum(path)
+        except (OSError, ValueError) as e:
+            QtWidgets.QMessageBox.warning(self, "MS", str(e))
+            return
+        self.path = path
+        top = float(self.y.max()) or 1.0
+        self.peaks = core.pick(self.x, self.y)
+        self.name.setText(f"<b>{path.name}</b><br>{len(self.x)} Punkte, "
+                          f"{'Strichspektrum' if core.is_centroid(self.x) else 'Profil'}, {len(self.peaks)} Peaks")
+        _fill(self.peak_t, [[f"{m:.4f}", f"{100 * i / top:.1f}"] for m, i in sorted(self.peaks, key=lambda p: -p[1])])
+        if core.is_centroid(self.x):
+            self.curve.setData([], [])
+            self._stick(self.x, self.y, BLUE, own=True)
+        else:
+            self.curve.setData(self.x, self.y)
+        if not self.found.text() and self.peaks:
+            self.found.setText(f"{max(self.peaks, key=lambda p: p[1])[0]:.4f}")
+        self.vb.autoRange()
+        self.calculate()
+
+    def _stick(self, x, h, color: str, own: bool = False) -> None:
+        if own:  # Strichspektrum selbst als Balken, das berechnete Muster kommt dann als zweites Element dazu
+            if not hasattr(self, "own_sticks"):
+                self.own_sticks = pg.BarGraphItem(x=[], height=[], width=0.02, brush=color, pen=pg.mkPen(color))
+                self.plot.addItem(self.own_sticks)
+            self.own_sticks.setOpts(x=x, height=h)
+        else:
+            self.sticks.setOpts(x=x, height=h)
+
+    def _fit_y(self) -> None:
+        (a, b), _ = self.vb.viewRange()
+        tops = [float(self.y[(self.x >= a) & (self.x <= b)].max(initial=0))] if len(self.x) else []
+        tops.append(max(self.sticks.opts.get("height", []) or [0]))
+        self.vb.setYRange(0, (max(tops) or 1.0) * 1.1, padding=0)
+
+    # ------------------------------------------------------------ Rechnen
+
+    def _formula(self) -> dict[str, int] | None:
+        t = self.formula.text().strip()
+        if not t:
+            return None
+        try:
+            return core.parse_formula(t)
+        except ValueError:
+            return core.parse_formula(chem.formula(chem.parse_smiles(t)))  # kein Formeltext → als SMILES lesen
+
+    def _found(self) -> float | None:
+        try:
+            return float(self.found.text().replace(",", ".")) or None
+        except ValueError:
+            return None
+
+    def calculate(self) -> None:
+        try:
+            f = self._formula()
+            if f is None:
+                self.result.setText("")
+                self.sticks.setOpts(x=[], height=[])
+                return
+            name = self.adduct.currentText()
+            calc = core.mz(f, name)
+        except (ValueError, KeyError) as e:
+            self.result.setText(f"<span style='color:#c0392b'>{e}</span>")
+            return
+        found = self._found()
+        txt = f"M = {core.hill(f)}, {core.mass(f):.4f} (DBE {core.dbe(f):g})<br>{name}: <b>{calc:.4f}</b>"
+        if found:
+            d = core.ppm(found, calc)
+            ok = "#1e8449" if abs(d) <= 5 else "#c0392b"
+            txt += f"<br>gefunden {found:.4f}: <b style='color:{ok}'>{d:+.1f} ppm</b>"
+        self.result.setText(txt)
+        pat = core.isotope_pattern(f, name, min_rel=1e-3)
+        _fill(self.iso_t, [[f"{m:.4f}", f"{100 * p:.1f}"] for m, p in pat])
+        scale = max((i for m, i in self.peaks if abs(m - calc) < 0.05), default=float(self.y.max()) if len(self.y) else 1.0)
+        self.sticks.setOpts(x=[m for m, _ in pat], height=[p * scale for _, p in pat])
+        if not len(self.x):
+            self.vb.setXRange(calc - 2, calc + 4, padding=0)
+            self._fit_y()
+
+    def line(self) -> str:
+        f = self._formula()
+        return core.hrms_line(f, self.adduct.currentText(), self._found(), self.method.currentText()) if f else ""
+
+    def search(self) -> list[core.Candidate]:
+        found = self._found()
+        if not found:
+            QtWidgets.QMessageBox.information(self, "Summenformel", "Zuerst das gemessene m/z eintragen.")
+            return []
+        QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.CursorShape.WaitCursor)
+        try:
+            self.cands = core.search(found, self.adduct.currentText(), self.tol.value(), self.elements.text() or "CHNO",
+                                     observed=self.peaks or None)
+        except (ValueError, KeyError) as e:
+            QtWidgets.QMessageBox.warning(self, "Summenformel", str(e))
+            return []
+        finally:
+            QtWidgets.QApplication.restoreOverrideCursor()
+        _fill(self.cand_t, [[c.text, f"{c.mz:.4f}", f"{c.ppm:+.1f}", f"{c.dbe:g}",
+                             "" if c.iso is None else f"{100 * c.iso:.1f} % Abw."] for c in self.cands])
+        self.results.setCurrentIndex(0)
+        return self.cands
+
+    def _take_candidate(self, row: int, _col: int = 0) -> None:
+        self.formula.setText(self.cands[row].text)
+        self.calculate()
+
+    def _take_peak(self, row: int, _col: int = 0) -> None:
+        self.found.setText(self.peak_t.item(row, 0).text())
+        self.calculate()
+
+    # ------------------------------------------------------------ Auswertung speichern
+
+    def state(self) -> dict:
+        return {"path": str(self.path) if self.path else None, "formula": self.formula.text(),
+                "adduct": self.adduct.currentText(), "method": self.method.currentText(), "found": self.found.text(),
+                "elements": self.elements.text(), "tol": self.tol.value()}
+
+    def restore(self, s: dict, path: Path | None) -> None:
+        self.formula.setText(s.get("formula", ""))
+        self.adduct.setCurrentText(s.get("adduct", "[M+Na]+"))
+        self.method.setCurrentText(s.get("method", "ESI"))
+        self.found.setText(s.get("found", ""))
+        self.elements.setText(s.get("elements", "CHNO"))
+        self.tol.setValue(s.get("tol", 5.0))
+        if path:
+            self.open_path(path)
+        self.calculate()
