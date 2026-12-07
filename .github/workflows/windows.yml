@@ -60,6 +60,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: aprogram-windows
+          retention-days: 7  # Speicherplatz: jeder Build ~170 MB
           path: |
             aprogram-windows.zip
             dist/aprogram-setup.exe

@@ -177,7 +177,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def crosscheck_text(self) -> str:
         """Befunde aus den offenen NMR-Datensätzen (1H mit Multipletts, 13C mit Peaks) und dem IR-Tab."""
-        nmr, ir = self.views[:2]
+        nmr, ir, ms = self.views
         ones = [d for d in nmr.sets if hasattr(d, "mults")]  # ohne 2D-Datensätze
         d1 = [d for d in ones if d.spec.nucleus == "1H" and d.mults]
         d13 = [d for d in ones if d.spec.nucleus == "13C" and d.peaks]
@@ -187,7 +187,7 @@ class MainWindow(QtWidgets.QMainWindow):
         smiles = nmr.smiles.text().strip() or ir.smiles.text().strip()
         return crosscheck.report(crosscheck.check(
             d1[0].mults if d1 else None, [p.ppm for p in core.drop_solvent(d13[0].spec, d13[0].peaks)] if d13 else None,
-            groups, smiles))
+            groups, smiles, hrms=(ms.formula.text(), ms.adduct.currentText(), ms._found())))
 
     def crosscheck(self) -> None:
         QtWidgets.QMessageBox.information(self, "Probe gesamt prüfen", self.crosscheck_text())
