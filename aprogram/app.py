@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from . import __version__, crosscheck, session, style
+from . import __version__, characterisation, crosscheck, session, style
 from .ir.view import IrView
 from .ms.view import MsView
 from .nmr import core
@@ -53,6 +53,7 @@ class MainWindow(QtWidgets.QMainWindow):
         m.addAction("1D-Spektrum als JCAMP-DX exportieren …", self.export_jcamp)
         m.addAction("Bericht als PDF …", self.export_pdf, QtGui.QKeySequence("Ctrl+P"))
         m.addAction("Probe gesamt prüfen …", self.crosscheck)
+        m.addAction("Charakterisierung für den Experimentalteil …", self.characterisation, QtGui.QKeySequence("Ctrl+K"))
         m.addSeparator()
         m.addAction("Beenden", self.close, QtGui.QKeySequence.StandardKey.Quit)
         h = self.menuBar().addMenu("&Hilfe")
@@ -164,8 +165,10 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def export_pdf(self) -> None:
         v = self.tabs.currentWidget()
-        if not ((isinstance(v, NmrView) and v.ds) or (isinstance(v, IrView) and v.path)):
-            QtWidgets.QMessageBox.information(self, "Bericht", "Zuerst ein 1D-NMR- oder IR-Spektrum auswählen.")
+        if not ((isinstance(v, NmrView) and v.ds) or (isinstance(v, IrView) and v.path)
+                or (isinstance(v, MsView) and (v.path or v.formula.text().strip()))):
+            QtWidgets.QMessageBox.information(self, "Bericht", "Zuerst ein 1D-NMR-, IR- oder Massenspektrum auswählen "
+                                              "(MS: oder eine Formel eintragen).")
             return
         f, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Bericht als PDF", settings().value("last_dir", ""),
                                                      "PDF (*.pdf)")
@@ -188,6 +191,32 @@ class MainWindow(QtWidgets.QMainWindow):
         return crosscheck.report(crosscheck.check(
             d1[0].mults if d1 else None, [p.ppm for p in core.drop_solvent(d13[0].spec, d13[0].peaks)] if d13 else None,
             groups, smiles, hrms=(ms.formula.text(), ms.adduct.currentText(), ms._found())))
+
+    def characterisation_text(self) -> str:
+        nmr, ir, ms = self.views
+        return characterisation.paragraph(characterisation.nmr_lines(nmr.sets, nmr.ds),
+                                          ir.exp_line() if ir.res else "", ms.line())
+
+    def characterisation(self) -> None:
+        text = self.characterisation_text()
+        if not text:
+            QtWidgets.QMessageBox.information(self, "Charakterisierung", "Noch keine fertigen Zeilen: 1H auswerten, "
+                                              "13C-Peaks picken, IR analysieren oder im MS-Reiter eine Formel eintragen.")
+            return
+        d = QtWidgets.QDialog(self, windowTitle="Charakterisierung für den Experimentalteil")
+        d.resize(760, 300)
+        t = QtWidgets.QPlainTextEdit(text)
+        lay = QtWidgets.QVBoxLayout(d)
+        lay.addWidget(t)
+        lay.addWidget(QtWidgets.QLabel("1H, 13C, 19F, 31P, IR und HRMS aus den offenen Auswertungen; vor dem Kopieren "
+                                       "frei bearbeitbar."))
+        b = QtWidgets.QDialogButtonBox()
+        b.addButton("Kopieren", QtWidgets.QDialogButtonBox.ButtonRole.AcceptRole).clicked.connect(
+            lambda: QtWidgets.QApplication.clipboard().setText(t.toPlainText()))
+        b.addButton(QtWidgets.QDialogButtonBox.StandardButton.Close).clicked.connect(d.close)
+        lay.addWidget(b)
+        d.show()
+        self._char_dialog = d
 
     def crosscheck(self) -> None:
         QtWidgets.QMessageBox.information(self, "Probe gesamt prüfen", self.crosscheck_text())
