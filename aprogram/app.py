@@ -11,10 +11,11 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from . import __version__, characterisation, crosscheck, session, style
 from .ir.view import IrView
 from .ms.view import MsView
+from .uv.view import UvView
 from .nmr import core
 from .nmr.view import NmrView
 
-MODULES = [NmrView, IrView, MsView]
+MODULES = [NmrView, IrView, MsView, UvView]
 IR_SUFFIXES = {".csv", ".txt", ".dpt", ".jdx", ".dx", ".jcamp"}
 SESSION = ".aprog"
 
@@ -42,6 +43,7 @@ class MainWindow(QtWidgets.QMainWindow):
         m.addAction("NMR öffnen …", lambda: self._show(NmrView).open_dialog(), QtGui.QKeySequence.StandardKey.Open)
         m.addAction("IR öffnen …", lambda: self._show(IrView).open_dialog())
         m.addAction("Massenspektrum öffnen …", lambda: self._show(MsView).open_dialog())
+        m.addAction("UV/Vis-Spektrum öffnen …", lambda: self._show(UvView).open_dialog())
         self.recent_menu = m.addMenu("Zuletzt geöffnet")
         self._fill_recent()
         m.addSeparator()
@@ -69,8 +71,9 @@ class MainWindow(QtWidgets.QMainWindow):
         if p.suffix.lower() == SESSION:
             return self.load(p)
         self._remember(p)
-        if p.is_file() and isinstance(self.tabs.currentWidget(), MsView) and p.suffix.lower() in (".csv", ".txt", ".xy"):
-            self._show(MsView).open_path(p)  # CSV ist mehrdeutig: im MS-Reiter abgelegt = Massenspektrum
+        cur = self.tabs.currentWidget()
+        if p.is_file() and isinstance(cur, (MsView, UvView)) and p.suffix.lower() in (".csv", ".txt", ".xy", ".dat"):
+            cur.open_path(p)  # CSV ist mehrdeutig: im MS- bzw. UV-Reiter abgelegt = Spektrum dieser Art
         elif p.is_file() and p.suffix.lower() in IR_SUFFIXES and not core.is_nmr_jcamp(p):
             self._show(IrView).open_path(p)
         else:
@@ -166,8 +169,8 @@ class MainWindow(QtWidgets.QMainWindow):
     def export_pdf(self) -> None:
         v = self.tabs.currentWidget()
         if not ((isinstance(v, NmrView) and v.ds) or (isinstance(v, IrView) and v.path)
-                or (isinstance(v, MsView) and (v.path or v.formula.text().strip()))):
-            QtWidgets.QMessageBox.information(self, "Bericht", "Zuerst ein 1D-NMR-, IR- oder Massenspektrum auswählen "
+                or (isinstance(v, MsView) and (v.path or v.formula.text().strip())) or (isinstance(v, UvView) and v.path)):
+            QtWidgets.QMessageBox.information(self, "Bericht", "Zuerst ein 1D-NMR-, IR-, UV/Vis- oder Massenspektrum auswählen "
                                               "(MS: oder eine Formel eintragen).")
             return
         f, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Bericht als PDF", settings().value("last_dir", ""),
@@ -180,7 +183,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def crosscheck_text(self) -> str:
         """Befunde aus den offenen NMR-Datensätzen (1H mit Multipletts, 13C mit Peaks) und dem IR-Tab."""
-        nmr, ir, ms = self.views
+        nmr, ir, ms, _uv = self.views
         ones = [d for d in nmr.sets if hasattr(d, "mults")]  # ohne 2D-Datensätze
         d1 = [d for d in ones if d.spec.nucleus == "1H" and d.mults]
         d13 = [d for d in ones if d.spec.nucleus == "13C" and d.peaks]
@@ -193,9 +196,9 @@ class MainWindow(QtWidgets.QMainWindow):
             groups, smiles, hrms=(ms.formula.text(), ms.adduct.currentText(), ms._found())))
 
     def characterisation_text(self) -> str:
-        nmr, ir, ms = self.views
+        nmr, ir, ms, uv = self.views
         return characterisation.paragraph(characterisation.nmr_lines(nmr.sets, nmr.ds),
-                                          ir.exp_line() if ir.res else "", ms.line())
+                                          ir.exp_line() if ir.res else "", ms.line(), uv.exp_line())
 
     def characterisation(self) -> None:
         text = self.characterisation_text()

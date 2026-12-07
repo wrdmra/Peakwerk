@@ -1,6 +1,6 @@
 # aprogram – Spektrenauswertung für den Laboralltag
 
-Desktop-Programm (Windows) für NMR-, IR- und Massenspektren. Baut auf [wrdmra/nmr](https://github.com/wrdmra/nmr)
+Desktop-Programm (Windows) für NMR-, IR-, UV/Vis- und Massenspektren. Baut auf [wrdmra/nmr](https://github.com/wrdmra/nmr)
 (Bruker-Verarbeitung) und [wrdmra/ir](https://github.com/wrdmra/ir) (IR-Analyse) auf.
 
 ## Herunterladen
@@ -183,10 +183,22 @@ Reiter **MS** (`aprogram/ms/`), auch ohne Spektrum nutzbar:
 - Eingaben und Spektrum werden in der `.aprog`-Auswertung gespeichert; **Bericht als PDF** (Strg+P) mit Spektrum,
   HRMS-Zeile, Isotopenmuster, Kandidaten und Peaks.
 
+## UV/Vis
+
+Reiter **UV/Vis** (`aprogram/uv/`): Spektrum als CSV/TXT (Wellenlänge in nm oder Wellenzahl in cm⁻¹, Extinktion oder
+%T – wird erkannt und umgerechnet; Tab, `;` oder `,`, auch Dezimalkomma).
+- **λmax** ab einer wählbaren Wellenlänge (Vorgabe 200 nm: darunter absorbieren Lösungsmittel und Küvette), mit
+  Mindest-Prominenz; Werte im Spektrum beschriftet, Doppelklick in der Tabelle zoomt zur Bande.
+- **ε nach Lambert-Beer** (ε = A / (c · d)): Konzentration in mg/mL plus Summenformel/SMILES (Molmasse aus den
+  mittleren Atommassen) oder direkt in µmol/L, Schichtdicke.
+- **Absorptionskante und optische Bandlücke** (Wendetangente an der langwelligen Flanke der letzten Bande, E = 1239,84/λ).
+- **Experimentalteil:** `UV/Vis (MeCN): λmax (lg ε) = 254 (3.90), 310 nm (3.40).`; PDF-Bericht (Strg+P); alles in
+  der `.aprog`-Auswertung. CSV-Dateien, die im UV/Vis-Reiter abgelegt werden, öffnen als UV/Vis-Spektrum.
+
 ## Charakterisierung für den Experimentalteil
 
 **Datei → Charakterisierung für den Experimentalteil …** (Strg+K, `aprogram/characterisation.py`) setzt alle fertigen
-Zeilen der offenen Auswertungen zu einem Absatz zusammen, in der üblichen Reihenfolge ¹H, ¹³C, ¹⁹F, ³¹P, IR, HRMS
+Zeilen der offenen Auswertungen zu einem Absatz zusammen, in der üblichen Reihenfolge ¹H, ¹³C, ¹⁹F, ³¹P, IR, UV/Vis, HRMS
 (je Kern das gewählte Spektrum, DEPT/APT und Differenzspektren nicht). Der Text ist vor dem Kopieren bearbeitbar:
 `¹H NMR (500 MHz, CDCl3) δ 7.22 (d, J = 8.1 Hz, 2H), …; ¹³C NMR (126 MHz, CDCl3) δ 180.7, …; HRMS (ESI): m/z …`
 

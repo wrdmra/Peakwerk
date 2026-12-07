@@ -123,3 +123,35 @@ def drop_hint(text: str, open_fn) -> QtWidgets.QWidget:
     lay.addWidget(button("Ordner wählen …", open_fn), 0, QtCore.Qt.AlignmentFlag.AlignHCenter)
     lay.addStretch(2)
     return w
+
+
+def write_pdf(path, plot, body: str, title: str) -> None:
+    """A4-PDF: Überschrift, Datum, Bild des Plots, danach ``body`` (HTML)."""
+    import datetime
+    import html
+
+    import pyqtgraph.exporters as ex
+    from PySide6 import QtGui
+
+    e = ex.ImageExporter(plot.getPlotItem())
+    e.parameters()["width"] = 1800
+    doc = QtGui.QTextDocument()
+    doc.addResource(QtGui.QTextDocument.ResourceType.ImageResource, QtCore.QUrl("spektrum.png"), e.export(toBytes=True))
+    doc.setHtml(f"<h2>{html.escape(title)}</h2><p>Erstellt {datetime.datetime.now():%d.%m.%Y %H:%M} mit aprogram</p>"
+                f"<p><img src='spektrum.png' width='1000'></p>{body}")
+    w = QtGui.QPdfWriter(str(path))
+    w.setPageSize(QtGui.QPageSize(QtGui.QPageSize.PageSizeId.A4))
+    w.setResolution(150)
+    w.setPageMargins(QtCore.QMarginsF(15, 15, 15, 15), QtGui.QPageLayout.Unit.Millimeter)
+    doc.setPageSize(QtCore.QSizeF(w.width(), w.height()))
+    doc.print_(w)
+
+
+def html_table(t: QtWidgets.QTableWidget, n: int = 1000) -> str:
+    """Tabelle als HTML (höchstens ``n`` Zeilen) für PDF-Berichte."""
+    import html
+
+    th = "".join(f"<th align='left'>{html.escape(t.horizontalHeaderItem(c).text())}</th>" for c in range(t.columnCount()))
+    tr = "".join("<tr>" + "".join(f"<td>{html.escape(t.item(r, c).text() if t.item(r, c) else '')}</td>"
+                                  for c in range(t.columnCount())) + "</tr>" for r in range(min(n, t.rowCount())))
+    return f"<table border='1' cellspacing='0' cellpadding='3' width='100%'><tr>{th}</tr>{tr}</table>"
