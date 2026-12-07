@@ -13,10 +13,11 @@ from .ui import row as ui_row
 from .ir.view import IrView
 from .ms.view import MsView
 from .uv.view import UvView
+from .chrom.view import ChromView
 from .nmr import core
 from .nmr.view import NmrView
 
-MODULES = [NmrView, IrView, MsView, UvView]
+MODULES = [NmrView, IrView, MsView, UvView, ChromView]
 IR_SUFFIXES = {".csv", ".txt", ".dpt", ".jdx", ".dx", ".jcamp"}
 SESSION = ".aprog"
 
@@ -46,6 +47,7 @@ class MainWindow(QtWidgets.QMainWindow):
         m.addAction("IR öffnen …", lambda: self._show(IrView).open_dialog())
         m.addAction("Massenspektrum öffnen …", lambda: self._show(MsView).open_dialog())
         m.addAction("UV/Vis-Spektrum öffnen …", lambda: self._show(UvView).open_dialog())
+        m.addAction("Chromatogramm (HPLC/GC) öffnen …", lambda: self._show(ChromView).open_dialog())
         self.recent_menu = m.addMenu("Zuletzt geöffnet")
         self._fill_recent()
         m.addSeparator()
@@ -74,7 +76,7 @@ class MainWindow(QtWidgets.QMainWindow):
             return self.load(p)
         self._remember(p)
         cur = self.tabs.currentWidget()
-        if p.is_file() and isinstance(cur, (MsView, UvView)) and p.suffix.lower() in (".csv", ".txt", ".xy", ".dat"):
+        if p.is_file() and isinstance(cur, (MsView, UvView, ChromView)) and p.suffix.lower() in (".csv", ".txt", ".xy", ".dat", ".asc"):
             cur.open_path(p)  # CSV ist mehrdeutig: im MS- bzw. UV-Reiter abgelegt = Spektrum dieser Art
         elif p.is_file() and p.suffix.lower() in IR_SUFFIXES and not core.is_nmr_jcamp(p):
             self._show(IrView).open_path(p)
@@ -171,7 +173,7 @@ class MainWindow(QtWidgets.QMainWindow):
     def export_pdf(self) -> None:
         v = self.tabs.currentWidget()
         if not ((isinstance(v, NmrView) and v.ds) or (isinstance(v, IrView) and v.path)
-                or (isinstance(v, MsView) and (v.path or v.formula.text().strip())) or (isinstance(v, UvView) and v.path)):
+                or (isinstance(v, MsView) and (v.path or v.formula.text().strip())) or (isinstance(v, (UvView, ChromView)) and v.path)):
             QtWidgets.QMessageBox.information(self, "Bericht", "Zuerst ein 1D-NMR-, IR-, UV/Vis- oder Massenspektrum auswählen "
                                               "(MS: oder eine Formel eintragen).")
             return
@@ -185,7 +187,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def crosscheck_text(self) -> str:
         """Befunde aus den offenen NMR-Datensätzen (1H mit Multipletts, 13C mit Peaks) und dem IR-Tab."""
-        nmr, ir, ms, _uv = self.views
+        nmr, ir, ms, _uv, _ch = self.views
         ones = [d for d in nmr.sets if hasattr(d, "mults")]  # ohne 2D-Datensätze
         d1 = [d for d in ones if d.spec.nucleus == "1H" and d.mults]
         d13 = [d for d in ones if d.spec.nucleus == "13C" and d.peaks]
@@ -203,7 +205,7 @@ class MainWindow(QtWidgets.QMainWindow):
         from . import chem
         from .ms import core as msc
 
-        nmr, _ir, ms, _uv = self.views
+        nmr, _ir, ms, _uv, _ch = self.views
         for get in (ms._formula, lambda: msc.parse_formula(chem.formula(chem.parse_smiles(nmr.smiles.text())))
                     if nmr.smiles.text().strip() else None):
             try:
@@ -215,13 +217,13 @@ class MainWindow(QtWidgets.QMainWindow):
         return None
 
     def characterisation_text(self) -> str:
-        nmr, ir, ms, uv = self.views
+        nmr, ir, ms, uv, ch = self.views
         s = self.sample
         head = characterisation.sample_line(s.get("mass", 0.0), self._molar_mass(), s.get("theo", 0.0),
                                             s.get("appearance", ""), s.get("mp", ""), s.get("rf", ""), s.get("eluent", ""))
         return characterisation.paragraph([head] + characterisation.nmr_lines(nmr.sets, nmr.ds),
                                           ir.exp_line() if ir.res else "", ms.line(), uv.exp_line(),
-                                          ms.ea_line() if ms._ea_found() else "")
+                                          ms.ea_line() if ms._ea_found() else "", ch.exp_line())
 
     def characterisation(self) -> None:
         d = QtWidgets.QDialog(self, windowTitle="Charakterisierung für den Experimentalteil")

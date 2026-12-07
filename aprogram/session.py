@@ -41,7 +41,7 @@ def to_dict(window, base: Path) -> dict:
             "ir": {"path": str(ir.path) if ir.path else None, "formula": ir.formula.text(), "smiles": ir.smiles.text(), "atr": ir.atr.isChecked(),
                    "baseline": ir.base.isChecked(), "trans": ir.trans.isChecked(), "prom": ir.prom.value(),
                    "analysed": ir.res is not None},
-            "ms": window.views[2].state(), "uv": window.views[3].state(),
+            "ms": window.views[2].state(), "uv": window.views[3].state(), "chrom": window.views[4].state(),
             "sample": window.sample, "tab": window.tabs.currentIndex(), "base": str(base)}
 
 
@@ -138,6 +138,12 @@ def load(window, path: Path) -> list[str]:
         errors.append(f"{up}: nicht gefunden")
         up = None
     window.views[3].restore(uv, up)
+    ch = data.get("chrom") or {}
+    cp = _find(ch["path"], old_base, path.parent) if ch.get("path") else None
+    if cp and not cp.exists():
+        errors.append(f"{cp}: nicht gefunden")
+        cp = None
+    window.views[4].restore(ch, cp)
     window.sample = data.get("sample") or {}
     window.tabs.setCurrentIndex(data.get("tab", 0))
     v.changed = False
