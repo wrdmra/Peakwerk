@@ -77,3 +77,11 @@ def test_unexpected_ir_group_needs_high_p():
              if x.topic == "IR N–H"]
         return f[0].status
     assert status(0.6) == crosscheck.HINT and status(0.95) == crosscheck.BAD
+
+
+def test_hrms_in_crosscheck():
+    ibu = "CC(C)Cc1ccc(cc1)C(C)C(=O)O"
+    f = crosscheck.check(smiles=ibu, hrms=("", "[M+Na]+", 229.1201))
+    assert f[-1].topic == "HRMS" and f[-1].status == crosscheck.OK
+    f = crosscheck.check(smiles=ibu, hrms=("C13H18O3", "[M+Na]+", 229.1201))
+    assert [x.status for x in f if x.topic.startswith("HRMS")] == [crosscheck.BAD, crosscheck.BAD]

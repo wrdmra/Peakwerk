@@ -25,8 +25,9 @@ class Finding:
 
 
 def check(mults: list | None = None, c_ppms: list[float] | None = None, ir_groups: list[dict] | None = None,
-          smiles: str = "", pmin: float = 0.5) -> list[Finding]:
-    """Befunde aus den vorhandenen Daten (``None`` = nicht gemessen, die Prüfung entfällt)."""
+          smiles: str = "", pmin: float = 0.5, hrms: tuple[str, str, float | None] | None = None) -> list[Finding]:
+    """Befunde aus den vorhandenen Daten (``None`` = nicht gemessen, die Prüfung entfällt).
+    ``hrms``: (Summenformel aus dem MS-Reiter oder "", Ion, gemessenes m/z)."""
     out: list[Finding] = []
     add = lambda t, ok, text: out.append(Finding(t, OK if ok is True else BAD if ok is False else HINT, text))  # noqa: E731
     found = {k for g in ir_groups or [] if g["p"] >= pmin for k in irs._FOUND.get(g["group"], [])}
@@ -76,6 +77,31 @@ def check(mults: list | None = None, c_ppms: list[float] | None = None, ir_group
                     bad = "fehlt" not in r["status"] and p >= P_SURE
                     add(f"IR {r['group']}", False if bad else None,
                         f"IR {r['group']} {r['status']}" + (f" (p = {p:.2f})" if "fehlt" not in r["status"] else ""))
+    if hrms:
+        out += _hrms(*hrms, smiles)
+    return out
+
+
+def _hrms(text: str, name: str, found: float | None, smiles: str) -> list[Finding]:
+    """HRMS: gemessenes m/z gegen die Formel (MS-Reiter, sonst aus dem SMILES); MS-Formel gegen SMILES-Formel."""
+    from .ms import core as ms
+
+    out = []
+    try:
+        f_smi = ms.parse_formula(chem.formula(chem.parse_smiles(smiles))) if smiles.strip() else None
+        f_ms = ms.parse_formula(text) if text.strip() else None
+    except ValueError:
+        return out
+    if f_ms and f_smi and ms.hill(f_ms) != ms.hill(f_smi):
+        out.append(Finding("HRMS-Formel", BAD, f"MS-Reiter {ms.hill(f_ms)}, SMILES ergibt {ms.hill(f_smi)}"))
+    f = f_ms or f_smi
+    if f and found:
+        try:
+            d = ms.ppm(found, ms.mz(f, name))
+        except ValueError:
+            return out
+        out.append(Finding("HRMS", OK if abs(d) <= 5 else BAD,
+                           f"{name} {found:.4f} für {ms.hill(f)}: {d:+.1f} ppm" + ("" if abs(d) <= 5 else " (> 5 ppm)")))
     return out
 
 
