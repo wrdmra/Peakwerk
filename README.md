@@ -180,7 +180,15 @@ Reiter **MS** (`aprogram/ms/`), auch ohne Spektrum nutzbar:
 - **Massenspektrum** als CSV/TXT (m/z, Intensität; Tab, `;` oder `,`, auch Dezimalkomma), Profil oder Strichspektrum.
   Peaks werden gepickt, der stärkste wird als gemessener Wert vorgeschlagen; Doppelklick auf einen Peak übernimmt ihn.
   CSV-Dateien, die im MS-Reiter abgelegt werden, öffnen als Massenspektrum (sonst als IR).
-- Eingaben und Spektrum werden in der `.aprog`-Auswertung gespeichert.
+- Eingaben und Spektrum werden in der `.aprog`-Auswertung gespeichert; **Bericht als PDF** (Strg+P) mit Spektrum,
+  HRMS-Zeile, Isotopenmuster, Kandidaten und Peaks.
+
+## Charakterisierung für den Experimentalteil
+
+**Datei → Charakterisierung für den Experimentalteil …** (Strg+K, `aprogram/characterisation.py`) setzt alle fertigen
+Zeilen der offenen Auswertungen zu einem Absatz zusammen, in der üblichen Reihenfolge ¹H, ¹³C, ¹⁹F, ³¹P, IR, HRMS
+(je Kern das gewählte Spektrum, DEPT/APT und Differenzspektren nicht). Der Text ist vor dem Kopieren bearbeitbar:
+`¹H NMR (500 MHz, CDCl3) δ 7.22 (d, J = 8.1 Hz, 2H), …; ¹³C NMR (126 MHz, CDCl3) δ 180.7, …; HRMS (ESI): m/z …`
 
 ## Probe gesamt prüfen (NMR + IR)
 

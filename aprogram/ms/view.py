@@ -190,8 +190,51 @@ class MsView(QtWidgets.QWidget):
             self._fit_y()
 
     def line(self) -> str:
-        f = self._formula()
-        return core.hrms_line(f, self.adduct.currentText(), self._found(), self.method.currentText()) if f else ""
+        try:
+            f = self._formula()
+            return core.hrms_line(f, self.adduct.currentText(), self._found(), self.method.currentText()) if f else ""
+        except (ValueError, KeyError):
+            return ""  # Formel/SMILES nicht lesbar: Meldung steht schon im Ergebnisfeld
+
+    def write_pdf(self, path: Path) -> None:
+        """PDF-Bericht (A4): Spektrum, HRMS-Zeile, Isotopenmuster, Kandidaten, stärkste Peaks."""
+        import datetime
+        import html
+
+        from PySide6 import QtGui
+
+        import pyqtgraph.exporters as ex
+
+        e = ex.ImageExporter(self.plot.getPlotItem())
+        e.parameters()["width"] = 1800
+        doc = QtGui.QTextDocument()
+        doc.addResource(QtGui.QTextDocument.ResourceType.ImageResource, QtCore.QUrl("spektrum.png"),
+                        e.export(toBytes=True))
+
+        def table(t: QtWidgets.QTableWidget, n: int = 30) -> str:
+            th = "".join(f"<th align='left'>{html.escape(t.horizontalHeaderItem(c).text())}</th>"
+                         for c in range(t.columnCount()))
+            tr = "".join("<tr>" + "".join(f"<td>{html.escape(t.item(r, c).text())}</td>" for c in range(t.columnCount()))
+                         + "</tr>" for r in range(min(n, t.rowCount())))
+            return f"<table border='1' cellspacing='0' cellpadding='3' width='100%'><tr>{th}</tr>{tr}</table>"
+
+        line = self.line()
+        doc.setHtml("".join([
+            f"<h2>{html.escape(self.path.name if self.path else 'Massenspektrometrie')}</h2>",
+            f"<p>Erstellt {datetime.datetime.now():%d.%m.%Y %H:%M} mit aprogram</p>",
+            "<p><img src='spektrum.png' width='1000'></p>",
+            f"<h3>Experimentalteil</h3><p>{html.escape(line)}</p>" if line else "",
+            "<h3>Isotopenmuster (berechnet)</h3>" + table(self.iso_t) if self.iso_t.rowCount() else "",
+            f"<h3>Summenformel-Kandidaten ({html.escape(self.elements.text())}, ± {self.tol.value():g} ppm)</h3>"
+            + table(self.cand_t, 15) if self.cand_t.rowCount() else "",
+            "<h3>Stärkste Peaks</h3>" + table(self.peak_t, 20) if self.peak_t.rowCount() else "",
+        ]))
+        w = QtGui.QPdfWriter(str(path))
+        w.setPageSize(QtGui.QPageSize(QtGui.QPageSize.PageSizeId.A4))
+        w.setResolution(150)
+        w.setPageMargins(QtCore.QMarginsF(15, 15, 15, 15), QtGui.QPageLayout.Unit.Millimeter)
+        doc.setPageSize(QtCore.QSizeF(w.width(), w.height()))
+        doc.print_(w)
 
     def search(self) -> list[core.Candidate]:
         found = self._found()
