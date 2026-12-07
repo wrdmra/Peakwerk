@@ -85,3 +85,11 @@ def test_hrms_in_crosscheck():
     assert f[-1].topic == "HRMS" and f[-1].status == crosscheck.OK
     f = crosscheck.check(smiles=ibu, hrms=("C13H18O3", "[M+Na]+", 229.1201))
     assert [x.status for x in f if x.topic.startswith("HRMS")] == [crosscheck.BAD, crosscheck.BAD]
+
+
+def test_ea_in_crosscheck():
+    ibu = "CC(C)Cc1ccc(cc1)C(C)C(=O)O"
+    f = crosscheck.check(smiles=ibu, ea=("", {"C": 75.52, "H": 8.91}, ""))
+    assert f[-1].topic == "Elementaranalyse" and f[-1].status == crosscheck.OK
+    f = crosscheck.check(smiles=ibu, ea=("", {"C": 75.52, "H": 8.91}, "0.5 H2O"))
+    assert f[-1].status == crosscheck.BAD and "C +2.99" in f[-1].text

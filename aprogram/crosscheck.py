@@ -25,9 +25,11 @@ class Finding:
 
 
 def check(mults: list | None = None, c_ppms: list[float] | None = None, ir_groups: list[dict] | None = None,
-          smiles: str = "", pmin: float = 0.5, hrms: tuple[str, str, float | None] | None = None) -> list[Finding]:
+          smiles: str = "", pmin: float = 0.5, hrms: tuple[str, str, float | None] | None = None,
+          ea: tuple[str, dict[str, float], str] | None = None) -> list[Finding]:
     """Befunde aus den vorhandenen Daten (``None`` = nicht gemessen, die Prüfung entfällt).
-    ``hrms``: (Summenformel aus dem MS-Reiter oder "", Ion, gemessenes m/z)."""
+    ``hrms``: (Summenformel aus dem MS-Reiter oder "", Ion, gemessenes m/z).
+    ``ea``: (Summenformel oder "", gefundene Massenanteile in %, Solvat)."""
     out: list[Finding] = []
     add = lambda t, ok, text: out.append(Finding(t, OK if ok is True else BAD if ok is False else HINT, text))  # noqa: E731
     found = {k for g in ir_groups or [] if g["p"] >= pmin for k in irs._FOUND.get(g["group"], [])}
@@ -79,7 +81,28 @@ def check(mults: list | None = None, c_ppms: list[float] | None = None, ir_group
                         f"IR {r['group']} {r['status']}" + (f" (p = {p:.2f})" if "fehlt" not in r["status"] else ""))
     if hrms:
         out += _hrms(*hrms, smiles)
+    if ea and ea[1]:
+        out += _ea(*ea, smiles)
     return out
+
+
+def _ea(text: str, found: dict[str, float], solvate: str, smiles: str) -> list[Finding]:
+    """Elementaranalyse gegen die Formel (MS-Reiter, sonst SMILES): jedes Element innerhalb ± 0,4 %."""
+    from .ms import core as ms
+
+    try:
+        f = ms.parse_formula(text) if text.strip() else (
+            ms.parse_formula(chem.formula(chem.parse_smiles(smiles))) if smiles.strip() else None)
+        chk = ms.ea_check(f, found, solvate) if f else {}
+    except ValueError:
+        return []
+    if not chk:
+        return []
+    bad = [f"{e} {d:+.2f}" for e, (_c, d, ok) in chk.items() if not ok]
+    name = ms.hill(f) + (f"·{solvate.strip()}" if solvate.strip() else "")
+    return [Finding("Elementaranalyse", BAD if bad else OK,
+                    f"{name}: " + (f"außerhalb ± 0,4 %: {', '.join(bad)}" if bad else
+                                   ", ".join(f"{e} {d:+.2f}" for e, (_c, d, _ok) in chk.items())))]
 
 
 def _hrms(text: str, name: str, found: float | None, smiles: str) -> list[Finding]:

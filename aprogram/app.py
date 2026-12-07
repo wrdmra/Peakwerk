@@ -195,7 +195,8 @@ class MainWindow(QtWidgets.QMainWindow):
         smiles = nmr.smiles.text().strip() or ir.smiles.text().strip()
         return crosscheck.report(crosscheck.check(
             d1[0].mults if d1 else None, [p.ppm for p in core.drop_solvent(d13[0].spec, d13[0].peaks)] if d13 else None,
-            groups, smiles, hrms=(ms.formula.text(), ms.adduct.currentText(), ms._found())))
+            groups, smiles, hrms=(ms.formula.text(), ms.adduct.currentText(), ms._found()),
+            ea=(ms.formula.text(), ms._ea_found(), ms.solvate.text())))
 
     def _molar_mass(self) -> float | None:
         """Molmasse aus der Formel im MS-Reiter, sonst aus dem SMILES des NMR-Reiters."""

@@ -13,7 +13,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from .. import chem, ui
 from ..plot import label_font, make_plot, spread, text_px
 from . import core
-from . import assign2d, core2d, fragments, library, relax, structure
+from . import assign2d, core2d, fragments, library, purity, relax, structure
 from .assign_view import AssignDialog
 from . import literature as lit
 from .view2d import Dataset2D, Nmr2DPanel
@@ -414,7 +414,9 @@ class NmrView(QtWidgets.QWidget):
                 ("Serie: Integrale in allen Spektren", self._series,
                  "Gleiche Integralbereiche in allen 1D-Spektren dieses Kerns, je Spektrum relativ zu Bereich 1"),
                 ("T1/T2 aus der Serie", self._t1,
-                 "T1 (vdlist): I0·(1 − 2A·exp(−t/T1)); T2 (vclist): I0·exp(−t/T2) – je Integralbereich")):
+                 "T1 (vdlist): I0·(1 − 2A·exp(−t/T1)); T2 (vclist): I0·exp(−t/T2) – je Integralbereich"),
+                ("Restlösungsmittel quantifizieren", self._residuals,
+                 "Erkannte Fremdsignale (CDCl3) gegen das Produkt: mol-% und mit SMILES Gew.-%")):
             v.addWidget(ui.button(text, fn, tip))
         return v
 
@@ -1315,6 +1317,25 @@ class NmrView(QtWidgets.QWidget):
         w.setPageMargins(QtCore.QMarginsF(15, 15, 15, 15), QtGui.QPageLayout.Unit.Millimeter)
         doc.setPageSize(QtCore.QSizeF(w.width(), w.height()))  # sonst wird die Seite winzig skaliert
         doc.print_(w)
+
+    def residuals_text(self) -> str:
+        """Restlösungsmittel des gewählten 1H-Spektrums (nach „Automatisch auswerten“)."""
+        ds = self.ds
+        if ds is None or ds.spec.nucleus != "1H" or not getattr(ds, "mults", None):
+            return "Zuerst ein 1H-Spektrum wählen und automatisch auswerten."
+        mw = None
+        if self.smiles.text().strip():
+            from ..ms import core as ms
+            try:
+                mw = ms.average_mass(ms.parse_formula(chem.formula(chem.parse_smiles(self.smiles.text()))))
+            except ValueError:
+                mw = None
+        res = purity.quantify(ds.spec, ds.mults, mw)
+        tail = "" if mw or not any(not r.doubtful for r in res) else "\n\nFür Gew.-% das SMILES des Produkts eintragen."
+        return purity.report(res) + tail
+
+    def _residuals(self) -> None:
+        QtWidgets.QMessageBox.information(self, "Restlösungsmittel", self.residuals_text())
 
     def _t1(self) -> None:
         s = self.ds.spec if self.ds else None

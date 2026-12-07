@@ -64,6 +64,12 @@ Unter **Actions → Windows-Build → letzter Lauf → Artifacts** (bei Versione
 - **T2 (CPMG)**: Pseudo-2D mit `vclist` (Zahl der Echos); Zeit = Echos × 2·D20, Fit I(t) = I0·e^(−t/T2).
 - **Linienzerlegung** (Tab Integrale, wie TopSpin `dcon`): überlappende Signale im sichtbaren Bereich als
   Lorentz/Gauß-Linien anpassen → Lage, Breite, Lorentz-Anteil und Integral je Linie; Linien im Spektrum eingezeichnet.
+- **Restlösungsmittel quantifizieren** (Inspektor → Werkzeuge, CDCl3): nach „Automatisch auswerten“ werden erkannte
+  Fremdsignale (Ethylacetat, Dichlormethan, Aceton, Wasser, Hexan, THF, Toluol, …) über ihre Leitlinie gegen das
+  Integral pro H des Produkts gerechnet: mol/mol, mol-% und – mit SMILES des Produkts – Gew.-% und Produktgehalt.
+  Ist die Leitlinie so groß wie mindestens ein ganzes Produkt-H, wird sie nur als „unsicher – könnte ein Produktsignal
+  sein“ gemeldet und nicht mitgerechnet (z. B. CH3-Triplett einer Butylkette statt Hexan). Überlappt eine Leitlinie
+  mit einem Produktsignal, ist der Wert zu hoch (dann Linienzerlegung).
 - **qNMR** (Tab Integrale): Gehalt über einen internen Standard – Integral-Nr. von Analyt und Standard,
   H-Zahl, Molmasse, Einwaage, Reinheit des Standards: P = (I_a/I_s)·(N_s/N_a)·(M_a/M_s)·(m_s/m_a)·P_s.
 - **Automatisch auswerten** (Signale & Zuordnung): findet alle Signale, schneidet Lösungsmittel/TMS heraus (liegt
@@ -214,7 +220,8 @@ dem Kopieren bearbeitbar:
 **Datei → Probe gesamt prüfen …** (`aprogram/crosscheck.py`) prüft die offenen NMR-Daten gegen die IR-Gruppen:
 C=O ↔ 13C 160–220 ppm, C≡N ↔ 115–125 ppm, breite O–H/N–H ↔ austauschbares 1H, Aromat ↔ 1H 6,5–8,5 ppm. Mit SMILES
 kommen Summenformel/DBE, H-Bilanz und IR-Strukturabgleich dazu; ist im MS-Reiter ein m/z eingetragen, wird die
-HRMS-Abweichung (≤ 5 ppm) geprüft und eine dort eingetragene Formel mit der aus dem SMILES verglichen. Ausgabe: Befunde mit „stimmt überein“, „Hinweis“ oder
+HRMS-Abweichung (≤ 5 ppm) geprüft und eine dort eingetragene Formel mit der aus dem SMILES verglichen; eingetragene
+Elementaranalyse-Werte müssen innerhalb ± 0,4 % liegen. Ausgabe: Befunde mit „stimmt überein“, „Hinweis“ oder
 „Widerspruch“.
 
 ## Entwicklung
