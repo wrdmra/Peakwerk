@@ -9,6 +9,7 @@ from pathlib import Path
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from . import __version__, characterisation, crosscheck, session, style
+from .ui import row as ui_row
 from .ir.view import IrView
 from .ms.view import MsView
 from .uv.view import UvView
@@ -39,6 +40,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.tabs.addTab(v, v.title)
         self.setCentralWidget(self.tabs)
         self.session_path: Path | None = None
+        self.sample: dict = {}  # Ausbeute, Aussehen, Smp., Rf für die Charakterisierung
         m = self.menuBar().addMenu("&Datei")
         m.addAction("NMR öffnen …", lambda: self._show(NmrView).open_dialog(), QtGui.QKeySequence.StandardKey.Open)
         m.addAction("IR öffnen …", lambda: self._show(IrView).open_dialog())
@@ -195,24 +197,64 @@ class MainWindow(QtWidgets.QMainWindow):
             d1[0].mults if d1 else None, [p.ppm for p in core.drop_solvent(d13[0].spec, d13[0].peaks)] if d13 else None,
             groups, smiles, hrms=(ms.formula.text(), ms.adduct.currentText(), ms._found())))
 
+    def _molar_mass(self) -> float | None:
+        """Molmasse aus der Formel im MS-Reiter, sonst aus dem SMILES des NMR-Reiters."""
+        from . import chem
+        from .ms import core as msc
+
+        nmr, _ir, ms, _uv = self.views
+        for get in (ms._formula, lambda: msc.parse_formula(chem.formula(chem.parse_smiles(nmr.smiles.text())))
+                    if nmr.smiles.text().strip() else None):
+            try:
+                f = get()
+            except (ValueError, KeyError):
+                f = None
+            if f:
+                return msc.average_mass(f)
+        return None
+
     def characterisation_text(self) -> str:
         nmr, ir, ms, uv = self.views
-        return characterisation.paragraph(characterisation.nmr_lines(nmr.sets, nmr.ds),
-                                          ir.exp_line() if ir.res else "", ms.line(), uv.exp_line())
+        s = self.sample
+        head = characterisation.sample_line(s.get("mass", 0.0), self._molar_mass(), s.get("theo", 0.0),
+                                            s.get("appearance", ""), s.get("mp", ""), s.get("rf", ""), s.get("eluent", ""))
+        return characterisation.paragraph([head] + characterisation.nmr_lines(nmr.sets, nmr.ds),
+                                          ir.exp_line() if ir.res else "", ms.line(), uv.exp_line(),
+                                          ms.ea_line() if ms._ea_found() else "")
 
     def characterisation(self) -> None:
-        text = self.characterisation_text()
-        if not text:
-            QtWidgets.QMessageBox.information(self, "Charakterisierung", "Noch keine fertigen Zeilen: 1H auswerten, "
-                                              "13C-Peaks picken, IR analysieren oder im MS-Reiter eine Formel eintragen.")
-            return
         d = QtWidgets.QDialog(self, windowTitle="Charakterisierung für den Experimentalteil")
-        d.resize(760, 300)
-        t = QtWidgets.QPlainTextEdit(text)
+        d.resize(820, 480)
+        t = QtWidgets.QPlainTextEdit(self.characterisation_text())
+        s = self.sample
+        mass = QtWidgets.QDoubleSpinBox(decimals=1, maximum=1e6, value=s.get("mass", 0.0), suffix=" mg")
+        theo = QtWidgets.QDoubleSpinBox(decimals=3, maximum=1e5, value=s.get("theo", 0.0), suffix=" mmol")
+        theo.setToolTip("Theoretische Stoffmenge (Unterschusskomponente) für die Ausbeute in %")
+        texts = {k: QtWidgets.QLineEdit(s.get(k, ""), placeholderText=ph) for k, ph in (
+            ("appearance", "z. B. colourless solid"), ("mp", "z. B. 75-77"), ("rf", "z. B. 0.30"),
+            ("eluent", "z. B. PE/EtOAc 4:1"))}
+        mw = self._molar_mass()
+        form = QtWidgets.QFormLayout()
+        form.addRow("Ausbeute", ui_row(mass, QtWidgets.QLabel("von"), theo,
+                                       QtWidgets.QLabel(f"M = {mw:.2f} g/mol" if mw else "M: Formel im MS-Reiter oder SMILES")))
+        form.addRow("Aussehen", texts["appearance"])
+        form.addRow("Smp. (°C)", texts["mp"])
+        form.addRow("Rf", ui_row(texts["rf"], QtWidgets.QLabel("Laufmittel"), texts["eluent"]))
+
+        def update() -> None:
+            self.sample = {"mass": mass.value(), "theo": theo.value(), **{k: w.text() for k, w in texts.items()}}
+            self.views[0].changed = True
+            t.setPlainText(self.characterisation_text())
+
+        mass.valueChanged.connect(lambda _: update())
+        theo.valueChanged.connect(lambda _: update())
+        for w in texts.values():
+            w.editingFinished.connect(update)
         lay = QtWidgets.QVBoxLayout(d)
+        lay.addLayout(form)
         lay.addWidget(t)
-        lay.addWidget(QtWidgets.QLabel("1H, 13C, 19F, 31P, IR und HRMS aus den offenen Auswertungen; vor dem Kopieren "
-                                       "frei bearbeitbar."))
+        lay.addWidget(QtWidgets.QLabel("Probe, 1H, 13C, 19F, 31P, IR, UV/Vis, HRMS und Elementaranalyse aus den offenen "
+                                       "Auswertungen. Der Text ist bearbeitbar; eine Änderung oben erzeugt ihn neu."))
         b = QtWidgets.QDialogButtonBox()
         b.addButton("Kopieren", QtWidgets.QDialogButtonBox.ButtonRole.AcceptRole).clicked.connect(
             lambda: QtWidgets.QApplication.clipboard().setText(t.toPlainText()))

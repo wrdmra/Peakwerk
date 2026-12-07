@@ -78,3 +78,20 @@ def test_ms_view_and_session(tmp_path):
     w2 = MainWindow()
     assert session.load(w2, f) == []
     assert w2.views[2].path == csv and w2.views[2].formula.text().startswith("CC(C)")
+
+
+def test_elementaranalyse():
+    ibu = ms.parse_formula("C13H18O2")
+    c = ms.composition(ibu)
+    assert c["C"] == pytest.approx(75.69, abs=0.01) and c["H"] == pytest.approx(8.80, abs=0.01)
+    assert ms.ea_line(ibu, {"C": 75.52, "H": 8.91}) == \
+        "Anal. calcd for C13H18O2: C 75.69, H 8.80. Found: C 75.52, H 8.91."
+    assert ms.ea_line(ms.parse_formula("C8H10N4O2"), {}) == \
+        "Anal. calcd for C8H10N4O2: C 49.48, H 5.19, N 28.85."  # Coffein, ohne Messwerte
+    chk = ms.ea_check(ibu, {"C": 75.0, "H": 8.91})
+    assert not chk["C"][2] and chk["H"][2]
+    hyd = ms.composition(ms.with_solvate(ibu, "0.5 H2O"))
+    assert hyd["C"] == pytest.approx(72.53, abs=0.02)  # C13H19O2.5, M = 215,29
+    assert ms.composition(ms.with_solvate(ibu, "1/3 CH2Cl2"))["C"] < c["C"]
+    with pytest.raises(ValueError):
+        ms.with_solvate(ibu, "halb Wasser")
