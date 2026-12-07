@@ -10,10 +10,11 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 from . import __version__, crosscheck, session, style
 from .ir.view import IrView
+from .ms.view import MsView
 from .nmr import core
 from .nmr.view import NmrView
 
-MODULES = [NmrView, IrView]
+MODULES = [NmrView, IrView, MsView]
 IR_SUFFIXES = {".csv", ".txt", ".dpt", ".jdx", ".dx", ".jcamp"}
 SESSION = ".aprog"
 
@@ -40,6 +41,7 @@ class MainWindow(QtWidgets.QMainWindow):
         m = self.menuBar().addMenu("&Datei")
         m.addAction("NMR öffnen …", lambda: self._show(NmrView).open_dialog(), QtGui.QKeySequence.StandardKey.Open)
         m.addAction("IR öffnen …", lambda: self._show(IrView).open_dialog())
+        m.addAction("Massenspektrum öffnen …", lambda: self._show(MsView).open_dialog())
         self.recent_menu = m.addMenu("Zuletzt geöffnet")
         self._fill_recent()
         m.addSeparator()
@@ -66,7 +68,9 @@ class MainWindow(QtWidgets.QMainWindow):
         if p.suffix.lower() == SESSION:
             return self.load(p)
         self._remember(p)
-        if p.is_file() and p.suffix.lower() in IR_SUFFIXES and not core.is_nmr_jcamp(p):
+        if p.is_file() and isinstance(self.tabs.currentWidget(), MsView) and p.suffix.lower() in (".csv", ".txt", ".xy"):
+            self._show(MsView).open_path(p)  # CSV ist mehrdeutig: im MS-Reiter abgelegt = Massenspektrum
+        elif p.is_file() and p.suffix.lower() in IR_SUFFIXES and not core.is_nmr_jcamp(p):
             self._show(IrView).open_path(p)
         else:
             self._show(NmrView).open_path(p if p.is_dir() or core.is_nmr_jcamp(p) else p.parent)
@@ -173,7 +177,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def crosscheck_text(self) -> str:
         """Befunde aus den offenen NMR-Datensätzen (1H mit Multipletts, 13C mit Peaks) und dem IR-Tab."""
-        nmr, ir = self.views
+        nmr, ir = self.views[:2]
         ones = [d for d in nmr.sets if hasattr(d, "mults")]  # ohne 2D-Datensätze
         d1 = [d for d in ones if d.spec.nucleus == "1H" and d.mults]
         d13 = [d for d in ones if d.spec.nucleus == "13C" and d.peaks]
