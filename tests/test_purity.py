@@ -22,7 +22,7 @@ def test_ethylacetat_in_ibuprofen():
     assert r.wt_pct == pytest.approx(100 * 8.811 / (206.28 + 8.811), abs=0.01)
     assert "Produktgehalt ≈ 95.9 Gew.-%" in purity.report(res)
     assert purity.quantify(spec, prod) == []
-    assert purity.quantify(SimpleNamespace(nucleus="1H", solvent="DMSO"), prod + etoac) == []
+    assert purity.quantify(SimpleNamespace(nucleus="1H", solvent="D2O"), prod + etoac) == []  # keine Tabelle
 
 
 def test_knopf_im_nmr_reiter():
@@ -57,3 +57,15 @@ def test_ch3_triplett_ist_kein_hexan():
     assert len(res) == 1 and res[0].doubtful and res[0].wt_pct is None
     txt = purity.report(res)
     assert txt.startswith("unsicher – n-Hexan/Fett") and "Produktgehalt" not in txt
+
+
+def test_dmso_d6():
+    """Gleiche Probe in DMSO-d6: Ethylacetat bei 4.03/1.99/1.17 (Fulmer), Wasser 3.33 zählt nicht als Lösungsmittelrest."""
+    spec = SimpleNamespace(nucleus="1H", solvent="DMSO")
+    prod = [_m(7.21, "d", 2, 20), _m(7.09, "d", 2, 20), _m(2.44, "d", 2, 20), _m(0.90, "d", 6, 60)]
+    etoac = [_m(4.03, "q", None, 4.0), _m(1.99, "s", None, 6.0), _m(1.17, "t", None, 6.0)]
+    res = purity.quantify(spec, prod + etoac, product_mw=206.28)
+    assert [r.name for r in res] == ["Ethylacetat"] and res[0].ppm == 4.03
+    assert res[0].mol_ratio == pytest.approx(0.2)
+    # dieselben Linien in CDCl3 sind kein Ethylacetat
+    assert purity.quantify(SimpleNamespace(nucleus="1H", solvent="CDCl3"), prod + etoac) == []

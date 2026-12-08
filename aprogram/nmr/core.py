@@ -38,24 +38,61 @@ SOLVENTS: dict[str, dict[str, list[float]]] = {
     "pyridine": {"1H": [7.22, 7.58, 8.74], "13C": [123.87, 135.91, 150.35], "water": [4.96]},
     "tfa": {"1H": [11.50], "13C": [116.6, 164.2], "water": [11.50]},
 }
-# Häufige Fremdsignale in CDCl3 (1H; Fulmer et al. 2010): Name → (ppm, Aufspaltung). Ein Fremdsignal zählt nur,
-# wenn alle seine Linien mit passender Aufspaltung vorkommen („m“ passt auf alles).
-IMPURITIES_CDCL3: dict[str, list[tuple[float, str]]] = {
-    "Wasser": [(1.56, "s")], "Aceton": [(2.17, "s")], "Dichlormethan": [(5.30, "s")], "DMSO": [(2.62, "s")],
-    "Methanol": [(3.49, "s")], "Benzol": [(7.36, "s")], "Silikonfett": [(0.07, "s")],
-    "Acetonitril/Essigsäure": [(2.10, "s")],
-    "Diethylether": [(3.48, "q"), (1.21, "t")], "Ethanol": [(3.72, "q"), (1.25, "t")],
-    "Ethylacetat": [(4.12, "q"), (2.05, "s"), (1.26, "t")], "n-Hexan/Fett": [(1.26, "m"), (0.88, "t")],
-    "THF": [(3.76, "m"), (1.85, "m")], "Toluol": [(2.36, "s"), (7.17, "m"), (7.25, "m")],
-    "Triethylamin": [(2.53, "q"), (1.03, "t")], "DMF": [(8.02, "s"), (2.96, "s"), (2.88, "s")],
-    "2-Propanol": [(4.04, "sept"), (1.22, "d")],
+# Häufige Fremdsignale (1H; Fulmer et al. 2010) je Lösungsmittel: Name → [(ppm, Aufspaltung), …], die erste Linie ist
+# die Leitlinie für purity. Ein Fremdsignal zählt nur, wenn alle seine Linien mit passender Aufspaltung vorkommen
+# („m“ passt auf alles); das Lösungsmittel selbst fehlt in seiner eigenen Tabelle.
+IMPURITIES: dict[str, dict[str, list[tuple[float, str]]]] = {
+    "cdcl3": {
+        "Wasser": [(1.56, "s")], "Aceton": [(2.17, "s")], "Dichlormethan": [(5.30, "s")], "DMSO": [(2.62, "s")],
+        "Methanol": [(3.49, "s")], "Benzol": [(7.36, "s")], "Silikonfett": [(0.07, "s")],
+        "Acetonitril/Essigsäure": [(2.10, "s")],
+        "Diethylether": [(3.48, "q"), (1.21, "t")], "Ethanol": [(3.72, "q"), (1.25, "t")],
+        "Ethylacetat": [(4.12, "q"), (2.05, "s"), (1.26, "t")], "n-Hexan/Fett": [(0.88, "t"), (1.26, "m")],
+        "THF": [(3.76, "m"), (1.85, "m")], "Toluol": [(2.36, "s"), (7.17, "m"), (7.25, "m")],
+        "Triethylamin": [(2.53, "q"), (1.03, "t")], "DMF": [(8.02, "s"), (2.96, "s"), (2.88, "s")],
+        "2-Propanol": [(4.04, "sept"), (1.22, "d")],
+    },
+    "dmso": {
+        "Wasser": [(3.33, "s")], "Aceton": [(2.09, "s")], "Dichlormethan": [(5.76, "s")], "Methanol": [(3.16, "m")],
+        "Benzol": [(7.37, "s")], "Acetonitril": [(2.07, "s")], "Diethylether": [(3.38, "q"), (1.09, "t")],
+        "Ethanol": [(3.44, "m"), (1.06, "t")], "Ethylacetat": [(4.03, "q"), (1.99, "s"), (1.17, "t")],
+        "n-Hexan/Fett": [(0.86, "t"), (1.25, "m")], "THF": [(3.60, "m"), (1.76, "m")],
+        "Toluol": [(2.30, "s"), (7.18, "m"), (7.25, "m")], "Triethylamin": [(2.43, "q"), (0.93, "t")],
+        "DMF": [(7.95, "s"), (2.89, "s"), (2.73, "s")], "2-Propanol": [(3.78, "m"), (1.04, "d")],
+    },
+    "cd3od": {
+        "Wasser": [(4.87, "s")], "Aceton": [(2.15, "s")], "Dichlormethan": [(5.49, "s")], "DMSO": [(2.65, "s")],
+        "Benzol": [(7.33, "s")], "Acetonitril": [(2.03, "s")], "Diethylether": [(3.49, "q"), (1.18, "t")],
+        "Ethanol": [(3.60, "q"), (1.19, "t")], "Ethylacetat": [(4.09, "q"), (2.01, "s"), (1.24, "t")],
+        "n-Hexan/Fett": [(0.90, "t"), (1.29, "m")], "THF": [(3.71, "m"), (1.87, "m")],
+        "Toluol": [(2.32, "s"), (7.16, "m")], "Triethylamin": [(2.58, "q"), (1.05, "t")],
+        "DMF": [(7.97, "s"), (2.99, "s"), (2.86, "s")], "2-Propanol": [(3.92, "sept"), (1.15, "d")],
+    },
+    "acetone": {
+        "Wasser": [(2.84, "s")], "Dichlormethan": [(5.63, "s")], "DMSO": [(2.52, "s")], "Methanol": [(3.31, "m")],
+        "Benzol": [(7.36, "s")], "Acetonitril": [(2.05, "s")], "Diethylether": [(3.41, "q"), (1.11, "t")],
+        "Ethanol": [(3.57, "m"), (1.12, "t")], "Ethylacetat": [(4.05, "q"), (1.97, "s"), (1.20, "t")],
+        "n-Hexan/Fett": [(0.88, "t"), (1.28, "m")], "THF": [(3.63, "m"), (1.79, "m")],
+        "Toluol": [(2.32, "s"), (7.20, "m")], "Triethylamin": [(2.45, "q"), (0.96, "t")],
+        "DMF": [(7.96, "s"), (2.94, "s"), (2.78, "s")], "2-Propanol": [(3.90, "sept"), (1.10, "d")],
+    },
+    "c6d6": {
+        "Wasser": [(0.40, "s")], "Aceton": [(1.55, "s")], "Dichlormethan": [(4.27, "s")], "DMSO": [(1.68, "s")],
+        "Methanol": [(3.07, "s")], "Diethylether": [(3.26, "q"), (1.11, "t")], "Ethanol": [(3.34, "q"), (0.96, "t")],
+        "Ethylacetat": [(3.89, "q"), (1.65, "s"), (0.92, "t")], "n-Hexan/Fett": [(0.89, "t"), (1.24, "m")],
+        "THF": [(3.57, "m"), (1.40, "m")], "Toluol": [(2.11, "s"), (7.02, "m")],
+        "Triethylamin": [(2.40, "q"), (0.96, "t")], "DMF": [(7.63, "s"), (2.36, "s"), (1.86, "s")],
+        "2-Propanol": [(3.67, "sept"), (0.95, "d")],
+    },
 }
+IMPURITIES_CDCL3 = IMPURITIES["cdcl3"]
 
 
 def impurities(spec: Spectrum, mults: list["Multiplet"], tol: float = 0.02) -> dict[int, list[str]]:
-    """Multiplett-Index → mögliche Fremdsignale (Lösungsmittelreste, Fett). Nur 1H in CDCl3.
-    shortcut: Lage und Aufspaltung, keine Intensitätsprüfung; andere Lösungsmittel nachrüsten, wenn gebraucht."""
-    if spec.nucleus != "1H" or solvent_key(spec.solvent) != "cdcl3":
+    """Multiplett-Index → mögliche Fremdsignale (Lösungsmittelreste, Fett). 1H in den Lösungsmitteln von IMPURITIES.
+    shortcut: Lage und Aufspaltung, keine Intensitätsprüfung."""
+    table = IMPURITIES.get(solvent_key(spec.solvent) or "") if spec.nucleus == "1H" else None
+    if not table:
         return {}
 
     def fits(m: "Multiplet", x: float, kind: str, tol: float) -> bool:
@@ -64,7 +101,7 @@ def impurities(spec: Spectrum, mults: list["Multiplet"], tol: float = 0.02) -> d
         return m.kind == kind and abs(m.center - x) <= tol
 
     out: dict[int, list[str]] = {}
-    for name, lines in IMPURITIES_CDCL3.items():
+    for name, lines in table.items():
         t = 0.2 if name == "Wasser" else tol  # Wasser wandert mit Konzentration und Temperatur
         found = [[i for i, m in enumerate(mults) if fits(m, x, k, t)] for x, k in lines]
         if all(found):

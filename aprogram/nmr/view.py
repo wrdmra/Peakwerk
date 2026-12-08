@@ -416,7 +416,7 @@ class NmrView(QtWidgets.QWidget):
                 ("T1/T2 aus der Serie", self._t1,
                  "T1 (vdlist): I0·(1 − 2A·exp(−t/T1)); T2 (vclist): I0·exp(−t/T2) – je Integralbereich"),
                 ("Restlösungsmittel quantifizieren", self._residuals,
-                 "Erkannte Fremdsignale (CDCl3) gegen das Produkt: mol-% und mit SMILES Gew.-%")):
+                 "Erkannte Fremdsignale gegen das Produkt: mol-% und mit SMILES Gew.-%")):
             v.addWidget(ui.button(text, fn, tip))
         return v
 
