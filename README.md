@@ -230,6 +230,8 @@ Tab, `;` oder `,`, auch Dezimalkomma).
   (Lotfällung), Fläche über der Geraden zwischen den Grenzpunkten (eingezeichnet und schattiert).
 - **Tabelle:** tR, Beginn, Ende, Höhe, Fläche, Flächen-% (Hauptpeak fett), für Excel kopierbar; Doppelklick zoomt.
 - **Zeitfenster** (Totzeit, Lösungsmittelpeak auslassen; auch „Sichtbaren Bereich als Fenster“) und Mindestfläche.
+- **Chirale Phase:** Haken „chiral“ → ee aus den zwei größten Peaks, Auflösung Rs (Warnung unter 1,5) und die Zeile
+  `tR (major) = 8.12 min, tR (minor) = 9.40 min, 95% ee`.
 - **Experimentalteil:** `HPLC (C18, MeCN/H2O 60:40, 1 mL/min, 254 nm): tR = 5.32 min, purity 98.0% (area)`;
   PDF-Bericht (Strg+P), Einstellungen in der `.aprog`-Auswertung. Im HPLC/GC-Reiter abgelegte CSV-Dateien öffnen
   als Chromatogramm.
@@ -283,6 +285,13 @@ dem SMILES), **Aussehen**, **Smp.**, **Rf** mit Laufmittel – sie werden in der
 dem Kopieren bearbeitbar:
 `Yield: 85% (175 mg, 0.85 mmol); colourless solid; mp 75–77 °C; Rf = 0.30 (PE/EtOAc 4:1); ¹H NMR (500 MHz, CDCl3) δ 7.22 …;
 ¹³C NMR (126 MHz, CDCl3) δ 180.7, …; HRMS (ESI): m/z …; Anal. calcd for C13H18O2: C 75.69, H 8.80. Found: C 75.52, H 8.91.`
+
+## Probenbericht (alle Methoden)
+
+**Datei → Probenbericht (alle Methoden) als PDF …** (Strg+Umschalt+P): ein PDF für die ganze Probe – vorn der
+Charakterisierungsabsatz und die Befunde der Gesamtprüfung, danach je Methode mit Daten (NMR, IR, MS/EA, UV/Vis,
+HPLC/GC, TGA/DSC, PXRD, Fluoreszenz, CV) eine Seite mit Spektrum/Kurve, Experimentalzeile und Ergebnistabelle.
+Dateiname-Vorschlag ist der Probenname.
 
 ## Probe gesamt prüfen (alle Methoden)
 

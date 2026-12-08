@@ -127,18 +127,33 @@ def drop_hint(text: str, open_fn) -> QtWidgets.QWidget:
 
 def write_pdf(path, plot, body: str, title: str) -> None:
     """A4-PDF: Überschrift, Datum, Bild des Plots, danach ``body`` (HTML)."""
+    write_report(path, title, "", [("", plot, body)])
+
+
+def write_report(path, title: str, intro: str, sections: list[tuple[str, object, str]]) -> None:
+    """A4-PDF aus Abschnitten (Überschrift, Plot oder None, HTML): Kopf mit Datum, ``intro`` (HTML), dann je
+    Abschnitt Überschrift, Bild des Plots und Text."""
     import datetime
     import html
 
     import pyqtgraph.exporters as ex
     from PySide6 import QtGui
 
-    e = ex.ImageExporter(plot.getPlotItem())
-    e.parameters()["width"] = 1800
     doc = QtGui.QTextDocument()
-    doc.addResource(QtGui.QTextDocument.ResourceType.ImageResource, QtCore.QUrl("spektrum.png"), e.export(toBytes=True))
-    doc.setHtml(f"<h2>{html.escape(title)}</h2><p>Erstellt {datetime.datetime.now():%d.%m.%Y %H:%M} mit aprogram</p>"
-                f"<p><img src='spektrum.png' width='1000'></p>{body}")
+    parts = [f"<h2>{html.escape(title)}</h2><p>Erstellt {datetime.datetime.now():%d.%m.%Y %H:%M} mit aprogram</p>",
+             intro]
+    for k, (head, plot, body) in enumerate(sections):
+        img = ""
+        if plot is not None:
+            e = ex.ImageExporter(plot.getPlotItem())
+            e.parameters()["width"] = 1800
+            doc.addResource(QtGui.QTextDocument.ResourceType.ImageResource, QtCore.QUrl(f"plot{k}.png"),
+                            e.export(toBytes=True))
+            img = f"<p><img src='plot{k}.png' width='1000'></p>"
+        # ab dem zweiten Abschnitt neue Seite: sonst steht die Überschrift unten, das Bild auf der nächsten Seite
+        brk = " style='page-break-before: always'" if k else ""
+        parts.append((f"<h3{brk}>{html.escape(head)}</h3>" if head else "") + img + body)
+    doc.setHtml("".join(parts))
     w = QtGui.QPdfWriter(str(path))
     w.setPageSize(QtGui.QPageSize(QtGui.QPageSize.PageSizeId.A4))
     w.setResolution(150)
