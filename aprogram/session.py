@@ -166,11 +166,12 @@ def load(window, path: Path) -> list[str]:
             errors.append(f"{q}: nicht gefunden")
     window.views[6].restore(xr, xp if xp and xp.exists() else None, xq if xq and xq.exists() else None)
     pl = data.get("pl") or {}
-    pp, pq = (_find(pl[k], old_base, path.parent) if pl.get(k) else None for k in ("path", "ref"))
-    for q in (pp, pq):
+    pp, pq, pe = (_find(pl[k], old_base, path.parent) if pl.get(k) else None for k in ("path", "ref", "ex"))
+    for q in (pp, pq, pe):
         if q and not q.exists():
             errors.append(f"{q}: nicht gefunden")
-    window.views[7].restore(pl, pp if pp and pp.exists() else None, pq if pq and pq.exists() else None)
+    window.views[7].restore(pl, pp if pp and pp.exists() else None, pq if pq and pq.exists() else None,
+                             pe if pe and pe.exists() else None)
     cv = data.get("cv") or {}
     vp = _find(cv["path"], old_base, path.parent) if cv.get("path") else None
     if vp and not vp.exists():

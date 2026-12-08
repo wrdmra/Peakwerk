@@ -79,3 +79,37 @@ def test_reiter_mit_uv_und_standard(tmp_path):
     w2 = MainWindow()
     assert session.load(w2, tmp_path / "s.aprog") == []
     assert w2.views[7].state() == v.state() and w2.views[7].exp_line() == v.exp_line()
+
+
+def test_anregung_gegen_absorption():
+    ex = core.maxima(X, _band(350, 40) + 0.5 * _band(420, 30), 300)
+    ab = core.maxima(X, _band(355, 40), 300)
+    assert [(round(e), None if a is None else round(a)) for e, a in core.excitation_match(ex, ab)] == [(350, 355), (420, None)]
+    assert "excitation maxima 350, 420 nm" in core.exp_line(core.maxima(X, _band(470, 60), 300), ex=ex)
+
+
+def test_reiter_anregungsspektrum(tmp_path):
+    import os
+
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6 import QtWidgets
+
+    from aprogram import session
+    from aprogram.app import MainWindow
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    (tmp_path / "abs.csv").write_text("\n".join(f"{a};{b:.5f}" for a, b in zip(X, 0.08 * _band(380, 50))))
+    (tmp_path / "em.csv").write_text("\n".join(f"{a};{b:.3f}" for a, b in zip(X, 40 * _band(470, 60))))
+    (tmp_path / "ex.csv").write_text("\n".join(f"{a};{b:.3f}" for a, b in zip(X, 10 * _band(382, 50))))
+    w = MainWindow()
+    w.views[3].open_path(tmp_path / "abs.csv")
+    v = w.views[7]
+    v.open_path(tmp_path / "em.csv")
+    v.set_excitation(tmp_path / "ex.csv")
+    assert [round(b.nm) for b in v.ex] == [382] and "Deckt sich" in v.ex_name.text()
+    v.take_ex()
+    assert v.lam_ex.value() == 382 and "excitation maxima 382 nm" in v.exp_line()
+    session.save(w, tmp_path / "s.aprog")
+    w2 = MainWindow()
+    assert session.load(w2, tmp_path / "s.aprog") == []
+    assert w2.views[7].exp_line() == v.exp_line()
