@@ -27,6 +27,9 @@ class PlView(QtWidgets.QWidget):
         self.ref_path: Path | None = None
         self.x = self.y = np.zeros(0)
         self.ref_xy: tuple[np.ndarray, np.ndarray] | None = None
+        self.ex_path: Path | None = None
+        self.ex_xy: tuple[np.ndarray, np.ndarray] | None = None
+        self.ex: list[uvc.Band] = []
         self.em: list[uvc.Band] = []
         self.phi: float | None = None
         self.absorption: Callable[[], tuple[np.ndarray, np.ndarray] | None] = lambda: None  # setzt das Hauptfenster
@@ -39,6 +42,7 @@ class PlView(QtWidgets.QWidget):
         self.curve = self.plot.plot([], [], pen=pg.mkPen(BLUE, width=1.4))
         self.ref_curve = self.plot.plot([], [], pen=pg.mkPen(REF_C, width=1, style=QtCore.Qt.PenStyle.DashLine))
         self.abs_curve = self.plot.plot([], [], pen=pg.mkPen("#888888", width=1))
+        self.ex_curve = self.plot.plot([], [], pen=pg.mkPen("#2a9d5c", width=1.2, style=QtCore.Qt.PenStyle.DotLine))
 
         self.name = QtWidgets.QLabel("Kein Emissionsspektrum geladen.")
         self.name.setObjectName("infoCard")
@@ -75,6 +79,8 @@ class PlView(QtWidgets.QWidget):
         self.f_ref = QtWidgets.QDoubleSpinBox(decimals=1, minimum=0, maximum=1e15, value=0)
         self.f_ref.setToolTip("Integrierte Emission des Standards (gleiche Geräteeinstellungen) – oder Spektrum laden")
         self.ref_name = ui.muted("")
+        self.ex_name = ui.muted("")
+        self.ex_name.setWordWrap(True)
         g = QtWidgets.QFormLayout()
         g.addRow("Standard", self.standard)
         g.addRow("Φ Standard", self.phi_ref)
@@ -86,7 +92,11 @@ class PlView(QtWidgets.QWidget):
         side = ui.inspector(
             ui.column(ui.button("Emissionsspektrum öffnen …", self.open_dialog, "CSV/TXT: Wellenlänge (nm), Intensität",
                                 primary=True), self.name),
-            ui.Section("Probe & Auswertung", f), ui.Section("Quantenausbeute (relativ)", g))
+            ui.Section("Probe & Auswertung", f), ui.Section("Anregungsspektrum", ui.column(
+                ui.button("Anregungsspektrum öffnen …", self.open_ex_dialog,
+                          "Bei fester λem gemessenes Anregungsspektrum (CSV/TXT: Wellenlänge, Intensität)"),
+                ui.button("λex = stärkstes Anregungsmaximum", self.take_ex), self.ex_name)),
+            ui.Section("Quantenausbeute (relativ)", g))
 
         self.solvent.currentTextChanged.connect(self._solvent)
         self.standard.currentIndexChanged.connect(self._standard)
@@ -132,6 +142,24 @@ class PlView(QtWidgets.QWidget):
     def open_ref_dialog(self) -> None:
         if p := self._ask("Emission des Standards laden"):
             self.set_reference(p)
+
+    def open_ex_dialog(self) -> None:
+        if p := self._ask("Anregungsspektrum öffnen"):
+            self.set_excitation(p)
+
+    def set_excitation(self, path: Path | None) -> None:
+        self.ex_path, self.ex_xy = path, None
+        if path:
+            try:
+                self.ex_xy = core.load(path)
+            except (OSError, ValueError) as e:
+                QtWidgets.QMessageBox.warning(self, "Anregungsspektrum", str(e))
+                self.ex_path = None
+        self.analyse()
+
+    def take_ex(self) -> None:
+        if self.ex:
+            self.lam_ex.setValue(max(self.ex, key=lambda b: b.a).nm)
 
     def open_path(self, path: Path) -> None:
         try:
@@ -215,6 +243,7 @@ class PlView(QtWidgets.QWidget):
             self.abs_curve.setData(ax, ay / (ay.max() or 1) if len(ay) else ay)
         else:
             self.abs_curve.setData([], [])
+        self._excitation(xy)
         ok = all(v > 0 for v in (self.a.value(), self.a_ref.value(), self.f_ref.value(), self.phi_ref.value(), f))
         self.phi = core.quantum_yield(f, self.a.value(), self.n.value(), self.f_ref.value(), self.a_ref.value(),
                                       self.n_ref.value(), self.phi_ref.value()) if ok else None
@@ -233,6 +262,24 @@ class PlView(QtWidgets.QWidget):
         self.info.setText(". ".join(info) + ".")
         self.line_edit.setText(self.exp_line())
 
+    def _excitation(self, absorption: tuple[np.ndarray, np.ndarray] | None) -> None:
+        self.ex = []
+        if self.ex_xy is None:
+            self.ex_curve.setData([], [])
+            self.ex_name.setText("")
+            return
+        ex_x, ex_y = self.ex_xy
+        self.ex_curve.setData(ex_x, ex_y / (ex_y.max() or 1))
+        self.ex = core.maxima(ex_x, ex_y, float(ex_x.min()), self.rel.value())
+        text = f"<b>{self.ex_path.name}</b><br>Maxima: " + (", ".join(f"{b.nm:.0f}" for b in self.ex) or "–") + " nm"
+        if absorption is not None and self.ex:
+            match = core.excitation_match(self.ex, uvc.bands(*absorption))
+            miss = [f"{e:.0f}" for e, a in match if a is None]
+            text += ("<br>Deckt sich mit der Absorption (±10 nm)." if not miss else
+                     f"<br>Ohne passende Absorptionsbande: {', '.join(miss)} nm – emittierende Verunreinigung "
+                     "oder Aggregate prüfen.")
+        self.ex_name.setText(text)
+
     def _stokes(self) -> float | None:
         return core.stokes(self.lam_abs.value(), self.em[0].nm) if self.em and self.lam_abs.value() else None
 
@@ -240,7 +287,7 @@ class PlView(QtWidgets.QWidget):
         i = self.standard.currentIndex()
         std = core.STANDARDS[i - 1].name if i > 0 else ""
         return core.exp_line(self.em, self.solvent.currentText().strip(), self.lam_ex.value(), self._stokes(),
-                             self.phi, std, self.cie_xy)
+                             self.phi, std, self.cie_xy, self.ex)
 
     def write_pdf(self, path: Path) -> None:
         import html
@@ -260,10 +307,11 @@ class PlView(QtWidgets.QWidget):
 
     def state(self) -> dict:
         return {"path": str(self.path) if self.path else None, "ref": str(self.ref_path) if self.ref_path else None,
+                "ex": str(self.ex_path) if self.ex_path else None,
                 "solvent": self.solvent.currentText(), "standard": self.standard.currentIndex(),
                 **{k: getattr(self, k).value() for k in self._NUM}}
 
-    def restore(self, s: dict, path: Path | None, ref: Path | None = None) -> None:
+    def restore(self, s: dict, path: Path | None, ref: Path | None = None, ex: Path | None = None) -> None:
         widgets = [self.solvent, self.standard] + [getattr(self, k) for k in self._NUM]
         for w in widgets:
             w.blockSignals(True)
@@ -278,4 +326,6 @@ class PlView(QtWidgets.QWidget):
             self.open_path(path)
         if ref:
             self.set_reference(ref)
+        if ex:
+            self.set_excitation(ex)
         self.analyse()

@@ -108,13 +108,29 @@ def srgb(cx: float, cy: float) -> str:
     return "#" + "".join(f"{int(round(255 * v)):02x}" for v in rgb)
 
 
+def excitation_match(ex: list[uv.Band], absorb: list[uv.Band], tol: float = 10.0) -> list[tuple[float, float | None]]:
+    """Ordnet jedem Anregungsmaximum die nächste Absorptionsbande zu (None, wenn weiter als tol nm entfernt).
+
+    Deckt sich das Anregungsspektrum mit der Absorption, stammt die Emission von der gemessenen Verbindung;
+    fehlende Übereinstimmung deutet auf eine emittierende Verunreinigung oder Aggregate.
+    """
+    out = []
+    for b in ex:
+        near = min(absorb, key=lambda a: abs(a.nm - b.nm), default=None)
+        out.append((b.nm, near.nm if near and abs(near.nm - b.nm) <= tol else None))
+    return out
+
+
 def exp_line(em: list[uv.Band], solvent: str = "", lam_ex: float = 0.0, stokes_cm: float | None = None,
-             phi: float | None = None, standard: str = "", cie_xy: tuple[float, float] | None = None) -> str:
+             phi: float | None = None, standard: str = "", cie_xy: tuple[float, float] | None = None,
+             ex: list[uv.Band] | None = None) -> str:
     """'Fluorescence (MeCN, λex = 350 nm): λem = 452 nm, Stokes shift 6450 cm⁻¹, ΦF = 0.45 (quinine sulfate)'."""
     if not em:
         return ""
     cond = ", ".join(p for p in (solvent, f"λex = {lam_ex:.0f} nm" if lam_ex else "") if p)
     parts = ["λem = " + ", ".join(f"{b.nm:.0f}" for b in em) + " nm"]
+    if ex:
+        parts.append("excitation maxima " + ", ".join(f"{b.nm:.0f}" for b in ex) + " nm")
     if stokes_cm is not None:
         parts.append(f"Stokes shift {stokes_cm:.0f} cm⁻¹")
     if phi is not None:

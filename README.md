@@ -225,6 +225,9 @@ Reiter **UV/Vis** (`aprogram/uv/`): Spektrum als CSV/TXT (Wellenlänge in nm ode
   Standards wird geladen und im selben Bereich integriert (oder F von Hand). Warnung bei A > 0,1 (innerer Filter).
 - **Farbe:** CIE-1931-Koordinaten (x, y) des Emissionsspektrums (380–780 nm) mit Farbfeld, in der Zeile als
   `CIE (x, y) = (0.15, 0.08)`; Normspektralwerte als Gauß-Näherung (Wyman 2013, Abweichung ≤ 0,015 an der Spektralfarbkante).
+- **Anregungsspektrum:** laden, Maxima bestimmen, gegen die Banden aus dem UV/Vis-Reiter prüfen (±10 nm; ohne
+  passende Absorptionsbande Hinweis auf emittierende Verunreinigung oder Aggregate), λex per Knopf auf das stärkste
+  Maximum setzen; in der Zeile als `excitation maxima 382 nm`.
 - **Experimentalteil:** `Fluorescence (MeCN, λex = 380 nm): λem = 470 nm, Stokes shift 5039 cm⁻¹, ΦF = 0.27
   (quinine sulfate)`; steht nach der UV/Vis-Zeile in der Charakterisierung. PDF, Speichern in der Auswertung.
 
