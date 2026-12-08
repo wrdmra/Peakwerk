@@ -88,6 +88,23 @@ def carbon(x: np.ndarray, y: np.ndarray) -> dict | None:
     return out
 
 
+def ir_compare(bs: list[Band], ir: list[float], tol: float = 10.0) -> tuple[list[float | None], str]:
+    """Nächste IR-Bande (±tol cm⁻¹) zu jeder Raman-Bande und ein Hinweis zum Alternativverbot.
+
+    Bei einem Inversionszentrum ist keine Schwingung zugleich IR- und Raman-aktiv; fallen kaum Banden zusammen,
+    ist das ein Indiz (kein Beweis) für eine zentrosymmetrische Struktur.
+    shortcut: nur Lagevergleich ohne Intensität oder Symmetrierassen, nachrüsten bei Bedarf an Faktorgruppenanalyse.
+    """
+    match = [min((i for i in ir if abs(i - b.nu) <= tol), key=lambda i: abs(i - b.nu), default=None) for b in bs]
+    if not bs or not ir:
+        return match, ""
+    n = sum(m is not None for m in match)
+    s = f"{n} von {len(bs)} Raman-Banden auch im IR (±{tol:.0f} cm⁻¹)"
+    if len(bs) >= 4 and len(ir) >= 4 and n <= len(bs) // 10:
+        s += " – kaum Koinzidenzen, vereinbar mit einem Inversionszentrum (Alternativverbot)"
+    return match, s
+
+
 def exp_line(bs: list[Band], laser_nm: float = 0.0, conditions: str = "") -> str:
     """'Raman (λexc = 532 nm, solid): ν̃ = 1580 (vs), 1350 (s), 990 (m) cm−1.' – nach Wellenzahl absteigend."""
     if not bs:

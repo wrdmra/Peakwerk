@@ -54,6 +54,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self.views[7].absorption = lambda: (uv.x, uv.y) if len(uv.x) else None
         self.views[12].absorption = self.views[7].absorption
         self.views[13].expected = self._formula
+        ir = self.views[1]
+        self.views[11].ir_bands = lambda: [float(p["cm-1"]) for p in ir.res["peaks"]] if ir.res else []
         self.views[13].to_pxrd = lambda p: self._show(XrdView).set_reference(p)
         pl = self.views[7]
         self.views[9].from_pl = lambda: (pl.phi, pl.em[0].nm if pl.em else 0.0, pl.lam_ex.value(), pl.solvent.currentText())

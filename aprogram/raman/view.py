@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
@@ -23,7 +24,9 @@ class RamanView(QtWidgets.QWidget):
         self.x = self.y = self.yc = np.zeros(0)
         self.bs: list[core.Band] = []
         self.c: dict | None = None
+        self.ir_note = ""
         self._marks: list[pg.TextItem] = []
+        self.ir_bands: Callable[[], list[float]] = lambda: []  # setzt das Hauptfenster (Peaks aus dem IR-Reiter)
 
         self.plot, self.vb = make_plot("Raman-Verschiebung / cm⁻¹")
         self.vb.invertX(False)
@@ -64,7 +67,7 @@ class RamanView(QtWidgets.QWidget):
                                 "CSV/TXT: Raman-Verschiebung (cm⁻¹), Intensität", primary=True), self.name),
             ui.Section("Messung & Auswertung", f))
 
-        self.table = _table(["ν̃ / cm⁻¹", "I rel.", "", "FWHM / cm⁻¹", "typische Zuordnung"])
+        self.table = _table(["ν̃ / cm⁻¹", "I rel.", "", "FWHM / cm⁻¹", "IR / cm⁻¹", "typische Zuordnung"])
         self.table.cellDoubleClicked.connect(self._zoom)
         self.info = ui.muted("")
         self.info.setWordWrap(True)
@@ -130,8 +133,9 @@ class RamanView(QtWidgets.QWidget):
             self.base.setData([], [])
         self.curve.setData(self.x, self.yc)
         self.bs = core.bands(self.x, self.yc, self.lo.value(), self.rel.value())
+        ir, self.ir_note = core.ir_compare(self.bs, self.ir_bands())
         _fill(self.table, [[f"{b.nu:.0f}", f"{100 * b.rel:.0f}", b.label, "–" if b.fwhm is None else f"{b.fwhm:.0f}",
-                            core.assign(b.nu)] for b in self.bs])
+                            "–" if i is None else f"{i:.0f}", core.assign(b.nu)] for b, i in zip(self.bs, ir)])
         for b in self.bs:
             t = pg.TextItem(f"{b.nu:.0f}", color=PEAK_C, anchor=(0.5, 1.2))
             t.setPos(b.nu, float(np.interp(b.nu, self.x, self.yc)))
@@ -142,10 +146,15 @@ class RamanView(QtWidgets.QWidget):
             s = f"Kohlenstoff: D {self.c['D']:.0f}, G {self.c['G']:.0f} cm⁻¹, ID/IG = {self.c['ID/IG']:.2f}"
             if "I2D/IG" in self.c:
                 s += f", 2D {self.c['2D']:.0f} cm⁻¹, I2D/IG = {self.c['I2D/IG']:.2f}"
-            self.info.setText(s + " (Höhenverhältnisse).")
+            s += " (Höhenverhältnisse)"
         else:
-            self.info.setText("")
+            s = ""
+        self.info.setText(". ".join(x for x in (s, self.ir_note) if x) + ("." if s or self.ir_note else ""))
         self.line_edit.setText(self.exp_line())
+
+    def showEvent(self, e) -> None:  # IR kann inzwischen ausgewertet sein
+        super().showEvent(e)
+        self.analyse()
 
     def exp_line(self) -> str:
         s = core.exp_line(self.bs, self._laser(), self.conditions.text())
