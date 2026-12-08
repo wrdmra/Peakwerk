@@ -30,7 +30,6 @@ class PlView(QtWidgets.QWidget):
         self.ex_path: Path | None = None
         self.ex_xy: tuple[np.ndarray, np.ndarray] | None = None
         self.ex: list[uvc.Band] = []
-        self.lm_data: dict = {"rows": [], "a": 5.0}  # Lippert-Mataga: (Lösungsmittel, λabs, λem) je Messung
         self.em: list[uvc.Band] = []
         self.phi: float | None = None
         self.absorption: Callable[[], tuple[np.ndarray, np.ndarray] | None] = lambda: None  # setzt das Hauptfenster
@@ -71,8 +70,6 @@ class PlView(QtWidgets.QWidget):
         f.addRow("A(λex)", self.a)
         f.addRow(ui.button("λabs und A(λex) aus UV/Vis-Reiter", self.take_uv,
                            "Längstwellige Bande und Extinktion bei λex aus dem geöffneten UV/Vis-Spektrum"))
-        f.addRow(ui.button("Solvatochromie (Lippert-Mataga) …", self.lippert_mataga_dialog,
-                           "Stokes-Verschiebung in mehreren Lösungsmitteln gegen Δf → Dipolmomentänderung Δμ"))
 
         self.standard = QtWidgets.QComboBox()
         self.standard.addItems(["– keine –"] + [f"{s.name} ({s.solvent}), Φ = {s.phi}" for s in core.STANDARDS])
@@ -289,76 +286,8 @@ class PlView(QtWidgets.QWidget):
     def exp_line(self) -> str:
         i = self.standard.currentIndex()
         std = core.STANDARDS[i - 1].name if i > 0 else ""
-        s = core.exp_line(self.em, self.solvent.currentText().strip(), self.lam_ex.value(), self._stokes(),
-                          self.phi, std, self.cie_xy, self.ex)
-        return "; ".join(x for x in (s, core.lm_line(self._lm())) if x)
-
-    def _lm(self) -> core.LippertMataga | None:
-        return core.lippert_mataga([tuple(r) for r in self.lm_data["rows"]], self.lm_data["a"])
-
-    def lippert_mataga_dialog(self) -> None:
-        d = QtWidgets.QDialog(self, windowTitle="Solvatochromie (Lippert-Mataga)")
-        d.resize(820, 480)
-        rows = self.lm_data["rows"] or ([[self.solvent.currentText(), self.lam_abs.value(), self.em[0].nm]]
-                                        if self.em and self.lam_abs.value() else [])
-        t = QtWidgets.QTableWidget(12, 3)
-        t.setHorizontalHeaderLabels(["Lösungsmittel", "λabs / nm", "λem / nm"])
-        t.setToolTip("Lösungsmittel wie in der Auswahl links: " + ", ".join(core.DIELECTRIC))
-        for r, row in enumerate(rows):
-            for c, v in enumerate(row):
-                t.setItem(r, c, QtWidgets.QTableWidgetItem(v if c == 0 else f"{v:g}"))
-        a = QtWidgets.QDoubleSpinBox(decimals=1, minimum=1, maximum=30, singleStep=0.5, value=self.lm_data["a"],
-                                     suffix=" Å")
-        a.setToolTip("Onsager-Radius des Moleküls (z. B. halbe Moleküllänge oder aus dem Molvolumen)")
-        plot = pg.PlotWidget()
-        plot.setBackground(None)
-        plot.setLabel("bottom", "Δf")
-        plot.getAxis("bottom").enableAutoSIPrefix(False)
-        plot.setLabel("left", "Stokes-Verschiebung / cm⁻¹")
-        pts = plot.plot([], [], pen=None, symbol="o", symbolSize=7, symbolBrush=BLUE, symbolPen=None)
-        fit = plot.plot([], [], pen=pg.mkPen(PEAK_C, width=1.5))
-        res = ui.muted("")
-        res.setWordWrap(True)
-
-        def read() -> None:
-            out = []
-            for r in range(t.rowCount()):
-                try:
-                    name = t.item(r, 0).text().strip()
-                    out.append([name] + [float(t.item(r, c).text().replace(",", ".")) for c in (1, 2)])
-                except (AttributeError, ValueError):
-                    continue
-            self.lm_data = {"rows": out, "a": a.value()}
-            lm = self._lm()
-            if lm is None:
-                pts.setData([], [])
-                fit.setData([], [])
-                res.setText("Mindestens drei Lösungsmittel mit λabs und λem eintragen.")
-            else:
-                pts.setData(lm.df, lm.stokes)
-                xs = np.array([lm.df.min(), lm.df.max()])
-                fit.setData(xs, lm.slope * xs + lm.icpt)
-                res.setText(f"Steigung {lm.slope:.0f} cm⁻¹, Achsenabschnitt {lm.icpt:.0f} cm⁻¹, R² = {lm.r2:.3f}, "
-                            f"Δμ = {lm.dmu:.1f} D"
-                            + (f". Nicht berücksichtigt: {', '.join(lm.skipped)}" if lm.skipped else "") + ".")
-            self.line_edit.setText(self.exp_line())
-
-        t.itemChanged.connect(lambda _: read())
-        a.valueChanged.connect(lambda _: read())
-        lay = QtWidgets.QVBoxLayout(d)
-        lay.addLayout(ui.row("Onsager-Radius a", a))
-        split = QtWidgets.QSplitter()
-        split.addWidget(t)
-        split.addWidget(plot)
-        split.setSizes([380, 440])
-        lay.addWidget(split, 1)
-        lay.addWidget(res)
-        bb = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.StandardButton.Close)
-        bb.rejected.connect(d.close)
-        lay.addWidget(bb)
-        read()
-        self._lm_dialog = d
-        d.show()
+        return core.exp_line(self.em, self.solvent.currentText().strip(), self.lam_ex.value(), self._stokes(),
+                             self.phi, std, self.cie_xy, self.ex)
 
     def write_pdf(self, path: Path) -> None:
         import html
@@ -378,7 +307,7 @@ class PlView(QtWidgets.QWidget):
 
     def state(self) -> dict:
         return {"path": str(self.path) if self.path else None, "ref": str(self.ref_path) if self.ref_path else None,
-                "ex": str(self.ex_path) if self.ex_path else None, "lm": self.lm_data,
+                "ex": str(self.ex_path) if self.ex_path else None,
                 "solvent": self.solvent.currentText(), "standard": self.standard.currentIndex(),
                 **{k: getattr(self, k).value() for k in self._NUM}}
 
@@ -388,7 +317,6 @@ class PlView(QtWidgets.QWidget):
             w.blockSignals(True)
         self.solvent.setCurrentText(s.get("solvent", "MeCN"))
         self.standard.setCurrentIndex(s.get("standard", 0))
-        self.lm_data = s.get("lm") or {"rows": [], "a": 5.0}
         for k in self._NUM:
             if k in s:
                 getattr(self, k).setValue(s[k])

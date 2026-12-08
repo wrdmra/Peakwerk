@@ -209,9 +209,6 @@ Reiter **UV/Vis** (`aprogram/uv/`): Spektrum als CSV/TXT (Wellenlänge in nm ode
   in einem eigenen Diagramm; Gerade automatisch an der Kante (20–70 % der Höhe) oder durch Ziehen des Bereichs,
   Eg = Schnitt mit der Energieachse. **Festkörper:** Haken „Diffuse Reflexion“ – Datei mit %R, F(R) = (1−R)²/2R
   (Kubelka-Munk). Zeile `UV/Vis (diffuse reflectance): Eg(opt) = 2.50 eV (Tauc, direct).`
-- **Titration (Bindungskonstante):** Wirtkonzentration fest, Tabelle [Gast]/Signal (A oder I); 1:1-Modell mit
-  exakter quadratischer Lösung, Ka, ΔYmax, Y0 und R²; Warnung bei Ka·[H]0 > 100 (nur Untergrenze) oder unter 50 %
-  Sättigung. Zeile `…; 1:1 binding constant Ka = 2.0 × 10^4 M⁻¹ (lg Ka = 4.30).` Ohne Verdünnungskorrektur.
 - **Experimentalteil:** `UV/Vis (MeCN): λmax (lg ε) = 254 (3.90), 310 nm (3.40).`; PDF-Bericht (Strg+P); alles in
   der `.aprog`-Auswertung. CSV-Dateien, die im UV/Vis-Reiter abgelegt werden, öffnen als UV/Vis-Spektrum.
 
@@ -231,9 +228,6 @@ Reiter **UV/Vis** (`aprogram/uv/`): Spektrum als CSV/TXT (Wellenlänge in nm ode
 - **Anregungsspektrum:** laden, Maxima bestimmen, gegen die Banden aus dem UV/Vis-Reiter prüfen (±10 nm; ohne
   passende Absorptionsbande Hinweis auf emittierende Verunreinigung oder Aggregate), λex per Knopf auf das stärkste
   Maximum setzen; in der Zeile als `excitation maxima 382 nm`.
-- **Solvatochromie (Lippert-Mataga):** Tabelle Lösungsmittel/λabs/λem, Δf aus ε und n (16 Lösungsmittel hinterlegt),
-  Gerade Stokes-Verschiebung gegen Δf und Δμ = 0,009965·√(Steigung·a³) D mit dem Onsager-Radius a; in der Zeile
-  `Lippert–Mataga: Δμ = 11.1 D (a = 5.0 Å, slope 10000 cm⁻¹, 4 solvents)`.
 - **Experimentalteil:** `Fluorescence (MeCN, λex = 380 nm): λem = 470 nm, Stokes shift 5039 cm⁻¹, ΦF = 0.27
   (quinine sulfate)`; steht nach der UV/Vis-Zeile in der Charakterisierung. PDF, Speichern in der Auswertung.
 
