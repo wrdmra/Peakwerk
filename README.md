@@ -1,6 +1,6 @@
 # aprogram – Spektrenauswertung für den Laboralltag
 
-Desktop-Programm (Windows) für NMR-, IR-, UV/Vis-, Fluoreszenz- und Massenspektren, Chromatogramme (HPLC/GC), Thermoanalyse (TGA/DSC), Pulverdiffraktogramme (PXRD), Cyclovoltammogramme (CV) Lumineszenz-Abklingkurven (Lebensdauer), EPR- und Raman-Spektren. Baut auf [wrdmra/nmr](https://github.com/wrdmra/nmr)
+Desktop-Programm (Windows) für NMR-, IR-, UV/Vis-, Fluoreszenz- und Massenspektren, Chromatogramme (HPLC/GC), Thermoanalyse (TGA/DSC), Pulverdiffraktogramme (PXRD), Cyclovoltammogramme (CV) Lumineszenz-Abklingkurven (Lebensdauer), EPR-, Raman- und CD-Spektren. Baut auf [wrdmra/nmr](https://github.com/wrdmra/nmr)
 (Bruker-Verarbeitung) und [wrdmra/ir](https://github.com/wrdmra/ir) (IR-Analyse) auf.
 
 ## Herunterladen
@@ -326,6 +326,15 @@ Reiter **Raman** (`aprogram/raman/`): Spektrum als CSV/TXT (Raman-Verschiebung i
 - **Kohlenstoffmaterialien:** D-, G- und 2D-Bande mit ID/IG und I2D/IG (Höhenverhältnisse).
 - **Experimentalteil:** `Raman (λexc = 532 nm, solid): ν̃ = 473 (vs), 218 (s), 152 (m) cm−1.` – steht nach der IR-Zeile.
 
+## CD
+
+Reiter **CD** (`aprogram/cd/`): Circulardichroismus als CSV/TXT (nm, CD in mdeg, ΔA oder Δε).
+- **Umrechnung** in Δε = θ/(32 980·c·d) bzw. ΔA/(c·d) mit Konzentration (µmol/L) und Schichtdicke; molare
+  Elliptizität [θ] = 3298,2·Δε.
+- **Cotton-Effekte** (positive und negative Extrema) und **Nulldurchgänge** (Exziton-Couplet).
+- **Dissymmetriefaktor** g_abs = Δε/ε, wenn im UV/Vis-Reiter das Absorptionsspektrum derselben Lösung offen ist.
+- **Experimentalteil:** `CD (MeCN, c = 1.0 × 10^−4 M): λ (Δε) = 260 (+11.9), 290 (−7.9) nm.` – steht nach der UV/Vis-Zeile.
+
 ## Drehwert
 
 Im Charakterisierungsdialog (Zeile „Drehwert“): gemessener Winkel α, Konzentration c (g/100 mL), Küvettenlänge l (dm),
@@ -342,7 +351,7 @@ Im Charakterisierungsdialog (Zeile „Evans“): Verschiebung Δδ des Referenzs
 
 **Datei → Probenbericht (alle Methoden) als PDF …** (Strg+Umschalt+P): ein PDF für die ganze Probe – vorn der
 Charakterisierungsabsatz und die Befunde der Gesamtprüfung, danach je Methode mit Daten (NMR, IR, MS/EA, UV/Vis,
-HPLC/GC, TGA/DSC, PXRD, Fluoreszenz, CV, Lebensdauer, EPR, Raman) eine Seite mit Spektrum/Kurve, Experimentalzeile und Ergebnistabelle.
+HPLC/GC, TGA/DSC, PXRD, Fluoreszenz, CV, Lebensdauer, EPR, Raman, CD) eine Seite mit Spektrum/Kurve, Experimentalzeile und Ergebnistabelle.
 Dateiname-Vorschlag ist der Probenname.
 
 ## Probe gesamt prüfen (alle Methoden)
