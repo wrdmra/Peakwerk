@@ -65,6 +65,11 @@ def test_probe_kopf(tmp_path):
     assert characterisation.sample_line(175, 206.28, 1.0, "colourless solid", "75-77", "0,30", "PE/EtOAc 4:1") == \
         "Yield: 85% (175 mg, 0.85 mmol); colourless solid; mp 75–77 °C; Rf = 0.30 (PE/EtOAc 4:1)"
     assert characterisation.sample_line(175, None) == ""  # ohne Molmasse keine Ausbeute
+    rot = characterisation.rotation_line("+0,123", "1.0", "1", "CHCl3", "20")
+    assert rot == "[α]D²⁰ = +12.3 (c 1.00, CHCl3)"
+    assert characterisation.rotation_line("-0.050", "0.5", "0.5") == "[α]D²⁰ = -20.0 (c 0.50)"
+    assert characterisation.rotation_line("", "1") == "" and characterisation.rotation_line("0.1", "0") == ""
+    assert characterisation.sample_line(rotation=rot) == rot
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()
     w.views[0].smiles.setText("CC(C)Cc1ccc(cc1)C(C)C(=O)O")  # Molmasse aus dem NMR-SMILES
