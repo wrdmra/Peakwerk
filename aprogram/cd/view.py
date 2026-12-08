@@ -1,0 +1,168 @@
+"""CD-Modul: Spektrum in Δε, Cotton-Effekte, Nulldurchgänge, g_abs mit dem UV/Vis-Reiter, Experimentalzeile, PDF."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Callable
+
+import numpy as np
+import pyqtgraph as pg
+from PySide6 import QtCore, QtWidgets
+
+from .. import ui
+from ..nmr.view import BLUE, PEAK_C, _fill, _table
+from ..plot import make_plot
+from . import core
+
+
+class CdView(QtWidgets.QWidget):
+    title = "CD"
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.path: Path | None = None
+        self.x = self.y = self.de = np.zeros(0)
+        self.bs: list[core.Band] = []
+        self.converted = False
+        self._marks: list[pg.TextItem] = []
+        self.absorption: Callable[[], tuple[np.ndarray, np.ndarray] | None] = lambda: None  # setzt das Hauptfenster
+
+        self.plot, self.vb = make_plot("λ / nm")
+        self.vb.invertX(False)
+        self.plot.getPlotItem().showAxis("left")
+        self.plot.addLine(y=0, pen=pg.mkPen("#9aa5b5"))
+        self.curve = self.plot.plot([], [], pen=pg.mkPen(BLUE, width=1.4))
+
+        self.name = QtWidgets.QLabel("Kein CD-Spektrum geladen.")
+        self.name.setObjectName("infoCard")
+        self.name.setWordWrap(True)
+        self.unit = QtWidgets.QComboBox()
+        self.unit.addItems(core.UNITS)
+        self.unit.setToolTip("Einheit der Datei (Gerät liefert meist mdeg)")
+        self.solvent = QtWidgets.QComboBox(editable=True)
+        self.solvent.addItems(["MeCN", "MeOH", "EtOH", "CH2Cl2", "CHCl3", "H2O", "THF", "Hexan", "Phosphatpuffer"])
+        self.conc = QtWidgets.QDoubleSpinBox(decimals=3, maximum=1e6, suffix=" µmol/L")
+        self.d = QtWidgets.QDoubleSpinBox(decimals=3, minimum=0.001, maximum=10, value=1.0, suffix=" cm")
+        self.lo = QtWidgets.QDoubleSpinBox(decimals=0, minimum=150, maximum=1000, value=190, suffix=" nm")
+        self.lo.setToolTip("Erst ab dieser Wellenlänge (HT-Spannung zu hoch darunter)")
+        self.rel = QtWidgets.QDoubleSpinBox(decimals=2, minimum=0.01, maximum=0.9, singleStep=0.01, value=0.05)
+        for w in (self.conc, self.d, self.lo, self.rel):
+            w.valueChanged.connect(lambda _: self.analyse())
+        self.unit.currentTextChanged.connect(lambda _: self.analyse())
+        self.solvent.currentTextChanged.connect(lambda _: self.analyse())
+        for w in (self.conc, self.d):  # Umrechnung ändert die Größenordnung: Ansicht neu anpassen
+            w.valueChanged.connect(lambda _: self.vb.autoRange(padding=0.08))
+        self.unit.currentTextChanged.connect(lambda _: self.vb.autoRange(padding=0.08))
+        f = QtWidgets.QFormLayout()
+        f.addRow("Einheit", self.unit)
+        f.addRow("Lösungsmittel", self.solvent)
+        f.addRow("Konzentration", self.conc)
+        f.addRow("Schichtdicke", self.d)
+        f.addRow("Auswerten ab", self.lo)
+        f.addRow("Prominenz", self.rel)
+        side = ui.inspector(
+            ui.column(ui.button("CD-Spektrum öffnen …", self.open_dialog,
+                                "CSV/TXT: Wellenlänge (nm), CD (mdeg, ΔA oder Δε)", primary=True), self.name),
+            ui.Section("Probe & Auswertung", f))
+
+        self.table = _table(["λ / nm", "Δε / L mol⁻¹ cm⁻¹", "[θ] / deg cm² dmol⁻¹", "g_abs"])
+        self.info = ui.muted("")
+        self.info.setWordWrap(True)
+        self.line_edit = QtWidgets.QLineEdit(readOnly=True)
+        self.line_edit.setMinimumWidth(500)
+        bottom = ui.column(self.table, self.info, ui.row(self.line_edit, ui.button(
+            "Kopieren", lambda: QtWidgets.QApplication.clipboard().setText(self.exp_line())), stretch_last=False),
+            margins=(0, 6, 0, 0))
+        vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
+        vsplit.addWidget(self.plot)
+        vsplit.addWidget(bottom)
+        vsplit.setSizes([540, 280])
+        split = QtWidgets.QSplitter()
+        split.addWidget(vsplit)
+        split.addWidget(side)
+        split.setStretchFactor(0, 1)
+        lay = QtWidgets.QHBoxLayout(self)
+        lay.setContentsMargins(8, 6, 0, 0)
+        lay.addWidget(split)
+
+    def open_dialog(self) -> None:
+        start = QtCore.QSettings("aprogram", "aprogram").value("last_dir", "")
+        f, _ = QtWidgets.QFileDialog.getOpenFileName(self, "CD-Spektrum öffnen", start,
+                                                     "CD (*.csv *.txt *.dat *.asc);;Alle (*)")
+        if f:
+            self.open_path(Path(f))
+
+    def open_path(self, path: Path) -> None:
+        try:
+            self.x, self.y = core.load(path)
+        except (OSError, ValueError) as e:
+            QtWidgets.QMessageBox.warning(self, "CD", str(e))
+            return
+        self.path = path
+        self.name.setText(f"<b>{path.name}</b><br>{self.x.min():.0f}–{self.x.max():.0f} nm, {len(self.x)} Punkte")
+        self.analyse()
+        self.vb.autoRange(padding=0.08)
+
+    def analyse(self) -> None:
+        for t in self._marks:
+            self.plot.removeItem(t)
+        self._marks = []
+        if not len(self.x):
+            return
+        c, d = self.conc.value() * 1e-6, self.d.value()
+        de = core.to_delta_eps(self.y, self.unit.currentText(), c, d)
+        self.converted = de is not None
+        self.de = de if de is not None else self.y
+        self.plot.setLabel("left", "Δε / L mol⁻¹ cm⁻¹" if self.converted else f"CD / {self.unit.currentText()}")
+        self.curve.setData(self.x, self.de)
+        self.bs = core.cotton(self.x, self.de, self.lo.value(), self.rel.value())
+        if self.converted:
+            core.g_factor(self.bs, self.absorption(), c, d)
+        _fill(self.table, [[f"{b.nm:.1f}", f"{b.value:+.2f}" if self.converted else "–",
+                            f"{core.molar_ellipticity(np.array([b.value]))[0]:+.3g}" if self.converted else "–",
+                            "–" if b.g is None else f"{b.g:+.2e}"] for b in self.bs])
+        for b in self.bs:
+            t = pg.TextItem(f"{b.nm:.0f}", color=PEAK_C, anchor=(0.5, 1.2) if b.value > 0 else (0.5, -0.2))
+            t.setPos(b.nm, b.value)
+            self.plot.addItem(t)
+            self._marks.append(t)
+        info = []
+        zc = core.zero_crossings(self.x, self.de, self.lo.value(), self.rel.value())
+        if zc:
+            info.append("Nulldurchgang bei " + ", ".join(f"{z:.0f}" for z in zc) + " nm")
+        if not self.converted:
+            info.append("Für Δε Konzentration und Schichtdicke eintragen")
+        elif not any(b.g is not None for b in self.bs):
+            info.append("g_abs: UV/Vis-Spektrum derselben Lösung im UV/Vis-Reiter öffnen")
+        self.info.setText("; ".join(info) + ("." if info else ""))
+        self.line_edit.setText(self.exp_line())
+
+    def exp_line(self) -> str:
+        return core.exp_line(self.bs, self.solvent.currentText(), self.conc.value() * 1e-6, self.converted)
+
+    def write_pdf(self, path: Path) -> None:
+        import html
+
+        ui.write_pdf(path, self.plot, "".join([
+            f"<h3>Experimentalteil</h3><p>{html.escape(self.exp_line())}</p>" if self.bs else "",
+            f"<p>{html.escape(self.info.text())}</p>" if self.info.text() else "",
+            "<h3>Cotton-Effekte</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
+        ]), self.path.name if self.path else "CD")
+
+    def state(self) -> dict:
+        return {"path": str(self.path) if self.path else None, "unit": self.unit.currentText(),
+                "solvent": self.solvent.currentText(), "conc": self.conc.value(), "d": self.d.value(),
+                "lo": self.lo.value(), "rel": self.rel.value()}
+
+    def restore(self, s: dict, path: Path | None) -> None:
+        for w, k, dflt in ((self.conc, "conc", 0.0), (self.d, "d", 1.0), (self.lo, "lo", 190.0), (self.rel, "rel", 0.05)):
+            w.blockSignals(True)
+            w.setValue(s.get(k, dflt))
+            w.blockSignals(False)
+        for w, k, dflt in ((self.unit, "unit", "mdeg"), (self.solvent, "solvent", "MeCN")):
+            w.blockSignals(True)
+            w.setCurrentText(s.get(k, dflt))
+            w.blockSignals(False)
+        if path:
+            self.open_path(path)
+        self.analyse()
