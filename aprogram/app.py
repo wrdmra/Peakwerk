@@ -59,6 +59,7 @@ class MainWindow(QtWidgets.QMainWindow):
         m.addAction("1D-Spektrum als JCAMP-DX exportieren …", self.export_jcamp)
         m.addAction("Bericht als PDF …", self.export_pdf, QtGui.QKeySequence("Ctrl+P"))
         m.addAction("Probe gesamt prüfen …", self.crosscheck)
+        m.addAction("NMR-Datenordner stapelweise auswerten …", self.batch)
         m.addAction("Charakterisierung für den Experimentalteil …", self.characterisation, QtGui.QKeySequence("Ctrl+K"))
         m.addSeparator()
         m.addAction("Beenden", self.close, QtGui.QKeySequence.StandardKey.Quit)
@@ -268,6 +269,38 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def crosscheck(self) -> None:
         QtWidgets.QMessageBox.information(self, "Probe gesamt prüfen", self.crosscheck_text())
+
+    def batch(self, folder: Path | None = None, out: Path | None = None) -> int:
+        """Alle 1D-Experimente eines Datenordners auswerten und als CSV speichern; gibt die Zeilenzahl zurück."""
+        from .nmr import batch
+        folder = folder or QtWidgets.QFileDialog.getExistingDirectory(self, "Datenordner mit NMR-Proben",
+                                                                      settings().value("last_dir", ""))
+        if not folder:
+            return 0
+        bar = QtWidgets.QProgressDialog("Werte aus …", "Abbrechen", 0, 1, self)
+        bar.setWindowModality(QtCore.Qt.WindowModality.WindowModal)
+
+        def step(i: int, n: int) -> bool:
+            bar.setMaximum(n)
+            bar.setValue(i)
+            QtWidgets.QApplication.processEvents()
+            return not bar.wasCanceled()
+
+        rows = list(batch.evaluate(Path(folder), step))
+        bar.close()
+        if not rows:
+            QtWidgets.QMessageBox.information(self, "Stapelauswertung", f"In {folder} wurde kein 1D-Experiment gefunden.")
+            return 0
+        if out is None:
+            f, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Ergebnis speichern",
+                                                         str(Path(settings().value("last_dir", "")) / "auswertung.csv"),
+                                                         "CSV für Excel (*.csv)")
+            if not f:
+                return 0
+            out = Path(f if f.lower().endswith(".csv") else f + ".csv")
+        batch.write_csv(rows, out)
+        self.statusBar().showMessage(f"{len(rows)} Experimente ausgewertet: {out}", 8000)
+        return len(rows)
 
     def export_jcamp(self) -> None:
         v = self.tabs.currentWidget()

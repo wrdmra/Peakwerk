@@ -64,7 +64,7 @@ Unter **Actions → Windows-Build → letzter Lauf → Artifacts** (bei Versione
 - **T2 (CPMG)**: Pseudo-2D mit `vclist` (Zahl der Echos); Zeit = Echos × 2·D20, Fit I(t) = I0·e^(−t/T2).
 - **Linienzerlegung** (Tab Integrale, wie TopSpin `dcon`): überlappende Signale im sichtbaren Bereich als
   Lorentz/Gauß-Linien anpassen → Lage, Breite, Lorentz-Anteil und Integral je Linie; Linien im Spektrum eingezeichnet.
-- **Restlösungsmittel quantifizieren** (Inspektor → Werkzeuge, CDCl3): nach „Automatisch auswerten“ werden erkannte
+- **Restlösungsmittel quantifizieren** (Inspektor → Werkzeuge; CDCl3, DMSO-d6, CD3OD, Aceton-d6, C6D6): nach „Automatisch auswerten“ werden erkannte
   Fremdsignale (Ethylacetat, Dichlormethan, Aceton, Wasser, Hexan, THF, Toluol, …) über ihre Leitlinie gegen das
   Integral pro H des Produkts gerechnet: mol/mol, mol-% und – mit SMILES des Produkts – Gew.-% und Produktgehalt.
   Ist die Leitlinie so groß wie mindestens ein ganzes Produkt-H, wird sie nur als „unsicher – könnte ein Produktsignal
@@ -84,7 +84,11 @@ Unter **Actions → Windows-Build → letzter Lauf → Artifacts** (bei Versione
   nötigen D1 (z. B. 90°-Puls alle 3,5 s: ~29 % zu klein; zg30 mit D1 1 s: praktisch quantitativ).
 - **CHCl3 in konzentrierten Proben**: wie viel der Linie bei 7.26 wirklich CHCl3 ist, wird aus den
   13C-Satelliten (±104,5 Hz, je 0,555 %) geschätzt; nur dieser Anteil wird abgezogen.
-- **Fremdsignale** (CDCl3, Fulmer 2010): Wasser, Aceton, Ethylacetat, Hexan/Fett, Toluol, THF, Silikonfett …
+- **Stapelauswertung** (Datei → „NMR-Datenordner stapelweise auswerten …“): alle 1D-Experimente eines Ordners mit
+  vielen Proben – Referenz auf das Lösungsmittel, Multipletts (1H) bzw. Peaks (13C, 19F, 31P), fertige
+  Experimentalzeile, Restlösungsmittel in mol-% und Hinweise – als CSV für Excel (Semikolon, öffnet per Doppelklick).
+  2D und DEPT/APT werden übersprungen; ein defektes Experiment steht mit Fehlertext in der Tabelle.
+- **Fremdsignale** (CDCl3, DMSO-d6, CD3OD, Aceton-d6, C6D6; Fulmer 2010): Wasser, Aceton, Ethylacetat, Hexan/Fett, Toluol, THF, Silikonfett …
   stehen als „Fremdsignal?“ in der Fragmentspalte (alle Linien eines Lösungsmittels mit passender Aufspaltung nötig).
   Mit SMILES oder Literatur werden Signale ohne jede Zuordnung gelb markiert.
 - **COSY-Bestätigung**: liegt ein COSY derselben Probe vor, bekommt jedes Kopplungsfragment „COSY ✓“ oder
