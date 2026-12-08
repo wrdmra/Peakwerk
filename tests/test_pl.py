@@ -34,6 +34,15 @@ def test_zeile():
     assert core.exp_line(em, "MeCN", 350, core.stokes(350, 452), 0.452, "quinine sulfate") == (
         "Fluorescence (MeCN, λex = 350 nm): λem = 452 nm, Stokes shift 6448 cm⁻¹, ΦF = 0.45 (quinine sulfate)")
     assert core.exp_line([]) == ""
+    assert core.exp_line(em, cie_xy=(0.153, 0.081)).endswith("CIE (x, y) = (0.15, 0.08)")
+
+
+def test_cie():
+    x = np.arange(380, 781, 1.0)
+    assert core.cie(x, np.ones_like(x)) == pytest.approx((1 / 3, 1 / 3), abs=0.002)  # Gleichenergie-Weiß
+    green = core.cie(x, np.exp(-0.5 * ((x - 520) / 1.5) ** 2))
+    assert green == pytest.approx((0.0743, 0.8338), abs=0.02)  # Spektralfarbe 520 nm laut CIE-Tabelle
+    assert core.srgb(0.3127, 0.3290) == "#ffffff" and core.srgb(0.64, 0.33) == "#ff0000"
 
 
 def test_reiter_mit_uv_und_standard(tmp_path):
@@ -63,7 +72,7 @@ def test_reiter_mit_uv_und_standard(tmp_path):
     v.set_reference(tmp_path / "std.csv")
     # halbe Fläche, gleiche Absorption: Φ = 0,546 · 0,5 · (1,344/1,346)²
     assert v.phi == pytest.approx(0.546 * 0.5 * (1.344 / 1.346) ** 2, rel=0.01)
-    assert v.exp_line().startswith("Fluorescence (MeCN, λex = 380 nm): λem = 470 nm, Stokes shift 5039 cm⁻¹, ΦF = 0.27 (quinine sulfate)")
+    assert v.exp_line().startswith("Fluorescence (MeCN, λex = 380 nm): λem = 470 nm, Stokes shift 5039 cm⁻¹, ΦF = 0.27 (quinine sulfate), CIE (x, y) = (")
     assert v.exp_line() in w.characterisation_text()
     v.write_pdf(tmp_path / "f.pdf")
     session.save(w, tmp_path / "s.aprog")
