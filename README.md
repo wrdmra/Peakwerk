@@ -11,10 +11,17 @@ Unter **Actions → Windows-Build → letzter Lauf → Artifacts** (bei Versione
 
 ## Aufbau des Fensters
 
+- **Seitenleiste:** die Methoden, nach Gruppen geordnet (Struktur, Optik, Trennung & Thermik, Festkörper,
+  Elektrochemie & Magnetik). Darüber rechts die **Kopfzeile** mit Titel und Kurzbeschreibung der aktiven Methode sowie
+  Charakterisierung, PDF, Speichern, Öffnen und **Menü** (alle Befehle; die Tastenkürzel gelten überall).
+
+Im NMR-Bereich:
+
 - **Links:** die geöffneten Spektren. Ist die Liste leer, ist sie eine Ablagefläche: Bruker-Ordner einfach hineinziehen
   (Ablegen funktioniert überall im Fenster, auch über dem Spektrum).
 - **Mitte:** Werkzeugleiste, Spektrum, Befehlszeile; darunter die Tabellen in Reitern. Der erste Reiter
-  **„Signale & Zuordnung“** ist die Hauptansicht: „Automatisch auswerten“ und das SMILES-Feld stehen direkt darüber,
+  **„Signale & Zuordnung“** ist die Hauptansicht: „Automatisch auswerten“, „Ganze Probe auswerten“ (1H und 13C
+  in einem Schritt) und das SMILES-Feld stehen direkt darüber,
   je Signal zeigt die Tabelle δ, Typ, J, H, Fragment, Strukturumgebung (grün = passt, rot = passt nicht),
   Literatur und typische Gruppe. Klick markiert das Signal im Spektrum, Doppelklick zoomt hin.
   Weitere Reiter: Peaks, Integrale (mit Linienzerlegung), Literatur & Bibliothek, Struktur-Details, Parameter.
@@ -84,7 +91,7 @@ Unter **Actions → Windows-Build → letzter Lauf → Artifacts** (bei Versione
   nötigen D1 (z. B. 90°-Puls alle 3,5 s: ~29 % zu klein; zg30 mit D1 1 s: praktisch quantitativ).
 - **CHCl3 in konzentrierten Proben**: wie viel der Linie bei 7.26 wirklich CHCl3 ist, wird aus den
   13C-Satelliten (±104,5 Hz, je 0,555 %) geschätzt; nur dieser Anteil wird abgezogen.
-- **Stapelauswertung** (Datei → „NMR-Datenordner stapelweise auswerten …“): alle 1D-Experimente eines Ordners mit
+- **Stapelauswertung** (Menü → „NMR-Datenordner stapelweise auswerten …“): alle 1D-Experimente eines Ordners mit
   vielen Proben – Referenz auf das Lösungsmittel, Multipletts (1H) bzw. Peaks (13C, 19F, 31P), fertige
   Experimentalzeile, Restlösungsmittel in mol-% und Hinweise – als CSV für Excel (Semikolon, öffnet per Doppelklick).
   2D und DEPT/APT werden übersprungen; ein defektes Experiment steht mit Fehlertext in der Tabelle.
@@ -144,12 +151,12 @@ oben und links, sonst die Maximalprojektion.
 
 ## Auswertung speichern
 
-**Datei → Auswertung speichern** (Strg+S) legt eine `.aprog`-Datei an: Verarbeitung, Referenz, Peaks, Integrale,
+**Menü → Auswertung speichern** (Strg+S) legt eine `.aprog`-Datei an: Verarbeitung, Referenz, Peaks, Integrale,
 Multipletts, Literaturtext, qNMR-Eingaben, 2D-Schwellen und Kreuzpeaks, IR-Einstellungen. Die Spektren werden beim Öffnen wieder
 aus den Bruker-Ordnern gelesen (auch wenn Ordner und Auswertung zusammen verschoben wurden). Beim Beenden fragt das
 Programm nach, wenn etwas ungespeichert ist. **Strg+E** exportiert das Spektrum als PNG (2400 px) oder SVG.
-**Datei → Bericht als PDF** (Strg+P) schreibt für das aktuelle 1D-Spektrum eine A4-Seite mit Kopfdaten, Spektrum,
-Zeile für den Experimentalteil, Integralen, Multipletts und Peaks. **Datei → 1D-Spektrum als JCAMP-DX exportieren** schreibt ein `.jdx` (JCAMP-DX 5.01) für MestReNova, ACD/Labs
+**Menü → Bericht als PDF** (Strg+P) schreibt für das aktuelle 1D-Spektrum eine A4-Seite mit Kopfdaten, Spektrum,
+Zeile für den Experimentalteil, Integralen, Multipletts und Peaks. **Menü → 1D-Spektrum als JCAMP-DX exportieren** schreibt ein `.jdx` (JCAMP-DX 5.01) für MestReNova, ACD/Labs
 und Datenbanken. NMR-Spektren als JCAMP-DX (`.jdx`, `.dx`; x in Hz oder ppm) lassen sich auch öffnen –
 sie landen automatisch im NMR-Teil, IR-JCAMP weiter im IR-Teil.
 „Zuletzt geöffnet“ merkt sich die letzten zehn Ordner/Dateien.
@@ -287,7 +294,7 @@ Tab, `;` oder `,`, auch Dezimalkomma).
 
 ## Charakterisierung für den Experimentalteil
 
-**Datei → Charakterisierung für den Experimentalteil …** (Strg+K, `aprogram/characterisation.py`) setzt alle fertigen
+**Menü → Charakterisierung für den Experimentalteil …** (Strg+K, `aprogram/characterisation.py`) setzt alle fertigen
 Zeilen der offenen Auswertungen zu einem Absatz zusammen, in der üblichen Reihenfolge Probe, ¹H, ¹³C, ¹⁹F, ³¹P, IR,
 UV/Vis, HRMS, Elementaranalyse, HPLC/GC (je Kern das gewählte Spektrum, DEPT/APT und Differenzspektren nicht). Oben im Fenster
 stehen die Probenangaben: **Ausbeute** (Masse und theoretische Stoffmenge; Molmasse aus der Formel im MS-Reiter oder
@@ -371,14 +378,14 @@ Im Charakterisierungsdialog (Zeile „Evans“): Verschiebung Δδ des Referenzs
 
 ## Probenbericht (alle Methoden)
 
-**Datei → Probenbericht (alle Methoden) als PDF …** (Strg+Umschalt+P): ein PDF für die ganze Probe – vorn der
+**Menü → Probenbericht (alle Methoden) als PDF …** (Strg+Umschalt+P): ein PDF für die ganze Probe – vorn der
 Charakterisierungsabsatz und die Befunde der Gesamtprüfung, danach je Methode mit Daten (NMR, IR, MS/EA, UV/Vis,
 HPLC/GC, TGA/DSC, PXRD, Fluoreszenz, CV, Lebensdauer, EPR, Raman, CD, CIF) eine Seite mit Spektrum/Kurve, Experimentalzeile und Ergebnistabelle.
 Dateiname-Vorschlag ist der Probenname.
 
 ## Probe gesamt prüfen (alle Methoden)
 
-**Datei → Probe gesamt prüfen …** (`aprogram/crosscheck.py`) prüft die offenen NMR-Daten gegen die IR-Gruppen:
+**Menü → Probe gesamt prüfen …** (`aprogram/crosscheck.py`) prüft die offenen NMR-Daten gegen die IR-Gruppen:
 C=O ↔ 13C 160–220 ppm, C≡N ↔ 115–125 ppm, breite O–H/N–H ↔ austauschbares 1H, Aromat ↔ 1H 6,5–8,5 ppm. Mit SMILES
 kommen Summenformel/DBE, H-Bilanz und IR-Strukturabgleich dazu; ist im MS-Reiter ein m/z eingetragen, wird die
 HRMS-Abweichung (≤ 5 ppm) geprüft und eine dort eingetragene Formel mit der aus dem SMILES verglichen; eingetragene

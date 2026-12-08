@@ -28,6 +28,23 @@ from .nmr import core
 from .nmr.view import NmrView
 
 MODULES = [NmrView, IrView, MsView, UvView, ChromView, ThermalView, XrdView, PlView, CvView, DecayView, EprView, RamanView, CdView, CifView]
+# Seitenleiste: Gruppe, Pastellfarbe (Hintergrund, Schrift), je Methode Kürzel und Kurzbeschreibung
+NAV = [
+    ("Struktur", ("#e1f3fe", "#1f6c9f"), [(NmrView, "NMR", "Bruker-Daten und JCAMP, 1D und 2D, Zuordnung"),
+                                          (IrView, "IR", "Banden, funktionelle Gruppen, Bibliothekssuche"),
+                                          (MsView, "MS", "Summenformel, Isotopenmuster, HRMS"),
+                                          (RamanView, "RA", "Banden, Kohlenstoffmaterialien, IR-Vergleich")]),
+    ("Optik", ("#fbf3db", "#956400"), [(UvView, "UV", "λmax, ε, optische Bandlücke"),
+                                       (PlView, "PL", "Emission, Quantenausbeute, Farbe, Anregung"),
+                                       (DecayView, "τ", "Abklingkurven, Rekonvolution, Stern-Volmer"),
+                                       (CdView, "CD", "Δε, Cotton-Effekte, Dissymmetriefaktor")]),
+    ("Trennung & Thermik", ("#edf3ec", "#346538"), [(ChromView, "LC", "Peaks, Reinheit, Auflösung"),
+                                                    (ThermalView, "TG", "Massenverlust, Stufen, DSC-Signale")]),
+    ("Festkörper", ("#fdebec", "#9f2f2d"), [(XrdView, "XR", "Reflexe, Kristallitgröße, Referenzvergleich"),
+                                            (CifView, "CIF", "Kristalldaten, Prüfungen, Pulverdiagramm")]),
+    ("Elektrochemie & Magnetik", ("#f1ecf9", "#6940a5"), [(CvView, "CV", "Redoxpotentiale, Reversibilität"),
+                                                          (EprView, "EP", "g-Werte, Hyperfeinkopplung")]),
+]
 IR_SUFFIXES = {".csv", ".txt", ".dpt", ".jdx", ".dx", ".jcamp"}
 SESSION = ".aprog"
 
@@ -44,12 +61,13 @@ class MainWindow(QtWidgets.QMainWindow):
         self.setAcceptDrops(True)
         QtWidgets.QApplication.instance().installEventFilter(self)  # Ablegen über allen Teilfenstern
         self.setWindowIcon(QtGui.QIcon(str(Path(__file__).parent / "icon.png")))
-        self.tabs = QtWidgets.QTabWidget()
+        self.tabs = QtWidgets.QTabWidget()  # Reiterleiste verborgen, gewechselt wird über die Seitenleiste
         self.tabs.setDocumentMode(True)
+        self.tabs.tabBar().hide()
         self.views = [cls() for cls in MODULES]
         for v in self.views:
             self.tabs.addTab(v, v.title)
-        self.setCentralWidget(self.tabs)
+        self.setCentralWidget(self._frame())
         uv = self.views[3]
         self.views[7].absorption = lambda: (uv.x, uv.y) if len(uv.x) else None
         self.views[12].absorption = self.views[7].absorption
@@ -61,21 +79,22 @@ class MainWindow(QtWidgets.QMainWindow):
         self.views[9].from_pl = lambda: (pl.phi, pl.em[0].nm if pl.em else 0.0, pl.lam_ex.value(), pl.solvent.currentText())
         self.session_path: Path | None = None
         self.sample: dict = {}  # Ausbeute, Aussehen, Smp., Rf für die Charakterisierung
-        m = self.menuBar().addMenu("&Datei")
-        m.addAction("NMR öffnen …", lambda: self._show(NmrView).open_dialog(), QtGui.QKeySequence.StandardKey.Open)
-        m.addAction("IR öffnen …", lambda: self._show(IrView).open_dialog())
-        m.addAction("Massenspektrum öffnen …", lambda: self._show(MsView).open_dialog())
-        m.addAction("UV/Vis-Spektrum öffnen …", lambda: self._show(UvView).open_dialog())
-        m.addAction("Chromatogramm (HPLC/GC) öffnen …", lambda: self._show(ChromView).open_dialog())
-        m.addAction("Thermoanalyse (TGA/DSC) öffnen …", lambda: self._show(ThermalView).open_dialog())
-        m.addAction("Pulverdiffraktogramm (PXRD) öffnen …", lambda: self._show(XrdView).open_dialog())
-        m.addAction("Fluoreszenzspektrum öffnen …", lambda: self._show(PlView).open_dialog())
-        m.addAction("Cyclovoltammogramm öffnen …", lambda: self._show(CvView).open_dialog())
-        m.addAction("Abklingkurve (Lebensdauer) öffnen …", lambda: self._show(DecayView).open_dialog())
-        m.addAction("EPR-Spektrum öffnen …", lambda: self._show(EprView).open_dialog())
-        m.addAction("Raman-Spektrum öffnen …", lambda: self._show(RamanView).open_dialog())
-        m.addAction("CD-Spektrum öffnen …", lambda: self._show(CdView).open_dialog())
-        m.addAction("Kristallstruktur (CIF) öffnen …", lambda: self._show(CifView).open_dialog())
+        m = self.menu = QtWidgets.QMenu("Datei", self)
+        o = m.addMenu("Spektrum öffnen")
+        o.addAction("NMR öffnen …", lambda: self._show(NmrView).open_dialog(), QtGui.QKeySequence.StandardKey.Open)
+        o.addAction("IR öffnen …", lambda: self._show(IrView).open_dialog())
+        o.addAction("Massenspektrum öffnen …", lambda: self._show(MsView).open_dialog())
+        o.addAction("UV/Vis-Spektrum öffnen …", lambda: self._show(UvView).open_dialog())
+        o.addAction("Chromatogramm (HPLC/GC) öffnen …", lambda: self._show(ChromView).open_dialog())
+        o.addAction("Thermoanalyse (TGA/DSC) öffnen …", lambda: self._show(ThermalView).open_dialog())
+        o.addAction("Pulverdiffraktogramm (PXRD) öffnen …", lambda: self._show(XrdView).open_dialog())
+        o.addAction("Fluoreszenzspektrum öffnen …", lambda: self._show(PlView).open_dialog())
+        o.addAction("Cyclovoltammogramm öffnen …", lambda: self._show(CvView).open_dialog())
+        o.addAction("Abklingkurve (Lebensdauer) öffnen …", lambda: self._show(DecayView).open_dialog())
+        o.addAction("EPR-Spektrum öffnen …", lambda: self._show(EprView).open_dialog())
+        o.addAction("Raman-Spektrum öffnen …", lambda: self._show(RamanView).open_dialog())
+        o.addAction("CD-Spektrum öffnen …", lambda: self._show(CdView).open_dialog())
+        o.addAction("Kristallstruktur (CIF) öffnen …", lambda: self._show(CifView).open_dialog())
         self.recent_menu = m.addMenu("Zuletzt geöffnet")
         self._fill_recent()
         m.addSeparator()
@@ -91,10 +110,96 @@ class MainWindow(QtWidgets.QMainWindow):
         m.addAction("NMR-Datenordner stapelweise auswerten …", self.batch)
         m.addAction("Charakterisierung für den Experimentalteil …", self.characterisation, QtGui.QKeySequence("Ctrl+K"))
         m.addSeparator()
+        m.addAction("Bedienung", self._help, QtGui.QKeySequence("F1"))
         m.addAction("Beenden", self.close, QtGui.QKeySequence.StandardKey.Quit)
-        h = self.menuBar().addMenu("&Hilfe")
-        h.addAction("Bedienung", self._help)
+        self.addActions([a for a in m.actions() + o.actions() if not a.menu()])  # Kürzel ohne Menüleiste
+        self.menu_button.setMenu(m)
         self.statusBar().showMessage("Bruker-Ordner oder IR-Datei hierher ziehen oder über Datei öffnen.")
+
+    def _frame(self) -> QtWidgets.QWidget:
+        """Seitenleiste mit den Methoden links, rechts Kopfzeile (Titel, Aktionen) über der aktiven Methode."""
+        self.nav = QtWidgets.QListWidget()
+        self.nav.setObjectName("nav")
+        self.nav.setIconSize(QtCore.QSize(24, 24))
+        self.nav.setFixedWidth(184)
+        self.nav.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._subtitles = {}
+        for group, (bg, fg), items in NAV:
+            head = QtWidgets.QListWidgetItem(group.upper())
+            head.setFlags(QtCore.Qt.ItemFlag.NoItemFlags)
+            head.setData(QtCore.Qt.ItemDataRole.UserRole, -1)
+            f = head.font()
+            f.setPointSizeF(7.5)
+            f.setWeight(QtGui.QFont.Weight.DemiBold)
+            f.setLetterSpacing(QtGui.QFont.SpacingType.PercentageSpacing, 108)
+            head.setFont(f)
+            head.setForeground(QtGui.QColor(style.MUTED))
+            head.setSizeHint(QtCore.QSize(0, 34))
+            self.nav.addItem(head)
+            for cls, short, sub in items:
+                i = next(k for k, v in enumerate(self.views) if isinstance(v, cls))
+                it = QtWidgets.QListWidgetItem(ui.badge_icon(short, bg, fg, 24), self.views[i].title)
+                it.setData(QtCore.Qt.ItemDataRole.UserRole, i)
+                it.setSizeHint(QtCore.QSize(0, 36))
+                self.nav.addItem(it)
+                self._subtitles[i] = sub
+        brand = QtWidgets.QLabel(f"aprogram <span style='color:{style.MUTED}; font-weight:400'>{__version__}</span>")
+        brand.setObjectName("brand")
+        side = QtWidgets.QWidget()
+        side.setObjectName("sidebar")
+        sl = QtWidgets.QVBoxLayout(side)
+        sl.setContentsMargins(10, 14, 10, 10)
+        sl.addWidget(brand)
+        sl.addWidget(self.nav, 1)
+        self.page_title = QtWidgets.QLabel()
+        self.page_title.setObjectName("pageTitle")
+        self.page_sub = ui.muted("")
+        self.menu_button = QtWidgets.QToolButton(text="Menü")
+        self.menu_button.setObjectName("menuButton")
+        self.menu_button.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.menu_button.setToolButtonStyle(QtCore.Qt.ToolButtonStyle.ToolButtonTextOnly)
+        head = QtWidgets.QWidget()
+        head.setObjectName("header")
+        hl = QtWidgets.QHBoxLayout(head)
+        hl.setContentsMargins(20, 12, 14, 12)
+        hl.setSpacing(8)
+        titles = QtWidgets.QVBoxLayout()
+        titles.setSpacing(0)
+        titles.addWidget(self.page_title)
+        titles.addWidget(self.page_sub)
+        hl.addLayout(titles, 1)
+        hl.addWidget(ui.button("Charakterisierung", lambda: self.characterisation(), "Text für den Experimentalteil (Strg+K)"))
+        hl.addWidget(ui.button("PDF", lambda: self.export_pdf(), "Bericht der aktiven Methode als PDF (Strg+P)"))
+        hl.addWidget(ui.button("Speichern", lambda: self.save(), "Auswertung speichern (Strg+S)"))
+        hl.addWidget(ui.button("Öffnen …", lambda: self.tabs.currentWidget().open_dialog(),
+                               "Datei für die aktive Methode öffnen – oder einfach ins Fenster ziehen"))
+        hl.addWidget(self.menu_button)
+        main = QtWidgets.QWidget()
+        main.setObjectName("main")
+        ml = QtWidgets.QVBoxLayout(main)
+        ml.setContentsMargins(0, 0, 0, 0)
+        ml.setSpacing(0)
+        ml.addWidget(head)
+        ml.addWidget(self.tabs, 1)
+        w = QtWidgets.QWidget()
+        lay = QtWidgets.QHBoxLayout(w)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(0)
+        lay.addWidget(side)
+        lay.addWidget(main, 1)
+        self.nav.currentItemChanged.connect(
+            lambda it, _: it and it.data(QtCore.Qt.ItemDataRole.UserRole) >= 0
+            and self.tabs.setCurrentIndex(it.data(QtCore.Qt.ItemDataRole.UserRole)))
+        self.tabs.currentChanged.connect(self._sync_nav)
+        self._sync_nav(0)
+        return w
+
+    def _sync_nav(self, i: int) -> None:
+        for r in range(self.nav.count()):
+            if self.nav.item(r).data(QtCore.Qt.ItemDataRole.UserRole) == i:
+                self.nav.setCurrentRow(r)
+        self.page_title.setText(self.views[i].title if i < len(getattr(self, "views", [])) else "")
+        self.page_sub.setText(self._subtitles.get(i, ""))
 
     def _show(self, cls):
         v = next(v for v in self.views if isinstance(v, cls))

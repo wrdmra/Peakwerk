@@ -114,6 +114,7 @@ class Nmr2DPanel:
         self.main.scene().sigMouseMoved.connect(self._moved)
 
         side = QtWidgets.QWidget()
+        side.setFixedWidth(310)  # wie der 1D-Inspektor, sonst verbreitert der Stapel die rechte Spalte
         self.side = side
         v = QtWidgets.QVBoxLayout(side)
         self.info = QtWidgets.QLabel()

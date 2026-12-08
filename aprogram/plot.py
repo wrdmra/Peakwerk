@@ -84,6 +84,10 @@ def make_plot(xlabel: str) -> tuple[pg.PlotWidget, SpectrumViewBox]:
     vb = SpectrumViewBox()
     w = pg.PlotWidget(viewBox=vb, axisItems={"left": ClippedAxis("left")})
     w.setLabel("bottom", xlabel)
+    for name in ("bottom", "left"):  # leise Achsen: helle Linie, graue Beschriftung
+        ax = w.getAxis(name)
+        ax.setPen(pg.mkPen("#d6d4cf"))
+        ax.setTextPen(pg.mkPen("#787774"))
     w.getPlotItem().hideAxis("left")
     w.showGrid(x=False, y=False)
     return w, vb

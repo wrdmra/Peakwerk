@@ -267,6 +267,7 @@ class PlView(QtWidgets.QWidget):
         if self.ex_xy is None:
             self.ex_curve.setData([], [])
             self.ex_name.setText("")
+            self.ex_name.setVisible(False)
             return
         ex_x, ex_y = self.ex_xy
         self.ex_curve.setData(ex_x, ex_y / (ex_y.max() or 1))
@@ -279,6 +280,7 @@ class PlView(QtWidgets.QWidget):
                      f"<br>Ohne passende Absorptionsbande: {', '.join(miss)} nm – emittierende Verunreinigung "
                      "oder Aggregate prüfen.")
         self.ex_name.setText(text)
+        self.ex_name.setVisible(True)
 
     def _stokes(self) -> float | None:
         return core.stokes(self.lam_abs.value(), self.em[0].nm) if self.em and self.lam_abs.value() else None

@@ -151,12 +151,6 @@ class NmrView(QtWidgets.QWidget):
         diff = bar.addAction("Differenz", self._difference)
         diff.setToolTip("Aktuelles Spektrum minus das zweite ausgewählte (Strg-Klick), automatisch skaliert – "
                         "z. B. Produkt − Edukt")
-        spacer = QtWidgets.QWidget()
-        spacer.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Preferred)
-        bar.addWidget(spacer)
-        allauto = bar.addAction("Ganze Probe auswerten", self.auto_all)
-        allauto.setToolTip("Phase, Basislinie, Referenz, Multipletts, Integrale, Fragmente, Strukturabgleich und "
-                           "Bibliothekssuche für 1H und 13C der Probe in einem Schritt")
         # Befehlszeile unter dem Spektrum wie in TopSpin
         self.cmd = QtWidgets.QLineEdit()
         self.cmd.setPlaceholderText("Befehl, z. B. lb 1 · efp · si 64k · help")
@@ -250,6 +244,9 @@ class NmrView(QtWidgets.QWidget):
         return ui.column(
             ui.row(ui.button("Automatisch auswerten", self.evaluate, "Signale, Multipletts, Integrale, Fragmente, "
                              "Strukturabgleich und typische Gruppen für dieses Spektrum", primary=True),
+                   ui.button("Ganze Probe auswerten", self.auto_all, "Phase, Basislinie, Referenz, Multipletts, "
+                             "Integrale, Fragmente, Strukturabgleich und Bibliothekssuche für 1H und 13C der Probe "
+                             "in einem Schritt"),
                    self.smiles, stretch_last=True),
             ui.row(self.total_h, self.cal_btn, self.struct_sum, stretch_last=True),
             self.sig_table,
