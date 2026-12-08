@@ -1,6 +1,6 @@
 # aprogram – Spektrenauswertung für den Laboralltag
 
-Desktop-Programm (Windows) für NMR-, IR-, UV/Vis- und Massenspektren, Chromatogramme (HPLC/GC) und Thermoanalyse (TGA/DSC). Baut auf [wrdmra/nmr](https://github.com/wrdmra/nmr)
+Desktop-Programm (Windows) für NMR-, IR-, UV/Vis- und Massenspektren, Chromatogramme (HPLC/GC), Thermoanalyse (TGA/DSC) und Pulverdiffraktogramme (PXRD). Baut auf [wrdmra/nmr](https://github.com/wrdmra/nmr)
 (Bruker-Verarbeitung) und [wrdmra/ir](https://github.com/wrdmra/ir) (IR-Analyse) auf.
 
 ## Herunterladen
@@ -232,6 +232,18 @@ Tab, `;` oder `,`, auch Dezimalkomma).
 - **Experimentalteil:** `TGA (N2, 10 K/min): Td5% = 245 °C; mass loss 10.0% (onset 108 °C), …; residue 30.0% at 600 °C`
   bzw. `DSC (10 K/min): endotherm onset 143.9 °C, peak 150.0 °C, ΔH = 45 J/g`; steht auch in der Charakterisierung.
 - PDF-Bericht (Strg+P), Speichern in der `.aprog`-Auswertung.
+
+## PXRD (Pulverdiffraktometrie)
+
+- **Öffnen:** `.xy` (wird immer als Diffraktogramm geöffnet), CSV/TXT/DAT mit 2θ und Intensität.
+- **Reflexe:** Untergrund nach SNIP (gestrichelt), Lage (Schwerpunkt der oberen Hälfte), d-Wert nach Bragg für
+  Cu/Co/Mo/Fe/Cr/Ag Kα1, relative Intensität, Halbwertsbreite und Kristallitgröße nach Scherrer (K einstellbar,
+  Gerätebreite eines Standards wird abgezogen). Doppelklick zoomt zum Reflex.
+- **Referenzvergleich:** berechnetes (z. B. aus CIF mit Mercury/VESTA exportiert) oder gemessenes Diffraktogramm laden;
+  Referenzreflexe stehen als orange Striche nach unten. Ergebnis: wie viele Referenzreflexe (≥ 10 %) gefunden sind,
+  mittlere Verschiebung, fehlende Reflexe und Reflexe ohne Referenz („neu“ – Fremdphase, Edukt).
+- **Experimentalteil:** `PXRD (Cu Kα): 2θ = 12.00 (100), 24.10 (45), …°` (zehn stärkste Reflexe); steht auch in der
+  Charakterisierung. PDF-Bericht, Speichern in der `.aprog`-Auswertung (mit Referenz).
 
 ## Charakterisierung für den Experimentalteil
 
