@@ -1,6 +1,6 @@
 # aprogram – Spektrenauswertung für den Laboralltag
 
-Desktop-Programm (Windows) für NMR-, IR-, UV/Vis-, Fluoreszenz- und Massenspektren, Chromatogramme (HPLC/GC), Thermoanalyse (TGA/DSC), Pulverdiffraktogramme (PXRD) und Cyclovoltammogramme (CV). Baut auf [wrdmra/nmr](https://github.com/wrdmra/nmr)
+Desktop-Programm (Windows) für NMR-, IR-, UV/Vis-, Fluoreszenz- und Massenspektren, Chromatogramme (HPLC/GC), Thermoanalyse (TGA/DSC), Pulverdiffraktogramme (PXRD), Cyclovoltammogramme (CV) und Lumineszenz-Abklingkurven (Lebensdauer). Baut auf [wrdmra/nmr](https://github.com/wrdmra/nmr)
 (Bruker-Verarbeitung) und [wrdmra/ir](https://github.com/wrdmra/ir) (IR-Analyse) auf.
 
 ## Herunterladen
@@ -286,6 +286,17 @@ dem Kopieren bearbeitbar:
 `Yield: 85% (175 mg, 0.85 mmol); colourless solid; mp 75–77 °C; Rf = 0.30 (PE/EtOAc 4:1); ¹H NMR (500 MHz, CDCl3) δ 7.22 …;
 ¹³C NMR (126 MHz, CDCl3) δ 180.7, …; HRMS (ESI): m/z …; Anal. calcd for C13H18O2: C 75.69, H 8.80. Found: C 75.52, H 8.91.`
 
+## Lebensdauer
+
+Reiter **Lebensdauer** (`aprogram/decay/`): Abklingkurve (TCSPC, Zeit/Counts als CSV/TXT; Sekunden werden in ns
+umgerechnet, µs/ms für Phosphoreszenz wählbar), logarithmisch mit Residuen.
+- **Fit** mit 1–3 Exponentialtermen, Poisson-gewichtet, χ²; ohne IRF als Tail-Fit ab dem Maximum, mit IRF
+  (Streulicht-Messung) als Reconvolution mit IRF-Verschiebung. Fitbereich über Felder oder durch Ziehen.
+- **Ergebnis:** τ, Amplituden, Intensitätsanteile, Amplituden- und Intensitätsmittel; mit Φ die Raten kr = Φ/τ und
+  knr = (1−Φ)/τ. „Aus Fluoreszenz übernehmen“ holt Φ, Emissionsmaximum, λex und Lösungsmittel.
+- **Experimentalteil:** `τ1 = 0.49 ns (16%), τ2 = 3.99 ns (84%), τav = 1.89 ns (λex = 375 nm); kr = 2.1 × 10^8 s−1, …`
+  – auch im Charakterisierungsabsatz und im Probenbericht.
+
 ## Drehwert
 
 Im Charakterisierungsdialog (Zeile „Drehwert“): gemessener Winkel α, Konzentration c (g/100 mL), Küvettenlänge l (dm),
@@ -296,7 +307,7 @@ der `.aprog`-Auswertung gespeichert.
 
 **Datei → Probenbericht (alle Methoden) als PDF …** (Strg+Umschalt+P): ein PDF für die ganze Probe – vorn der
 Charakterisierungsabsatz und die Befunde der Gesamtprüfung, danach je Methode mit Daten (NMR, IR, MS/EA, UV/Vis,
-HPLC/GC, TGA/DSC, PXRD, Fluoreszenz, CV) eine Seite mit Spektrum/Kurve, Experimentalzeile und Ergebnistabelle.
+HPLC/GC, TGA/DSC, PXRD, Fluoreszenz, CV, Lebensdauer) eine Seite mit Spektrum/Kurve, Experimentalzeile und Ergebnistabelle.
 Dateiname-Vorschlag ist der Probenname.
 
 ## Probe gesamt prüfen (alle Methoden)

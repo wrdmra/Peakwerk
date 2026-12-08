@@ -1,0 +1,248 @@
+"""Lebensdauer-Modul: Abklingkurve (logarithmisch) mit IRF, Fit mit 1–3 Termen, Residuen, kr/knr, PDF."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Callable
+
+import numpy as np
+import pyqtgraph as pg
+from PySide6 import QtCore, QtWidgets
+
+from .. import ui
+from ..nmr.view import BLUE, PEAK_C, _fill, _table
+from . import core
+
+
+class DecayView(QtWidgets.QWidget):
+    title = "Lebensdauer"
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.path: Path | None = None
+        self.irf_path: Path | None = None
+        self.t = self.y = self.irf = np.zeros(0)
+        self.res: core.Fit | None = None
+        # setzt das Hauptfenster: (Φ, λem, λex, Lösungsmittel) aus dem Fluoreszenz-Reiter
+        self.from_pl: Callable[[], tuple[float | None, float, float, str]] = lambda: (None, 0.0, 0.0, "")
+
+        self.plot = pg.PlotWidget()
+        self.plot.setBackground(None)
+        self.plot.setLogMode(y=True)
+        self.plot.setLabel("left", "Counts")
+        self.curve = self.plot.plot([], [], pen=None, symbol="o", symbolSize=3, symbolBrush=BLUE, symbolPen=None)
+        self.irf_curve = self.plot.plot([], [], pen=pg.mkPen("#9aa5b5", width=1))
+        self.fit_curve = self.plot.plot([], [], pen=pg.mkPen(PEAK_C, width=2))
+        self.region = pg.LinearRegionItem((0, 1), brush=pg.mkBrush(255, 160, 0, 30))
+        self.region.sigRegionChangeFinished.connect(self._from_region)
+        self.plot.addItem(self.region)
+        self.res_plot = pg.PlotWidget()
+        self.res_plot.setBackground(None)
+        self.res_plot.setLabel("left", "Residuen")
+        self.res_plot.setXLink(self.plot)
+        self.res_plot.addLine(y=0, pen=pg.mkPen("#9aa5b5"))
+        self.res_curve = self.res_plot.plot([], [], pen=pg.mkPen(BLUE, width=1))
+
+        self.name = QtWidgets.QLabel("Keine Abklingkurve geladen.")
+        self.name.setObjectName("infoCard")
+        self.name.setWordWrap(True)
+        self.unit = QtWidgets.QComboBox()
+        self.unit.addItems(list(core.UNITS))
+        self.unit.setCurrentText("ns")
+        self.unit.setToolTip("Zeiteinheit der Datei (Sekunden werden beim Laden in ns umgerechnet)")
+        self.n = QtWidgets.QSpinBox(minimum=1, maximum=3, value=1)
+        self.n.setToolTip("Zahl der Exponentialterme")
+        self.lo = QtWidgets.QDoubleSpinBox(decimals=3, minimum=-1e6, maximum=1e9)
+        self.hi = QtWidgets.QDoubleSpinBox(decimals=3, minimum=-1e6, maximum=1e9)
+        for w in (self.lo, self.hi):
+            w.setToolTip("Fitbereich; auch durch Ziehen des orangen Bereichs")
+        self.solvent = QtWidgets.QLineEdit(placeholderText="z. B. CH2Cl2, entgast")
+        self.lam_ex = QtWidgets.QDoubleSpinBox(decimals=0, maximum=1500, suffix=" nm")
+        self.lam_em = QtWidgets.QDoubleSpinBox(decimals=0, maximum=2500, suffix=" nm")
+        self.phi = QtWidgets.QDoubleSpinBox(decimals=3, maximum=1, singleStep=0.01)
+        self.phi.setToolTip("Quantenausbeute Φ für kr = Φ/τ und knr = (1−Φ)/τ (0 = ohne Raten)")
+        for w in (self.n, self.lo, self.hi, self.lam_ex, self.lam_em, self.phi):
+            w.valueChanged.connect(lambda _: self.analyse())
+        self.unit.currentTextChanged.connect(lambda _: self.analyse())
+        self.solvent.editingFinished.connect(self.analyse)
+        f = QtWidgets.QFormLayout()
+        f.addRow("Zeiteinheit", self.unit)
+        f.addRow("Terme", self.n)
+        f.addRow("Fit von", self.lo)
+        f.addRow("bis", self.hi)
+        g = QtWidgets.QFormLayout()
+        g.addRow("λex", self.lam_ex)
+        g.addRow("λem", self.lam_em)
+        g.addRow("Lösungsmittel", self.solvent)
+        g.addRow("Φ", self.phi)
+        g.addRow(ui.button("Aus Fluoreszenz übernehmen", self.take_pl,
+                           "Φ, Emissionsmaximum, λex und Lösungsmittel aus dem Fluoreszenz-Reiter"))
+        self.irf_label = ui.muted("Ohne IRF: Tail-Fit ab dem Maximum.")
+        self.irf_label.setWordWrap(True)
+        side = ui.inspector(
+            ui.column(ui.button("Abklingkurve öffnen …", self.open_dialog,
+                                "CSV/TXT: Zeit, Counts (TCSPC, auch µs/ms für Phosphoreszenz)", primary=True),
+                      self.name),
+            ui.Section("Gerätefunktion (IRF)", ui.column(
+                ui.row(ui.button("IRF öffnen …", self.open_irf_dialog, "Streulicht-Messung (Ludox) im selben Zeitraster"),
+                       ui.button("Entfernen", lambda: self.set_irf(None))), self.irf_label)),
+            ui.Section("Fit", f), ui.Section("Probe & Raten", g))
+
+        self.table = _table(["Term", "τ", "Amplitude", "Anteil (Intensität)"])
+        self.info = ui.muted("")
+        self.info.setWordWrap(True)
+        self.line_edit = QtWidgets.QLineEdit(readOnly=True)
+        self.line_edit.setMinimumWidth(500)
+        bottom = ui.column(self.table, self.info, ui.row(self.line_edit, ui.button(
+            "Kopieren", lambda: QtWidgets.QApplication.clipboard().setText(self.exp_line())), stretch_last=False),
+            margins=(0, 6, 0, 0))
+        vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
+        for w in (self.plot, self.res_plot, bottom):
+            vsplit.addWidget(w)
+        vsplit.setSizes([480, 130, 220])
+        split = QtWidgets.QSplitter()
+        split.addWidget(vsplit)
+        split.addWidget(side)
+        split.setStretchFactor(0, 1)
+        lay = QtWidgets.QHBoxLayout(self)
+        lay.setContentsMargins(8, 6, 0, 0)
+        lay.addWidget(split)
+
+    def _ask(self, title: str) -> Path | None:
+        start = QtCore.QSettings("aprogram", "aprogram").value("last_dir", "")
+        f, _ = QtWidgets.QFileDialog.getOpenFileName(self, title, start, "Abklingkurve (*.csv *.txt *.dat *.asc);;Alle (*)")
+        return Path(f) if f else None
+
+    def open_dialog(self) -> None:
+        if p := self._ask("Abklingkurve öffnen"):
+            self.open_path(p)
+
+    def open_irf_dialog(self) -> None:
+        if p := self._ask("IRF öffnen"):
+            self.set_irf(p)
+
+    def open_path(self, path: Path) -> None:
+        try:
+            self.t, self.y = core.load(path)
+        except (OSError, ValueError) as e:
+            QtWidgets.QMessageBox.warning(self, "Lebensdauer", str(e))
+            return
+        self.path = path
+        self.name.setText(f"<b>{path.name}</b><br>{len(self.t)} Kanäle, {self.t[0]:g}–{self.t[-1]:g}, "
+                          f"max. {self.y.max():.0f} Counts")
+        self.curve.setData(self.t, np.maximum(self.y, 1))
+        k = int(np.argmax(self.y))
+        for w, x in ((self.lo, self.t[k]), (self.hi, self.t[-1])):
+            w.blockSignals(True)
+            w.setValue(float(x))
+            w.blockSignals(False)
+        if self.irf_path:
+            self.set_irf(self.irf_path)
+        self.analyse()
+        self.plot.autoRange()
+
+    def set_irf(self, path: Path | None) -> None:
+        self.irf_path, self.irf = None, np.zeros(0)
+        self.irf_curve.setData([], [])
+        if path is not None:
+            try:
+                ti, yi = core.load(path)
+            except (OSError, ValueError) as e:
+                QtWidgets.QMessageBox.warning(self, "IRF", str(e))
+                return
+            self.irf_path = path
+            if len(self.t):
+                self.irf = np.interp(self.t, ti, yi, left=0.0, right=0.0)
+                self.irf_curve.setData(self.t, np.maximum(self.irf / max(self.irf.max(), 1) * self.y.max(), 1))
+                lo = self.t[max(0, int(np.argmax(self.irf)) - 20)]  # Reconvolution: Bereich vor dem Anstieg beginnen
+                self.lo.blockSignals(True)
+                self.lo.setValue(float(lo))
+                self.lo.blockSignals(False)
+        self.irf_label.setText(f"IRF: {path.name} – Reconvolution-Fit." if path else "Ohne IRF: Tail-Fit ab dem Maximum.")
+        self.analyse()
+
+    def take_pl(self) -> None:
+        phi, em, ex, sol = self.from_pl()
+        for w, v in ((self.phi, phi), (self.lam_em, em), (self.lam_ex, ex)):
+            if v:
+                w.setValue(v)
+        if sol:
+            self.solvent.setText(sol)
+        self.analyse()
+
+    def _from_region(self) -> None:
+        lo, hi = self.region.getRegion()
+        for w, x in ((self.lo, lo), (self.hi, hi)):
+            w.blockSignals(True)
+            w.setValue(x)
+            w.blockSignals(False)
+        self.analyse()
+
+    def analyse(self) -> None:
+        self.region.blockSignals(True)
+        self.region.setRegion((self.lo.value(), self.hi.value()))
+        self.region.blockSignals(False)
+        if not len(self.t):
+            return
+        irf = self.irf if len(self.irf) else None
+        self.res = r = core.fit(self.t, self.y, self.n.value(), irf, self.lo.value(), self.hi.value())
+        u = self.unit.currentText()
+        if r is None:
+            self.fit_curve.setData([], [])
+            self.res_curve.setData([], [])
+            _fill(self.table, [])
+            self.info.setText("Zu wenige Punkte im Fitbereich.")
+            self.line_edit.setText("")
+            return
+        self.fit_curve.setData(r.t, np.maximum(r.model, 1))
+        self.res_curve.setData(r.t, r.resid)
+        _fill(self.table, [[str(i + 1), f"{t:.4g} {u}", f"{a:.4g}", f"{100 * fr:.1f} %"]
+                           for i, (t, a, fr) in enumerate(zip(r.taus, r.amps, r.fractions))])
+        info = [f"χ² = {r.chi2:.3f}", f"Untergrund {r.bg:.1f}"]
+        if not r.tail:
+            info.append(f"IRF-Verschiebung {r.shift:.3g} {u}")
+        if len(r.taus) > 1:
+            info.append(f"τ (Amplitudenmittel) = {r.tau_amp:.4g} {u}, τ (Intensitätsmittel) = {r.tau_int:.4g} {u}")
+        if self.phi.value():
+            kr, knr = core.rates(r.tau_amp, self.phi.value(), u)
+            info.append(f"kr = {core._sci(kr)} s⁻¹, knr = {core._sci(knr)} s⁻¹")
+        self.info.setText("; ".join(info + r.warnings) + ".")
+        self.line_edit.setText(self.exp_line())
+
+    def exp_line(self) -> str:
+        return core.exp_line(self.res, self.unit.currentText(), self.lam_ex.value(), self.lam_em.value(),
+                             self.solvent.text(), self.phi.value() or None)
+
+    def write_pdf(self, path: Path) -> None:
+        import html
+
+        ui.write_pdf(path, self.plot, "".join([
+            f"<h3>Experimentalteil</h3><p>{html.escape(self.exp_line())}</p>" if self.res else "",
+            f"<p>{html.escape(self.info.text())}</p>",
+            "<h3>Komponenten</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
+        ]), self.path.name if self.path else "Lebensdauer")
+
+    def state(self) -> dict:
+        return {"path": str(self.path) if self.path else None, "irf": str(self.irf_path) if self.irf_path else None,
+                "unit": self.unit.currentText(), "n": self.n.value(), "lo": self.lo.value(), "hi": self.hi.value(),
+                "solvent": self.solvent.text(), "lam_ex": self.lam_ex.value(), "lam_em": self.lam_em.value(),
+                "phi": self.phi.value()}
+
+    def restore(self, s: dict, path: Path | None, irf: Path | None = None) -> None:
+        widgets = (self.n, self.lam_ex, self.lam_em, self.phi, self.lo, self.hi)
+        for w in (*widgets, self.unit):
+            w.blockSignals(True)
+        self.unit.setCurrentText(s.get("unit", "ns"))
+        self.n.setValue(s.get("n", 1))
+        for w, k in ((self.lam_ex, "lam_ex"), (self.lam_em, "lam_em"), (self.phi, "phi")):
+            w.setValue(s.get(k, 0.0))
+        self.solvent.setText(s.get("solvent", ""))
+        self.irf_path = irf
+        if path:
+            self.open_path(path)  # setzt Bereich auf Vorgabe und lädt die IRF
+        for w, k in ((self.lo, "lo"), (self.hi, "hi")):
+            if k in s:
+                w.setValue(s[k])
+        for w in (*widgets, self.unit):
+            w.blockSignals(False)
+        self.analyse()

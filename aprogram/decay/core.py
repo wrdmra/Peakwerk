@@ -1,0 +1,152 @@
+"""Lumineszenz-Lebensdauer ohne GUI: Abklingkurve (TCSPC, Zeit/Counts) mit 1–3 Exponentialtermen anpassen –
+Tail-Fit ab dem Maximum oder Reconvolution mit der Gerätefunktion (IRF) –, mittlere Lebensdauern, χ², Raten
+kr/knr aus der Quantenausbeute, Experimentalzeile."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+import numpy as np
+from scipy.optimize import least_squares
+
+from ..ms.core import read_spectrum
+
+UNITS = {"ps": 1e-12, "ns": 1e-9, "µs": 1e-6, "ms": 1e-3}
+
+
+def load(path) -> tuple[np.ndarray, np.ndarray]:
+    """Zeit und Counts (zwei Spalten). Zeiten in s (alle < 1 ms) werden in ns umgerechnet, sonst bleibt die Einheit."""
+    t, y = read_spectrum(path)
+    if 0 < np.abs(t).max() < 1e-3:
+        t = t * 1e9
+    return t, y
+
+
+@dataclass
+class Fit:
+    taus: list[float]  # in der Zeiteinheit der Daten
+    amps: list[float]
+    bg: float
+    shift: float  # IRF-Verschiebung (nur Reconvolution)
+    chi2: float  # reduziertes χ² mit Poisson-Gewichten
+    t: np.ndarray
+    model: np.ndarray
+    resid: np.ndarray  # gewichtete Residuen
+    tail: bool
+    warnings: list[str] = field(default_factory=list)
+
+    @property
+    def fractions(self) -> list[float]:
+        """Intensitätsanteile f_i = a_i·τ_i / Σ a·τ."""
+        s = sum(a * t for a, t in zip(self.amps, self.taus))
+        return [a * t / s if s else 0.0 for a, t in zip(self.amps, self.taus)]
+
+    @property
+    def tau_amp(self) -> float:
+        """Amplitudengewichtetes Mittel Σ a·τ / Σ a (für Raten und Quenching)."""
+        return sum(a * t for a, t in zip(self.amps, self.taus)) / max(sum(self.amps), 1e-300)
+
+    @property
+    def tau_int(self) -> float:
+        """Intensitätsgewichtetes Mittel Σ a·τ² / Σ a·τ."""
+        return sum(a * t * t for a, t in zip(self.amps, self.taus)) / max(sum(a * t for a, t in zip(self.amps, self.taus)), 1e-300)
+
+
+def _shifted(t: np.ndarray, irf: np.ndarray, s: float) -> np.ndarray:
+    return np.interp(t - s, t, irf, left=0.0, right=0.0)
+
+
+def fit(t: np.ndarray, y: np.ndarray, n: int = 1, irf: np.ndarray | None = None, lo: float | None = None,
+        hi: float | None = None) -> Fit | None:
+    """``irf`` auf dasselbe Zeitraster wie ``t`` (sonst Tail-Fit ab dem Maximum). ``lo``/``hi`` begrenzen den Bereich.
+    Gewichte 1/√max(y, 1) (Poisson). Startwerte: ein τ aus der Steigung von ln(y) hinter dem Maximum, gespreizt."""
+    t, y = np.asarray(t, float), np.asarray(y, float)
+    tail = irf is None
+    k0 = int(np.argmax(y))
+    m = np.ones(len(t), bool)
+    if tail:
+        m[:k0] = False
+    if lo is not None:
+        m &= t >= lo
+    if hi is not None:
+        m &= t <= hi
+    if m.sum() < 2 * n + 4:
+        return None
+    dt = float(np.median(np.diff(t)))
+    bg0 = float(np.median(y[: max(3, k0 // 2)])) if k0 > 6 else float(np.percentile(y, 5))
+    yy = y[k0:] - bg0
+    good = yy > 0.1 * yy.max()
+    tg = t[k0:][good]
+    tau0 = float(-1 / np.polyfit(tg - tg[0], np.log(yy[good]), 1)[0]) if good.sum() > 3 else 10 * dt
+    if not np.isfinite(tau0) or tau0 <= 0:
+        tau0 = 10 * dt
+    taus0 = [tau0] if n == 1 else list(tau0 * np.geomspace(0.3, 2.0, n))
+    peak = float(y[k0] - bg0)
+    a0 = [peak / n] * n
+    if not tail:
+        irf = np.asarray(irf, float) - np.median(irf[: max(3, int(np.argmax(irf)) // 2)])  # IRF-Untergrund weg
+        irf = np.clip(irf, 0, None)
+        irf = irf / max(irf.sum(), 1e-300)  # Summe 1: Faltung behält die Höhe der Abklingkurve
+    t_ref = t[k0]
+
+    def model(p: np.ndarray) -> np.ndarray:
+        amps, taus, bg = p[:n], p[n:2 * n], p[2 * n]
+        if tail:
+            return bg + sum(a * np.exp(-(t - t_ref) / tau) for a, tau in zip(amps, taus))
+        dec = sum(a * np.exp(-(t - t[0]) / tau) for a, tau in zip(amps, taus))
+        return bg + np.convolve(_shifted(t, irf, p[2 * n + 1]), dec)[: len(t)]
+
+    w = 1 / np.sqrt(np.maximum(y, 1.0))
+    p0 = np.r_[a0, taus0, max(bg0, 0.0)] if tail else np.r_[a0, taus0, max(bg0, 0.0), 0.0]
+    lo_b = np.r_[[0.0] * n, [dt / 20] * n, -np.inf] if tail else np.r_[[0.0] * n, [dt / 20] * n, -np.inf, -20 * dt]
+    hi_b = np.r_[[np.inf] * n, [np.inf] * n, np.inf] if tail else np.r_[[np.inf] * n, [np.inf] * n, np.inf, 20 * dt]
+    r = least_squares(lambda p: ((model(p) - y) * w)[m], np.clip(p0, lo_b + 1e-12, hi_b - 1e-12), bounds=(lo_b, hi_b),
+                      x_scale="jac")
+    p = r.x
+    res = ((model(p) - y) * w)[m]
+    chi2 = float(np.sum(res ** 2) / max(m.sum() - len(p), 1))
+    order = np.argsort(p[n:2 * n])
+    taus, amps = [float(p[n + i]) for i in order], [float(p[i]) for i in order]
+    warn = []
+    if chi2 > 1.3:
+        warn.append(f"χ² = {chi2:.2f} > 1,3: weitere Komponente oder anderen Bereich prüfen")
+    if any(a < 1e-3 * max(amps) for a in amps) and n > 1:
+        warn.append("eine Komponente hat fast keine Amplitude: weniger Terme genügen")
+    if max(taus) > 3 * (t[m].max() - t[m].min()):
+        warn.append("längste Lebensdauer übersteigt das Messfenster deutlich")
+    if tail and t[m][0] < t_ref + 2 * dt:
+        warn.append("Tail-Fit direkt ab dem Maximum: kurze Komponenten unter der IRF-Breite sind unsicher")
+    return Fit(taus, amps, float(p[2 * n]), 0.0 if tail else float(p[2 * n + 1]), chi2, t[m], model(p)[m], res, tail,
+               warn)
+
+
+def rates(tau: float, phi: float, unit: str = "ns") -> tuple[float, float]:
+    """kr = Φ/τ, knr = (1−Φ)/τ in s⁻¹."""
+    s = tau * UNITS[unit]
+    return phi / s, (1 - phi) / s
+
+
+def _sci(x: float) -> str:
+    e = int(np.floor(np.log10(abs(x)))) if x else 0
+    return f"{x / 10 ** e:.1f} × 10^{e}"
+
+
+def exp_line(f: Fit | None, unit: str = "ns", lam_ex: float = 0.0, lam_em: float = 0.0, solvent: str = "",
+             phi: float | None = None) -> str:
+    """'τ = 3.2 ns (λex = 375 nm, λem = 450 nm, CH2Cl2)'; mehrere Terme mit Intensitätsanteilen und τav;
+    mit Φ zusätzlich kr und knr."""
+    if f is None:
+        return ""
+    cond = ", ".join(x for x in (f"λex = {lam_ex:.0f} nm" if lam_ex else "", f"λem = {lam_em:.0f} nm" if lam_em else "",
+                                 solvent.strip()) if x)
+    if len(f.taus) == 1:
+        s = f"τ = {f.taus[0]:.3g} {unit}"
+    else:
+        s = ", ".join(f"τ{i + 1} = {t:.3g} {unit} ({100 * fr:.0f}%)" for i, (t, fr) in enumerate(zip(f.taus, f.fractions)))
+        s += f", τav = {f.tau_amp:.3g} {unit}"
+    if cond:
+        s += f" ({cond})"
+    if phi:
+        kr, knr = rates(f.tau_amp, phi, unit)
+        s += f"; kr = {_sci(kr)} s−1, knr = {_sci(knr)} s−1"
+    return s
