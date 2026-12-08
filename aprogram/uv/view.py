@@ -47,6 +47,25 @@ class UvView(QtWidgets.QWidget):
         self.rel = QtWidgets.QDoubleSpinBox(decimals=2, minimum=0.01, maximum=0.5, singleStep=0.01, value=0.05)
         self.rel.setToolTip("Mindest-Prominenz eines Maximums (Anteil der stärksten Extinktion)")
         self.mw = ui.muted("")
+        self.gap_mode = QtWidgets.QComboBox()
+        self.gap_mode.addItems(["Wendetangente", "Tauc direkt", "Tauc indirekt"])
+        self.gap_mode.setToolTip("Optische Bandlücke: Tangente an die Absorptionskante oder Tauc-Auftragung "
+                                 "(F·hν)² bzw. (F·hν)^½ gegen hν")
+        self.km = QtWidgets.QCheckBox("Diffuse Reflexion (%R, Kubelka-Munk)")
+        self.km.setToolTip("Festkörper: Datei enthält Reflexion in %; F(R) = (1−R)²/2R statt Extinktion")
+        self.gap_mode.currentIndexChanged.connect(lambda _: self._tauc_reset())
+        self.km.toggled.connect(lambda _: self._tauc_reset())
+        self._tauc_range: tuple[float, float] | None = None  # None = automatisch
+        self.tauc_res: core.Tauc | None = None
+        self.tauc_plot = pg.PlotWidget()
+        self.tauc_plot.setBackground(None)
+        self.tauc_plot.setLabel("bottom", "hν / eV")
+        self.tauc_curve = self.tauc_plot.plot([], [], pen=pg.mkPen(BLUE, width=1.4))
+        self.tauc_fit = self.tauc_plot.plot([], [], pen=pg.mkPen(PEAK_C, width=1.5))
+        self.tauc_region = pg.LinearRegionItem((1, 2), brush=pg.mkBrush(255, 160, 0, 40))
+        self.tauc_region.sigRegionChangeFinished.connect(self._tauc_from_region)
+        self.tauc_plot.addItem(self.tauc_region)
+        self.tauc_plot.hide()
         for w in (self.conc, self.conc_m, self.d, self.lo, self.rel):
             w.valueChanged.connect(lambda _: self.analyse())
         self.formula.editingFinished.connect(self.analyse)
@@ -60,6 +79,9 @@ class UvView(QtWidgets.QWidget):
         f.addRow("Schichtdicke", self.d)
         f.addRow("Maxima ab", self.lo)
         f.addRow("Prominenz", self.rel)
+        f.addRow("Bandlücke", self.gap_mode)
+        f.addRow(self.km)
+        f.addRow(ui.button("Tauc-Bereich automatisch", self._tauc_reset, "Gezogenen Fitbereich verwerfen"))
         side = ui.inspector(
             ui.column(ui.button("UV/Vis-Spektrum öffnen …", self.open_dialog,
                                 "CSV/TXT: Wellenlänge (nm), Extinktion oder %T", primary=True), self.name),
@@ -76,8 +98,9 @@ class UvView(QtWidgets.QWidget):
 
         vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
         vsplit.addWidget(self.plot)
+        vsplit.addWidget(self.tauc_plot)
         vsplit.addWidget(bottom)
-        vsplit.setSizes([560, 300])
+        vsplit.setSizes([420, 260, 300])
         split = QtWidgets.QSplitter()
         split.addWidget(vsplit)
         split.addWidget(side)
@@ -141,9 +164,15 @@ class UvView(QtWidgets.QWidget):
             b.eps = core.epsilon(b.a, c, self.d.value()) if c else None
         _fill(self.table, [[f"{b.nm:.1f}", f"{b.a:.3f}", f"{b.eps:,.0f}".replace(",", " ") if b.eps else "–",
                             f"{b.lg_eps:.2f}" if b.lg_eps else "–"] for b in self.bands])
-        g = core.band_gap(self.x, self.y, self.bands[-1].nm) if self.bands else None  # langwelligste Bande
-        self.gap.setText(f"Absorptionskante (Wendetangente): {1239.84 / g:.0f} nm ≙ optische Bandlücke {g:.2f} eV"
-                         if g else "")
+        self.plot.setLabel("left", "−lg R" if self.km.isChecked() else "Extinktion")
+        self.tauc_res = None
+        if self.gap_mode.currentIndex():
+            self._tauc()
+        else:
+            self.tauc_plot.hide()
+            g = core.band_gap(self.x, self.y, self.bands[-1].nm) if self.bands else None  # langwelligste Bande
+            self.gap.setText(f"Absorptionskante (Wendetangente): {1239.84 / g:.0f} nm ≙ optische Bandlücke {g:.2f} eV"
+                             if g else "")
         self.line_edit.setText(self.exp_line())
         for t in self._marks:
             self.plot.removeItem(t)
@@ -154,8 +183,45 @@ class UvView(QtWidgets.QWidget):
             self.plot.addItem(t)
             self._marks.append(t)
 
+    def _tauc(self) -> None:
+        direct = self.gap_mode.currentIndex() == 1
+        lo, hi = self._tauc_range or (None, None)
+        self.tauc_res = t = core.tauc(self.x, self.y, direct, self.km.isChecked(), lo, hi)
+        f = "F(R)" if self.km.isChecked() else "A"
+        self.tauc_plot.setLabel("left", f"({f}·hν)" + ("²" if direct else "^½"))
+        self.tauc_plot.show()
+        if t is None:
+            self.tauc_curve.setData([], [])
+            self.tauc_fit.setData([], [])
+            self.gap.setText("Tauc: keine ansteigende Kante gefunden – Bereich im Tauc-Plot ziehen.")
+            return
+        self.tauc_curve.setData(t.e, t.t)
+        xs = np.array([t.eg, t.hi])
+        self.tauc_fit.setData(xs, t.slope * xs + t.icpt)
+        self.tauc_region.blockSignals(True)
+        self.tauc_region.setRegion((t.lo, t.hi))
+        self.tauc_region.blockSignals(False)
+        self.gap.setText(f"Tauc ({'direkt' if direct else 'indirekt'}{', Kubelka-Munk' if self.km.isChecked() else ''}): "
+                         f"Eg = {t.eg:.2f} eV ≙ {1239.84 / t.eg:.0f} nm, Gerade {t.lo:.2f}–{t.hi:.2f} eV"
+                         + ("" if self._tauc_range else " (automatisch)"))
+        top = float(t.t[(t.e <= t.hi * 1.3)].max()) if (t.e <= t.hi * 1.3).any() else float(t.t.max())
+        self.tauc_plot.setRange(xRange=(t.eg - 0.5, t.hi + 0.5), yRange=(0, top * 1.1), padding=0)
+
+    def _tauc_from_region(self) -> None:
+        self._tauc_range = self.tauc_region.getRegion()
+        self.analyse()
+
+    def _tauc_reset(self) -> None:
+        self._tauc_range = None
+        self.analyse()
+
     def exp_line(self) -> str:
-        return core.exp_line(self.bands, self.solvent.currentText().strip())
+        medium = "diffuse reflectance" if self.km.isChecked() else self.solvent.currentText().strip()
+        s = core.exp_line(self.bands, medium)
+        if self.tauc_res:
+            kind = "direct" if self.gap_mode.currentIndex() == 1 else "indirect"
+            s = (s.rstrip(".") + "; " if s else f"UV/Vis ({medium}): ") + f"Eg(opt) = {self.tauc_res.eg:.2f} eV (Tauc, {kind})."
+        return s
 
     def write_pdf(self, path: Path) -> None:
         """PDF-Bericht (A4): Spektrum, Experimentalzeile, Banden mit ε, Bandlücke, Probenangaben."""
@@ -174,7 +240,9 @@ class UvView(QtWidgets.QWidget):
     def state(self) -> dict:
         return {"path": str(self.path) if self.path else None, "solvent": self.solvent.currentText(),
                 "formula": self.formula.text(), "conc": self.conc.value(), "conc_m": self.conc_m.value(),
-                "d": self.d.value(), "lo": self.lo.value(), "rel": self.rel.value()}
+                "d": self.d.value(), "lo": self.lo.value(), "rel": self.rel.value(),
+                "gap_mode": self.gap_mode.currentIndex(), "km": self.km.isChecked(),
+                "tauc_range": list(self._tauc_range) if self._tauc_range else None}
 
     def restore(self, s: dict, path: Path | None) -> None:
         for w, k, default in ((self.conc, "conc", 0.0), (self.conc_m, "conc_m", 0.0), (self.d, "d", 1.0),
@@ -182,6 +250,13 @@ class UvView(QtWidgets.QWidget):
             w.blockSignals(True)
             w.setValue(s.get(k, default))
             w.blockSignals(False)
+        for w in (self.gap_mode, self.km):
+            w.blockSignals(True)
+        self.gap_mode.setCurrentIndex(s.get("gap_mode", 0))
+        self.km.setChecked(s.get("km", False))
+        for w in (self.gap_mode, self.km):
+            w.blockSignals(False)
+        self._tauc_range = tuple(s["tauc_range"]) if s.get("tauc_range") else None
         self.solvent.setCurrentText(s.get("solvent", "MeCN"))
         self.formula.setText(s.get("formula", ""))
         if path:

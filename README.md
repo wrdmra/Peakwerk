@@ -205,6 +205,10 @@ Reiter **UV/Vis** (`aprogram/uv/`): Spektrum als CSV/TXT (Wellenlänge in nm ode
 - **ε nach Lambert-Beer** (ε = A / (c · d)): Konzentration in mg/mL plus Summenformel/SMILES (Molmasse aus den
   mittleren Atommassen) oder direkt in µmol/L, Schichtdicke.
 - **Absorptionskante und optische Bandlücke** (Wendetangente an der langwelligen Flanke der letzten Bande, E = 1239,84/λ).
+- **Tauc-Auftragung** (Auswahl „Bandlücke“): (F·hν)² für direkt, (F·hν)^½ für indirekt erlaubte Übergänge gegen hν
+  in einem eigenen Diagramm; Gerade automatisch an der Kante (20–70 % der Höhe) oder durch Ziehen des Bereichs,
+  Eg = Schnitt mit der Energieachse. **Festkörper:** Haken „Diffuse Reflexion“ – Datei mit %R, F(R) = (1−R)²/2R
+  (Kubelka-Munk). Zeile `UV/Vis (diffuse reflectance): Eg(opt) = 2.50 eV (Tauc, direct).`
 - **Experimentalteil:** `UV/Vis (MeCN): λmax (lg ε) = 254 (3.90), 310 nm (3.40).`; PDF-Bericht (Strg+P); alles in
   der `.aprog`-Auswertung. CSV-Dateien, die im UV/Vis-Reiter abgelegt werden, öffnen als UV/Vis-Spektrum.
 

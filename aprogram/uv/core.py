@@ -91,3 +91,53 @@ def band_gap(x: np.ndarray, y: np.ndarray, peak_nm: float | None = None) -> floa
     base = float(np.percentile(ys, 5))
     edge = xs[j] + (base - ys[j]) / g[j]
     return float(1239.84 / edge) if edge > 0 else None
+
+
+@dataclass
+class Tauc:
+    eg: float  # eV
+    e: np.ndarray  # Photonenenergie, aufsteigend
+    t: np.ndarray  # (F·hν)^n
+    lo: float  # Fitbereich (eV)
+    hi: float
+    slope: float
+    icpt: float
+
+
+def kubelka_munk(a: np.ndarray) -> np.ndarray:
+    """F(R) = (1−R)²/2R aus der beim Laden berechneten „Extinktion“ −lg R (diffuse Reflexion in %)."""
+    r = np.clip(10.0 ** -np.asarray(a, float), 1e-6, 1.0)
+    return (1 - r) ** 2 / (2 * r)
+
+
+def tauc(x: np.ndarray, y: np.ndarray, direct: bool = True, km: bool = False, lo: float | None = None,
+         hi: float | None = None) -> Tauc | None:
+    """Tauc-Auftragung (F·hν)^n gegen hν, n = 2 (direkt erlaubt) oder 1/2 (indirekt); F = Extinktion oder
+    Kubelka-Munk. Gerade im Bereich lo..hi (eV); ohne Bereich der Anstieg der niederenergetischsten Kante zwischen
+    20 % und 70 % der Höhe – shortcut: automatische Kante nur für eine klare Kante, sonst Bereich ziehen.
+    Eg = Schnitt der Geraden mit der Energieachse."""
+    e = 1239.84 / np.asarray(x, float)
+    f = kubelka_munk(y) if km else np.clip(np.asarray(y, float), 0, None)
+    o = np.argsort(e)
+    e, t = e[o], (f[o] * e[o]) ** (2.0 if direct else 0.5)
+    if len(e) < 10:
+        return None
+    if lo is None or hi is None:
+        k = max(1, len(t) // 100)
+        ts = np.convolve(t, np.ones(k) / k, mode="same")
+        top = float(np.percentile(ts, 98))
+        above = np.nonzero(ts >= 0.7 * top)[0]
+        if not len(above):
+            return None
+        j = int(above[0])
+        i = j
+        while i > 0 and ts[i - 1] >= 0.2 * top:
+            i -= 1
+        lo, hi = float(e[i]), float(e[j])
+    m = (e >= lo) & (e <= hi)
+    if m.sum() < 3:
+        return None
+    slope, icpt = np.polyfit(e[m], t[m], 1)
+    if slope <= 0:
+        return None
+    return Tauc(float(-icpt / slope), e, t, float(lo), float(hi), float(slope), float(icpt))
