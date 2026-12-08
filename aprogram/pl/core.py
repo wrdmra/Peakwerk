@@ -18,6 +18,57 @@ REFRACTIVE = {"H2O": 1.333, "MeOH": 1.329, "EtOH": 1.361, "MeCN": 1.344, "CH2Cl2
               "Aceton": 1.359, "Dioxan": 1.422, "Benzol": 1.501, "EtOAc": 1.372}
 
 
+# Dielektrizitätskonstanten bei 20–25 °C (CRC Handbook)
+DIELECTRIC = {"H2O": 80.1, "MeOH": 32.7, "EtOH": 24.5, "MeCN": 37.5, "CH2Cl2": 8.93, "CHCl3": 4.81, "THF": 7.58,
+              "Toluol": 2.38, "Cyclohexan": 2.02, "Hexan": 1.88, "DMSO": 46.7, "DMF": 36.7, "Aceton": 20.7,
+              "Dioxan": 2.21, "Benzol": 2.27, "EtOAc": 6.02}
+
+
+def orientation_polarizability(eps: float, n: float) -> float:
+    """Δf = (ε−1)/(2ε+1) − (n²−1)/(2n²+1)."""
+    return (eps - 1) / (2 * eps + 1) - (n * n - 1) / (2 * n * n + 1)
+
+
+@dataclass
+class LippertMataga:
+    slope: float  # cm⁻¹
+    icpt: float  # cm⁻¹
+    r2: float
+    df: np.ndarray
+    stokes: np.ndarray  # cm⁻¹
+    dmu: float  # Debye
+    a: float  # Onsager-Radius in Å
+    skipped: list[str]
+
+
+def lippert_mataga(rows: list[tuple[str, float, float]], a_ang: float) -> LippertMataga | None:
+    """Stokes-Verschiebung gegen Δf: Δν̃ = 2Δμ²/(h c a³)·Δf + konst. ``rows`` = (Lösungsmittel, λabs, λem) in nm.
+
+    Δμ = √(Steigung·h c a³/2); in CGS-Einheiten mit a in Å ergibt das 0,009965·√(Steigung·a³) Debye.
+    shortcut: Onsager-Kugel mit festem Radius und nur Lösungsmittel aus DIELECTRIC/REFRACTIVE, nachrüsten bei
+    Bedarf an eigenen ε/n-Werten.
+    """
+    df, st, skipped = [], [], []
+    for name, la, le in rows:
+        if name not in DIELECTRIC or not (0 < la < le):
+            skipped.append(name)
+            continue
+        df.append(orientation_polarizability(DIELECTRIC[name], REFRACTIVE[name]))
+        st.append(stokes(la, le))
+    if len(df) < 3:
+        return None
+    x, y = np.array(df), np.array(st)
+    slope, icpt = np.polyfit(x, y, 1)
+    r2 = 1 - np.sum((y - (slope * x + icpt)) ** 2) / max(np.sum((y - y.mean()) ** 2), 1e-30)
+    dmu = 0.009965 * float(np.sqrt(max(slope, 0.0) * a_ang ** 3))
+    return LippertMataga(float(slope), float(icpt), float(r2), x, y, dmu, a_ang, skipped)
+
+
+def lm_line(lm: LippertMataga | None) -> str:
+    return "" if lm is None else (f"Lippert–Mataga: Δμ = {lm.dmu:.1f} D (a = {lm.a:.1f} Å, "
+                                  f"slope {lm.slope:.0f} cm⁻¹, {len(lm.df)} solvents)")
+
+
 @dataclass(frozen=True)
 class Standard:
     name: str

@@ -122,3 +122,47 @@ def test_tauc_in_der_ansicht(tmp_path):
     w2 = MainWindow()
     session.load(w2, s)
     assert w2.views[3].exp_line() == v.exp_line() and "(automatisch)" not in w2.views[3].gap.text()
+
+
+G_MM = [0, 0.02, 0.05, 0.1, 0.2, 0.4, 0.8, 1.5, 3.0]
+
+
+def _titr(ka, h0_mm=0.05, y0=0.30, dmax=0.25, noise=0.0):
+    rng = np.random.default_rng(1)
+    g = np.array(G_MM) / 1000
+    return list(y0 + dmax * core.bound_fraction(h0_mm / 1000, g, ka) + noise * rng.standard_normal(len(g)))
+
+
+def test_bindungskonstante_1zu1():
+    b = core.binding_1to1(0.05, G_MM, _titr(2.0e4))
+    assert b.ka == pytest.approx(2.0e4, rel=1e-3) and b.dmax == pytest.approx(0.25, rel=1e-3)
+    assert b.y0 == pytest.approx(0.30, abs=1e-5) and b.r2 > 0.9999
+    assert core.binding_line(b) == "1:1 binding constant Ka = 2.0 × 10^4 M⁻¹ (lg Ka = 4.30)"
+    noisy = core.binding_1to1(0.05, G_MM, _titr(5.0e3, noise=0.002))
+    assert np.log10(noisy.ka) == pytest.approx(np.log10(5.0e3), abs=0.15)
+    assert core.binding_1to1(0.05, G_MM[:3], _titr(2e4)[:3]) is None and core.binding_1to1(0, G_MM, _titr(2e4)) is None
+
+
+def test_titrationsdialog(tmp_path):
+    from PySide6 import QtWidgets
+
+    from aprogram import session
+    from aprogram.app import MainWindow
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = MainWindow()
+    v = w.views[3]
+    v.open_path(_csv(tmp_path, Y))
+    v.titration_dialog()
+    d = v._titr_dialog
+    d.findChild(QtWidgets.QDoubleSpinBox).setValue(0.05)
+    t = d.findChild(QtWidgets.QTableWidget)
+    for r, (g, y) in enumerate(zip(G_MM, _titr(2.0e4))):
+        t.setItem(r, 0, QtWidgets.QTableWidgetItem(f"{g}".replace(".", ",")))
+        t.setItem(r, 1, QtWidgets.QTableWidgetItem(f"{y:.6f}"))
+    assert v.exp_line().endswith("; 1:1 binding constant Ka = 2.0 × 10^4 M⁻¹ (lg Ka = 4.30).")
+    s = tmp_path / "a.aprog"
+    session.save(w, s)
+    w2 = MainWindow()
+    assert session.load(w2, s) == []
+    assert w2.views[3].exp_line() == v.exp_line()

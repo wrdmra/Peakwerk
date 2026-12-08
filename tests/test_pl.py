@@ -113,3 +113,46 @@ def test_reiter_anregungsspektrum(tmp_path):
     w2 = MainWindow()
     assert session.load(w2, tmp_path / "s.aprog") == []
     assert w2.views[7].exp_line() == v.exp_line()
+
+
+def _lm_rows():
+    rows = []
+    for s in ("Toluol", "CH2Cl2", "MeCN", "DMSO"):
+        st = 3000 + 10000 * core.orientation_polarizability(core.DIELECTRIC[s], core.REFRACTIVE[s])
+        rows.append([s, 400.0, 1e7 / (25000 - st)])
+    return rows
+
+
+def test_lippert_mataga():
+    assert core.orientation_polarizability(37.5, 1.344) == pytest.approx(0.305, abs=0.002)  # MeCN, Literatur 0,305
+    lm = core.lippert_mataga(_lm_rows() + [["Unbekannt", 400, 500]], 5.0)
+    assert lm.slope == pytest.approx(10000, rel=1e-6) and lm.icpt == pytest.approx(3000, abs=0.1)
+    assert lm.dmu == pytest.approx(0.009965 * (1e4 * 125) ** 0.5) and lm.skipped == ["Unbekannt"]
+    assert core.lm_line(lm) == "Lippert–Mataga: Δμ = 11.1 D (a = 5.0 Å, slope 10000 cm⁻¹, 4 solvents)"
+    assert core.lippert_mataga(_lm_rows()[:2], 5.0) is None
+
+
+def test_lippert_mataga_dialog(tmp_path):
+    import os
+
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6 import QtWidgets
+
+    from aprogram import session
+    from aprogram.app import MainWindow
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    (tmp_path / "em.csv").write_text("\n".join(f"{a};{b:.3f}" for a, b in zip(X, 40 * _band(470, 60))))
+    w = MainWindow()
+    v = w.views[7]
+    v.open_path(tmp_path / "em.csv")
+    v.lippert_mataga_dialog()
+    t = v._lm_dialog.findChild(QtWidgets.QTableWidget)
+    for r, row in enumerate(_lm_rows()):
+        for c, x in enumerate(row):
+            t.setItem(r, c, QtWidgets.QTableWidgetItem(str(x).replace(".", ",") if c else x))
+    assert "Δμ = 11.1 D" in v.exp_line() and "Δμ = 11.1 D" in w.characterisation_text()
+    session.save(w, tmp_path / "s.aprog")
+    w2 = MainWindow()
+    assert session.load(w2, tmp_path / "s.aprog") == []
+    assert w2.views[7].exp_line() == v.exp_line()
