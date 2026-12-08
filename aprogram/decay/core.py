@@ -150,3 +150,36 @@ def exp_line(f: Fit | None, unit: str = "ns", lam_ex: float = 0.0, lam_em: float
         kr, knr = rates(f.tau_amp, phi, unit)
         s += f"; kr = {_sci(kr)} s−1, knr = {_sci(knr)} s−1"
     return s
+
+
+@dataclass
+class SternVolmer:
+    ksv: float  # M⁻¹
+    icpt: float  # sollte ≈ 1 sein
+    r2: float
+    q: np.ndarray  # mol/L
+    ratio: np.ndarray  # I0/I bzw. τ0/τ
+
+
+def stern_volmer(q_mm: list[float], values: list[float]) -> SternVolmer | None:
+    """Gerade I0/I (oder τ0/τ) = 1 + KSV·[Q]. Die Messung mit [Q] = 0 (sonst die kleinste) ist die Referenz.
+    ``q_mm`` in mmol/L, KSV in M⁻¹."""
+    q, v = np.asarray(q_mm, float) / 1000, np.asarray(values, float)
+    ok = np.isfinite(q) & np.isfinite(v) & (v > 0)
+    q, v = q[ok], v[ok]
+    if len(q) < 3:
+        return None
+    ratio = v[int(np.argmin(q))] / v
+    slope, icpt = np.polyfit(q, ratio, 1)
+    r2 = 1 - np.sum((ratio - (slope * q + icpt)) ** 2) / max(np.sum((ratio - ratio.mean()) ** 2), 1e-30)
+    return SternVolmer(float(slope), float(icpt), float(r2), q, ratio)
+
+
+def sv_line(sv: SternVolmer | None, tau0: float | None = None, unit: str = "ns", dynamic: bool = False) -> str:
+    """'KSV = 1.2 × 10^3 M−1, kq = 3.0 × 10^11 M−1 s−1 (Stern–Volmer, τ0/τ)'."""
+    if sv is None:
+        return ""
+    s = f"KSV = {_sci(sv.ksv)} M−1"
+    if tau0:
+        s += f", kq = {_sci(sv.ksv / (tau0 * UNITS[unit]))} M−1 s−1"
+    return s + f" (Stern–Volmer, {'τ0/τ' if dynamic else 'I0/I'})"
