@@ -46,6 +46,7 @@ def to_dict(window, base: Path) -> dict:
             "xrd": window.views[6].state(),
             "pl": window.views[7].state(),
             "cv": window.views[8].state(),
+            "decay": window.views[9].state(),
             "sample": window.sample, "tab": window.tabs.currentIndex(), "base": str(base)}
 
 
@@ -172,6 +173,12 @@ def load(window, path: Path) -> list[str]:
         errors.append(f"{vp}: nicht gefunden")
         vp = None
     window.views[8].restore(cv, vp)
+    dc = data.get("decay") or {}
+    dp, dq = (_find(dc[k], old_base, path.parent) if dc.get(k) else None for k in ("path", "irf"))
+    for q in (dp, dq):
+        if q and not q.exists():
+            errors.append(f"{q}: nicht gefunden")
+    window.views[9].restore(dc, dp if dp and dp.exists() else None, dq if dq and dq.exists() else None)
     window.sample = data.get("sample") or {}
     window.tabs.setCurrentIndex(data.get("tab", 0))
     v.changed = False
