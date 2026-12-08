@@ -66,3 +66,42 @@ def test_ansicht_und_sitzung(tmp_path):
     w2 = MainWindow()
     session.load(w2, s)
     assert w2.views[9].exp_line() == d.exp_line()
+
+
+def test_stern_volmer():
+    q = [0, 2, 4, 6, 8, 10]  # mM
+    tau = [5.0 / (1 + 250 * x / 1000) for x in q]  # KSV = 250 M⁻¹, τ0 = 5 ns → kq = 5·10¹⁰ M⁻¹ s⁻¹
+    sv = core.stern_volmer(q, tau)
+    assert sv.ksv == pytest.approx(250) and sv.icpt == pytest.approx(1) and sv.r2 == pytest.approx(1)
+    assert core.sv_line(sv, 5.0, "ns", True) == "KSV = 2.5 × 10^2 M−1, kq = 5.0 × 10^10 M−1 s−1 (Stern–Volmer, τ0/τ)"
+    assert core.stern_volmer([0, 1], [1, 2]) is None
+
+
+def test_stern_volmer_dialog_und_sitzung(tmp_path):
+    from PySide6 import QtWidgets
+
+    from aprogram import session
+    from aprogram.app import MainWindow
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    f = tmp_path / "d.txt"
+    f.write_text("\n".join(f"{a}\t{b:.0f}" for a, b in zip(T, _decay([1], [3.0]))))
+    w = MainWindow()
+    d = w.views[9]
+    d.open_path(f)
+    d.lo.setValue(6.0)
+    d.stern_volmer_dialog()
+    t = d._sv_dialog.findChild(QtWidgets.QTableWidget)
+    for r, q in enumerate([0, 5, 10, 20]):
+        t.setItem(r, 0, QtWidgets.QTableWidgetItem(str(q)))
+        t.setItem(r, 1, QtWidgets.QTableWidgetItem(f"{1000 / (1 + 100 * q / 1000):.2f}".replace(".", ",")))
+    d._sv_dialog.findChild(QtWidgets.QComboBox).setCurrentIndex(1)  # Intensitäten
+    assert "KSV = 1.0 × 10^2 M−1, kq = 3." in d.exp_line() and "(Stern–Volmer, I0/I)" in d.exp_line()  # τ0 aus dem Fit
+    d._sv_dialog.findChild(QtWidgets.QComboBox).setCurrentIndex(0)  # dieselben Zahlen als τ in ns: τ0 = 1000 ns
+    assert "kq = 1.0 × 10^8 M−1 s−1" in d.exp_line()
+    d._sv_dialog.findChild(QtWidgets.QComboBox).setCurrentIndex(1)
+    s = tmp_path / "a.aprog"
+    session.save(w, s)
+    w2 = MainWindow()
+    session.load(w2, s)
+    assert w2.views[9].exp_line() == d.exp_line()

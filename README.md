@@ -1,6 +1,6 @@
 # aprogram – Spektrenauswertung für den Laboralltag
 
-Desktop-Programm (Windows) für NMR-, IR-, UV/Vis-, Fluoreszenz- und Massenspektren, Chromatogramme (HPLC/GC), Thermoanalyse (TGA/DSC), Pulverdiffraktogramme (PXRD), Cyclovoltammogramme (CV) Lumineszenz-Abklingkurven (Lebensdauer) und EPR-Spektren. Baut auf [wrdmra/nmr](https://github.com/wrdmra/nmr)
+Desktop-Programm (Windows) für NMR-, IR-, UV/Vis-, Fluoreszenz- und Massenspektren, Chromatogramme (HPLC/GC), Thermoanalyse (TGA/DSC), Pulverdiffraktogramme (PXRD), Cyclovoltammogramme (CV) Lumineszenz-Abklingkurven (Lebensdauer), EPR- und Raman-Spektren. Baut auf [wrdmra/nmr](https://github.com/wrdmra/nmr)
 (Bruker-Verarbeitung) und [wrdmra/ir](https://github.com/wrdmra/ir) (IR-Analyse) auf.
 
 ## Herunterladen
@@ -300,6 +300,9 @@ umgerechnet, µs/ms für Phosphoreszenz wählbar), logarithmisch mit Residuen.
   (Streulicht-Messung) als Reconvolution mit IRF-Verschiebung. Fitbereich über Felder oder durch Ziehen.
 - **Ergebnis:** τ, Amplituden, Intensitätsanteile, Amplituden- und Intensitätsmittel; mit Φ die Raten kr = Φ/τ und
   knr = (1−Φ)/τ. „Aus Fluoreszenz übernehmen“ holt Φ, Emissionsmaximum, λex und Lösungsmittel.
+- **Stern-Volmer** (Knopf im Abschnitt „Probe & Raten“): Löschreihe [Q] (mmol/L) gegen τ oder I eintragen, Gerade
+  τ0/τ bzw. I0/I = 1 + KSV·[Q] mit Diagramm, R² und Hinweis bei Achsenabschnitt ≠ 1; kq = KSV/τ0 (τ0 aus der Reihe
+  oder bei Intensitäten aus dem aktuellen Fit). Ergebnis hängt an der Experimentalzeile und wird gespeichert.
 - **Experimentalteil:** `τ1 = 0.49 ns (16%), τ2 = 3.99 ns (84%), τav = 1.89 ns (λex = 375 nm); kr = 2.1 × 10^8 s−1, …`
   – auch im Charakterisierungsabsatz und im Probenbericht.
 
@@ -313,6 +316,15 @@ Signal).
   bei einem Kern; Hinweis bei ungleichen Abständen. Doppelintegral als relatives Maß der Spinzahl.
 - **g unter dem Mauszeiger** für anisotrope Pulverspektren (g∥, g⊥ ablesen).
 - **Experimentalteil:** `EPR (X-band, 9.43 GHz, toluene, 298 K): giso = 2.0057, A = 1.57 mT (44.1 MHz, 3 lines, I = 1)`.
+
+## Raman
+
+Reiter **Raman** (`aprogram/raman/`): Spektrum als CSV/TXT (Raman-Verschiebung in cm⁻¹, Intensität).
+- **Basislinie** (SNIP, gegen Fluoreszenzuntergrund; Fensterbreite einstellbar), Rohspektrum und Basislinie blass.
+- **Banden** mit relativer Intensität (vs/s/m/w), Halbwertsbreite und typischer Zuordnung (S–S, C–S, C≡C/C≡N, C=C,
+  Ringatmung, M–O/M–N, Gitterschwingungen …); Doppelklick zoomt.
+- **Kohlenstoffmaterialien:** D-, G- und 2D-Bande mit ID/IG und I2D/IG (Höhenverhältnisse).
+- **Experimentalteil:** `Raman (λexc = 532 nm, solid): ν̃ = 473 (vs), 218 (s), 152 (m) cm−1.` – steht nach der IR-Zeile.
 
 ## Drehwert
 
@@ -330,7 +342,7 @@ Im Charakterisierungsdialog (Zeile „Evans“): Verschiebung Δδ des Referenzs
 
 **Datei → Probenbericht (alle Methoden) als PDF …** (Strg+Umschalt+P): ein PDF für die ganze Probe – vorn der
 Charakterisierungsabsatz und die Befunde der Gesamtprüfung, danach je Methode mit Daten (NMR, IR, MS/EA, UV/Vis,
-HPLC/GC, TGA/DSC, PXRD, Fluoreszenz, CV, Lebensdauer, EPR) eine Seite mit Spektrum/Kurve, Experimentalzeile und Ergebnistabelle.
+HPLC/GC, TGA/DSC, PXRD, Fluoreszenz, CV, Lebensdauer, EPR, Raman) eine Seite mit Spektrum/Kurve, Experimentalzeile und Ergebnistabelle.
 Dateiname-Vorschlag ist der Probenname.
 
 ## Probe gesamt prüfen (alle Methoden)

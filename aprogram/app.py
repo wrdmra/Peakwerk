@@ -21,10 +21,11 @@ from .pl.view import PlView
 from .cv.view import CvView
 from .decay.view import DecayView
 from .epr.view import EprView
+from .raman.view import RamanView
 from .nmr import core
 from .nmr.view import NmrView
 
-MODULES = [NmrView, IrView, MsView, UvView, ChromView, ThermalView, XrdView, PlView, CvView, DecayView, EprView]
+MODULES = [NmrView, IrView, MsView, UvView, ChromView, ThermalView, XrdView, PlView, CvView, DecayView, EprView, RamanView]
 IR_SUFFIXES = {".csv", ".txt", ".dpt", ".jdx", ".dx", ".jcamp"}
 SESSION = ".aprog"
 
@@ -65,6 +66,7 @@ class MainWindow(QtWidgets.QMainWindow):
         m.addAction("Cyclovoltammogramm öffnen …", lambda: self._show(CvView).open_dialog())
         m.addAction("Abklingkurve (Lebensdauer) öffnen …", lambda: self._show(DecayView).open_dialog())
         m.addAction("EPR-Spektrum öffnen …", lambda: self._show(EprView).open_dialog())
+        m.addAction("Raman-Spektrum öffnen …", lambda: self._show(RamanView).open_dialog())
         self.recent_menu = m.addMenu("Zuletzt geöffnet")
         self._fill_recent()
         m.addSeparator()
@@ -95,7 +97,7 @@ class MainWindow(QtWidgets.QMainWindow):
             return self.load(p)
         self._remember(p)
         cur = self.tabs.currentWidget()
-        if p.is_file() and isinstance(cur, (MsView, UvView, ChromView, ThermalView, XrdView, PlView, CvView, DecayView, EprView)) and p.suffix.lower() in (".csv", ".txt", ".xy", ".dat", ".asc"):
+        if p.is_file() and isinstance(cur, (MsView, UvView, ChromView, ThermalView, XrdView, PlView, CvView, DecayView, EprView, RamanView)) and p.suffix.lower() in (".csv", ".txt", ".xy", ".dat", ".asc"):
             cur.open_path(p)  # CSV ist mehrdeutig: im MS- bzw. UV-Reiter abgelegt = Spektrum dieser Art
         elif p.is_file() and p.suffix.lower() == ".xy":  # übliches Exportformat der Diffraktometer
             self._show(XrdView).open_path(p)
@@ -194,8 +196,8 @@ class MainWindow(QtWidgets.QMainWindow):
     def export_pdf(self) -> None:
         v = self.tabs.currentWidget()
         if not ((isinstance(v, NmrView) and v.ds) or (isinstance(v, IrView) and v.path)
-                or (isinstance(v, MsView) and (v.path or v.formula.text().strip())) or (isinstance(v, (UvView, ChromView, ThermalView, XrdView, PlView, CvView, DecayView, EprView)) and v.path)):
-            QtWidgets.QMessageBox.information(self, "Bericht", "Zuerst ein 1D-NMR-, IR-, UV/Vis- oder Massenspektrum, Chromatogramm, TGA/DSC, Diffraktogramm, CV, eine Abklingkurve oder ein EPR-Spektrum auswählen "
+                or (isinstance(v, MsView) and (v.path or v.formula.text().strip())) or (isinstance(v, (UvView, ChromView, ThermalView, XrdView, PlView, CvView, DecayView, EprView, RamanView)) and v.path)):
+            QtWidgets.QMessageBox.information(self, "Bericht", "Zuerst ein 1D-NMR-, IR-, UV/Vis- oder Massenspektrum, Chromatogramm, TGA/DSC, Diffraktogramm, CV, eine Abklingkurve ein EPR- oder Raman-Spektrum auswählen "
                                               "(MS: oder eine Formel eintragen).")
             return
         f, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Bericht als PDF", settings().value("last_dir", ""),
@@ -283,14 +285,14 @@ class MainWindow(QtWidgets.QMainWindow):
         return None
 
     def characterisation_text(self) -> str:
-        nmr, ir, ms, uv, ch, th, xrd, pl, cv, dec, epr = self.views
+        nmr, ir, ms, uv, ch, th, xrd, pl, cv, dec, epr, ram = self.views
         s = self.sample
         head = characterisation.sample_line(s.get("mass", 0.0), self._molar_mass(), s.get("theo", 0.0),
                                             s.get("appearance", ""), s.get("mp", ""), s.get("rf", ""), s.get("eluent", ""),
                                             characterisation.rotation_line(s.get("alpha", ""), s.get("conc", ""), s.get("path_dm", "1"),
                                                                            s.get("rot_solvent", ""), s.get("rot_temp", "20")))
         return characterisation.paragraph([head] + characterisation.nmr_lines(nmr.sets, nmr.ds),
-                                          ir.exp_line() if ir.res else "", ms.line(), "; ".join(x for x in (uv.exp_line(), pl.exp_line(), dec.exp_line()) if x),
+                                          "; ".join(x for x in (ir.exp_line() if ir.res else "", ram.exp_line()) if x), ms.line(), "; ".join(x for x in (uv.exp_line(), pl.exp_line(), dec.exp_line()) if x),
                                           ms.ea_line() if ms._ea_found() else "", ch.exp_line(),
                                           th.exp_line() if th.path else "", xrd.exp_line(),
                                           "; ".join(x for x in (cv.exp_line(), epr.exp_line(), self._evans_line()) if x))

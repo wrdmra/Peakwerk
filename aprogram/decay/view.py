@@ -23,6 +23,7 @@ class DecayView(QtWidgets.QWidget):
         self.irf_path: Path | None = None
         self.t = self.y = self.irf = np.zeros(0)
         self.res: core.Fit | None = None
+        self.sv_data: dict = {"q": [], "v": [], "dynamic": True}  # Stern-Volmer-Messreihe
         # setzt das Hauptfenster: (Φ, λem, λex, Lösungsmittel) aus dem Fluoreszenz-Reiter
         self.from_pl: Callable[[], tuple[float | None, float, float, str]] = lambda: (None, 0.0, 0.0, "")
 
@@ -77,6 +78,8 @@ class DecayView(QtWidgets.QWidget):
         g.addRow("Φ", self.phi)
         g.addRow(ui.button("Aus Fluoreszenz übernehmen", self.take_pl,
                            "Φ, Emissionsmaximum, λex und Lösungsmittel aus dem Fluoreszenz-Reiter"))
+        g.addRow(ui.button("Stern-Volmer …", self.stern_volmer_dialog,
+                           "Löschreihe: [Q] gegen I oder τ → KSV; mit τ0 aus diesem Fit auch kq"))
         self.irf_label = ui.muted("Ohne IRF: Tail-Fit ab dem Maximum.")
         self.irf_label.setWordWrap(True)
         side = ui.inspector(
@@ -209,9 +212,81 @@ class DecayView(QtWidgets.QWidget):
         self.info.setText("; ".join(info + r.warnings) + ".")
         self.line_edit.setText(self.exp_line())
 
+    def _sv(self) -> core.SternVolmer | None:
+        return core.stern_volmer(self.sv_data["q"], self.sv_data["v"])
+
+    def _tau0(self) -> float | None:
+        """τ0 ohne Löscher: bei einer τ-Reihe der Wert mit dem kleinsten [Q], sonst der aktuelle Fit."""
+        q, v = self.sv_data["q"], self.sv_data["v"]
+        if self.sv_data["dynamic"] and q:
+            return v[q.index(min(q))]
+        return self.res.tau_amp if self.res else None
+
     def exp_line(self) -> str:
-        return core.exp_line(self.res, self.unit.currentText(), self.lam_ex.value(), self.lam_em.value(),
-                             self.solvent.text(), self.phi.value() or None)
+        s = core.exp_line(self.res, self.unit.currentText(), self.lam_ex.value(), self.lam_em.value(),
+                          self.solvent.text(), self.phi.value() or None)
+        sv = core.sv_line(self._sv(), self._tau0(), self.unit.currentText(),
+                          self.sv_data["dynamic"])
+        return "; ".join(x for x in (s, sv) if x)
+
+    def stern_volmer_dialog(self) -> None:
+        d = QtWidgets.QDialog(self, windowTitle="Stern-Volmer-Auftragung")
+        d.resize(760, 460)
+        kind = QtWidgets.QComboBox()
+        kind.addItems(["Lebensdauer τ (dynamisch, τ0/τ)", "Intensität I (I0/I)"])
+        kind.setCurrentIndex(0 if self.sv_data["dynamic"] else 1)
+        t = QtWidgets.QTableWidget(10, 2)
+        t.setHorizontalHeaderLabels(["[Q] / mmol/L", "τ oder I"])
+        for r, (q, v) in enumerate(zip(self.sv_data["q"], self.sv_data["v"])):
+            t.setItem(r, 0, QtWidgets.QTableWidgetItem(f"{q:g}"))
+            t.setItem(r, 1, QtWidgets.QTableWidgetItem(f"{v:g}"))
+        plot = pg.PlotWidget()
+        plot.setBackground(None)
+        plot.setLabel("bottom", "[Q] / mol L⁻¹")
+        pts = plot.plot([], [], pen=None, symbol="o", symbolSize=7, symbolBrush=BLUE, symbolPen=None)
+        fit = plot.plot([], [], pen=pg.mkPen(PEAK_C, width=1.5))
+        res = ui.muted("Erste Zeile: Probe ohne Löscher ([Q] = 0). Dezimalkomma geht.")
+        res.setWordWrap(True)
+
+        def read() -> None:
+            rows = []
+            for r in range(t.rowCount()):
+                try:
+                    rows.append(tuple(float(t.item(r, c).text().replace(",", ".")) for c in (0, 1)))
+                except (AttributeError, ValueError):
+                    continue
+            self.sv_data = {"q": [a for a, _ in rows], "v": [b for _, b in rows], "dynamic": kind.currentIndex() == 0}
+            sv = self._sv()
+            plot.setLabel("left", "τ0/τ" if self.sv_data["dynamic"] else "I0/I")
+            if sv is None:
+                pts.setData([], [])
+                fit.setData([], [])
+                res.setText("Mindestens drei Messungen mit [Q] und Wert eintragen.")
+            else:
+                pts.setData(sv.q, sv.ratio)
+                xs = np.array([0, sv.q.max()])
+                fit.setData(xs, sv.ksv * xs + sv.icpt)
+                warn = "" if abs(sv.icpt - 1) < 0.1 else " – Achsenabschnitt weicht von 1 ab (statische Löschung?)"
+                res.setText(f"KSV = {sv.ksv:.4g} M⁻¹, Achsenabschnitt {sv.icpt:.3f}, R² = {sv.r2:.4f}{warn}. "
+                            + core.sv_line(sv, self._tau0(), self.unit.currentText(),
+                                           self.sv_data["dynamic"]))
+            self.line_edit.setText(self.exp_line())
+
+        t.itemChanged.connect(lambda _: read())
+        kind.currentIndexChanged.connect(lambda _: read())
+        lay = QtWidgets.QVBoxLayout(d)
+        lay.addWidget(kind)
+        split = QtWidgets.QSplitter()
+        split.addWidget(t)
+        split.addWidget(plot)
+        lay.addWidget(split, 1)
+        lay.addWidget(res)
+        bb = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.StandardButton.Close)
+        bb.rejected.connect(d.close)
+        lay.addWidget(bb)
+        read()
+        self._sv_dialog = d
+        d.show()
 
     def write_pdf(self, path: Path) -> None:
         import html
@@ -226,7 +301,7 @@ class DecayView(QtWidgets.QWidget):
         return {"path": str(self.path) if self.path else None, "irf": str(self.irf_path) if self.irf_path else None,
                 "unit": self.unit.currentText(), "n": self.n.value(), "lo": self.lo.value(), "hi": self.hi.value(),
                 "solvent": self.solvent.text(), "lam_ex": self.lam_ex.value(), "lam_em": self.lam_em.value(),
-                "phi": self.phi.value()}
+                "phi": self.phi.value(), "sv": self.sv_data}
 
     def restore(self, s: dict, path: Path | None, irf: Path | None = None) -> None:
         widgets = (self.n, self.lam_ex, self.lam_em, self.phi, self.lo, self.hi)
@@ -237,6 +312,7 @@ class DecayView(QtWidgets.QWidget):
         for w, k in ((self.lam_ex, "lam_ex"), (self.lam_em, "lam_em"), (self.phi, "phi")):
             w.setValue(s.get(k, 0.0))
         self.solvent.setText(s.get("solvent", ""))
+        self.sv_data = s.get("sv") or {"q": [], "v": [], "dynamic": True}
         self.irf_path = irf
         if path:
             self.open_path(path)  # setzt Bereich auf Vorgabe und lädt die IRF
