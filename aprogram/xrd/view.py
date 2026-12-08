@@ -53,7 +53,8 @@ class XrdView(QtWidgets.QWidget):
         self.tol.setToolTip("Referenzvergleich: höchstens so weit dürfen Reflexe auseinanderliegen")
         for w in (self.min_rel, self.instr, self.k, self.tol):
             w.valueChanged.connect(lambda _: self.analyse())
-        self.anode.currentTextChanged.connect(lambda _: self.analyse())
+        self.anode.currentTextChanged.connect(lambda _: self.set_reference(self.ref_path) if self._ref_is_cif()
+                                              else self.analyse())  # CIF-Referenz hängt von λ ab
         f = QtWidgets.QFormLayout()
         f.addRow("Strahlung", self.anode)
         f.addRow("min. Intensität", self.min_rel)
@@ -63,7 +64,7 @@ class XrdView(QtWidgets.QWidget):
         self.ref_name.setWordWrap(True)
         g = QtWidgets.QFormLayout()
         g.addRow(ui.button("Referenz laden …", self.open_ref_dialog,
-                           "Berechnetes (z. B. aus CIF/Mercury) oder gemessenes Diffraktogramm, zwei Spalten"))
+                           "CIF (Pulverdiagramm wird berechnet) oder gemessenes/berechnetes Diffraktogramm, zwei Spalten"))
         g.addRow(ui.button("Referenz entfernen", lambda: self.set_reference(None)))
         g.addRow("Toleranz", self.tol)
         g.addRow(self.ref_name)
@@ -106,8 +107,14 @@ class XrdView(QtWidgets.QWidget):
             self.open_path(p)
 
     def open_ref_dialog(self) -> None:
-        if p := self._ask("Referenzdiffraktogramm laden"):
-            self.set_reference(p)
+        start = QtCore.QSettings("aprogram", "aprogram").value("last_dir", "")
+        f, _ = QtWidgets.QFileDialog.getOpenFileName(self, "Referenz laden", start,
+                                                     "Referenz (*.cif *.xy *.csv *.txt *.dat *.asc);;Alle (*)")
+        if f:
+            self.set_reference(Path(f))
+
+    def _ref_is_cif(self) -> bool:
+        return bool(self.ref_path and self.ref_path.suffix.lower() == ".cif")
 
     def open_path(self, path: Path) -> None:
         try:
@@ -123,15 +130,31 @@ class XrdView(QtWidgets.QWidget):
 
     def set_reference(self, path: Path | None) -> None:
         self.ref_path, self.ref = path, []
-        if path:
+        lam = core.ANODES[self.anode.currentText()]
+        if path and path.suffix.lower() == ".cif":
+            from ..cif import core as cif
+
+            try:
+                text = path.read_text(encoding="utf-8", errors="replace")
+                calc = cif.powder(cif.parse(text), cif.loops(text), lam, float(self.tt.max()) if len(self.tt) else 80.0)
+            except (OSError, ValueError, np.linalg.LinAlgError) as e:
+                calc, err = [], str(e)
+            else:
+                err = "Keine Atomlagen oder Zelle in der CIF."
+            if not calc:
+                QtWidgets.QMessageBox.warning(self, "PXRD-Referenz", err)
+                self.ref_path = None
+            self.ref = [core.Reflex(t, d, 0.0, rel, 0.0, None) for t, d, rel, _ in calc]
+        elif path:
             try:
                 tt, y = core.load(path)
             except (OSError, ValueError) as e:
                 QtWidgets.QMessageBox.warning(self, "PXRD-Referenz", str(e))
                 self.ref_path = None
             else:
-                self.ref = core.reflexes(tt, y, core.ANODES[self.anode.currentText()], 1.0)
-        self.ref_name.setText(f"{path.name}: {len(self.ref)} Reflexe" if self.ref_path else "Keine Referenz.")
+                self.ref = core.reflexes(tt, y, lam, 1.0)
+        self.ref_name.setText(f"{path.name}: {len(self.ref)} Reflexe" + (" (aus der Struktur berechnet)" if self._ref_is_cif() else "")
+                              if self.ref_path else "Keine Referenz.")
         self.analyse()
 
     # ------------------------------------------------------------ Auswertung
