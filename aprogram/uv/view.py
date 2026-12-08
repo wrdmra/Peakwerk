@@ -56,7 +56,6 @@ class UvView(QtWidgets.QWidget):
         self.gap_mode.currentIndexChanged.connect(lambda _: self._tauc_reset())
         self.km.toggled.connect(lambda _: self._tauc_reset())
         self._tauc_range: tuple[float, float] | None = None  # None = automatisch
-        self.titr: dict = {"h0": 0.0, "g": [], "y": []}  # Titration: Wirt fest (mmol/L), Gast und Signal je Punkt
         self.tauc_res: core.Tauc | None = None
         self.tauc_plot = pg.PlotWidget()
         self.tauc_plot.setBackground(None)
@@ -83,8 +82,6 @@ class UvView(QtWidgets.QWidget):
         f.addRow("Bandlücke", self.gap_mode)
         f.addRow(self.km)
         f.addRow(ui.button("Tauc-Bereich automatisch", self._tauc_reset, "Gezogenen Fitbereich verwerfen"))
-        f.addRow(ui.button("Titration (Bindungskonstante) …", self.titration_dialog,
-                           "1:1-Bindungskonstante aus A oder I gegen die Gastkonzentration (UV/Vis- oder Fluoreszenz)"))
         side = ui.inspector(
             ui.column(ui.button("UV/Vis-Spektrum öffnen …", self.open_dialog,
                                 "CSV/TXT: Wellenlänge (nm), Extinktion oder %T", primary=True), self.name),
@@ -224,76 +221,7 @@ class UvView(QtWidgets.QWidget):
         if self.tauc_res:
             kind = "direct" if self.gap_mode.currentIndex() == 1 else "indirect"
             s = (s.rstrip(".") + "; " if s else f"UV/Vis ({medium}): ") + f"Eg(opt) = {self.tauc_res.eg:.2f} eV (Tauc, {kind})."
-        if b := core.binding_line(self._binding()):
-            s = (s.rstrip(".") + "; " if s else f"UV/Vis ({medium}): ") + b + "."
         return s
-
-    def _binding(self) -> core.Binding | None:
-        return core.binding_1to1(self.titr["h0"], self.titr["g"], self.titr["y"])
-
-    def titration_dialog(self) -> None:
-        d = QtWidgets.QDialog(self, windowTitle="Titration – 1:1-Bindungskonstante")
-        d.resize(820, 480)
-        h0 = QtWidgets.QDoubleSpinBox(decimals=4, minimum=0, maximum=1000, value=self.titr["h0"], suffix=" mmol/L")
-        h0.setToolTip("Konzentration des Wirts (bleibt während der Titration konstant)")
-        t = QtWidgets.QTableWidget(20, 2)
-        t.setHorizontalHeaderLabels(["[Gast] / mmol/L", "Signal (A oder I)"])
-        for r, (g, y) in enumerate(zip(self.titr["g"], self.titr["y"])):
-            t.setItem(r, 0, QtWidgets.QTableWidgetItem(f"{g:g}"))
-            t.setItem(r, 1, QtWidgets.QTableWidgetItem(f"{y:g}"))
-        plot = pg.PlotWidget()
-        plot.setBackground(None)
-        plot.setLabel("bottom", "[Gast] / mmol L⁻¹")
-        plot.setLabel("left", "Signal")
-        plot.getAxis("left").enableAutoSIPrefix(False)
-        pts = plot.plot([], [], pen=None, symbol="o", symbolSize=7, symbolBrush=BLUE, symbolPen=None)
-        fit = plot.plot([], [], pen=pg.mkPen(PEAK_C, width=1.5))
-        res = ui.muted("")
-        res.setWordWrap(True)
-
-        def read() -> None:
-            rows = []
-            for r in range(t.rowCount()):
-                try:
-                    rows.append(tuple(float(t.item(r, c).text().replace(",", ".")) for c in (0, 1)))
-                except (AttributeError, ValueError):
-                    continue
-            self.titr = {"h0": h0.value(), "g": [a for a, _ in rows], "y": [b for _, b in rows]}
-            b = self._binding()
-            if b is None:
-                pts.setData([], [])
-                fit.setData([], [])
-                res.setText("[Wirt] und mindestens vier Punkte ([Gast], Signal) eintragen. Dezimalkomma geht.")
-            else:
-                pts.setData(1000 * b.g, b.y)
-                gs = np.linspace(0, b.g.max(), 200)
-                fit.setData(1000 * gs, b.y0 + b.dmax * core.bound_fraction(h0.value() / 1000, gs, b.ka))
-                sat = float(core.bound_fraction(h0.value() / 1000, b.g, b.ka).max())
-                warn = []
-                if b.ka * h0.value() / 1000 > 100:
-                    warn.append("Ka·[H]0 > 100: Bindung zu stark für diese Konzentration, Ka nur Untergrenze – verdünnen")
-                if sat < 0.5:
-                    warn.append(f"nur {100 * sat:.0f} % gebunden – mehr Gast zugeben")
-                res.setText(f"Ka = {b.ka:.3g} M⁻¹ (lg Ka = {np.log10(b.ka):.2f}), ΔYmax = {b.dmax:.4g}, "
-                            f"Y0 = {b.y0:.4g}, R² = {b.r2:.4f}" + "".join(f". {w}" for w in warn) + ".")
-            self.line_edit.setText(self.exp_line())
-
-        t.itemChanged.connect(lambda _: read())
-        h0.valueChanged.connect(lambda _: read())
-        lay = QtWidgets.QVBoxLayout(d)
-        lay.addLayout(ui.row("[Wirt]0", h0))
-        split = QtWidgets.QSplitter()
-        split.addWidget(t)
-        split.addWidget(plot)
-        split.setSizes([300, 520])
-        lay.addWidget(split, 1)
-        lay.addWidget(res)
-        bb = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.StandardButton.Close)
-        bb.rejected.connect(d.close)
-        lay.addWidget(bb)
-        read()
-        self._titr_dialog = d
-        d.show()
 
     def write_pdf(self, path: Path) -> None:
         """PDF-Bericht (A4): Spektrum, Experimentalzeile, Banden mit ε, Bandlücke, Probenangaben."""
@@ -314,7 +242,7 @@ class UvView(QtWidgets.QWidget):
                 "formula": self.formula.text(), "conc": self.conc.value(), "conc_m": self.conc_m.value(),
                 "d": self.d.value(), "lo": self.lo.value(), "rel": self.rel.value(),
                 "gap_mode": self.gap_mode.currentIndex(), "km": self.km.isChecked(),
-                "tauc_range": list(self._tauc_range) if self._tauc_range else None, "titr": self.titr}
+                "tauc_range": list(self._tauc_range) if self._tauc_range else None}
 
     def restore(self, s: dict, path: Path | None) -> None:
         for w, k, default in ((self.conc, "conc", 0.0), (self.conc_m, "conc_m", 0.0), (self.d, "d", 1.0),
@@ -329,7 +257,6 @@ class UvView(QtWidgets.QWidget):
         for w in (self.gap_mode, self.km):
             w.blockSignals(False)
         self._tauc_range = tuple(s["tauc_range"]) if s.get("tauc_range") else None
-        self.titr = s.get("titr") or {"h0": 0.0, "g": [], "y": []}
         self.solvent.setCurrentText(s.get("solvent", "MeCN"))
         self.formula.setText(s.get("formula", ""))
         if path:
