@@ -20,10 +20,11 @@ from .xrd.view import XrdView
 from .pl.view import PlView
 from .cv.view import CvView
 from .decay.view import DecayView
+from .epr.view import EprView
 from .nmr import core
 from .nmr.view import NmrView
 
-MODULES = [NmrView, IrView, MsView, UvView, ChromView, ThermalView, XrdView, PlView, CvView, DecayView]
+MODULES = [NmrView, IrView, MsView, UvView, ChromView, ThermalView, XrdView, PlView, CvView, DecayView, EprView]
 IR_SUFFIXES = {".csv", ".txt", ".dpt", ".jdx", ".dx", ".jcamp"}
 SESSION = ".aprog"
 
@@ -63,6 +64,7 @@ class MainWindow(QtWidgets.QMainWindow):
         m.addAction("Fluoreszenzspektrum öffnen …", lambda: self._show(PlView).open_dialog())
         m.addAction("Cyclovoltammogramm öffnen …", lambda: self._show(CvView).open_dialog())
         m.addAction("Abklingkurve (Lebensdauer) öffnen …", lambda: self._show(DecayView).open_dialog())
+        m.addAction("EPR-Spektrum öffnen …", lambda: self._show(EprView).open_dialog())
         self.recent_menu = m.addMenu("Zuletzt geöffnet")
         self._fill_recent()
         m.addSeparator()
@@ -93,7 +95,7 @@ class MainWindow(QtWidgets.QMainWindow):
             return self.load(p)
         self._remember(p)
         cur = self.tabs.currentWidget()
-        if p.is_file() and isinstance(cur, (MsView, UvView, ChromView, ThermalView, XrdView, PlView, CvView, DecayView)) and p.suffix.lower() in (".csv", ".txt", ".xy", ".dat", ".asc"):
+        if p.is_file() and isinstance(cur, (MsView, UvView, ChromView, ThermalView, XrdView, PlView, CvView, DecayView, EprView)) and p.suffix.lower() in (".csv", ".txt", ".xy", ".dat", ".asc"):
             cur.open_path(p)  # CSV ist mehrdeutig: im MS- bzw. UV-Reiter abgelegt = Spektrum dieser Art
         elif p.is_file() and p.suffix.lower() == ".xy":  # übliches Exportformat der Diffraktometer
             self._show(XrdView).open_path(p)
@@ -192,8 +194,8 @@ class MainWindow(QtWidgets.QMainWindow):
     def export_pdf(self) -> None:
         v = self.tabs.currentWidget()
         if not ((isinstance(v, NmrView) and v.ds) or (isinstance(v, IrView) and v.path)
-                or (isinstance(v, MsView) and (v.path or v.formula.text().strip())) or (isinstance(v, (UvView, ChromView, ThermalView, XrdView, PlView, CvView, DecayView)) and v.path)):
-            QtWidgets.QMessageBox.information(self, "Bericht", "Zuerst ein 1D-NMR-, IR-, UV/Vis- oder Massenspektrum, Chromatogramm, TGA/DSC, Diffraktogramm, CV oder eine Abklingkurve auswählen "
+                or (isinstance(v, MsView) and (v.path or v.formula.text().strip())) or (isinstance(v, (UvView, ChromView, ThermalView, XrdView, PlView, CvView, DecayView, EprView)) and v.path)):
+            QtWidgets.QMessageBox.information(self, "Bericht", "Zuerst ein 1D-NMR-, IR-, UV/Vis- oder Massenspektrum, Chromatogramm, TGA/DSC, Diffraktogramm, CV, eine Abklingkurve oder ein EPR-Spektrum auswählen "
                                               "(MS: oder eine Formel eintragen).")
             return
         f, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Bericht als PDF", settings().value("last_dir", ""),
@@ -281,7 +283,7 @@ class MainWindow(QtWidgets.QMainWindow):
         return None
 
     def characterisation_text(self) -> str:
-        nmr, ir, ms, uv, ch, th, xrd, pl, cv, dec = self.views
+        nmr, ir, ms, uv, ch, th, xrd, pl, cv, dec, epr = self.views
         s = self.sample
         head = characterisation.sample_line(s.get("mass", 0.0), self._molar_mass(), s.get("theo", 0.0),
                                             s.get("appearance", ""), s.get("mp", ""), s.get("rf", ""), s.get("eluent", ""),
@@ -291,7 +293,15 @@ class MainWindow(QtWidgets.QMainWindow):
                                           ir.exp_line() if ir.res else "", ms.line(), "; ".join(x for x in (uv.exp_line(), pl.exp_line(), dec.exp_line()) if x),
                                           ms.ea_line() if ms._ea_found() else "", ch.exp_line(),
                                           th.exp_line() if th.path else "", xrd.exp_line(),
-                                          cv.exp_line())
+                                          "; ".join(x for x in (cv.exp_line(), epr.exp_line(), self._evans_line()) if x))
+
+    def _evans_line(self) -> str:
+        s = self.sample
+        try:
+            dd, c, t = (float(str(s.get(k, d)).replace(",", ".") or d) for k, d in (("evans_dd", 0), ("evans_c", 0), ("evans_t", 298)))
+        except ValueError:
+            return ""
+        return characterisation.evans_line(dd, c, t, self._molar_mass(), s.get("evans_solvent", ""))
 
     def characterisation(self) -> None:
         d = QtWidgets.QDialog(self, windowTitle="Charakterisierung für den Experimentalteil")
@@ -304,7 +314,9 @@ class MainWindow(QtWidgets.QMainWindow):
         texts = {k: QtWidgets.QLineEdit(s.get(k, ""), placeholderText=ph) for k, ph in (
             ("appearance", "z. B. colourless solid"), ("mp", "z. B. 75-77"), ("rf", "z. B. 0.30"),
             ("eluent", "z. B. PE/EtOAc 4:1"), ("alpha", "α gemessen, z. B. +0.123"), ("conc", "c in g/100 mL"),
-            ("path_dm", "l in dm"), ("rot_solvent", "z. B. CHCl3"), ("rot_temp", "T in °C"))}
+            ("path_dm", "l in dm"), ("rot_solvent", "z. B. CHCl3"), ("rot_temp", "T in °C"),
+            ("evans_dd", "Δδ in ppm"), ("evans_c", "c in mmol/L"), ("evans_solvent", "z. B. CD2Cl2"), ("evans_t", "T in K"))}
+        texts["evans_t"].setText(s.get("evans_t", "298"))
         texts["path_dm"].setText(s.get("path_dm", "1"))
         texts["rot_temp"].setText(s.get("rot_temp", "20"))
         mw = self._molar_mass()
@@ -317,6 +329,10 @@ class MainWindow(QtWidgets.QMainWindow):
         form.addRow("Drehwert", ui_row(texts["alpha"], QtWidgets.QLabel("°   c (g/100 mL)"), texts["conc"],
                                        QtWidgets.QLabel("l (dm)"), texts["path_dm"], QtWidgets.QLabel("in"), texts["rot_solvent"],
                                        QtWidgets.QLabel("bei (°C)"), texts["rot_temp"]))
+        form.addRow("Evans", ui_row(texts["evans_dd"], QtWidgets.QLabel("ppm   c (mmol/L)"), texts["evans_c"],
+                                    QtWidgets.QLabel("in"), texts["evans_solvent"], QtWidgets.QLabel("T (K)"), texts["evans_t"]))
+        texts["evans_dd"].setToolTip("Verschiebung des Lösungsmittel-Referenzsignals (Koaxialröhrchen) durch die "
+                                     "paramagnetische Probe; diamagnetische Korrektur aus der Molmasse")
 
         def update() -> None:
             self.sample = {"mass": mass.value(), "theo": theo.value(), **{k: w.text() for k, w in texts.items()}}

@@ -1,0 +1,160 @@
+"""EPR-Modul: Ableitungsspektrum, Linien mit g und ΔBpp, Hyperfeinaufspaltung, g unter dem Mauszeiger, PDF."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+import pyqtgraph as pg
+from PySide6 import QtCore, QtWidgets
+
+from .. import ui
+from ..nmr.view import BLUE, PEAK_C, _fill, _table
+from ..plot import make_plot
+from . import core
+
+
+class EprView(QtWidgets.QWidget):
+    title = "EPR"
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.path: Path | None = None
+        self.b = self.y = np.zeros(0)
+        self.ls: list[core.Line] = []
+        self.hf: core.Hyperfine | None = None
+        self._items: list[pg.GraphicsObject] = []
+
+        self.plot, self.vb = make_plot("B / mT")
+        self.vb.invertX(False)
+        self.plot.getPlotItem().showAxis("left")
+        self.plot.setLabel("left", "dχ''/dB")
+        self.curve = self.plot.plot([], [], pen=pg.mkPen(BLUE, width=1.4))
+        self.cursor = pg.TextItem("", color="#5b6577", anchor=(0, 1))
+        self.plot.addItem(self.cursor, ignoreBounds=True)
+        self.plot.scene().sigMouseMoved.connect(self._hover)
+
+        self.name = QtWidgets.QLabel("Kein EPR-Spektrum geladen.")
+        self.name.setObjectName("infoCard")
+        self.name.setWordWrap(True)
+        self.nu = QtWidgets.QDoubleSpinBox(decimals=4, minimum=0.1, maximum=500, value=9.4, suffix=" GHz")
+        self.nu.setToolTip("Mikrowellenfrequenz aus dem Messprotokoll (g hängt direkt davon ab)")
+        self.conditions = QtWidgets.QLineEdit(placeholderText="z. B. CH2Cl2, 298 K")
+        self.rel = QtWidgets.QDoubleSpinBox(decimals=2, minimum=0.01, maximum=0.9, singleStep=0.01, value=0.1)
+        self.rel.setToolTip("Mindesthöhe einer Linie (Anteil des Signalbereichs)")
+        self.multiplet = QtWidgets.QCheckBox("Linien als Hyperfein-Multiplett")
+        self.multiplet.setChecked(True)
+        self.multiplet.setToolTip("Mehrere äquidistante Linien: giso aus der Mitte, A aus dem Abstand, I = (n−1)/2")
+        for w in (self.nu, self.rel):
+            w.valueChanged.connect(lambda _: self.analyse())
+        self.multiplet.toggled.connect(lambda _: self.analyse())
+        self.conditions.editingFinished.connect(self.analyse)
+        f = QtWidgets.QFormLayout()
+        f.addRow("Frequenz", self.nu)
+        f.addRow("Bedingungen", self.conditions)
+        f.addRow("Linienhöhe", self.rel)
+        f.addRow(self.multiplet)
+        side = ui.inspector(
+            ui.column(ui.button("EPR-Spektrum öffnen …", self.open_dialog,
+                                "CSV/TXT: Feld (mT oder G), Signal (1. Ableitung)", primary=True), self.name),
+            ui.Section("Messung & Auswertung", f))
+
+        self.table = _table(["B / mT", "g", "ΔBpp / mT", "Höhe"])
+        self.info = ui.muted("")
+        self.info.setWordWrap(True)
+        self.line_edit = QtWidgets.QLineEdit(readOnly=True)
+        self.line_edit.setMinimumWidth(500)
+        bottom = ui.column(self.table, self.info, ui.row(self.line_edit, ui.button(
+            "Kopieren", lambda: QtWidgets.QApplication.clipboard().setText(self.exp_line())), stretch_last=False),
+            margins=(0, 6, 0, 0))
+        vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
+        vsplit.addWidget(self.plot)
+        vsplit.addWidget(bottom)
+        vsplit.setSizes([560, 260])
+        split = QtWidgets.QSplitter()
+        split.addWidget(vsplit)
+        split.addWidget(side)
+        split.setStretchFactor(0, 1)
+        lay = QtWidgets.QHBoxLayout(self)
+        lay.setContentsMargins(8, 6, 0, 0)
+        lay.addWidget(split)
+
+    def open_dialog(self) -> None:
+        start = QtCore.QSettings("aprogram", "aprogram").value("last_dir", "")
+        f, _ = QtWidgets.QFileDialog.getOpenFileName(self, "EPR-Spektrum öffnen", start,
+                                                     "EPR (*.csv *.txt *.dat *.asc);;Alle (*)")
+        if f:
+            self.open_path(Path(f))
+
+    def open_path(self, path: Path) -> None:
+        try:
+            self.b, self.y = core.load(path)
+        except (OSError, ValueError) as e:
+            QtWidgets.QMessageBox.warning(self, "EPR", str(e))
+            return
+        self.path = path
+        self.name.setText(f"<b>{path.name}</b><br>{self.b.min():.1f}–{self.b.max():.1f} mT, {len(self.b)} Punkte")
+        self.curve.setData(self.b, self.y)
+        self.analyse()
+        self.vb.autoRange(padding=0.08)
+
+    def _hover(self, pos) -> None:
+        if not len(self.b) or not self.plot.sceneBoundingRect().contains(pos):
+            return
+        p = self.vb.mapSceneToView(pos)
+        if p.x() > 0:
+            self.cursor.setText(f"B = {p.x():.2f} mT, g = {core.g_value(p.x(), self.nu.value()):.4f}")
+            self.cursor.setPos(p.x(), p.y())
+
+    def analyse(self) -> None:
+        for it in self._items:
+            self.plot.removeItem(it)
+        self._items = []
+        if not len(self.b):
+            return
+        nu = self.nu.value()
+        self.ls = core.lines(self.b, self.y, nu, self.rel.value())
+        self.hf = core.hyperfine(self.ls, nu) if self.multiplet.isChecked() else None
+        _fill(self.table, [[f"{x.b:.3f}", f"{x.g:.4f}", f"{x.dbpp:.3f}", f"{x.amp:.3g}"] for x in self.ls])
+        for x in self.ls:
+            t = pg.TextItem(f"{x.g:.4f}", color=PEAK_C, anchor=(0.5, 1.4))
+            t.setPos(x.b, float(np.interp(x.b, self.b, self.y)) + 0.5 * x.amp)
+            self.plot.addItem(t)
+            self._items.append(t)
+        info = [f"Doppelintegral (relativ) {core.double_integral(self.b, self.y):.4g}"]
+        if self.hf:
+            info.append(f"{self.hf.n} Linien, Abstand {self.hf.a_mt:.3f} mT = {self.hf.a_mhz:.1f} MHz, "
+                        f"giso = {self.hf.g_iso:.4f}, I = {self.hf.spin:g} bei einem Kern"
+                        + ("" if self.hf.even else " – Abstände ungleich: mehrere Kerne oder anisotrop"))
+        info.append("g unter dem Mauszeiger für anisotrope Spektren (g∥, g⊥)")
+        self.info.setText("; ".join(info) + ".")
+        self.line_edit.setText(self.exp_line())
+
+    def exp_line(self) -> str:
+        return core.exp_line(self.ls, self.nu.value(), self.conditions.text(), self.hf)
+
+    def write_pdf(self, path: Path) -> None:
+        import html
+
+        ui.write_pdf(path, self.plot, "".join([
+            f"<h3>Experimentalteil</h3><p>{html.escape(self.exp_line())}</p>" if self.ls else "",
+            f"<p>{html.escape(self.info.text())}</p>",
+            "<h3>Linien</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
+        ]), self.path.name if self.path else "EPR")
+
+    def state(self) -> dict:
+        return {"path": str(self.path) if self.path else None, "nu": self.nu.value(), "rel": self.rel.value(),
+                "conditions": self.conditions.text(), "multiplet": self.multiplet.isChecked()}
+
+    def restore(self, s: dict, path: Path | None) -> None:
+        for w, k, d in ((self.nu, "nu", 9.4), (self.rel, "rel", 0.1)):
+            w.blockSignals(True)
+            w.setValue(s.get(k, d))
+            w.blockSignals(False)
+        self.multiplet.blockSignals(True)
+        self.multiplet.setChecked(s.get("multiplet", True))
+        self.multiplet.blockSignals(False)
+        self.conditions.setText(s.get("conditions", ""))
+        if path:
+            self.open_path(path)
+        self.analyse()
