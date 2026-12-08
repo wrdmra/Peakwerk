@@ -60,10 +60,10 @@ class EprView(QtWidgets.QWidget):
             ui.Section("Messung & Auswertung", f))
 
         self.table = _table(["B / mT", "g", "ΔBpp / mT", "Höhe"])
-        self.info = ui.muted("")
-        self.info.setWordWrap(True)
+        self.info = ui.Hint()
         self.line_edit = ui.exp_text()
-        bottom = ui.column(self.table, self.info, ui.exp_card(self.line_edit, self.exp_line),
+        self.metrics = ui.Metrics()
+        bottom = ui.column(self.metrics, self.table, self.info, ui.exp_card(self.line_edit, self.exp_line),
             margins=(0, 6, 0, 0))
         vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
         vsplit.addWidget(self.plot)
@@ -119,13 +119,17 @@ class EprView(QtWidgets.QWidget):
             t.setPos(x.b, float(np.interp(x.b, self.b, self.y)) + 0.5 * x.amp)
             self.plot.addItem(t)
             self._items.append(t)
-        info = [f"Doppelintegral (relativ) {core.double_integral(self.b, self.y):.4g}"]
+        tiles = [("g", ", ".join(f"{x.g:.4f}" for x in self.ls[:4]) if self.ls else "–")]
         if self.hf:
-            info.append(f"{self.hf.n} Linien, Abstand {self.hf.a_mt:.3f} mT = {self.hf.a_mhz:.1f} MHz, "
-                        f"giso = {self.hf.g_iso:.4f}, I = {self.hf.spin:g} bei einem Kern"
-                        + ("" if self.hf.even else " – Abstände ungleich: mehrere Kerne oder anisotrop"))
-        info.append("g unter dem Mauszeiger für anisotrope Spektren (g∥, g⊥)")
-        self.info.setText("; ".join(info) + ".")
+            tiles += [("giso", f"{self.hf.g_iso:.4f}"), ("Linien", str(self.hf.n)),
+                      ("Kopplung a", f"{self.hf.a_mt:.3f} mT = {self.hf.a_mhz:.1f} MHz"),
+                      ("Kernspin I (ein Kern)", f"{self.hf.spin:g}")]
+        tiles.append(("Doppelintegral (rel.)", f"{core.double_integral(self.b, self.y):.4g}"))
+        self.metrics.set(tiles)
+        info = ["g unter dem Mauszeiger für anisotrope Spektren (g∥, g⊥)"]
+        if self.hf and not self.hf.even:
+            info.insert(0, "Linienabstände ungleich: mehrere Kerne oder anisotrop")
+        self.info.setText(" · ".join(info))
         self.line_edit.setText(self.exp_line())
 
     def exp_line(self) -> str:
@@ -136,6 +140,7 @@ class EprView(QtWidgets.QWidget):
 
         ui.write_pdf(path, self.plot, "".join([
             f"<h3>Experimentalteil</h3><p>{html.escape(self.exp_line())}</p>" if self.ls else "",
+            f"<p>{html.escape(self.metrics.text())}</p>",
             f"<p>{html.escape(self.info.text())}</p>",
             "<h3>Linien</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
         ]), self.path.name if self.path else "EPR")

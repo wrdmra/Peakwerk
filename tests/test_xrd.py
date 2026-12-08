@@ -54,7 +54,7 @@ def test_reiter_referenz_sitzung(tmp_path):
     v = w.views[6]
     assert w.tabs.currentWidget() is v and len(v.refl) == 4
     v.set_reference(tmp_path / "ref.csv")
-    assert "Referenz: 3/3 Reflexe" in v.summary.text() and "Fremdphase?): 18.00°" in v.summary.text()
+    assert "Referenz gefunden: 3/3" in v.metrics.text() and "Fremdphase?): 18.00°" in v.summary.text()
     assert [v.table.item(r, 5).text() for r in range(4)] == ["✓", "neu", "✓", "✓"]
     assert w.characterisation_text().endswith(v.exp_line() + ".")
     v.write_pdf(tmp_path / "x.pdf")

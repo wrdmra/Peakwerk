@@ -71,10 +71,10 @@ class CvView(QtWidgets.QWidget):
             ui.Section("Messung", f), ui.Section("Bezugselektrode & Niveaus", g))
 
         self.table = _table(["Epa / V", "Epc / V", "E1/2 / V", "ΔEp / mV", "ipc/ipa", "Art"])
-        self.info = ui.muted("")
-        self.info.setWordWrap(True)
+        self.info = ui.Hint()
         self.line_edit = ui.exp_text()
-        bottom = ui.column(self.table, self.info, ui.exp_card(self.line_edit, self.exp_line),
+        self.metrics = ui.Metrics()
+        bottom = ui.column(self.metrics, self.table, self.info, ui.exp_card(self.line_edit, self.exp_line),
             margins=(0, 6, 0, 0))
         vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
         vsplit.addWidget(self.plot)
@@ -143,17 +143,21 @@ class CvView(QtWidgets.QWidget):
             self.plot.addItem(t)
             self._items.append(t)
         homo, lumo = core.frontier(self.pk, self.offset.value(), ref)
-        info = []
-        if self.ref_name.currentText().startswith("Fc"):
+        tiles = [("E1/2", ", ".join(f"{c.e_half - ref:.2f}" for c in self.cs if c.e_half is not None) + " V"
+                  if any(c.e_half is not None for c in self.cs) else "–")]
+        rev = [c for c in self.cs if c.dep_mv is not None]
+        if rev:
+            tiles.append(("ΔEp", ", ".join(f"{c.dep_mv:.0f}" for c in rev) + " mV"))
+        fc = self.ref_name.currentText().startswith("Fc")
+        if fc:
             if homo is not None:
-                info.append(f"E_HOMO ≈ {homo:.2f} eV (Oxidationsonset)")
+                tiles.append(("E_HOMO (Ox.-Onset)", f"{homo:.2f} eV"))
             if lumo is not None:
-                info.append(f"E_LUMO ≈ {lumo:.2f} eV (Reduktionsonset)")
+                tiles.append(("E_LUMO (Red.-Onset)", f"{lumo:.2f} eV"))
             if homo is not None and lumo is not None:
-                info.append(f"elektrochemische Bandlücke {lumo - homo:.2f} eV")
-        else:
-            info.append("HOMO/LUMO erst mit Bezug Fc/Fc⁺")
-        self.info.setText("; ".join(info) + ".")
+                tiles.append(("Elektrochem. Bandlücke", f"{lumo - homo:.2f} eV"))
+        self.metrics.set(tiles)
+        self.info.setText("" if fc else "HOMO/LUMO erst mit Bezug Fc/Fc⁺.")
         self.line_edit.setText(self.exp_line())
 
     def exp_line(self) -> str:
@@ -165,6 +169,7 @@ class CvView(QtWidgets.QWidget):
 
         ui.write_pdf(path, self.plot, "".join([
             f"<h3>Experimentalteil</h3><p>{html.escape(self.exp_line())}</p>" if self.cs else "",
+            f"<p>{html.escape(self.metrics.text())}</p>",
             f"<p>{html.escape(self.info.text())}</p>",
             "<h3>Redoxpaare</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
         ]), self.path.name if self.path else "CV")

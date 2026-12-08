@@ -105,10 +105,8 @@ class PlView(QtWidgets.QWidget):
             w.valueChanged.connect(lambda _: self.analyse())
 
         self.table = _table(["λem / nm", "I rel. %", "FWHM / nm"])
-        self.info = ui.muted("")
-        self.info.setWordWrap(True)
+        self.info = ui.Hint()
         self.metrics = ui.Metrics()
-        self.metrics.setVisible(False)
         self.cie_xy: tuple[float, float] | None = None
         self.line_edit = ui.exp_text()
         bottom = ui.column(self.metrics, self.table, self.info, ui.exp_card(self.line_edit, self.exp_line),
@@ -254,7 +252,6 @@ class PlView(QtWidgets.QWidget):
             tiles.append(("CIE 1931 (x, y)", "{:.3f}, {:.3f}".format(*self.cie_xy), core.srgb(*self.cie_xy)))
         tiles.append((f"Integral ab {lo:.0f} nm", f"{f:.4g}"))
         self.metrics.set(tiles)
-        self.tiles = tiles
         hints = [] if self.phi is not None else ["ΦF: A(λex), Standard, A und F des Standards eintragen"]
         if self._stokes() is None:
             hints.append("Stokes-Verschiebung: λabs eintragen oder aus dem UV/Vis-Reiter übernehmen")
@@ -297,7 +294,7 @@ class PlView(QtWidgets.QWidget):
 
         ui.write_pdf(path, self.plot, "".join([
             f"<h3>Experimentalteil</h3><p>{html.escape(self.exp_line())}</p>" if self.em else "",
-            "<p>" + html.escape("; ".join(f"{t[0]}: {t[1]}" for t in getattr(self, "tiles", []))) + "</p>",
+            "<p>" + html.escape(self.metrics.text()) + "</p>",
             f"<p>{html.escape(self.info.text())}</p>" if self.info.text() else "",
             f"<p>Standard: {html.escape(self.standard.currentText())}"
             + (f", Spektrum {html.escape(self.ref_path.name)}" if self.ref_path else "") + "</p>"

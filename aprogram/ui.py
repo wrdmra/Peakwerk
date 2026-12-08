@@ -96,6 +96,20 @@ def muted(text: str) -> QtWidgets.QLabel:
     return lab
 
 
+class Hint(QtWidgets.QLabel):
+    """Hinweiszeile unter der Tabelle: leise, umbrechend, ohne Text unsichtbar (keine Lücke im Layout)."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setObjectName("muted")
+        self.setWordWrap(True)
+        self.hide()
+
+    def setText(self, text: str) -> None:
+        super().setText(text)
+        self.setVisible(bool(text))
+
+
 def button(text: str, fn, tip: str = "", primary: bool = False) -> QtWidgets.QPushButton:
     b = QtWidgets.QPushButton(text)
     b.clicked.connect(lambda _=False: fn())
@@ -236,9 +250,11 @@ class Metrics(QtWidgets.QWidget):
         self.lay = QtWidgets.QHBoxLayout(self)
         self.lay.setContentsMargins(0, 0, 0, 0)
         self.lay.setSpacing(8)
+        self.hide()
 
     def set(self, items: list[tuple[str, str] | tuple[str, str, str]]) -> None:
         """``items``: (Beschriftung, Wert) oder (Beschriftung, Wert, Farbe des Punkts)."""
+        self.items = list(items)
         while self.lay.count():
             it = self.lay.takeAt(0)
             if it.widget():
@@ -266,3 +282,7 @@ class Metrics(QtWidgets.QWidget):
             self.lay.addWidget(tile)
         self.lay.addStretch(1)
         self.setVisible(bool(items))
+
+    def text(self) -> str:
+        """Kacheln als eine Zeile, z. B. für PDF-Berichte."""
+        return "; ".join(f"{i[0]}: {i[1]}" for i in getattr(self, "items", []))

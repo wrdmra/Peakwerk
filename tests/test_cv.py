@@ -64,7 +64,7 @@ def test_reiter_ferrocen_bezug_sitzung(tmp_path):
     v.table.setCurrentCell(0, 0)
     v._pair_as_ref()
     assert v.ref.value() == pytest.approx(0.45, abs=0.005)
-    assert v.table.item(0, 2).text() == "0.000" and "E_HOMO ≈ -4." in v.info.text()
+    assert v.table.item(0, 2).text() == "0.000" and "E_HOMO (Ox.-Onset): -4." in v.metrics.text()
     v.conditions.setText("0.1 M nBu4NPF6, CH2Cl2")
     v.analyse()
     assert v.exp_line() in w.characterisation_text()

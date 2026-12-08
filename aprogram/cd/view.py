@@ -66,10 +66,10 @@ class CdView(QtWidgets.QWidget):
             ui.Section("Probe & Auswertung", f))
 
         self.table = _table(["λ / nm", "Δε / L mol⁻¹ cm⁻¹", "[θ] / deg cm² dmol⁻¹", "g_abs"])
-        self.info = ui.muted("")
-        self.info.setWordWrap(True)
+        self.info = ui.Hint()
         self.line_edit = ui.exp_text()
-        bottom = ui.column(self.table, self.info, ui.exp_card(self.line_edit, self.exp_line),
+        self.metrics = ui.Metrics()
+        bottom = ui.column(self.metrics, self.table, self.info, ui.exp_card(self.line_edit, self.exp_line),
             margins=(0, 6, 0, 0))
         vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
         vsplit.addWidget(self.plot)
@@ -124,10 +124,16 @@ class CdView(QtWidgets.QWidget):
             t.setPos(b.nm, b.value)
             self.plot.addItem(t)
             self._marks.append(t)
-        info = []
         zc = core.zero_crossings(self.x, self.de, self.lo.value(), self.rel.value())
+        u = " L mol⁻¹ cm⁻¹" if self.converted else f" {self.unit.currentText()}"
+        tiles = [(f"Cotton {'+' if b.value > 0 else '−'} ({b.nm:.0f} nm)", f"{b.value:+.3g}{u}") for b in self.bs[:3]]
         if zc:
-            info.append("Nulldurchgang bei " + ", ".join(f"{z:.0f}" for z in zc) + " nm")
+            tiles.append(("Nulldurchgang", ", ".join(f"{z:.0f}" for z in zc) + " nm"))
+        g = [b for b in self.bs if b.g is not None]
+        if g:
+            tiles.append(("g_abs", ", ".join(f"{b.g:+.1e}" for b in g[:2])))
+        self.metrics.set(tiles)
+        info = []
         if not self.converted:
             info.append("Für Δε Konzentration und Schichtdicke eintragen")
         elif not any(b.g is not None for b in self.bs):
@@ -143,6 +149,7 @@ class CdView(QtWidgets.QWidget):
 
         ui.write_pdf(path, self.plot, "".join([
             f"<h3>Experimentalteil</h3><p>{html.escape(self.exp_line())}</p>" if self.bs else "",
+            f"<p>{html.escape(self.metrics.text())}</p>",
             f"<p>{html.escape(self.info.text())}</p>" if self.info.text() else "",
             "<h3>Cotton-Effekte</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
         ]), self.path.name if self.path else "CD")
