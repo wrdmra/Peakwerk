@@ -46,6 +46,11 @@ class ChromView(QtWidgets.QWidget):
         self.snr.setToolTip("Mindesthöhe eines Peaks in Vielfachen des Rauschens")
         for w in (self.t_from, self.t_to, self.min_pct, self.snr):
             w.valueChanged.connect(lambda _: self.analyse())
+        self.chiral = QtWidgets.QCheckBox("chiral: ee aus den zwei größten Peaks")
+        self.chiral.setToolTip("Enantiomerentrennung: ee, Haupt-/Nebenenantiomer und Auflösung Rs")
+        self.chiral.toggled.connect(lambda _: self._line())
+        self.ee = ui.muted("")
+        self.ee.setWordWrap(True)
         for w in (self.conditions, self.detector):
             w.editingFinished.connect(self._line)
         self.method.currentTextChanged.connect(lambda _: self._line())
@@ -57,6 +62,8 @@ class ChromView(QtWidgets.QWidget):
         f.addRow("bis", self.t_to)
         f.addRow("min. Fläche", self.min_pct)
         f.addRow("S/N", self.snr)
+        f.addRow(self.chiral)
+        f.addRow(self.ee)
         f.addRow(ui.button("Sichtbaren Bereich als Fenster", self._window_from_view,
                            "Zeitfenster auf den gezoomten Bereich setzen"))
         side = ui.inspector(
@@ -155,11 +162,15 @@ class ChromView(QtWidgets.QWidget):
         self._line()
 
     def _line(self) -> None:
+        e = core.enantiomers(self.peaks) if self.chiral.isChecked() else None
+        self.ee.setText(f"ee = {e[0]:.1f} % (Haupt {e[1].rt:.2f} min, Neben {e[2].rt:.2f} min), Rs ≈ {e[3]:.2f}"
+                        + (" – nicht basisliniengetrennt (Rs < 1,5)" if e[3] < 1.5 else "") if e else
+                        "Weniger als zwei Peaks." if self.chiral.isChecked() else "")
         self.line_edit.setText(self.exp_line())
 
     def exp_line(self) -> str:
         return core.exp_line(self.peaks, self.method.currentText().strip() or "HPLC", self.detector.text(),
-                             self.conditions.text())
+                             self.conditions.text(), self.chiral.isChecked())
 
     def table_text(self) -> str:
         """Tabelle tabulatorgetrennt (für Excel)."""
@@ -174,6 +185,7 @@ class ChromView(QtWidgets.QWidget):
 
         ui.write_pdf(path, self.plot, "".join([
             f"<h3>Experimentalteil</h3><p>{html.escape(self.exp_line())}</p>" if self.peaks else "",
+            f"<p>{html.escape(self.ee.text())}</p>" if self.ee.text() else "",
             f"<p>Zeitfenster {self.t_from.value():g}–{self.t_to.value() or self.t.max():g} min, "
             f"min. Fläche {self.min_pct.value():g} %, S/N ≥ {self.snr.value():g}</p>",
             "<h3>Peaks</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
@@ -182,7 +194,8 @@ class ChromView(QtWidgets.QWidget):
     def state(self) -> dict:
         return {"path": str(self.path) if self.path else None, "method": self.method.currentText(),
                 "conditions": self.conditions.text(), "detector": self.detector.text(), "t_from": self.t_from.value(),
-                "t_to": self.t_to.value(), "min_pct": self.min_pct.value(), "snr": self.snr.value()}
+                "t_to": self.t_to.value(), "min_pct": self.min_pct.value(), "snr": self.snr.value(),
+                "chiral": self.chiral.isChecked()}
 
     def restore(self, s: dict, path: Path | None) -> None:
         for w, k, default in ((self.t_from, "t_from", 0.0), (self.t_to, "t_to", 0.0), (self.min_pct, "min_pct", 0.05),
@@ -193,6 +206,9 @@ class ChromView(QtWidgets.QWidget):
         self.method.setCurrentText(s.get("method", "HPLC"))
         self.conditions.setText(s.get("conditions", ""))
         self.detector.setText(s.get("detector", ""))
+        self.chiral.blockSignals(True)
+        self.chiral.setChecked(s.get("chiral", False))
+        self.chiral.blockSignals(False)
         if path:
             self.open_path(path)
         self._line()

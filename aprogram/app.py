@@ -9,6 +9,7 @@ from pathlib import Path
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from . import __version__, characterisation, crosscheck, session, style
+from . import ui
 from .ui import row as ui_row
 from .ir.view import IrView
 from .ms.view import MsView
@@ -68,6 +69,7 @@ class MainWindow(QtWidgets.QMainWindow):
         m.addAction("Spektrum als Bild exportieren …", self.export_image, QtGui.QKeySequence("Ctrl+E"))
         m.addAction("1D-Spektrum als JCAMP-DX exportieren …", self.export_jcamp)
         m.addAction("Bericht als PDF …", self.export_pdf, QtGui.QKeySequence("Ctrl+P"))
+        m.addAction("Probenbericht (alle Methoden) als PDF …", self.sample_report, QtGui.QKeySequence("Ctrl+Shift+P"))
         m.addAction("Probe gesamt prüfen …", self.crosscheck)
         m.addAction("NMR-Datenordner stapelweise auswerten …", self.batch)
         m.addAction("Charakterisierung für den Experimentalteil …", self.characterisation, QtGui.QKeySequence("Ctrl+K"))
@@ -197,6 +199,48 @@ class MainWindow(QtWidgets.QMainWindow):
         f = f if f.lower().endswith(".pdf") else f + ".pdf"
         v.write_pdf(Path(f))
         self.statusBar().showMessage(f"Bericht gespeichert: {f}", 5000)
+
+    def sample_name(self) -> str:
+        nmr = self.views[0]
+        return nmr._sample_sets()[0] or (self.session_path.stem if self.session_path else "") or "Probe"
+
+    def sample_report(self, path: Path | None = None) -> bool:
+        """Ein PDF für die ganze Probe: Charakterisierungsabsatz, Gesamtprüfung, dann je Methode mit Daten das Bild
+        und die Ergebnisse. Gibt False zurück, wenn nichts ausgewertet ist oder der Dialog abgebrochen wurde."""
+        import html
+
+        nmr, ir, ms, *rest = self.views
+        sections = []
+        lines = characterisation.nmr_lines(nmr.sets, nmr.ds)
+        if nmr.ds is not None and lines:
+            sections.append(("NMR", nmr.plot, "".join(f"<p>{html.escape(x)}</p>" for x in lines)))
+        if ir.path:
+            sections.append(("IR", ir.plot, f"<p>{html.escape(ir.exp_line())}</p>" if ir.res else ""))
+        ms_text = [x for x in (ms.line(), ms.ea_line() if ms._ea_found() else "") if x]
+        if ms.path or ms_text:
+            sections.append(("MS / Elementaranalyse", ms.plot if ms.path else None,
+                             "".join(f"<p>{html.escape(x)}</p>" for x in ms_text)))
+        for v in rest:
+            if v.path:
+                sections.append((v.title, v.plot, (f"<p>{html.escape(v.exp_line())}</p>" if v.exp_line() else "")
+                                 + (ui.html_table(v.table, 30) if v.table.rowCount() else "")))
+        if not sections:
+            QtWidgets.QMessageBox.information(self, "Probenbericht", "Noch keine Messung geöffnet.")
+            return False
+        if path is None:
+            f, _ = QtWidgets.QFileDialog.getSaveFileName(
+                self, "Probenbericht als PDF", str(Path(settings().value("last_dir", "")) / f"{self.sample_name()}.pdf"),
+                "PDF (*.pdf)")
+            if not f:
+                return False
+            path = Path(f if f.lower().endswith(".pdf") else f + ".pdf")
+        para = self.characterisation_text()
+        check = self.crosscheck_text().splitlines()
+        intro = ((f"<h3>Charakterisierung</h3><p>{html.escape(para)}</p>" if para else "")
+                 + "<h3>Gesamtprüfung</h3><p>" + "<br>".join(html.escape(x) for x in check if x) + "</p>")
+        ui.write_report(path, f"Probenbericht – {self.sample_name()}", intro, sections)
+        self.statusBar().showMessage(f"Probenbericht gespeichert: {path}", 5000)
+        return True
 
     def crosscheck_text(self) -> str:
         """Befunde aus den offenen NMR-Datensätzen (1H mit Multipletts, 13C mit Peaks), IR, MS/EA und TGA/DSC."""

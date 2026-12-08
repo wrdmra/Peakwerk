@@ -71,3 +71,19 @@ def test_view_session_pdf(tmp_path):
     w2 = MainWindow()
     assert session.load(w2, s) == []
     assert w2.views[4].exp_line() == v.exp_line()
+
+
+def test_enantiomere_ee_und_aufloesung():
+    from aprogram.chrom import core as cc
+
+    t = np.arange(0, 20, 0.005)
+    y = 100 * np.exp(-0.5 * ((t - 12.3) / 0.1) ** 2) + 2.5 * np.exp(-0.5 * ((t - 14.1) / 0.1) ** 2)
+    y = y + np.random.default_rng(0).normal(0, 0.01, len(t))
+    pk = cc.find(t, y)
+    ee, a, b, rs = cc.enantiomers(pk)
+    assert ee == pytest.approx(100 * 97.5 / 102.5, abs=0.3) and a.rt == pytest.approx(12.3, abs=0.01)
+    assert rs > 1.5
+    line = cc.exp_line(pk, "HPLC", "220 nm", "Chiralpak AD-H, hexane/iPrOH 90:10", chiral=True)
+    assert line.startswith("HPLC (Chiralpak AD-H, hexane/iPrOH 90:10, 220 nm): tR (major) = 12.30 min, tR (minor) = 14.1")
+    assert line.endswith(" min, 95% ee")
+    assert cc.enantiomers(pk[:1]) is None
