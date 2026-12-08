@@ -150,7 +150,7 @@ def test_auto_all_fills_groups_and_inspector_keeps_width():
     for s in v.right_1d.findChildren(ui.Section):
         s.head.setChecked(True)
     app.processEvents()
-    assert v.right_1d.width() == before == 300
+    assert v.right_1d.width() == before == 310
 
 
 def test_calibrate_one_integral_sets_all():

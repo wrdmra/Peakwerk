@@ -33,13 +33,13 @@ class Section(QtWidgets.QWidget):
         self.body.setVisible(on)
 
 
-def inspector(*sections: QtWidgets.QWidget, width: int = 300) -> QtWidgets.QScrollArea:
+def inspector(*sections: QtWidgets.QWidget, width: int = 310) -> QtWidgets.QScrollArea:
     """Schmale rechte Spalte: Abschnitte untereinander, bei Bedarf scrollbar."""
     inner = QtWidgets.QWidget()
     inner.setObjectName("inspector")
     lay = QtWidgets.QVBoxLayout(inner)
-    lay.setContentsMargins(12, 8, 12, 8)
-    lay.setSpacing(4)
+    lay.setContentsMargins(16, 10, 16, 12)
+    lay.setSpacing(6)
     for s in sections:
         lay.addWidget(s)
     lay.addStretch(1)
@@ -170,3 +170,25 @@ def html_table(t: QtWidgets.QTableWidget, n: int = 1000) -> str:
     tr = "".join("<tr>" + "".join(f"<td>{html.escape(t.item(r, c).text() if t.item(r, c) else '')}</td>"
                                   for c in range(t.columnCount())) + "</tr>" for r in range(min(n, t.rowCount())))
     return f"<table border='1' cellspacing='0' cellpadding='3' width='100%'><tr>{th}</tr>{tr}</table>"
+
+
+def badge_icon(text: str, bg: str, fg: str, size: int = 22) -> "QtGui.QIcon":
+    """Kleines Kürzel-Symbol (abgerundetes Quadrat in Pastellfarbe) für die Seitenleiste; doppelte Auflösung für HiDPI."""
+    from PySide6 import QtGui
+
+    pm = QtGui.QPixmap(2 * size, 2 * size)
+    pm.fill(QtCore.Qt.GlobalColor.transparent)
+    p = QtGui.QPainter(pm)
+    p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+    p.setPen(QtCore.Qt.PenStyle.NoPen)
+    p.setBrush(QtGui.QColor(bg))
+    p.drawRoundedRect(QtCore.QRectF(0, 0, 2 * size, 2 * size), 12, 12)
+    f = QtGui.QFont(["Segoe UI Variable Text", "Segoe UI"])
+    f.setPixelSize(int(2 * size * (0.5 if len(text) < 3 else 0.4)))
+    f.setWeight(QtGui.QFont.Weight.DemiBold)
+    p.setFont(f)
+    p.setPen(QtGui.QColor(fg))
+    p.drawText(pm.rect(), QtCore.Qt.AlignmentFlag.AlignCenter, text)
+    p.end()
+    pm.setDevicePixelRatio(2)
+    return QtGui.QIcon(pm)
