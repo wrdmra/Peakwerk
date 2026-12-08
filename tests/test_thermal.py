@@ -66,6 +66,8 @@ def test_reiter_sitzung_charakterisierung(tmp_path):
     v.mass.setValue(5.0)
     assert v.exp_line().startswith("DSC (10 K/min): endotherm onset 14") and "J/g" in v.exp_line()
     assert w.characterisation_text().endswith(v.exp_line() + ".")
+    w.sample = {"mp": "140-142"}
+    assert w.crosscheck_text().startswith("[stimmt überein] DSC/Smp.: DSC-Onset 142.0 °C")
     v.write_pdf(tmp_path / "b.pdf")
     assert (tmp_path / "b.pdf").stat().st_size > 1000
     session.save(w, tmp_path / "s.aprog")

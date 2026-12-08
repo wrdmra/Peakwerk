@@ -193,8 +193,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self.statusBar().showMessage(f"Bericht gespeichert: {f}", 5000)
 
     def crosscheck_text(self) -> str:
-        """Befunde aus den offenen NMR-Datensätzen (1H mit Multipletts, 13C mit Peaks) und dem IR-Tab."""
-        nmr, ir, ms, *_ = self.views
+        """Befunde aus den offenen NMR-Datensätzen (1H mit Multipletts, 13C mit Peaks), IR, MS/EA und TGA/DSC."""
+        nmr, ir, ms, _uv, _ch, th, _x = self.views
         ones = [d for d in nmr.sets if hasattr(d, "mults")]  # ohne 2D-Datensätze
         d1 = [d for d in ones if d.spec.nucleus == "1H" and d.mults]
         d13 = [d for d in ones if d.spec.nucleus == "13C" and d.peaks]
@@ -205,7 +205,10 @@ class MainWindow(QtWidgets.QMainWindow):
         return crosscheck.report(crosscheck.check(
             d1[0].mults if d1 else None, [p.ppm for p in core.drop_solvent(d13[0].spec, d13[0].peaks)] if d13 else None,
             groups, smiles, hrms=(ms.formula.text(), ms.adduct.currentText(), ms._found()),
-            ea=(ms.formula.text(), ms._ea_found(), ms.solvate.text())))
+            ea=(ms.formula.text(), ms._ea_found(), ms.solvate.text()),
+            tga=[(st.onset, st.loss) for st in th.result.steps] if th.path and th.kind.currentText() == "TGA" else None,
+            dsc_melt=next((e.onset for e in th.result if e.kind == "endo"), None)
+            if th.path and th.kind.currentText() == "DSC" else None, mp=self.sample.get("mp", "")))
 
     def _molar_mass(self) -> float | None:
         """Molmasse aus der Formel im MS-Reiter, sonst aus dem SMILES des NMR-Reiters."""
