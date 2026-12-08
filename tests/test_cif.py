@@ -131,3 +131,70 @@ def test_cif_als_pxrd_referenz(tmp_path):
     assert all(m.found is not None for m in v.matches)  # alle starken Referenzreflexe gefunden
     v.anode.setCurrentText("Mo Kα")  # λ ändert sich: Referenz wird neu berechnet
     assert v.ref[0].two_theta == pytest.approx(np.degrees(2 * np.arcsin(xrd.ANODES["Mo Kα"] * np.sqrt(3) / 2 / 5.6402)), abs=0.01)
+
+
+RES = Path(__file__).parent / "data" / "cif" / "benzol.res"
+
+
+def test_shelx_res_lesen():
+    d, lps = core.read(RES)
+    assert core.formula(d) == "C6H6" and d["_symmetry_space_group_name_h-m"] == "P-1"
+    assert (d["_refine_ls_r_factor_gt"], d["_refine_ls_wr_factor_ref"], d["_refine_ls_goodness_of_fit_ref"]) == \
+        ("0.0389", "0.0987", "1.032")  # aus den REM-Zeilen nach HKLF
+    assert lps[1]["_atom_site_label"] == ["C1", "C2", "C3", "H1", "H2", "H3"]  # Q-Peak nicht als Atom
+    assert float(lps[1]["_atom_site_fract_z"][0]) == 0.0 and float(lps[1]["_atom_site_occupancy"][0]) == 1.0
+    assert float(lps[1]["_atom_site_u_iso_or_equiv"][0]) == pytest.approx(0.02)  # Ueq aus der Folgezeile
+    assert core.paragraph(d).startswith("Crystal data for C6H6") and "R1 = 0.0389" in core.paragraph(d)
+    # freie Variablen: 21 → fv(2), −21 → 1 − fv(2), 10,5 → fest 0,5
+    assert [core._fv(v, [1.2, 0.75]) for v in (21.0, -21.0, 10.5, 9.5, 0.123)] == pytest.approx([0.75, 0.25, 0.5, -0.5, 0.123])
+
+
+def test_shelx_symmetrie_und_zentrierung():
+    text = ("TITL x in C2/c\nCELL 0.71073 10 11 12 90 100 90\nZERR 8 0 0 0 0 0 0\nLATT 7\nSYMM -X, Y, 0.5-Z\n"
+            "SFAC C\nUNIT 8\nC1 1 0.1 0.2 0.3 11.0 0.02\nEND\n")
+    d, lps = core.shelx(text)
+    ops = core.symops(lps)
+    assert len(ops) == 8  # 2 Operationen × Inversion × C-Zentrierung
+    pos = {tuple(np.round((m @ np.array([0.1, 0.2, 0.3]) + t) % 1, 4)) for m, t in ops}
+    assert (0.6, 0.7, 0.3) in pos and (0.9, 0.2, 0.2) in pos and len(pos) == 8
+    assert d["_cell_volume"] == f"{10 * 11 * 12 * np.sin(np.radians(100)):.1f}"
+
+
+def test_struktur_vervollstaendigen_und_geometrie():
+    s = core.structure(*core.read(RES))
+    assert len(s.labels) == 12 and s.asym.sum() == 6 and "C1'" in s.labels  # Ring über das Inversionszentrum
+    bonds, angles = core.geometry(s)
+    assert len(bonds) == 4 and all(d == pytest.approx(1.39, abs=1e-4) for *_, d in bonds)
+    assert len(angles) == 3 and all(a == pytest.approx(120, abs=0.01) for *_, a in angles)
+    half = core.structure(*core.read(RES), grow=False)
+    assert len(half.labels) == 6 and len(core.geometry(half)[0]) == 2
+    assert core.structure({}, []) is None
+
+
+def test_res_in_der_ansicht(tmp_path):
+    from PySide6 import QtWidgets
+
+    from aprogram import session
+    from aprogram.app import MainWindow
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = MainWindow()
+    w.open_path(RES)  # .res landet im Kristall-Reiter
+    v = w.views[13]
+    assert w.tabs.currentWidget() is v and v.bond_table.rowCount() == 4 and v.angle_table.rowCount() == 3
+    assert len(v.plot.atom_item.data) == 12
+    v.show_h.setChecked(False)
+    assert len(v.plot.atom_item.data) == 6
+    v.grow.setChecked(False)
+    assert v.bond_table.rowCount() == 2
+    v.plot._rotate(40, -25)  # Ziehen dreht, die Matrix bleibt eine Drehung
+    assert np.allclose(v.plot.rot @ v.plot.rot.T, np.eye(3)) and np.linalg.det(v.plot.rot) == pytest.approx(1)
+    v.write_pdf(tmp_path / "k.pdf")
+    assert (tmp_path / "k.pdf").read_bytes().startswith(b"%PDF-")
+    session.save(w, tmp_path / "s.aprog")
+    w2 = MainWindow()
+    assert session.load(w2, tmp_path / "s.aprog") == []
+    v2 = w2.views[13]
+    assert v2.exp_line() == v.exp_line() and not v2.grow.isChecked() and v2.bond_table.rowCount() == 2
+    w.views[6].set_reference(RES)  # .res auch als PXRD-Referenz
+    assert "berechnet" in w.views[6].ref_name.text() and w.views[6].ref

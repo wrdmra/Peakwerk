@@ -103,6 +103,14 @@ QScrollBar::handle:horizontal:hover {{ background: #c4c2bc; }}
 QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::sub-page {{ width: 0; height: 0;
     background: transparent; }}
 
+QPushButton[ghost="true"] {{ background: transparent; border: none; color: {MUTED}; padding: 4px 8px; }}
+QPushButton[ghost="true"]:hover {{ background: #f1f0ec; color: #111111; }}
+QFrame#expCard {{ background: #fbfbfa; border: 1px solid {LINE}; border-radius: 8px; }}
+QLabel#cardTitle, QLabel#metricLabel {{ color: {MUTED}; font-size: 8pt; font-weight: 600; letter-spacing: 0.5px; }}
+QLabel#expText {{ color: #111111; font-size: 10pt; }}
+QFrame#metric {{ background: {SURFACE}; border: 1px solid {LINE}; border-radius: 8px; }}
+QLabel#metricValue {{ font-size: 12pt; font-weight: 600; color: #111111; }}
+QLabel#notice {{ background: #fbf3db; color: #956400; border-radius: 6px; padding: 6px 10px; }}
 QLabel#muted {{ color: {MUTED}; }}
 QLabel#paneTitle {{ font-size: 12pt; font-weight: 600; color: #111111; }}
 QLabel#infoCard {{ background: #fbfbfa; border: 1px solid {LINE}; border-radius: 8px; padding: 10px 12px; }}
