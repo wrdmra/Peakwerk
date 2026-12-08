@@ -1,6 +1,6 @@
 # aprogram – Spektrenauswertung für den Laboralltag
 
-Desktop-Programm (Windows) für NMR-, IR-, UV/Vis- und Massenspektren, Chromatogramme (HPLC/GC), Thermoanalyse (TGA/DSC) und Pulverdiffraktogramme (PXRD). Baut auf [wrdmra/nmr](https://github.com/wrdmra/nmr)
+Desktop-Programm (Windows) für NMR-, IR-, UV/Vis-, Fluoreszenz- und Massenspektren, Chromatogramme (HPLC/GC), Thermoanalyse (TGA/DSC) und Pulverdiffraktogramme (PXRD). Baut auf [wrdmra/nmr](https://github.com/wrdmra/nmr)
 (Bruker-Verarbeitung) und [wrdmra/ir](https://github.com/wrdmra/ir) (IR-Analyse) auf.
 
 ## Herunterladen
@@ -207,6 +207,20 @@ Reiter **UV/Vis** (`aprogram/uv/`): Spektrum als CSV/TXT (Wellenlänge in nm ode
 - **Absorptionskante und optische Bandlücke** (Wendetangente an der langwelligen Flanke der letzten Bande, E = 1239,84/λ).
 - **Experimentalteil:** `UV/Vis (MeCN): λmax (lg ε) = 254 (3.90), 310 nm (3.40).`; PDF-Bericht (Strg+P); alles in
   der `.aprog`-Auswertung. CSV-Dateien, die im UV/Vis-Reiter abgelegt werden, öffnen als UV/Vis-Spektrum.
+
+## Fluoreszenz
+
+- **Öffnen:** Emissionsspektrum als CSV/TXT (Wellenlänge, Intensität); Streulicht der Anregung wird über „Auswerten
+  ab“ (Vorgabe λex + 10 nm) ausgeschlossen.
+- **Auswertung:** Emissionsmaxima mit relativer Intensität und Halbwertsbreite; das UV/Vis-Spektrum aus dem
+  UV/Vis-Reiter wird grau mitgezeichnet. „λabs und A(λex) aus UV/Vis-Reiter“ übernimmt die längstwellige Bande
+  (→ Stokes-Verschiebung in cm⁻¹) und die Extinktion bei λex.
+- **Quantenausbeute (relativ):** Φ = Φref · (F/Fref) · (fref/f) · (n²/nref²) mit Absorptanz f = 1 − 10⁻ᴬ; Standards
+  nach Brouwer 2011 (Chininsulfat, Fluorescein, Rhodamin 6G/101, 9,10-Diphenylanthracen, Cumarin 153,
+  Kresylviolett) mit Φ und Brechungsindex; Brechungsindex der Probe aus dem Lösungsmittel. Die Emission des
+  Standards wird geladen und im selben Bereich integriert (oder F von Hand). Warnung bei A > 0,1 (innerer Filter).
+- **Experimentalteil:** `Fluorescence (MeCN, λex = 380 nm): λem = 470 nm, Stokes shift 5039 cm⁻¹, ΦF = 0.27
+  (quinine sulfate)`; steht nach der UV/Vis-Zeile in der Charakterisierung. PDF, Speichern in der Auswertung.
 
 ## HPLC/GC
 
