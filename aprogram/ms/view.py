@@ -104,12 +104,14 @@ class MsView(QtWidgets.QWidget):
 
         vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
         vsplit.addWidget(self.plot)
-        vsplit.addWidget(self.results)
+        self.metrics = ui.Metrics()
+        vsplit.addWidget(ui.column(self.metrics, self.results, margins=(0, 6, 0, 0)))
         vsplit.setSizes([540, 340])
         split = QtWidgets.QSplitter()
         split.addWidget(vsplit)
         split.addWidget(side)
         split.setStretchFactor(0, 1)
+        split.setSizes([1000, 310])  # sonst bleibt rechts neben der festen Seitenleiste ein leerer Streifen
         lay = QtWidgets.QHBoxLayout(self)
         lay.setContentsMargins(8, 6, 0, 0)
         lay.addWidget(split)
@@ -182,20 +184,26 @@ class MsView(QtWidgets.QWidget):
             f = self._formula()
             if f is None:
                 self.result.setText("")
+                self.metrics.set([])
                 self.sticks.setOpts(x=[], height=[])
                 return
             name = self.adduct.currentText()
             calc = core.mz(f, name)
         except (ValueError, KeyError) as e:
             self.result.setText(f"<span style='color:#c0392b'>{e}</span>")
+            self.metrics.set([])
             return
         found = self._found()
         txt = f"M = {core.hill(f)}, {core.mass(f):.4f} (DBE {core.dbe(f):g})<br>{name}: <b>{calc:.4f}</b>"
+        tiles = [("Summenformel", core.hill(f)), ("M (monoisotop)", f"{core.mass(f):.4f}"), ("DBE", f"{core.dbe(f):g}"),
+                 (f"{name} ber.", f"{calc:.4f}")]
         if found:
             d = core.ppm(found, calc)
             ok = "#1e8449" if abs(d) <= 5 else "#c0392b"
             txt += f"<br>gefunden {found:.4f}: <b style='color:{ok}'>{d:+.1f} ppm</b>"
+            tiles += [("gefunden", f"{found:.4f}"), ("Abweichung", f"{d:+.1f} ppm", ok)]
         self.result.setText(txt)
+        self.metrics.set(tiles)
         pat = core.isotope_pattern(f, name, min_rel=1e-3)
         _fill(self.iso_t, [[f"{m:.4f}", f"{100 * p:.1f}"] for m, p in pat])
         scale = max((i for m, i in self.peaks if abs(m - calc) < 0.05), default=float(self.y.max()) if len(self.y) else 1.0)

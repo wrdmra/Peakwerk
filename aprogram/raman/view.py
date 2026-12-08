@@ -69,10 +69,10 @@ class RamanView(QtWidgets.QWidget):
 
         self.table = _table(["ν̃ / cm⁻¹", "I rel.", "", "FWHM / cm⁻¹", "IR / cm⁻¹", "typische Zuordnung"])
         self.table.cellDoubleClicked.connect(self._zoom)
-        self.info = ui.muted("")
-        self.info.setWordWrap(True)
+        self.info = ui.Hint()
         self.line_edit = ui.exp_text()
-        bottom = ui.column(self.table, self.info, ui.exp_card(self.line_edit, self.exp_line),
+        self.metrics = ui.Metrics()
+        bottom = ui.column(self.metrics, self.table, self.info, ui.exp_card(self.line_edit, self.exp_line),
             margins=(0, 6, 0, 0))
         vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
         vsplit.addWidget(self.plot)
@@ -140,14 +140,14 @@ class RamanView(QtWidgets.QWidget):
             self.plot.addItem(t)
             self._marks.append(t)
         self.c = core.carbon(self.x, self.yc)
+        tiles = [("Stärkste Banden", ", ".join(f"{b.nu:.0f}" for b in sorted(self.bs, key=lambda b: -b.rel)[:4])
+                  + " cm⁻¹" if self.bs else "–")]
         if self.c:
-            s = f"Kohlenstoff: D {self.c['D']:.0f}, G {self.c['G']:.0f} cm⁻¹, ID/IG = {self.c['ID/IG']:.2f}"
+            tiles += [("D / G", f"{self.c['D']:.0f} / {self.c['G']:.0f} cm⁻¹"), ("ID/IG (Höhen)", f"{self.c['ID/IG']:.2f}")]
             if "I2D/IG" in self.c:
-                s += f", 2D {self.c['2D']:.0f} cm⁻¹, I2D/IG = {self.c['I2D/IG']:.2f}"
-            s += " (Höhenverhältnisse)"
-        else:
-            s = ""
-        self.info.setText(". ".join(x for x in (s, self.ir_note) if x) + ("." if s or self.ir_note else ""))
+                tiles += [("2D", f"{self.c['2D']:.0f} cm⁻¹"), ("I2D/IG (Höhen)", f"{self.c['I2D/IG']:.2f}")]
+        self.metrics.set(tiles)
+        self.info.setText(self.ir_note + ("." if self.ir_note else ""))
         self.line_edit.setText(self.exp_line())
 
     def showEvent(self, e) -> None:  # IR kann inzwischen ausgewertet sein
@@ -165,6 +165,7 @@ class RamanView(QtWidgets.QWidget):
 
         ui.write_pdf(path, self.plot, "".join([
             f"<h3>Experimentalteil</h3><p>{html.escape(self.exp_line())}</p>" if self.bs else "",
+            f"<p>{html.escape(self.metrics.text())}</p>",
             f"<p>{html.escape(self.info.text())}</p>" if self.info.text() else "",
             "<h3>Banden</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
         ]), self.path.name if self.path else "Raman")

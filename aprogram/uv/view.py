@@ -90,8 +90,9 @@ class UvView(QtWidgets.QWidget):
         self.table = _table(["λmax / nm", "A", "ε / L mol⁻¹ cm⁻¹", "lg ε"])
         self.table.cellDoubleClicked.connect(self._zoom)
         self.line_edit = ui.exp_text()
-        self.gap = ui.muted("")
-        bottom = ui.column(self.table, self.gap, ui.exp_card(self.line_edit, self.exp_line),
+        self.gap = ui.Hint()
+        self.metrics = ui.Metrics()
+        bottom = ui.column(self.metrics, self.table, self.gap, ui.exp_card(self.line_edit, self.exp_line),
             margins=(0, 6, 0, 0))
 
         vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
@@ -169,8 +170,8 @@ class UvView(QtWidgets.QWidget):
         else:
             self.tauc_plot.hide()
             g = core.band_gap(self.x, self.y, self.bands[-1].nm) if self.bands else None  # langwelligste Bande
-            self.gap.setText(f"Absorptionskante (Wendetangente): {1239.84 / g:.0f} nm ≙ optische Bandlücke {g:.2f} eV"
-                             if g else "")
+            self.gap.setText("")
+            self._tiles(g and ("Kante (Wendetangente)", f"{1239.84 / g:.0f} nm", g))
         self.line_edit.setText(self.exp_line())
         for t in self._marks:
             self.plot.removeItem(t)
@@ -192,6 +193,7 @@ class UvView(QtWidgets.QWidget):
             self.tauc_curve.setData([], [])
             self.tauc_fit.setData([], [])
             self.gap.setText("Tauc: keine ansteigende Kante gefunden – Bereich im Tauc-Plot ziehen.")
+            self._tiles(None)
             return
         self.tauc_curve.setData(t.e, t.t)
         xs = np.array([t.eg, t.hi])
@@ -200,10 +202,21 @@ class UvView(QtWidgets.QWidget):
         self.tauc_region.setRegion((t.lo, t.hi))
         self.tauc_region.blockSignals(False)
         self.gap.setText(f"Tauc ({'direkt' if direct else 'indirekt'}{', Kubelka-Munk' if self.km.isChecked() else ''}): "
-                         f"Eg = {t.eg:.2f} eV ≙ {1239.84 / t.eg:.0f} nm, Gerade {t.lo:.2f}–{t.hi:.2f} eV"
-                         + ("" if self._tauc_range else " (automatisch)"))
+                         f"Gerade {t.lo:.2f}–{t.hi:.2f} eV" + ("" if self._tauc_range else " (automatisch)")
+                         + " – Bereich im Tauc-Plot verschieben.")
+        self._tiles(("Kante (Tauc)", f"{1239.84 / t.eg:.0f} nm", t.eg))
         top = float(t.t[(t.e <= t.hi * 1.3)].max()) if (t.e <= t.hi * 1.3).any() else float(t.t.max())
         self.tauc_plot.setRange(xRange=(t.eg - 0.5, t.hi + 0.5), yRange=(0, top * 1.1), padding=0)
+
+    def _tiles(self, gap: tuple[str, str, float] | None) -> None:
+        """Kacheln: λmax (mit ε, wenn bekannt) und – falls bestimmt – Kante und optische Bandlücke."""
+        b = max(self.bands, key=lambda b: b.a) if self.bands else None
+        tiles = [("λmax", ", ".join(f"{b.nm:.0f}" for b in self.bands[:4]) + " nm" if self.bands else "–")]
+        if b and b.eps:
+            tiles.append((f"ε ({b.nm:.0f} nm)", f"{b.eps:,.0f}".replace(",", " ") + " L mol⁻¹ cm⁻¹"))
+        if gap:
+            tiles += [gap[:2], ("Optische Bandlücke Eg", f"{gap[2]:.2f} eV")]
+        self.metrics.set(tiles)
 
     def _tauc_from_region(self) -> None:
         self._tauc_range = self.tauc_region.getRegion()
@@ -232,6 +245,7 @@ class UvView(QtWidgets.QWidget):
             f"<p>Lösungsmittel {html.escape(self.solvent.currentText())}, Konzentration {c}, "
             f"Schichtdicke {self.d.value():g} cm{html.escape(', ' + self.mw.text()) if self.mw.text() else ''}</p>",
             "<h3>Banden</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
+            f"<p>{html.escape(self.metrics.text())}</p>" if self.bands else "",
             f"<p>{html.escape(self.gap.text())}</p>" if self.gap.text() else "",
         ]), self.path.name if self.path else "UV/Vis")
 

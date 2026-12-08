@@ -202,6 +202,7 @@ class CifView(QtWidgets.QWidget):
         split.addWidget(main)
         split.addWidget(side)
         split.setStretchFactor(0, 1)
+        split.setSizes([1000, 310])  # sonst bleibt rechts neben der festen Seitenleiste ein leerer Streifen
         lay = QtWidgets.QHBoxLayout(self)
         lay.setContentsMargins(8, 6, 0, 0)
         lay.addWidget(split)

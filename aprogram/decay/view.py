@@ -92,10 +92,10 @@ class DecayView(QtWidgets.QWidget):
             ui.Section("Fit", f), ui.Section("Probe & Raten", g))
 
         self.table = _table(["Term", "τ", "Amplitude", "Anteil (Intensität)"])
-        self.info = ui.muted("")
-        self.info.setWordWrap(True)
+        self.info = ui.Hint()
         self.line_edit = ui.exp_text()
-        bottom = ui.column(self.table, self.info, ui.exp_card(self.line_edit, self.exp_line),
+        self.metrics = ui.Metrics()
+        bottom = ui.column(self.metrics, self.table, self.info, ui.exp_card(self.line_edit, self.exp_line),
             margins=(0, 6, 0, 0))
         vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
         for w in (self.plot, self.res_plot, bottom):
@@ -193,21 +193,23 @@ class DecayView(QtWidgets.QWidget):
             self.res_curve.setData([], [])
             _fill(self.table, [])
             self.info.setText("Zu wenige Punkte im Fitbereich.")
+            self.metrics.set([])
             self.line_edit.setText("")
             return
         self.fit_curve.setData(r.t, np.maximum(r.model, 1))
         self.res_curve.setData(r.t, r.resid)
         _fill(self.table, [[str(i + 1), f"{t:.4g} {u}", f"{a:.4g}", f"{100 * fr:.1f} %"]
                            for i, (t, a, fr) in enumerate(zip(r.taus, r.amps, r.fractions))])
-        info = [f"χ² = {r.chi2:.3f}", f"Untergrund {r.bg:.1f}"]
-        if not r.tail:
-            info.append(f"IRF-Verschiebung {r.shift:.3g} {u}")
+        tiles = [("τ", ", ".join(f"{t:.4g}" for t in r.taus) + f" {u}")]
         if len(r.taus) > 1:
-            info.append(f"τ (Amplitudenmittel) = {r.tau_amp:.4g} {u}, τ (Intensitätsmittel) = {r.tau_int:.4g} {u}")
+            tiles += [("τ Amplitudenmittel", f"{r.tau_amp:.4g} {u}"), ("τ Intensitätsmittel", f"{r.tau_int:.4g} {u}")]
+        tiles.append(("χ² (red.)", f"{r.chi2:.3f}", "#346538" if 0.8 <= r.chi2 <= 1.3 else "#956400"))
         if self.phi.value():
             kr, knr = core.rates(r.tau_amp, self.phi.value(), u)
-            info.append(f"kr = {core._sci(kr)} s⁻¹, knr = {core._sci(knr)} s⁻¹")
-        self.info.setText("; ".join(info + r.warnings) + ".")
+            tiles += [("kr", f"{core._sci(kr)} s⁻¹"), ("knr", f"{core._sci(knr)} s⁻¹")]
+        self.metrics.set(tiles)
+        info = [f"Untergrund {r.bg:.1f}"] + ([] if r.tail else [f"IRF-Verschiebung {r.shift:.3g} {u}"])
+        self.info.setText(" · ".join(info + r.warnings))
         self.line_edit.setText(self.exp_line())
 
     def _sv(self) -> core.SternVolmer | None:
@@ -291,6 +293,7 @@ class DecayView(QtWidgets.QWidget):
 
         ui.write_pdf(path, self.plot, "".join([
             f"<h3>Experimentalteil</h3><p>{html.escape(self.exp_line())}</p>" if self.res else "",
+            f"<p>{html.escape(self.metrics.text())}</p>",
             f"<p>{html.escape(self.info.text())}</p>",
             "<h3>Komponenten</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
         ]), self.path.name if self.path else "Lebensdauer")

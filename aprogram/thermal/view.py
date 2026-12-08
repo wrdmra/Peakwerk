@@ -68,7 +68,8 @@ class ThermalView(QtWidgets.QWidget):
         self.table = _table([""])
         self.table.cellDoubleClicked.connect(self._zoom)
         self.line_edit = ui.exp_text()
-        bottom = ui.column(self.table, ui.exp_card(self.line_edit, self.exp_line),
+        self.metrics = ui.Metrics()
+        bottom = ui.column(self.metrics, self.table, ui.exp_card(self.line_edit, self.exp_line),
             margins=(0, 6, 0, 0))
         vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
         vsplit.addWidget(self.plot)
@@ -144,6 +145,9 @@ class ThermalView(QtWidgets.QWidget):
                              f"{rest:.1f}"])
                 self._mark(s.dtg_peak, float(np.interp(s.dtg_peak, self.t, self.shown)), f"−{s.loss:.1f} %")
             _fill(self.table, rows)
+            self.metrics.set([("Td5 %", "–" if r.td5 is None else f"{r.td5:.0f} °C"), ("Stufen", str(len(r.steps))),
+                              ("Massenverlust", f"{sum(s.loss for s in r.steps):.1f} %"),
+                              (f"Rest bei {r.t_end:.0f} °C", f"{r.residue:.1f} %")])
         else:
             self.shown = self.y
             self.result = ev = core.dsc(self.t, self.y, self.rate.value(), self.mass.value(), self.endo_up.isChecked(),
@@ -154,6 +158,11 @@ class ThermalView(QtWidgets.QWidget):
             self.table.setHorizontalHeaderLabels(["Art", "Onset °C", "Peak °C", "Ende °C", "ΔH J/g"])
             _fill(self.table, [["endotherm" if e.kind == "endo" else "exotherm", f"{e.onset:.1f}", f"{e.peak:.1f}",
                                 f"{e.end:.1f}", "–" if e.enthalpy is None else f"{e.enthalpy:.1f}"] for e in ev])
+            self.metrics.set([("Endotherm", ", ".join(f"{e.peak:.0f}" for e in ev if e.kind == "endo") + " °C"
+                               if any(e.kind == "endo" for e in ev) else "–"),
+                              ("Exotherm", ", ".join(f"{e.peak:.0f}" for e in ev if e.kind == "exo") + " °C"
+                               if any(e.kind == "exo" for e in ev) else "–")]
+                             + [(f"ΔH ({e.peak:.0f} °C)", f"{e.enthalpy:.1f} J/g") for e in ev if e.enthalpy is not None][:3])
             for e in ev:
                 self._mark(e.peak, float(np.interp(e.peak, self.t, self.y)), f"{e.peak:.1f} °C")
                 for x in (e.onset, e.end):
@@ -185,6 +194,7 @@ class ThermalView(QtWidgets.QWidget):
             f"<h3>Experimentalteil</h3><p>{html.escape(self.exp_line())}</p>" if self.exp_line() else "",
             f"<p>{self.kind.currentText()}, Atmosphäre {html.escape(self.atmosphere.currentText())}, "
             f"Heizrate {self.rate.value():g} K/min</p>",
+            f"<p>{html.escape(self.metrics.text())}</p>",
             "<h3>Ergebnis</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
         ]), self.path.name if self.path else "TGA/DSC")
 

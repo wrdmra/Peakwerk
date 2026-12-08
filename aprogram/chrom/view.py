@@ -74,7 +74,8 @@ class ChromView(QtWidgets.QWidget):
         self.table = _table(["Nr.", "tR / min", "Beginn", "Ende", "Höhe", "Fläche", "Fläche %"])
         self.table.cellDoubleClicked.connect(self._zoom)
         self.line_edit = ui.exp_text()
-        bottom = ui.column(self.table, ui.exp_card(self.line_edit, self.exp_line, ui.button(
+        self.metrics = ui.Metrics()
+        bottom = ui.column(self.metrics, self.table, ui.exp_card(self.line_edit, self.exp_line, ui.button(
             "Tabelle kopieren", lambda: QtWidgets.QApplication.clipboard().setText(self.table_text()))),
             margins=(0, 6, 0, 0))
 
@@ -161,6 +162,13 @@ class ChromView(QtWidgets.QWidget):
 
     def _line(self) -> None:
         e = core.enantiomers(self.peaks) if self.chiral.isChecked() else None
+        main = core.main_peak(self.peaks)
+        tiles = [("Peaks", str(len(self.peaks)))]
+        if main:
+            tiles += [("Hauptpeak tR", f"{main.rt:.2f} min"), ("Reinheit (Fläche)", f"{main.pct:.1f} %")]
+        if e:
+            tiles += [("ee", f"{e[0]:.1f} %"), ("Auflösung Rs", f"{e[3]:.2f}", "#346538" if e[3] >= 1.5 else "#956400")]
+        self.metrics.set(tiles)
         self.ee.setText(f"ee = {e[0]:.1f} % (Haupt {e[1].rt:.2f} min, Neben {e[2].rt:.2f} min), Rs ≈ {e[3]:.2f}"
                         + (" – nicht basisliniengetrennt (Rs < 1,5)" if e[3] < 1.5 else "") if e else
                         "Weniger als zwei Peaks." if self.chiral.isChecked() else "")
@@ -183,6 +191,7 @@ class ChromView(QtWidgets.QWidget):
 
         ui.write_pdf(path, self.plot, "".join([
             f"<h3>Experimentalteil</h3><p>{html.escape(self.exp_line())}</p>" if self.peaks else "",
+            f"<p>{html.escape(self.metrics.text())}</p>" if self.peaks else "",
             f"<p>{html.escape(self.ee.text())}</p>" if self.ee.text() else "",
             f"<p>Zeitfenster {self.t_from.value():g}–{self.t_to.value() or self.t.max():g} min, "
             f"min. Fläche {self.min_pct.value():g} %, S/N ≥ {self.snr.value():g}</p>",

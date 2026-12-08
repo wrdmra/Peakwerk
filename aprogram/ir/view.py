@@ -107,21 +107,24 @@ class IrView(QtWidgets.QWidget):
         self.results.addTab(ui.column(ui.muted("Modell aus 7209 NIST-Spektren"), self.groups, margins=(0, 6, 0, 0)),
                             "Funktionelle Gruppen")
         self.results.addTab(ui.column(self.struct_msg, self.struct, margins=(0, 6, 0, 0)), "Struktur")
-        self.results.addTab(ui.column(self.peaks, ui.row(
-            ui.button("Peaks kopieren", lambda: QtWidgets.QApplication.clipboard().setText(self.peaks_text())),
-            ui.button("Peaks als CSV …", self.export_csv),
-            ui.button("Experimentalteil kopieren", lambda: QtWidgets.QApplication.clipboard().setText(
-                self.exp_line()))), margins=(0, 6, 0, 0)), "Banden")
+        self.results.addTab(ui.column(self.peaks, margins=(0, 6, 0, 0)), "Banden")
         self.results.addTab(ui.column(self.notes, margins=(0, 6, 0, 0)), "Hinweise")
+        self.metrics = ui.Metrics()
+        self.line_edit = ui.exp_text()
         bottom = ui.column(ui.row(ui.button("Analysieren", self.analyse, primary=True), self.smiles,
-                                  stretch_last=True), self.results, margins=(0, 6, 0, 0))
+                                  stretch_last=True), self.metrics, self.results,
+                           ui.exp_card(self.line_edit, self.exp_line,
+                                       ui.button("Peaks kopieren", lambda: QtWidgets.QApplication.clipboard().setText(
+                                           self.peaks_text())),
+                                       ui.button("Peaks als CSV …", self.export_csv)),
+                           margins=(0, 6, 0, 0))
 
         vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
         vsplit.addWidget(self.plot)
         vsplit.addWidget(bottom)
-        vsplit.setStretchFactor(0, 3)
-        vsplit.setStretchFactor(1, 2)
-        vsplit.setSizes([540, 340])
+        vsplit.setStretchFactor(0, 1)
+        vsplit.setStretchFactor(1, 1)
+        vsplit.setSizes([480, 420])
         split = QtWidgets.QSplitter()
         split.addWidget(vsplit)
         split.addWidget(side)
@@ -172,6 +175,8 @@ class IrView(QtWidgets.QWidget):
     def open_path(self, path: Path) -> None:
         self.path, self.res, self.ref = path, None, None
         self.compare.setText("")
+        self.metrics.set([])
+        self.line_edit.setText("")
         self._struct()
         self.name.setText(f"<b>{path.name}</b><br>{path.parent}")
         self.redraw(autorange=True)
@@ -516,5 +521,14 @@ class IrView(QtWidgets.QWidget):
         if "DBE" in r:
             extra.insert(0, f"Doppelbindungsäquivalente (DBE): {r['DBE']:g}")
         self.notes.setText("<br>".join(f"• {n}" for n in extra))
+        top = sorted(r["peaks"], key=lambda p: -p["rel_int"])[:4]
+        likely = [g["group"] for g in r["groups"] if g["p"] >= 0.8]
+        tiles = [("Banden", str(len(r["peaks"]))),
+                 ("Stärkste", ", ".join(str(p["cm-1"]) for p in top) + " cm⁻¹" if top else "–"),
+                 ("Wahrscheinliche Gruppen", ", ".join(likely[:3]) + (" …" if len(likely) > 3 else "") if likely else "–")]
+        if "DBE" in r:
+            tiles.append(("DBE", f"{r['DBE']:g}"))
+        self.metrics.set(tiles)
+        self.line_edit.setText(self.exp_line())
         self._struct()
         self.redraw()

@@ -14,6 +14,9 @@ Unter **Actions → Windows-Build → letzter Lauf → Artifacts** (bei Versione
 - **Seitenleiste:** die Methoden, nach Gruppen geordnet (Struktur, Optik, Trennung & Thermik, Festkörper,
   Elektrochemie & Magnetik). Darüber rechts die **Kopfzeile** mit Titel und Kurzbeschreibung der aktiven Methode sowie
   Charakterisierung, PDF, Speichern, Öffnen und **Menü** (alle Befehle; die Tastenkürzel gelten überall).
+- **Unter dem Spektrum** (alle Methoden außer NMR): die wichtigsten Ergebnisse als **Kacheln** (z. B. λmax und
+  Bandlücke, E1/2 und HOMO/LUMO, τ und χ², Td5 % und Rest; ein Farbpunkt zeigt gut/fraglich), darunter die Tabelle,
+  kurze Hinweise und die Karte **Experimentalteil** mit „Kopieren“. Die Kacheln stehen auch im PDF-Bericht.
 
 Im NMR-Bereich:
 
