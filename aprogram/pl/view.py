@@ -97,9 +97,13 @@ class PlView(QtWidgets.QWidget):
         self.table = _table(["λem / nm", "I rel. %", "FWHM / nm"])
         self.info = ui.muted("")
         self.info.setWordWrap(True)
+        self.swatch = QtWidgets.QLabel()
+        self.swatch.setFixedSize(28, 28)
+        self.swatch.setToolTip("Emissionsfarbe aus den CIE-Koordinaten (sRGB, volle Helligkeit)")
+        self.cie_xy: tuple[float, float] | None = None
         self.line_edit = QtWidgets.QLineEdit(readOnly=True)
         self.line_edit.setMinimumWidth(500)
-        bottom = ui.column(self.table, self.info, ui.row(self.line_edit, ui.button(
+        bottom = ui.column(self.table, ui.row(self.swatch, self.info, stretch_last=True), ui.row(self.line_edit, ui.button(
             "Kopieren", lambda: QtWidgets.QApplication.clipboard().setText(self.exp_line())), stretch_last=False),
             margins=(0, 6, 0, 0))
         vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
@@ -219,6 +223,11 @@ class PlView(QtWidgets.QWidget):
             info.append(f"Stokes-Verschiebung {self._stokes():.0f} cm⁻¹ (λabs {self.lam_abs.value():.0f} nm)")
         info.append(f"ΦF = {self.phi:.3f}" if self.phi is not None else
                     "ΦF: A(λex), Standard, A und F des Standards eintragen")
+        self.cie_xy = core.cie(self.x, self.y) if self.em else None
+        if self.cie_xy:
+            info.append("CIE 1931 (x, y) = ({:.3f}, {:.3f})".format(*self.cie_xy))
+            self.swatch.setStyleSheet(f"background: {core.srgb(*self.cie_xy)}; border: 1px solid #8a94a6;")
+        self.swatch.setVisible(self.cie_xy is not None)
         if max(self.a.value(), self.a_ref.value()) > 0.1:
             info.append("Achtung: A > 0,1 – Innerer-Filter-Effekt, verdünnen")
         self.info.setText(". ".join(info) + ".")
@@ -231,7 +240,7 @@ class PlView(QtWidgets.QWidget):
         i = self.standard.currentIndex()
         std = core.STANDARDS[i - 1].name if i > 0 else ""
         return core.exp_line(self.em, self.solvent.currentText().strip(), self.lam_ex.value(), self._stokes(),
-                             self.phi, std)
+                             self.phi, std, self.cie_xy)
 
     def write_pdf(self, path: Path) -> None:
         import html

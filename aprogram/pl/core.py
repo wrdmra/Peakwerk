@@ -74,8 +74,42 @@ def quantum_yield(f: float, a: float, n: float, f_ref: float, a_ref: float, n_re
     return phi_ref * (f / f_ref) * ((1 - 10 ** -a_ref) / (1 - 10 ** -a)) * (n / n_ref) ** 2
 
 
+def _g(x: np.ndarray, mu: float, s1: float, s2: float) -> np.ndarray:
+    return np.exp(-0.5 * ((x - mu) / np.where(x < mu, s1, s2)) ** 2)
+
+
+def cmf(nm: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """CIE-1931-Normspektralwerte (2°) als Mehrfach-Gauß-Näherung (Wyman, Sloan, Shirley, JCGT 2013, 2, 1).
+    shortcut: Näherung statt CIE-Tabelle – Weißpunkt auf 0,001 genau, schmale Linien am Spektralfarbenzug bis 0,015
+    daneben; für Normgenauigkeit die CIE-Tabelle (5 nm) nachrüsten."""
+    x = 1.056 * _g(nm, 599.8, 37.9, 31.0) + 0.362 * _g(nm, 442.0, 16.0, 26.7) - 0.065 * _g(nm, 501.1, 20.4, 26.2)
+    y = 0.821 * _g(nm, 568.8, 46.9, 40.5) + 0.286 * _g(nm, 530.9, 16.3, 31.1)
+    z = 1.217 * _g(nm, 437.0, 11.8, 36.0) + 0.681 * _g(nm, 459.0, 26.0, 13.8)
+    return x, y, z
+
+
+def cie(x: np.ndarray, y: np.ndarray) -> tuple[float, float] | None:
+    """Farbkoordinaten (x, y) des Emissionsspektrums im Bereich 380–780 nm (Untergrund unter 0 abgeschnitten)."""
+    m = (x >= 380) & (x <= 780)
+    if m.sum() < 3:
+        return None
+    w = np.clip(y[m], 0, None)
+    X, Y, Z = (float(np.trapezoid(w * c, x[m])) for c in cmf(x[m]))
+    s = X + Y + Z
+    return (X / s, Y / s) if s > 0 else None
+
+
+def srgb(cx: float, cy: float) -> str:
+    """Anzeigefarbe '#rrggbb' zu (x, y) bei voller Helligkeit (außerhalb des sRGB-Raums abgeschnitten)."""
+    X, Z = cx / cy, (1 - cx - cy) / cy
+    rgb = np.array([[3.2406, -1.5372, -0.4986], [-0.9689, 1.8758, 0.0415], [0.0557, -0.2040, 1.0570]]) @ [X, 1.0, Z]
+    rgb = np.clip(rgb / max(rgb.max(), 1e-9), 0, 1)
+    rgb = np.where(rgb <= 0.0031308, 12.92 * rgb, 1.055 * rgb ** (1 / 2.4) - 0.055)
+    return "#" + "".join(f"{int(round(255 * v)):02x}" for v in rgb)
+
+
 def exp_line(em: list[uv.Band], solvent: str = "", lam_ex: float = 0.0, stokes_cm: float | None = None,
-             phi: float | None = None, standard: str = "") -> str:
+             phi: float | None = None, standard: str = "", cie_xy: tuple[float, float] | None = None) -> str:
     """'Fluorescence (MeCN, λex = 350 nm): λem = 452 nm, Stokes shift 6450 cm⁻¹, ΦF = 0.45 (quinine sulfate)'."""
     if not em:
         return ""
@@ -85,4 +119,6 @@ def exp_line(em: list[uv.Band], solvent: str = "", lam_ex: float = 0.0, stokes_c
         parts.append(f"Stokes shift {stokes_cm:.0f} cm⁻¹")
     if phi is not None:
         parts.append(f"ΦF = {phi:.2f}" + (f" ({standard})" if standard else ""))
+    if cie_xy:
+        parts.append(f"CIE (x, y) = ({cie_xy[0]:.2f}, {cie_xy[1]:.2f})")
     return f"Fluorescence{f' ({cond})' if cond else ''}: " + ", ".join(parts)

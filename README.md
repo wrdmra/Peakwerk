@@ -223,6 +223,8 @@ Reiter **UV/Vis** (`aprogram/uv/`): Spektrum als CSV/TXT (Wellenlänge in nm ode
   nach Brouwer 2011 (Chininsulfat, Fluorescein, Rhodamin 6G/101, 9,10-Diphenylanthracen, Cumarin 153,
   Kresylviolett) mit Φ und Brechungsindex; Brechungsindex der Probe aus dem Lösungsmittel. Die Emission des
   Standards wird geladen und im selben Bereich integriert (oder F von Hand). Warnung bei A > 0,1 (innerer Filter).
+- **Farbe:** CIE-1931-Koordinaten (x, y) des Emissionsspektrums (380–780 nm) mit Farbfeld, in der Zeile als
+  `CIE (x, y) = (0.15, 0.08)`; Normspektralwerte als Gauß-Näherung (Wyman 2013, Abweichung ≤ 0,015 an der Spektralfarbkante).
 - **Experimentalteil:** `Fluorescence (MeCN, λex = 380 nm): λem = 470 nm, Stokes shift 5039 cm⁻¹, ΦF = 0.27
   (quinine sulfate)`; steht nach der UV/Vis-Zeile in der Charakterisierung. PDF, Speichern in der Auswertung.
 
