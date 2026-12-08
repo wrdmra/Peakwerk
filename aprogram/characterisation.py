@@ -1,4 +1,4 @@
-"""Charakterisierung einer Verbindung für den Experimentalteil: alle fertigen Zeilen (1H, 13C, 19F, 31P, IR, UV/Vis, HRMS, Elementaranalyse, HPLC/GC, TGA/DSC, PXRD)
+"""Charakterisierung einer Verbindung für den Experimentalteil: alle fertigen Zeilen (1H, 13C, 19F, 31P, IR, UV/Vis, HRMS, Elementaranalyse, HPLC/GC, TGA/DSC, PXRD, CV)
 in der üblichen Reihenfolge zu einem Absatz. Rechenkern ohne Oberfläche."""
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ def sample_line(mass_mg: float = 0.0, molar_mass: float | None = None, theo_mmol
 
 
 def paragraph(nmr: list[str], ir: str = "", hrms: str = "", uv: str = "", ea: str = "", chrom: str = "",
-              thermal: str = "", xrd: str = "") -> str:
+              thermal: str = "", xrd: str = "", cv: str = "") -> str:
     """Ein Absatz, Zeilen mit „; “ verbunden, wie in den meisten Zeitschriften; Punkt am Ende."""
-    parts = [p.strip().rstrip(".;") for p in [*nmr, ir, uv, hrms, ea, chrom, thermal, xrd] if p and p.strip()]
+    parts = [p.strip().rstrip(".;") for p in [*nmr, ir, uv, hrms, ea, chrom, thermal, xrd, cv] if p and p.strip()]
     return "; ".join(parts) + "." if parts else ""

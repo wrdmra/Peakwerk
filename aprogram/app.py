@@ -17,10 +17,11 @@ from .chrom.view import ChromView
 from .thermal.view import ThermalView
 from .xrd.view import XrdView
 from .pl.view import PlView
+from .cv.view import CvView
 from .nmr import core
 from .nmr.view import NmrView
 
-MODULES = [NmrView, IrView, MsView, UvView, ChromView, ThermalView, XrdView, PlView]
+MODULES = [NmrView, IrView, MsView, UvView, ChromView, ThermalView, XrdView, PlView, CvView]
 IR_SUFFIXES = {".csv", ".txt", ".dpt", ".jdx", ".dx", ".jcamp"}
 SESSION = ".aprog"
 
@@ -56,6 +57,7 @@ class MainWindow(QtWidgets.QMainWindow):
         m.addAction("Thermoanalyse (TGA/DSC) öffnen …", lambda: self._show(ThermalView).open_dialog())
         m.addAction("Pulverdiffraktogramm (PXRD) öffnen …", lambda: self._show(XrdView).open_dialog())
         m.addAction("Fluoreszenzspektrum öffnen …", lambda: self._show(PlView).open_dialog())
+        m.addAction("Cyclovoltammogramm öffnen …", lambda: self._show(CvView).open_dialog())
         self.recent_menu = m.addMenu("Zuletzt geöffnet")
         self._fill_recent()
         m.addSeparator()
@@ -85,7 +87,7 @@ class MainWindow(QtWidgets.QMainWindow):
             return self.load(p)
         self._remember(p)
         cur = self.tabs.currentWidget()
-        if p.is_file() and isinstance(cur, (MsView, UvView, ChromView, ThermalView, XrdView, PlView)) and p.suffix.lower() in (".csv", ".txt", ".xy", ".dat", ".asc"):
+        if p.is_file() and isinstance(cur, (MsView, UvView, ChromView, ThermalView, XrdView, PlView, CvView)) and p.suffix.lower() in (".csv", ".txt", ".xy", ".dat", ".asc"):
             cur.open_path(p)  # CSV ist mehrdeutig: im MS- bzw. UV-Reiter abgelegt = Spektrum dieser Art
         elif p.is_file() and p.suffix.lower() == ".xy":  # übliches Exportformat der Diffraktometer
             self._show(XrdView).open_path(p)
@@ -184,7 +186,7 @@ class MainWindow(QtWidgets.QMainWindow):
     def export_pdf(self) -> None:
         v = self.tabs.currentWidget()
         if not ((isinstance(v, NmrView) and v.ds) or (isinstance(v, IrView) and v.path)
-                or (isinstance(v, MsView) and (v.path or v.formula.text().strip())) or (isinstance(v, (UvView, ChromView, ThermalView, XrdView, PlView)) and v.path)):
+                or (isinstance(v, MsView) and (v.path or v.formula.text().strip())) or (isinstance(v, (UvView, ChromView, ThermalView, XrdView, PlView, CvView)) and v.path)):
             QtWidgets.QMessageBox.information(self, "Bericht", "Zuerst ein 1D-NMR-, IR-, UV/Vis- oder Massenspektrum, Chromatogramm, TGA/DSC oder Diffraktogramm auswählen "
                                               "(MS: oder eine Formel eintragen).")
             return
@@ -231,14 +233,15 @@ class MainWindow(QtWidgets.QMainWindow):
         return None
 
     def characterisation_text(self) -> str:
-        nmr, ir, ms, uv, ch, th, xrd, pl = self.views
+        nmr, ir, ms, uv, ch, th, xrd, pl, cv = self.views
         s = self.sample
         head = characterisation.sample_line(s.get("mass", 0.0), self._molar_mass(), s.get("theo", 0.0),
                                             s.get("appearance", ""), s.get("mp", ""), s.get("rf", ""), s.get("eluent", ""))
         return characterisation.paragraph([head] + characterisation.nmr_lines(nmr.sets, nmr.ds),
                                           ir.exp_line() if ir.res else "", ms.line(), "; ".join(x for x in (uv.exp_line(), pl.exp_line()) if x),
                                           ms.ea_line() if ms._ea_found() else "", ch.exp_line(),
-                                          th.exp_line() if th.path else "", xrd.exp_line())
+                                          th.exp_line() if th.path else "", xrd.exp_line(),
+                                          cv.exp_line())
 
     def characterisation(self) -> None:
         d = QtWidgets.QDialog(self, windowTitle="Charakterisierung für den Experimentalteil")
@@ -271,7 +274,7 @@ class MainWindow(QtWidgets.QMainWindow):
         lay = QtWidgets.QVBoxLayout(d)
         lay.addLayout(form)
         lay.addWidget(t)
-        lay.addWidget(QtWidgets.QLabel("Probe, 1H, 13C, 19F, 31P, IR, UV/Vis, HRMS, Elementaranalyse, Fluoreszenz, HPLC/GC, TGA/DSC und PXRD aus den offenen "
+        lay.addWidget(QtWidgets.QLabel("Probe, 1H, 13C, 19F, 31P, IR, UV/Vis, HRMS, Elementaranalyse, Fluoreszenz, HPLC/GC, TGA/DSC, PXRD und CV aus den offenen "
                                        "Auswertungen. Der Text ist bearbeitbar; eine Änderung oben erzeugt ihn neu."))
         b = QtWidgets.QDialogButtonBox()
         b.addButton("Kopieren", QtWidgets.QDialogButtonBox.ButtonRole.AcceptRole).clicked.connect(

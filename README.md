@@ -1,6 +1,6 @@
 # aprogram – Spektrenauswertung für den Laboralltag
 
-Desktop-Programm (Windows) für NMR-, IR-, UV/Vis-, Fluoreszenz- und Massenspektren, Chromatogramme (HPLC/GC), Thermoanalyse (TGA/DSC) und Pulverdiffraktogramme (PXRD). Baut auf [wrdmra/nmr](https://github.com/wrdmra/nmr)
+Desktop-Programm (Windows) für NMR-, IR-, UV/Vis-, Fluoreszenz- und Massenspektren, Chromatogramme (HPLC/GC), Thermoanalyse (TGA/DSC), Pulverdiffraktogramme (PXRD) und Cyclovoltammogramme (CV). Baut auf [wrdmra/nmr](https://github.com/wrdmra/nmr)
 (Bruker-Verarbeitung) und [wrdmra/ir](https://github.com/wrdmra/ir) (IR-Analyse) auf.
 
 ## Herunterladen
@@ -258,6 +258,20 @@ Tab, `;` oder `,`, auch Dezimalkomma).
   mittlere Verschiebung, fehlende Reflexe und Reflexe ohne Referenz („neu“ – Fremdphase, Edukt).
 - **Experimentalteil:** `PXRD (Cu Kα): 2θ = 12.00 (100), 24.10 (45), …°` (zehn stärkste Reflexe); steht auch in der
   Charakterisierung. PDF-Bericht, Speichern in der `.aprog`-Auswertung (mit Referenz).
+
+## CV (Cyclovoltammetrie)
+
+- **Öffnen:** CSV/TXT mit Potential und Strom (Spalten über die Kopfzeile, mV wird erkannt); die Messreihenfolge
+  bleibt erhalten, Hin- und Rückläufe werden an den Umkehrpunkten getrennt. Alle Zyklen blass, der gewählte kräftig.
+- **Redoxpaare:** anodische und kathodische Peaks (Strom über der Grundlinie des Abschnitts) werden zu Paaren
+  zusammengefasst: Epa, Epc, E1/2, ΔEp, ipc/ipa und Einstufung reversibel (ΔEp ≤ 90 mV, ipc/ipa 0,8–1,2),
+  quasireversibel oder irreversibel.
+- **Bezug:** E1/2 von Ferrocen eintragen oder bei internem Ferrocen das Paar markieren → „Gewähltes Paar ist
+  Ferrocen“; alle Werte dann vs Fc/Fc⁺. Andere Bezugselektroden (Ag/AgCl, SCE …) nur als Beschriftung.
+- **HOMO/LUMO** (nur vs Fc/Fc⁺): aus dem ersten Oxidations- bzw. Reduktionsonset (Wendetangente), Fc-Niveau 4,8 eV
+  (einstellbar, z. B. 5,1 eV); Rückwellen eines Paares zählen nicht; dazu die elektrochemische Bandlücke.
+- **Experimentalteil:** `CV (0.1 M nBu4NPF6, CH2Cl2, 100 mV s⁻¹; vs Fc/Fc⁺): E1/2 = 0.00 V (ΔEp = 69 mV), Epa = 0.65 V
+  (irrev.)`; steht auch in der Charakterisierung. PDF, Speichern in der Auswertung.
 
 ## Charakterisierung für den Experimentalteil
 
