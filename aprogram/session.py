@@ -45,6 +45,7 @@ def to_dict(window, base: Path) -> dict:
             "thermal": window.views[5].state(),
             "xrd": window.views[6].state(),
             "pl": window.views[7].state(),
+            "cv": window.views[8].state(),
             "sample": window.sample, "tab": window.tabs.currentIndex(), "base": str(base)}
 
 
@@ -165,6 +166,12 @@ def load(window, path: Path) -> list[str]:
         if q and not q.exists():
             errors.append(f"{q}: nicht gefunden")
     window.views[7].restore(pl, pp if pp and pp.exists() else None, pq if pq and pq.exists() else None)
+    cv = data.get("cv") or {}
+    vp = _find(cv["path"], old_base, path.parent) if cv.get("path") else None
+    if vp and not vp.exists():
+        errors.append(f"{vp}: nicht gefunden")
+        vp = None
+    window.views[8].restore(cv, vp)
     window.sample = data.get("sample") or {}
     window.tabs.setCurrentIndex(data.get("tab", 0))
     v.changed = False
