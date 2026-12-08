@@ -47,6 +47,25 @@ def test_band_gap():
     assert 1239.84 / g == pytest.approx(516, abs=3)  # Wendetangente schneidet die Grundlinie bei ≈ 500 + 2·8
 
 
+def test_tauc_direkt_indirekt_kubelka_munk(tmp_path):
+    x = np.arange(250, 800, 0.5)
+    e = 1239.84 / x
+    d = np.clip(e - 2.5, 0, None)
+    a_dir = 2 * np.sqrt(d) / e + np.random.default_rng(1).normal(0, 0.002, len(x))  # (αhν)² linear, Eg 2,5 eV
+    t = core.tauc(x, a_dir, direct=True)
+    assert t.eg == pytest.approx(2.5, abs=0.03) and t.lo < t.hi
+    a_ind = 0.5 * d ** 2 / e
+    assert core.tauc(x, a_ind, direct=False).eg == pytest.approx(2.5, abs=0.03)
+    f = 2 * np.sqrt(d) / e  # Kubelka-Munk-Funktion vorgegeben → R in % → Laden wie eine Datei
+    r = 1 + f - np.sqrt(f * f + 2 * f)
+    p = tmp_path / "drs.csv"
+    p.write_text("\n".join(f"{a};{100 * b:.5f}" for a, b in zip(x, r)))
+    x2, y2 = core.load(p)
+    assert core.kubelka_munk(y2) == pytest.approx(f[np.argsort(x)], abs=1e-3)
+    assert core.tauc(x2, y2, km=True).eg == pytest.approx(2.5, abs=0.03)
+    assert core.tauc(x2, y2, km=True, lo=2.6, hi=2.9).eg == pytest.approx(2.5, abs=0.02)  # Bereich von Hand
+
+
 def test_view_session_pdf(tmp_path):
     from PySide6 import QtWidgets
 
@@ -74,3 +93,32 @@ def test_view_session_pdf(tmp_path):
     w2 = MainWindow()
     assert session.load(w2, s) == []
     assert w2.views[3].exp_line() == v.exp_line()
+
+
+def test_tauc_in_der_ansicht(tmp_path):
+    from PySide6 import QtWidgets
+
+    from aprogram import session
+    from aprogram.app import MainWindow
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    x = np.arange(250, 800, 0.5)
+    e = 1239.84 / x
+    f = 2 * np.sqrt(np.clip(e - 2.5, 0, None)) / e
+    r = 1 + f - np.sqrt(f * f + 2 * f)
+    p = tmp_path / "drs.csv"
+    p.write_text("\n".join(f"{a};{100 * b:.5f}" for a, b in zip(x, r)))
+    w = MainWindow()
+    v = w.views[3]
+    v.open_path(p)
+    v.km.setChecked(True)
+    v.gap_mode.setCurrentIndex(1)
+    assert v.tauc_res.eg == pytest.approx(2.5, abs=0.03) and "(automatisch)" in v.gap.text()
+    v.tauc_region.setRegion((2.6, 2.9))
+    v._tauc_from_region()
+    assert v.exp_line().endswith("Eg(opt) = 2.50 eV (Tauc, direct).") and "diffuse reflectance" in v.exp_line()
+    s = tmp_path / "a.aprog"
+    session.save(w, s)
+    w2 = MainWindow()
+    session.load(w2, s)
+    assert w2.views[3].exp_line() == v.exp_line() and "(automatisch)" not in w2.views[3].gap.text()
