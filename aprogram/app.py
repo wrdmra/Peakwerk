@@ -14,10 +14,11 @@ from .ir.view import IrView
 from .ms.view import MsView
 from .uv.view import UvView
 from .chrom.view import ChromView
+from .ansatz.view import AnsatzView
 from .nmr import core
 from .nmr.view import NmrView
 
-MODULES = [NmrView, IrView, MsView, UvView, ChromView]
+MODULES = [NmrView, IrView, MsView, UvView, ChromView, AnsatzView]
 IR_SUFFIXES = {".csv", ".txt", ".dpt", ".jdx", ".dx", ".jcamp"}
 SESSION = ".aprog"
 
@@ -188,7 +189,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def crosscheck_text(self) -> str:
         """Befunde aus den offenen NMR-Datensätzen (1H mit Multipletts, 13C mit Peaks) und dem IR-Tab."""
-        nmr, ir, ms, _uv, _ch = self.views
+        nmr, ir, ms, *_ = self.views
         ones = [d for d in nmr.sets if hasattr(d, "mults")]  # ohne 2D-Datensätze
         d1 = [d for d in ones if d.spec.nucleus == "1H" and d.mults]
         d13 = [d for d in ones if d.spec.nucleus == "13C" and d.peaks]
@@ -202,11 +203,11 @@ class MainWindow(QtWidgets.QMainWindow):
             ea=(ms.formula.text(), ms._ea_found(), ms.solvate.text())))
 
     def _molar_mass(self) -> float | None:
-        """Molmasse aus der Formel im MS-Reiter, sonst aus dem SMILES des NMR-Reiters."""
+        """Molmasse aus der Formel im MS-Reiter, sonst aus dem SMILES des NMR-Reiters, sonst Produkt im Ansatz-Reiter."""
         from . import chem
         from .ms import core as msc
 
-        nmr, _ir, ms, _uv, _ch = self.views
+        nmr, _ir, ms, *_ = self.views
         for get in (ms._formula, lambda: msc.parse_formula(chem.formula(chem.parse_smiles(nmr.smiles.text())))
                     if nmr.smiles.text().strip() else None):
             try:
@@ -215,12 +216,18 @@ class MainWindow(QtWidgets.QMainWindow):
                 f = None
             if f:
                 return msc.average_mass(f)
-        return None
+        from .ansatz import core as ansatz
+        return ansatz.molar_mass(self.views[5].product.text())
+
+    def _theo(self) -> float:
+        """Theoretische Stoffmenge aus dem Ansatz-Reiter, wenn ein Produkt eingetragen ist."""
+        a = self.views[5]
+        return a.ref if a.product.text().strip() else 0.0
 
     def characterisation_text(self) -> str:
-        nmr, ir, ms, uv, ch = self.views
+        nmr, ir, ms, uv, ch, _ans = self.views
         s = self.sample
-        head = characterisation.sample_line(s.get("mass", 0.0), self._molar_mass(), s.get("theo", 0.0),
+        head = characterisation.sample_line(s.get("mass", 0.0), self._molar_mass(), s.get("theo") or self._theo(),
                                             s.get("appearance", ""), s.get("mp", ""), s.get("rf", ""), s.get("eluent", ""))
         return characterisation.paragraph([head] + characterisation.nmr_lines(nmr.sets, nmr.ds),
                                           ir.exp_line() if ir.res else "", ms.line(), uv.exp_line(),
@@ -232,7 +239,7 @@ class MainWindow(QtWidgets.QMainWindow):
         t = QtWidgets.QPlainTextEdit(self.characterisation_text())
         s = self.sample
         mass = QtWidgets.QDoubleSpinBox(decimals=1, maximum=1e6, value=s.get("mass", 0.0), suffix=" mg")
-        theo = QtWidgets.QDoubleSpinBox(decimals=3, maximum=1e5, value=s.get("theo", 0.0), suffix=" mmol")
+        theo = QtWidgets.QDoubleSpinBox(decimals=3, maximum=1e5, value=s.get("theo") or self._theo(), suffix=" mmol")
         theo.setToolTip("Theoretische Stoffmenge (Unterschusskomponente) für die Ausbeute in %")
         texts = {k: QtWidgets.QLineEdit(s.get(k, ""), placeholderText=ph) for k, ph in (
             ("appearance", "z. B. colourless solid"), ("mp", "z. B. 75-77"), ("rf", "z. B. 0.30"),

@@ -42,6 +42,7 @@ def to_dict(window, base: Path) -> dict:
                    "baseline": ir.base.isChecked(), "trans": ir.trans.isChecked(), "prom": ir.prom.value(),
                    "analysed": ir.res is not None},
             "ms": window.views[2].state(), "uv": window.views[3].state(), "chrom": window.views[4].state(),
+            "ansatz": window.views[5].state(),
             "sample": window.sample, "tab": window.tabs.currentIndex(), "base": str(base)}
 
 
@@ -144,6 +145,7 @@ def load(window, path: Path) -> list[str]:
         errors.append(f"{cp}: nicht gefunden")
         cp = None
     window.views[4].restore(ch, cp)
+    window.views[5].restore(data.get("ansatz") or {})
     window.sample = data.get("sample") or {}
     window.tabs.setCurrentIndex(data.get("tab", 0))
     v.changed = False
