@@ -220,20 +220,6 @@ Tab, `;` oder `,`, auch Dezimalkomma).
   PDF-Bericht (Strg+P), Einstellungen in der `.aprog`-Auswertung. Im HPLC/GC-Reiter abgelegte CSV-Dateien öffnen
   als Chromatogramm.
 
-## Ansatz (Stöchiometrie)
-
-- **Reagenzientabelle:** Name, Molmasse/Summenformel/SMILES, Äquivalente, Dichte (Flüssigkeit), Konzentration
-  (Lösung, z. B. n-BuLi 2.5 M) und Gehalt → mmol, Einwaage (mit Gehalt) und Volumen (µL/mL). Zellen bearbeiten
-  rechnet sofort neu.
-- **Bezug:** 1 Äq. als Stoffmenge oder – Vorrang – aus der Einwaage einer Zeile (z. B. „220 mg 4-Iodphenol“).
-- **Formeln** mit Klammern, Kristallwasser und Kürzeln: `Pd(PPh3)4`, `Pd(OAc)2`, `Et3N`, `PhB(OH)2`, `CuSO4·5H2O`,
-  `[Cu(NH3)4]SO4`; Metalle und Salze mit Standard-Atomgewichten.
-- **Produkt** (Formel oder SMILES) → theoretische Ausbeute in mg; die Bezugsstoffmenge wird in der Charakterisierung
-  als theoretische Stoffmenge für die Ausbeute in % vorgeschlagen.
-- **Experimentalteil:** `4-Iodphenol (220 mg, 1.00 mmol, 1.0 equiv), Et3N (152 mg, 0.21 mL, 1.50 mmol, 1.5 equiv) and
-  n-BuLi (2.5 M, 0.44 mL, 1.10 mmol, 1.1 equiv)`; Tabelle für Excel kopierbar; wird in der `.aprog`-Auswertung
-  gespeichert.
-
 ## Charakterisierung für den Experimentalteil
 
 **Datei → Charakterisierung für den Experimentalteil …** (Strg+K, `aprogram/characterisation.py`) setzt alle fertigen
