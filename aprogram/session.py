@@ -42,6 +42,7 @@ def to_dict(window, base: Path) -> dict:
                    "baseline": ir.base.isChecked(), "trans": ir.trans.isChecked(), "prom": ir.prom.value(),
                    "analysed": ir.res is not None},
             "ms": window.views[2].state(), "uv": window.views[3].state(), "chrom": window.views[4].state(),
+            "thermal": window.views[5].state(),
             "sample": window.sample, "tab": window.tabs.currentIndex(), "base": str(base)}
 
 
@@ -144,6 +145,12 @@ def load(window, path: Path) -> list[str]:
         errors.append(f"{cp}: nicht gefunden")
         cp = None
     window.views[4].restore(ch, cp)
+    th = data.get("thermal") or {}
+    tp = _find(th["path"], old_base, path.parent) if th.get("path") else None
+    if tp and not tp.exists():
+        errors.append(f"{tp}: nicht gefunden")
+        tp = None
+    window.views[5].restore(th, tp)
     window.sample = data.get("sample") or {}
     window.tabs.setCurrentIndex(data.get("tab", 0))
     v.changed = False

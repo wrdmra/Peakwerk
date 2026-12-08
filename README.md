@@ -1,6 +1,6 @@
 # aprogram – Spektrenauswertung für den Laboralltag
 
-Desktop-Programm (Windows) für NMR-, IR-, UV/Vis- und Massenspektren sowie Chromatogramme (HPLC/GC). Baut auf [wrdmra/nmr](https://github.com/wrdmra/nmr)
+Desktop-Programm (Windows) für NMR-, IR-, UV/Vis- und Massenspektren, Chromatogramme (HPLC/GC) und Thermoanalyse (TGA/DSC). Baut auf [wrdmra/nmr](https://github.com/wrdmra/nmr)
 (Bruker-Verarbeitung) und [wrdmra/ir](https://github.com/wrdmra/ir) (IR-Analyse) auf.
 
 ## Herunterladen
@@ -219,6 +219,19 @@ Tab, `;` oder `,`, auch Dezimalkomma).
 - **Experimentalteil:** `HPLC (C18, MeCN/H2O 60:40, 1 mL/min, 254 nm): tR = 5.32 min, purity 98.0% (area)`;
   PDF-Bericht (Strg+P), Einstellungen in der `.aprog`-Auswertung. Im HPLC/GC-Reiter abgelegte CSV-Dateien öffnen
   als Chromatogramm.
+
+## TGA/DSC (Thermoanalyse)
+
+- **Öffnen:** CSV/TXT-Export des Geräts; Temperatur- und Masse- bzw. Wärmestromspalte werden über die Kopfzeile
+  gefunden (`Temp./°C`, `Mass/mg`, `Heat Flow (mW)`, `DSC/(mW/mg)` …), sonst die ersten beiden Spalten. TGA oder DSC
+  wird an Kopfzeile bzw. Kurvenform erkannt und ist umschaltbar. Nur das erste Aufheizen wird ausgewertet.
+- **TGA:** Masse in % der Anfangsmasse; Stufen aus den Maxima der DTG (−dm/dT) mit Bereich, extrapoliertem Onset,
+  DTG-Maximum, Massenverlust und Restmasse; Td5% und Rückstand bei Endtemperatur.
+- **DSC:** endo- und exotherme Peaks (Richtung „endotherm nach oben/unten“ wählbar) mit Onset (Wendetangente ∩
+  Basislinie), Peak, Ende und Enthalpie ΔH in J/g (Signal in W/g oder in mW mit Einwaage; Heizrate nötig).
+- **Experimentalteil:** `TGA (N2, 10 K/min): Td5% = 245 °C; mass loss 10.0% (onset 108 °C), …; residue 30.0% at 600 °C`
+  bzw. `DSC (10 K/min): endotherm onset 143.9 °C, peak 150.0 °C, ΔH = 45 J/g`; steht auch in der Charakterisierung.
+- PDF-Bericht (Strg+P), Speichern in der `.aprog`-Auswertung.
 
 ## Charakterisierung für den Experimentalteil
 

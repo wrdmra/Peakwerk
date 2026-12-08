@@ -1,0 +1,212 @@
+"""Thermoanalyse-Modul: TGA- bzw. DSC-Kurve (CSV/TXT) anzeigen, Stufen bzw. Peaks auswerten, Experimentalzeile, PDF."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+import pyqtgraph as pg
+from PySide6 import QtCore, QtWidgets
+
+from .. import ui
+from ..nmr.view import BLUE, PEAK_C, _fill, _table
+from ..plot import make_plot
+from . import core
+
+
+class ThermalView(QtWidgets.QWidget):
+    title = "TGA/DSC"
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.path: Path | None = None
+        self.t = self.y = np.zeros(0)
+        self.result: core.Tga | list[core.Event] | None = None
+        self._items: list[pg.GraphicsObject] = []
+
+        self.plot, self.vb = make_plot("T / °C")
+        self.vb.invertX(False)
+        self.vb.fit_y = self._fit_y
+        self.plot.getPlotItem().showAxis("left")
+        self.curve = self.plot.plot([], [], pen=pg.mkPen(BLUE, width=1.4))
+
+        self.name = QtWidgets.QLabel("Keine Messung geladen.")
+        self.name.setObjectName("infoCard")
+        self.name.setWordWrap(True)
+        self.kind = QtWidgets.QComboBox()
+        self.kind.addItems(["TGA", "DSC"])
+        self.atmosphere = QtWidgets.QComboBox(editable=True)
+        self.atmosphere.addItems(["N2", "Ar", "Luft", "O2"])
+        self.rate = QtWidgets.QDoubleSpinBox(decimals=1, minimum=0.1, maximum=200, value=10, suffix=" K/min")
+        self.mass = QtWidgets.QDoubleSpinBox(decimals=3, minimum=0, maximum=1000, value=0, suffix=" mg")
+        self.mass.setToolTip("DSC: Einwaage, wenn das Signal in mW vorliegt (0 = Signal schon in W/g)")
+        self.endo_up = QtWidgets.QCheckBox("endotherm nach oben")
+        self.min_loss = QtWidgets.QDoubleSpinBox(decimals=1, minimum=0.1, maximum=50, value=0.5, suffix=" %")
+        self.min_loss.setToolTip("TGA: kleinere Stufen werden nicht gezählt")
+        self.rel = QtWidgets.QDoubleSpinBox(decimals=2, minimum=0.01, maximum=0.9, singleStep=0.01, value=0.1)
+        self.rel.setToolTip("DSC: Mindesthöhe eines Peaks (Anteil des größten)")
+        for w in (self.rate, self.mass, self.min_loss, self.rel):
+            w.valueChanged.connect(lambda _: self.analyse())
+        self.kind.currentTextChanged.connect(lambda _: self.analyse())
+        self.endo_up.toggled.connect(lambda _: self.analyse())
+        self.atmosphere.currentTextChanged.connect(lambda _: self._line())
+        f = QtWidgets.QFormLayout()
+        f.addRow("Art", self.kind)
+        f.addRow("Atmosphäre", self.atmosphere)
+        f.addRow("Heizrate", self.rate)
+        f.addRow("min. Stufe", self.min_loss)
+        f.addRow("Einwaage", self.mass)
+        f.addRow(self.endo_up)
+        f.addRow("Peakhöhe", self.rel)
+        self.form = f
+        side = ui.inspector(
+            ui.column(ui.button("TGA/DSC-Messung öffnen …", self.open_dialog,
+                                "CSV/TXT: Temperatur und Masse bzw. Wärmestrom (Spalten über die Kopfzeile)",
+                                primary=True), self.name),
+            ui.Section("Messung & Auswertung", f))
+
+        self.table = _table([""])
+        self.table.cellDoubleClicked.connect(self._zoom)
+        self.line_edit = QtWidgets.QLineEdit(readOnly=True)
+        self.line_edit.setMinimumWidth(500)
+        bottom = ui.column(self.table, ui.row(self.line_edit, ui.button(
+            "Kopieren", lambda: QtWidgets.QApplication.clipboard().setText(self.exp_line())), stretch_last=False),
+            margins=(0, 6, 0, 0))
+        vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
+        vsplit.addWidget(self.plot)
+        vsplit.addWidget(bottom)
+        vsplit.setSizes([560, 260])
+        split = QtWidgets.QSplitter()
+        split.addWidget(vsplit)
+        split.addWidget(side)
+        split.setStretchFactor(0, 1)
+        lay = QtWidgets.QHBoxLayout(self)
+        lay.setContentsMargins(8, 6, 0, 0)
+        lay.addWidget(split)
+
+    def open_dialog(self) -> None:
+        start = QtCore.QSettings("aprogram", "aprogram").value("last_dir", "")
+        f, _ = QtWidgets.QFileDialog.getOpenFileName(self, "TGA/DSC-Messung öffnen", start,
+                                                     "Thermoanalyse (*.csv *.txt *.dat *.asc);;Alle (*)")
+        if f:
+            self.open_path(Path(f))
+
+    def open_path(self, path: Path) -> None:
+        try:
+            self.t, self.y, kind = core.load(path)
+        except (OSError, ValueError) as e:
+            QtWidgets.QMessageBox.warning(self, "TGA/DSC", str(e))
+            return
+        self.path = path
+        self.name.setText(f"<b>{path.name}</b><br>{self.t.min():.0f}–{self.t.max():.0f} °C, {len(self.t)} Punkte")
+        self.kind.blockSignals(True)
+        self.kind.setCurrentText(kind or core.guess_kind(self.y))
+        self.kind.blockSignals(False)
+        self.analyse()
+        self.vb.autoRange()
+
+    def _fit_y(self) -> None:
+        (a, b), _ = self.vb.viewRange()
+        m = (self.t >= a) & (self.t <= b)
+        if m.any():
+            lo, hi = float(self.shown[m].min()), float(self.shown[m].max())
+            pad = 0.08 * (hi - lo or 1.0)
+            self.vb.setYRange(lo - pad, hi + pad, padding=0)
+
+    def _zoom(self, row: int, _col: int = 0) -> None:
+        r = self.result
+        a, b = (r.steps[row].start, r.steps[row].end) if isinstance(r, core.Tga) else (r[row].onset, r[row].end)
+        w = b - a
+        self.vb.setXRange(a - w, b + w, padding=0)
+        self._fit_y()
+
+    # ------------------------------------------------------------ Auswertung
+
+    def analyse(self) -> None:
+        for it in self._items:
+            self.plot.removeItem(it)
+        self._items = []
+        if not len(self.t):
+            return
+        tga = self.kind.currentText() == "TGA"
+        for w in (self.min_loss,):
+            self.form.setRowVisible(w, tga)
+        for w in (self.mass, self.endo_up, self.rel):
+            self.form.setRowVisible(w, not tga)
+        if tga:
+            self.shown = 100 * self.y / self.y[: max(1, len(self.y) // 200)].mean()
+            self.result = r = core.tga(self.t, self.y, self.min_loss.value())
+            self.plot.setLabel("left", "Masse / %")
+            self.table.setColumnCount(5)
+            self.table.setHorizontalHeaderLabels(["Stufe °C", "Onset °C", "DTG-Max °C", "Verlust %", "Rest danach %"])
+            rest, rows = 100.0, []
+            for s in r.steps:
+                rest -= s.loss
+                rows.append([f"{s.start:.0f}–{s.end:.0f}", f"{s.onset:.1f}", f"{s.dtg_peak:.1f}", f"{s.loss:.2f}",
+                             f"{rest:.1f}"])
+                self._mark(s.dtg_peak, float(np.interp(s.dtg_peak, self.t, self.shown)), f"−{s.loss:.1f} %")
+            _fill(self.table, rows)
+        else:
+            self.shown = self.y
+            self.result = ev = core.dsc(self.t, self.y, self.rate.value(), self.mass.value(), self.endo_up.isChecked(),
+                                        self.rel.value())
+            self.plot.setLabel("left", "Wärmestrom / " + ("mW" if self.mass.value() else "W/g")
+                               + (" (endo ↑)" if self.endo_up.isChecked() else " (endo ↓)"))
+            self.table.setColumnCount(5)
+            self.table.setHorizontalHeaderLabels(["Art", "Onset °C", "Peak °C", "Ende °C", "ΔH J/g"])
+            _fill(self.table, [["endotherm" if e.kind == "endo" else "exotherm", f"{e.onset:.1f}", f"{e.peak:.1f}",
+                                f"{e.end:.1f}", "–" if e.enthalpy is None else f"{e.enthalpy:.1f}"] for e in ev])
+            for e in ev:
+                self._mark(e.peak, float(np.interp(e.peak, self.t, self.y)), f"{e.peak:.1f} °C")
+                for x in (e.onset, e.end):
+                    ln = pg.InfiniteLine(x, pen=pg.mkPen(PEAK_C, width=1, style=QtCore.Qt.PenStyle.DashLine))
+                    self.plot.addItem(ln)
+                    self._items.append(ln)
+        self.curve.setData(self.t, self.shown)
+        self._line()
+
+    def _mark(self, x: float, y: float, text: str) -> None:
+        t = pg.TextItem(text, color=PEAK_C, anchor=(-0.1, 0.5))
+        t.setPos(x, y)
+        self.plot.addItem(t)
+        self._items.append(t)
+
+    def _line(self) -> None:
+        self.line_edit.setText(self.exp_line())
+
+    def exp_line(self) -> str:
+        r = self.result
+        if isinstance(r, core.Tga):
+            return core.tga_line(r, self.atmosphere.currentText().strip(), self.rate.value())
+        return core.dsc_line(r or [], self.rate.value())
+
+    def write_pdf(self, path: Path) -> None:
+        import html
+
+        ui.write_pdf(path, self.plot, "".join([
+            f"<h3>Experimentalteil</h3><p>{html.escape(self.exp_line())}</p>" if self.exp_line() else "",
+            f"<p>{self.kind.currentText()}, Atmosphäre {html.escape(self.atmosphere.currentText())}, "
+            f"Heizrate {self.rate.value():g} K/min</p>",
+            "<h3>Ergebnis</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
+        ]), self.path.name if self.path else "TGA/DSC")
+
+    # ------------------------------------------------------------ Sitzung
+
+    def state(self) -> dict:
+        return {"path": str(self.path) if self.path else None, "kind": self.kind.currentText(),
+                "atmosphere": self.atmosphere.currentText(), "rate": self.rate.value(), "mass": self.mass.value(),
+                "endo_up": self.endo_up.isChecked(), "min_loss": self.min_loss.value(), "rel": self.rel.value()}
+
+    def restore(self, s: dict, path: Path | None) -> None:
+        for w, k, default in ((self.rate, "rate", 10.0), (self.mass, "mass", 0.0), (self.min_loss, "min_loss", 0.5),
+                              (self.rel, "rel", 0.1)):
+            w.blockSignals(True)
+            w.setValue(s.get(k, default))
+            w.blockSignals(False)
+        self.endo_up.blockSignals(True)
+        self.endo_up.setChecked(s.get("endo_up", False))
+        self.endo_up.blockSignals(False)
+        self.atmosphere.setCurrentText(s.get("atmosphere", "N2"))
+        if path:
+            self.open_path(path)
+            self.kind.setCurrentText(s.get("kind", self.kind.currentText()))
