@@ -47,9 +47,35 @@ def test_ansicht_und_sitzung(tmp_path):
     v.conditions.setText("solid")
     v.analyse()
     assert v.exp_line() == "Raman (λexc = 532 nm, solid): ν̃ = 473 (vs), 218 (s), 152 (m) cm−1."
-    assert "S–S" in v.table.item(2, 4).text() and v.exp_line() in w.characterisation_text()
+    assert "S–S" in v.table.item(2, 5).text() and v.exp_line() in w.characterisation_text()
     s = tmp_path / "a.aprog"
     session.save(w, s)
     w2 = MainWindow()
     assert session.load(w2, s) == []
     assert w2.views[11].exp_line() == v.exp_line()
+    v.ir_bands = lambda: [470.0, 900.0, 1200.0]  # sonst liefert der IR-Reiter die Peaks
+    v.analyse()
+    assert v.table.item(2, 4).text() == "470" and v.table.item(0, 4).text() == "–"
+    assert "1 von 3 Raman-Banden auch im IR" in v.info.text()
+
+
+def test_ir_vergleich_alternativverbot():
+    bs = [core.Band(n, 1.0, None) for n in (3060, 1600, 1000, 600)]
+    m, s = core.ir_compare(bs, [3100, 1480, 1035, 675, 400])
+    assert m == [None, None, None, None] and "Inversionszentrum" in s
+    m, s = core.ir_compare(bs, [3055, 1605, 1035, 675])
+    assert m == [3055, 1605, None, None] and s.startswith("2 von 4") and "Inversionszentrum" not in s
+    assert core.ir_compare(bs, []) == ([None] * 4, "")
+
+
+def test_ir_peaks_aus_dem_ir_reiter():
+    from PySide6 import QtWidgets
+
+    from aprogram.app import MainWindow
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = MainWindow()
+    ir = w.views[1]
+    ir.paste_clipboard("\n".join(f"{400 + 2 * i},{1.0 if abs(400 + 2 * i - 1716) > 10 else 0.2}" for i in range(1800)))
+    ir.analyse()
+    assert any(abs(n - 1716) < 15 for n in w.views[11].ir_bands())

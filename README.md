@@ -328,6 +328,9 @@ Reiter **Raman** (`aprogram/raman/`): Spektrum als CSV/TXT (Raman-Verschiebung i
 - **Banden** mit relativer Intensität (vs/s/m/w), Halbwertsbreite und typischer Zuordnung (S–S, C–S, C≡C/C≡N, C=C,
   Ringatmung, M–O/M–N, Gitterschwingungen …); Doppelklick zoomt.
 - **Kohlenstoffmaterialien:** D-, G- und 2D-Bande mit ID/IG und I2D/IG (Höhenverhältnisse).
+- **IR-Vergleich:** zu jeder Raman-Bande die nächste Bande aus dem ausgewerteten IR-Reiter (±10 cm⁻¹, Spalte „IR“);
+  fallen bei mindestens vier Banden in beiden Spektren kaum welche zusammen, Hinweis auf ein Inversionszentrum
+  (Alternativverbot) – nur Lagevergleich, kein Beweis.
 - **Experimentalteil:** `Raman (λexc = 532 nm, solid): ν̃ = 473 (vs), 218 (s), 152 (m) cm−1.` – steht nach der IR-Zeile.
 
 ## CD
