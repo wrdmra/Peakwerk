@@ -1,0 +1,231 @@
+"""PXRD-Modul: Diffraktogramm anzeigen, Reflexe mit d-Wert und Kristallitgröße, Vergleich mit Referenz, PDF."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+import pyqtgraph as pg
+from PySide6 import QtCore, QtWidgets
+
+from .. import ui
+from ..nmr.view import BLUE, PEAK_C, _fill, _table
+from ..plot import make_plot
+from . import core
+
+REF_C = "#d9822b"
+
+
+class XrdView(QtWidgets.QWidget):
+    title = "PXRD"
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.path: Path | None = None
+        self.ref_path: Path | None = None
+        self.tt = self.y = np.zeros(0)
+        self.refl: list[core.Reflex] = []
+        self.ref: list[core.Reflex] = []
+        self.matches: list[core.Match] = []
+        self.extra: list[core.Reflex] = []
+        self._items: list[pg.GraphicsObject] = []
+
+        self.plot, self.vb = make_plot("2θ / °")
+        self.vb.invertX(False)
+        self.vb.fit_y = self._fit_y
+        self.plot.getPlotItem().showAxis("left")
+        self.plot.setLabel("left", "Intensität (Referenz nach unten)")
+        self.curve = self.plot.plot([], [], pen=pg.mkPen(BLUE, width=1.2))
+        self.bg_curve = self.plot.plot([], [], pen=pg.mkPen("#999999", width=1, style=QtCore.Qt.PenStyle.DashLine))
+
+        self.name = QtWidgets.QLabel("Kein Diffraktogramm geladen.")
+        self.name.setObjectName("infoCard")
+        self.name.setWordWrap(True)
+        self.anode = QtWidgets.QComboBox()
+        self.anode.addItems(list(core.ANODES))
+        self.min_rel = QtWidgets.QDoubleSpinBox(decimals=1, minimum=0.1, maximum=50, value=2.0, suffix=" %")
+        self.min_rel.setToolTip("Schwächere Reflexe (relativ zum stärksten) werden nicht gelistet")
+        self.instr = QtWidgets.QDoubleSpinBox(decimals=3, minimum=0, maximum=1, singleStep=0.01, value=0.0, suffix=" °")
+        self.instr.setToolTip("Gerätebreite (FWHM eines Standards wie LaB6/Si) – wird für Scherrer abgezogen")
+        self.k = QtWidgets.QDoubleSpinBox(decimals=2, minimum=0.5, maximum=1.5, singleStep=0.01, value=0.9)
+        self.k.setToolTip("Scherrer-Formfaktor (0,9 kugelähnlich)")
+        self.tol = QtWidgets.QDoubleSpinBox(decimals=2, minimum=0.02, maximum=1, singleStep=0.05, value=0.2, suffix=" °")
+        self.tol.setToolTip("Referenzvergleich: höchstens so weit dürfen Reflexe auseinanderliegen")
+        for w in (self.min_rel, self.instr, self.k, self.tol):
+            w.valueChanged.connect(lambda _: self.analyse())
+        self.anode.currentTextChanged.connect(lambda _: self.analyse())
+        f = QtWidgets.QFormLayout()
+        f.addRow("Strahlung", self.anode)
+        f.addRow("min. Intensität", self.min_rel)
+        f.addRow("Gerätebreite", self.instr)
+        f.addRow("Scherrer K", self.k)
+        self.ref_name = ui.muted("Keine Referenz.")
+        self.ref_name.setWordWrap(True)
+        g = QtWidgets.QFormLayout()
+        g.addRow(ui.button("Referenz laden …", self.open_ref_dialog,
+                           "Berechnetes (z. B. aus CIF/Mercury) oder gemessenes Diffraktogramm, zwei Spalten"))
+        g.addRow(ui.button("Referenz entfernen", lambda: self.set_reference(None)))
+        g.addRow("Toleranz", self.tol)
+        g.addRow(self.ref_name)
+        side = ui.inspector(
+            ui.column(ui.button("Diffraktogramm öffnen …", self.open_dialog, "XY/CSV/TXT: 2θ (°), Intensität",
+                                primary=True), self.name),
+            ui.Section("Auswertung", f), ui.Section("Referenzvergleich", g))
+
+        self.table = _table(["2θ / °", "d / Å", "I rel. %", "FWHM / °", "Kristallit / nm", "Referenz"])
+        self.table.cellDoubleClicked.connect(self._zoom)
+        self.summary = ui.muted("")
+        self.summary.setWordWrap(True)
+        self.line_edit = QtWidgets.QLineEdit(readOnly=True)
+        self.line_edit.setMinimumWidth(500)
+        bottom = ui.column(self.table, self.summary, ui.row(self.line_edit, ui.button(
+            "Kopieren", lambda: QtWidgets.QApplication.clipboard().setText(self.exp_line())), stretch_last=False),
+            margins=(0, 6, 0, 0))
+        vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
+        vsplit.addWidget(self.plot)
+        vsplit.addWidget(bottom)
+        vsplit.setSizes([560, 280])
+        split = QtWidgets.QSplitter()
+        split.addWidget(vsplit)
+        split.addWidget(side)
+        split.setStretchFactor(0, 1)
+        lay = QtWidgets.QHBoxLayout(self)
+        lay.setContentsMargins(8, 6, 0, 0)
+        lay.addWidget(split)
+
+    # ------------------------------------------------------------ Dateien
+
+    def _ask(self, title: str) -> Path | None:
+        start = QtCore.QSettings("aprogram", "aprogram").value("last_dir", "")
+        f, _ = QtWidgets.QFileDialog.getOpenFileName(self, title, start,
+                                                     "Diffraktogramm (*.xy *.csv *.txt *.dat *.asc);;Alle (*)")
+        return Path(f) if f else None
+
+    def open_dialog(self) -> None:
+        if p := self._ask("Diffraktogramm öffnen"):
+            self.open_path(p)
+
+    def open_ref_dialog(self) -> None:
+        if p := self._ask("Referenzdiffraktogramm laden"):
+            self.set_reference(p)
+
+    def open_path(self, path: Path) -> None:
+        try:
+            self.tt, self.y = core.load(path)
+        except (OSError, ValueError) as e:
+            QtWidgets.QMessageBox.warning(self, "PXRD", str(e))
+            return
+        self.path = path
+        self.name.setText(f"<b>{path.name}</b><br>2θ {self.tt.min():.1f}–{self.tt.max():.1f}°, {len(self.tt)} Punkte")
+        self.curve.setData(self.tt, self.y)
+        self.analyse()
+        self.vb.autoRange()
+
+    def set_reference(self, path: Path | None) -> None:
+        self.ref_path, self.ref = path, []
+        if path:
+            try:
+                tt, y = core.load(path)
+            except (OSError, ValueError) as e:
+                QtWidgets.QMessageBox.warning(self, "PXRD-Referenz", str(e))
+                self.ref_path = None
+            else:
+                self.ref = core.reflexes(tt, y, core.ANODES[self.anode.currentText()], 1.0)
+        self.ref_name.setText(f"{path.name}: {len(self.ref)} Reflexe" if self.ref_path else "Keine Referenz.")
+        self.analyse()
+
+    # ------------------------------------------------------------ Auswertung
+
+    def _fit_y(self) -> None:
+        (a, b), _ = self.vb.viewRange()
+        m = (self.tt >= a) & (self.tt <= b)
+        if m.any():
+            hi = float(self.y[m].max())
+            self.vb.setYRange(-0.6 * hi if self.ref else 0.0, hi * 1.1, padding=0)
+
+    def _zoom(self, row: int, _col: int = 0) -> None:
+        x = self.refl[row].two_theta
+        self.vb.setXRange(x - 2, x + 2, padding=0)
+        self._fit_y()
+
+    def analyse(self) -> None:
+        for it in self._items:
+            self.plot.removeItem(it)
+        self._items = []
+        if not len(self.tt):
+            return
+        lam = core.ANODES[self.anode.currentText()]
+        self.refl = core.reflexes(self.tt, self.y, lam, self.min_rel.value(), self.instr.value(), self.k.value())
+        self.bg_curve.setData(self.tt, core.background(self.tt, self.y))
+        self.matches, self.extra = core.compare(self.refl, self.ref, self.tol.value()) if self.ref else ([], [])
+        hit = {round(m.found, 4) for m in self.matches if m.found is not None}
+        _fill(self.table, [[f"{r.two_theta:.2f}", f"{r.d:.3f}", f"{r.rel:.0f}", f"{r.fwhm:.3f}",
+                            "–" if r.size_nm is None else f"{r.size_nm:.0f}",
+                            ("✓" if round(r.two_theta, 4) in hit else "neu" if r in self.extra else "") if self.ref else ""]
+                           for r in self.refl])
+        for r in self.refl:
+            if r.rel >= 5:
+                t = pg.TextItem(f"{r.two_theta:.2f}", color=PEAK_C, anchor=(0.5, 1.2))
+                t.setPos(r.two_theta, float(np.interp(r.two_theta, self.tt, self.y)))
+                self.plot.addItem(t)
+                self._items.append(t)
+        if self.ref:
+            top = float(self.y.max())
+            xs = np.repeat([r.two_theta for r in self.ref], 2)
+            ys = np.ravel([[0, -0.5 * top * r.rel / 100] for r in self.ref])
+            sticks = pg.PlotCurveItem(xs, ys, connect="pairs", pen=pg.mkPen(REF_C, width=1.5))
+            self.plot.addItem(sticks)
+            self._items.append(sticks)
+        self.summary.setText(self._summary())
+        self.line_edit.setText(self.exp_line())
+        self._fit_y()  # Platz für die Referenzstriche unter der Nulllinie
+
+    def _summary(self) -> str:
+        sizes = [r.size_nm for r in self.refl if r.size_nm and r.rel >= 10]
+        out = [f"{len(self.refl)} Reflexe"]
+        if sizes:
+            out.append(f"Kristallitgröße (Scherrer, Reflexe ≥ 10 %): Mittel {np.mean(sizes):.0f} nm")
+        if self.ref:
+            ok = sum(m.found is not None for m in self.matches)
+            miss = [f"{m.two_theta:.2f}" for m in self.matches if m.found is None]
+            shift = [m.found - m.two_theta for m in self.matches if m.found is not None]
+            out.append(f"Referenz: {ok}/{len(self.matches)} Reflexe (≥ 10 %) gefunden"
+                       + (f", mittlere Verschiebung {np.mean(shift):+.3f}°" if shift else "")
+                       + (f"; fehlen: {', '.join(miss)}°" if miss else "")
+                       + (f"; nicht in der Referenz (Fremdphase?): {', '.join(f'{e.two_theta:.2f}' for e in self.extra)}°"
+                          if self.extra else ""))
+        return ". ".join(out) + "."
+
+    def exp_line(self) -> str:
+        return core.exp_line(self.refl, self.anode.currentText())
+
+    def write_pdf(self, path: Path) -> None:
+        import html
+
+        ui.write_pdf(path, self.plot, "".join([
+            f"<h3>Experimentalteil</h3><p>{html.escape(self.exp_line())}</p>" if self.refl else "",
+            f"<p>{html.escape(self._summary())}</p>" if self.refl else "",
+            f"<p>Referenz: {html.escape(self.ref_path.name)}</p>" if self.ref_path else "",
+            "<h3>Reflexe</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
+        ]), self.path.name if self.path else "PXRD")
+
+    # ------------------------------------------------------------ Sitzung
+
+    def state(self) -> dict:
+        return {"path": str(self.path) if self.path else None, "ref": str(self.ref_path) if self.ref_path else None,
+                "anode": self.anode.currentText(), "min_rel": self.min_rel.value(), "instr": self.instr.value(),
+                "k": self.k.value(), "tol": self.tol.value()}
+
+    def restore(self, s: dict, path: Path | None, ref: Path | None = None) -> None:
+        for w, key, default in ((self.min_rel, "min_rel", 2.0), (self.instr, "instr", 0.0), (self.k, "k", 0.9),
+                                (self.tol, "tol", 0.2)):
+            w.blockSignals(True)
+            w.setValue(s.get(key, default))
+            w.blockSignals(False)
+        self.anode.blockSignals(True)
+        self.anode.setCurrentText(s.get("anode", "Cu Kα"))
+        self.anode.blockSignals(False)
+        if path:
+            self.open_path(path)
+        if ref:
+            self.set_reference(ref)
