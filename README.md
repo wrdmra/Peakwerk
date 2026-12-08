@@ -261,7 +261,8 @@ Tab, `;` oder `,`, auch Dezimalkomma).
 - **Reflexe:** Untergrund nach SNIP (gestrichelt), Lage (Schwerpunkt der oberen Hälfte), d-Wert nach Bragg für
   Cu/Co/Mo/Fe/Cr/Ag Kα1, relative Intensität, Halbwertsbreite und Kristallitgröße nach Scherrer (K einstellbar,
   Gerätebreite eines Standards wird abgezogen). Doppelklick zoomt zum Reflex.
-- **Referenzvergleich:** berechnetes (z. B. aus CIF mit Mercury/VESTA exportiert) oder gemessenes Diffraktogramm laden;
+- **Referenzvergleich:** CIF der Einkristallstruktur (Pulverdiagramm wird berechnet, siehe unten), berechnetes oder
+  gemessenes Diffraktogramm laden;
   Referenzreflexe stehen als orange Striche nach unten. Ergebnis: wie viele Referenzreflexe (≥ 10 %) gefunden sind,
   mittlere Verschiebung, fehlende Reflexe und Reflexe ohne Referenz („neu“ – Fremdphase, Edukt).
 - **Experimentalteil:** `PXRD (Cu Kα): 2θ = 12.00 (100), 24.10 (45), …°` (zehn stärkste Reflexe); steht auch in der
@@ -345,6 +346,10 @@ Reiter **Kristall (CIF)** (`aprogram/cif/`): CIF aus SHELXL/Olex2 öffnen oder a
 - **Prüfung:** Summenformel gegen MS-Formel/SMILES (Vielfaches bei Z′ ≠ 1, Überschuss als mögliches Lösungsmittel oder
   Gegenion); Hinweise bei R1 > 0,10, wR2 > 0,25, GooF außerhalb 0,8–1,5, |Flack| > 0,3 und fehlender CCDC-Nummer.
 - Im Probenbericht als eigene Seite (ohne Bild).
+- **Berechnetes Pulverdiagramm** („Als PXRD-Referenz verwenden“ oder CIF im PXRD-Reiter als Referenz laden):
+  alle hkl bis zum Messbereich, Strukturfaktor über alle symmetrieäquivalenten Lagen (Auslöschungen ergeben sich
+  daraus), Lorentz-Polarisation, Flächenhäufigkeit; wird beim Wechsel der Anode neu berechnet. Lagen exakt,
+  Intensitäten genähert (Formfaktor ohne Tabelle; NaCl: 111/200/220/222 = 10/100/57/14 statt 13/100/55/15).
 
 ## Drehwert
 

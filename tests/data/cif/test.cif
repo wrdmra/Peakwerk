@@ -42,6 +42,10 @@ _refine_ls_goodness_of_fit_ref    1.045
 _database_code_depnum_ccdc_archive 'CCDC 2345678'
 loop_
  _atom_site_label
+ _atom_site_type_symbol
  _atom_site_fract_x
- O1 0.1234(1)
- N1 0.2345(1)
+ _atom_site_fract_y
+ _atom_site_fract_z
+ _atom_site_U_iso_or_equiv
+ O1 O 0.1234(1) 0.3456(2) 0.0789(1) 0.021(1)
+ N1 N 0.2345(1) 0.1111(2) 0.4321(1) 0.019(1)

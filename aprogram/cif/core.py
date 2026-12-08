@@ -7,6 +7,8 @@ import re
 import shlex
 from pathlib import Path
 
+import numpy as np
+
 FIELDS = [  # (Anzeige, CIF-Namen in Vorrangfolge)
     ("Summenformel", ["_chemical_formula_sum"]),
     ("M / g mol⁻¹", ["_chemical_formula_weight"]),
@@ -194,3 +196,152 @@ def checks(d: dict[str, str]) -> list[str]:
     if not get(d, ["_database_code_depnum_ccdc_archive"]):
         out.append("keine CCDC-Nummer eingetragen")
     return out
+
+
+# ------------------------------------------------------------------ berechnetes Pulverdiagramm
+
+ELEMENTS = ("H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr "
+            "Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta "
+            "W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn Fr Ra Ac Th Pa U").split()
+
+
+def _tokens(line: str) -> list[str]:
+    try:
+        return shlex.split(line)
+    except ValueError:  # Apostroph in einem Namen wie C1'
+        return line.split()
+
+
+def loops(text: str) -> list[dict[str, list[str]]]:
+    """Alle Schleifen des Datenblocks mit Zellparametern: Spaltenname (klein) → Werte."""
+    blocks = re.split(r"(?im)^\s*data_", text)
+    lines = next((b for b in blocks if "_cell_length_a" in b.lower()), blocks[-1]).splitlines()
+    out: list[dict[str, list[str]]] = []
+    i = 0
+    while i < len(lines):
+        if lines[i].strip().lower() != "loop_":
+            i += 1
+            continue
+        i += 1
+        cols = []
+        while i < len(lines) and lines[i].strip().startswith("_"):
+            cols.append(lines[i].strip().split()[0].lower())
+            i += 1
+        vals: list[str] = []
+        while i < len(lines):
+            s = lines[i].strip()
+            if not s or s.startswith("_") or s.lower() == "loop_":
+                break
+            if not s.startswith("#"):
+                vals += _tokens(s)
+            i += 1
+        rows = len(vals) // max(len(cols), 1)
+        out.append({c: vals[k::len(cols)][:rows] for k, c in enumerate(cols)})
+    return out
+
+
+def _loop(lps: list[dict[str, list[str]]], key: str) -> dict[str, list[str]]:
+    return next((lp for lp in lps if key in lp), {})
+
+
+def symops(lps: list[dict[str, list[str]]]) -> list[tuple[np.ndarray, np.ndarray]]:
+    """Symmetrieoperationen 'x, -y+1/2, z-1/2' als (Matrix, Verschiebung); ohne Schleife nur die Identität."""
+    lp = _loop(lps, "_space_group_symop_operation_xyz") or _loop(lps, "_symmetry_equiv_pos_as_xyz")
+    ops = lp.get("_space_group_symop_operation_xyz") or lp.get("_symmetry_equiv_pos_as_xyz") or ["x,y,z"]
+    out = []
+    for op in ops:
+        m, t = np.zeros((3, 3)), np.zeros(3)
+        for r, part in enumerate(op.lower().replace(" ", "").split(",")[:3]):
+            for sign, num, den, var in re.findall(r"([+-]?)(?:(\d*\.?\d+)(?:/(\d+))?)?\*?([xyz]?)", part):
+                if not (num or var):
+                    continue
+                v = (-1 if sign == "-" else 1) * ((float(num) / (float(den) if den else 1)) if num else 1)
+                if var:
+                    m[r, "xyz".index(var)] += v
+                else:
+                    t[r] += v
+        out.append((m, t))
+    return out
+
+
+def atoms(lps: list[dict[str, list[str]]]) -> list[tuple[int, np.ndarray, float, float]]:
+    """(Ordnungszahl, Lage, Besetzung, Uiso) je Atom der asymmetrischen Einheit."""
+    lp = _loop(lps, "_atom_site_label")
+    out = []
+    for k, label in enumerate(lp.get("_atom_site_label", [])):
+        sym = lp.get("_atom_site_type_symbol", [label] * (k + 1))[k]
+        el = re.match(r"[A-Za-z]{1,2}", sym)
+        el = el.group(0).capitalize() if el else ""
+        if el not in ELEMENTS:
+            el = el[:1]
+        if el not in ELEMENTS:
+            continue
+        try:
+            xyz = np.array([number(lp[f"_atom_site_fract_{c}"][k]) for c in "xyz"], float)
+        except (KeyError, TypeError):
+            continue
+        occ = number(lp.get("_atom_site_occupancy", ["1"] * (k + 1))[k]) or 1.0
+        u = number(lp.get("_atom_site_u_iso_or_equiv", ["0.02"] * (k + 1))[k]) or 0.02
+        out.append((ELEMENTS.index(el) + 1, xyz, occ, u))
+    return out
+
+
+def cell(d: dict[str, str]) -> tuple[float, ...]:
+    return tuple(number(get(d, [k])) or 0.0 for k in ("_cell_length_a", "_cell_length_b", "_cell_length_c",
+                                                       "_cell_angle_alpha", "_cell_angle_beta", "_cell_angle_gamma"))
+
+
+def powder(d: dict[str, str], lps: list[dict[str, list[str]]], wavelength: float, tt_max: float = 60.0,
+           min_rel: float = 0.5) -> list[tuple[float, float, float, tuple[int, int, int]]]:
+    """Berechnete Reflexe (2θ, d, I in % des stärksten, ein hkl) bis ``tt_max``: Strukturfaktor über alle
+    symmetrieäquivalenten Lagen (Auslöschungen ergeben sich daraus), Lorentz-Polarisation, Flächenhäufigkeit durch
+    Zusammenfassen gleicher d-Werte. shortcut: Atomformfaktor als Z·exp(−13·Z^−0,3·s²) statt Cromer-Mann-Tabelle
+    und isotrope Auslenkung (ohne Angabe U = 0,02 Å²) – Lagen exakt, Intensitäten nur näherungsweise (±20 %); für Rietveld echte Faktoren nachrüsten."""
+    a, b, c, al, be, ga = cell(d)
+    if not (a and b and c):
+        return []
+    ca, cb, cg = (np.cos(np.radians(x or 90)) for x in (al, be, ga))
+    g = np.array([[a * a, a * b * cg, a * c * cb], [a * b * cg, b * b, b * c * ca], [a * c * cb, b * c * ca, c * c]])
+    gs = np.linalg.inv(g)
+    ops = symops(lps)
+    pos, zs, occ, us = [], [], [], []
+    for z, xyz, o, u in atoms(lps):
+        seen: list[np.ndarray] = []
+        for m, t in ops:  # alle äquivalenten Lagen, doppelte (spezielle Lagen) nur einmal
+            p = (m @ xyz + t) % 1.0
+            if not any(np.all(np.abs((p - q + 0.5) % 1.0 - 0.5) < 1e-3) for q in seen):
+                seen.append(p)
+        pos += seen
+        zs += [z] * len(seen)
+        occ += [o] * len(seen)
+        us += [u] * len(seen)
+    if not pos:
+        return []
+    pos, zs, occ, us = np.array(pos), np.array(zs, float), np.array(occ), np.array(us)
+    dmin = wavelength / (2 * np.sin(np.radians(tt_max / 2)))
+    hmax = [int(np.ceil(x / dmin)) for x in (a, b, c)]
+    hkl = np.array(np.meshgrid(*[np.arange(-n, n + 1) for n in hmax], indexing="ij")).reshape(3, -1).T
+    hkl = hkl[np.any(hkl != 0, axis=1)]
+    inv_d2 = np.einsum("ij,jk,ik->i", hkl, gs, hkl)
+    hkl, inv_d2 = hkl[inv_d2 <= 1 / dmin ** 2], inv_d2[inv_d2 <= 1 / dmin ** 2]
+    s2 = inv_d2 / 4  # (sin θ / λ)²
+    f = zs[None, :] * np.exp(-13 * zs[None, :] ** -0.3 * s2[:, None]) * occ[None, :] * np.exp(-8 * np.pi ** 2 * us[None, :] * s2[:, None])
+    phase = np.exp(2j * np.pi * (hkl @ pos.T))
+    inten = np.abs(np.sum(f * phase, axis=1)) ** 2
+    dd = 1 / np.sqrt(inv_d2)
+    th = np.arcsin(np.clip(wavelength / (2 * dd), 0, 1))
+    inten = inten * (1 + np.cos(2 * th) ** 2) / (np.sin(th) ** 2 * np.cos(th))
+    order = np.argsort(-dd)
+    groups: list[list[int]] = []
+    for k in order:
+        if groups and abs(dd[groups[-1][0]] - dd[k]) < 1e-4:
+            groups[-1].append(k)
+        else:
+            groups.append([k])
+    refl = []
+    for grp in groups:
+        tot = float(inten[grp].sum())
+        best = max(grp, key=lambda k: tuple(hkl[k]))  # positives hkl als Bezeichnung
+        refl.append((float(np.degrees(2 * th[grp[0]])), float(dd[grp[0]]), tot, tuple(int(x) for x in hkl[best])))
+    top = max((r[2] for r in refl), default=0.0) or 1.0
+    return [(t, dv, 100 * i / top, h) for t, dv, i, h in refl if 100 * i / top >= max(min_rel, 1e-6)]  # ausgelöscht ≈ 0

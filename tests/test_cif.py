@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from aprogram.cif import core
@@ -58,3 +59,75 @@ def test_ansicht_formel_bericht_sitzung(tmp_path):
     w2 = MainWindow()
     assert session.load(w2, s) == []
     assert w2.views[13].exp_line() == v.exp_line()
+
+
+NACL = """data_nacl
+_cell_length_a 5.6402
+_cell_length_b 5.6402
+_cell_length_c 5.6402
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+loop_
+_symmetry_equiv_pos_as_xyz
+'x, y, z'
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+Na1 Na 0 0 0
+Na2 Na 0.5 0.5 0
+Na3 Na 0.5 0 0.5
+Na4 Na 0 0.5 0.5
+Cl1 Cl 0.5 0 0
+Cl2 Cl 0 0.5 0
+Cl3 Cl 0 0 0.5
+Cl4 Cl 0.5 0.5 0.5
+"""
+
+
+def test_pulverdiagramm_nacl_ausloeschungen():
+    d = core.parse(NACL)
+    r = core.powder(d, core.loops(NACL), 1.540598, 50)
+    tt = [round(x[0], 2) for x in r]
+    assert tt[:3] == pytest.approx([27.37, 31.71, 45.45], abs=0.02)  # 111, 200, 220; 100 und 110 fehlen
+    assert sorted(r[0][3], reverse=True) == [1, 1, 1] and max(r, key=lambda x: x[2])[3] == (2, 0, 0)
+    assert r[0][2] < 20  # 111 schwach: F = 4(fCl − fNa)
+
+
+def test_pulverdiagramm_p21c_symmetrie():
+    text = CIF.read_text()
+    lps = core.loops(text)
+    assert len(core.symops(lps)) == 4 and len(core.atoms(lps)) == 2
+    r = core.powder(core.parse(text), lps, 1.540598, 40, min_rel=0.0)
+    hkls = {tuple(abs(x) for x in h) for *_, h in r}
+    assert all(not (h == 0 and l == 0 and k % 2) for h, k, l in hkls)  # 0k0: k ungerade fehlt (2₁)
+    assert all(not (k == 0 and l % 2) for h, k, l in hkls)  # h0l: l ungerade fehlt (c-Gleitspiegel)
+    assert any(h == 0 and l == 0 and k == 2 for h, k, l in hkls)
+
+
+def test_cif_als_pxrd_referenz(tmp_path):
+    from PySide6 import QtWidgets
+
+    from aprogram.app import MainWindow
+    from aprogram.xrd import core as xrd
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    nacl = tmp_path / "nacl.cif"
+    nacl.write_text(NACL)
+    tt = np.arange(10, 60, 0.02)
+    y = 50 + sum(h * np.exp(-0.5 * ((tt - c) / 0.05) ** 2) for c, h in ((31.71, 1000), (45.45, 600), (27.37, 80), (56.47, 150)))
+    meas = tmp_path / "nacl.xy"
+    meas.write_text("\n".join(f"{a:.3f} {b:.2f}" for a, b in zip(tt, y)))
+    w = MainWindow()
+    w.open_path(meas)
+    w.open_path(nacl)
+    w.views[13].to_pxrd(nacl)
+    v = w.views[6]
+    assert w.tabs.currentWidget() is v and "berechnet" in v.ref_name.text()
+    assert [round(r.two_theta, 1) for r in v.ref][:3] == [27.4, 31.7, 45.4]
+    assert all(m.found is not None for m in v.matches)  # alle starken Referenzreflexe gefunden
+    v.anode.setCurrentText("Mo Kα")  # λ ändert sich: Referenz wird neu berechnet
+    assert v.ref[0].two_theta == pytest.approx(np.degrees(2 * np.arcsin(xrd.ANODES["Mo Kα"] * np.sqrt(3) / 2 / 5.6402)), abs=0.01)

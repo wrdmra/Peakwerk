@@ -22,6 +22,7 @@ class CifView(QtWidgets.QWidget):
         self.path: Path | None = None
         self.d: dict[str, str] = {}
         self.expected: Callable[[], dict | None] = lambda: None  # setzt das Hauptfenster (MS-Formel/SMILES)
+        self.to_pxrd: Callable[[Path], None] = lambda p: None  # setzt das Hauptfenster
 
         self.name = QtWidgets.QLabel("Keine CIF-Datei geladen.")
         self.name.setObjectName("infoCard")
@@ -31,6 +32,9 @@ class CifView(QtWidgets.QWidget):
         self.label.editingFinished.connect(self.analyse)
         f = QtWidgets.QFormLayout()
         f.addRow("Verbindung", self.label)
+        f.addRow(ui.button("Als PXRD-Referenz verwenden", lambda: self.path and self.to_pxrd(self.path),
+                           "Pulverdiagramm aus Zelle, Raumgruppe und Atomlagen berechnen und im PXRD-Reiter "
+                           "mit der Messung vergleichen (Phasenreinheit)"))
         side = ui.inspector(
             ui.column(ui.button("CIF öffnen …", self.open_dialog, "CIF aus SHELXL/Olex2 (Einkristall)", primary=True),
                       self.name),
