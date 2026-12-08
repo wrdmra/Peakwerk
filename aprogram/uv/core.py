@@ -141,3 +141,55 @@ def tauc(x: np.ndarray, y: np.ndarray, direct: bool = True, km: bool = False, lo
     if slope <= 0:
         return None
     return Tauc(float(-icpt / slope), e, t, float(lo), float(hi), float(slope), float(icpt))
+
+
+@dataclass
+class Binding:
+    ka: float  # M⁻¹
+    dmax: float  # Signaländerung bei vollständiger Bindung
+    y0: float  # Signal ohne Gast
+    r2: float
+    g: np.ndarray  # Gast gesamt, mol/L
+    y: np.ndarray  # gemessenes Signal
+
+
+def bound_fraction(h0: float, g: np.ndarray, ka: float) -> np.ndarray:
+    """Anteil gebundener Wirt [HG]/[H]0 bei 1:1 (exakte Lösung der quadratischen Gleichung)."""
+    b = h0 + g + 1 / ka
+    return (b - np.sqrt(np.maximum(b * b - 4 * h0 * g, 0))) / (2 * h0)
+
+
+def binding_1to1(h0_mm: float, g_mm: list[float], signal: list[float]) -> Binding | None:
+    """Bindungskonstante Ka aus einer Titration (Wirt fest, Gast zugegeben): Y = Y0 + ΔYmax·[HG]/[H]0.
+
+    Für jedes Ka sind Y0 und ΔYmax linear; Ka wird über lg Ka (0–10) gesucht und dann verfeinert.
+    shortcut: nur 1:1 und ohne Verdünnungskorrektur, nachrüsten bei 1:2-Modellen oder großen Zugabevolumina.
+    """
+    from scipy.optimize import minimize_scalar
+
+    g, y = np.asarray(g_mm, float) / 1000, np.asarray(signal, float)
+    ok = np.isfinite(g) & np.isfinite(y) & (g >= 0)
+    g, y = g[ok], y[ok]
+    h0 = h0_mm / 1000
+    if h0 <= 0 or len(g) < 4 or np.ptp(g) == 0:
+        return None
+
+    def solve(lg: float) -> tuple[float, np.ndarray]:
+        a = np.column_stack([np.ones_like(g), bound_fraction(h0, g, 10.0 ** lg)])
+        coef = np.linalg.lstsq(a, y, rcond=None)[0]
+        return float(np.sum((a @ coef - y) ** 2)), coef
+
+    grid = np.linspace(0, 10, 201)
+    lg0 = grid[int(np.argmin([solve(v)[0] for v in grid]))]
+    lg = float(minimize_scalar(lambda v: solve(v)[0], bounds=(max(lg0 - 0.1, 0), min(lg0 + 0.1, 10)),
+                               method="bounded").x)
+    sse, (y0, dmax) = solve(lg)
+    r2 = 1 - sse / max(float(np.sum((y - y.mean()) ** 2)), 1e-30)
+    return Binding(10.0 ** lg, float(dmax), float(y0), float(r2), g, y)
+
+
+def binding_line(b: Binding | None) -> str:
+    if b is None:
+        return ""
+    e = int(np.floor(np.log10(b.ka)))
+    return f"1:1 binding constant Ka = {b.ka / 10 ** e:.1f} × 10^{e} M⁻¹ (lg Ka = {np.log10(b.ka):.2f})"
