@@ -1,0 +1,47 @@
+data_global
+_publ_contact_author_name 'A. Autor'
+
+data_cmpd1
+_audit_creation_method            'SHELXL-2018/3'
+_chemical_name_systematic
+;
+ ?
+;
+_chemical_formula_sum             'C20 H24 N2 O2'
+_chemical_formula_weight          324.41
+_space_group_crystal_system       monoclinic
+_space_group_IT_number            14
+_space_group_name_H-M_alt         'P 21/c'
+loop_
+ _space_group_symop_operation_xyz
+ 'x, y, z'
+ '-x, y+1/2, -z+1/2'
+ '-x, -y, -z'
+ 'x, -y-1/2, z-1/2'
+_cell_length_a                    10.1234(4)
+_cell_length_b                    8.5678(3)
+_cell_length_c                    19.8765(8)
+_cell_angle_alpha                 90
+_cell_angle_beta                  98.765(2)
+_cell_angle_gamma                 90
+_cell_volume                      1703.88(11)
+_cell_formula_units_Z             4
+_cell_measurement_temperature     100(2)
+_exptl_crystal_density_diffrn     1.265
+_exptl_absorpt_coefficient_mu     0.083
+_diffrn_ambient_temperature       100(2)
+_diffrn_radiation_wavelength      0.71073
+_diffrn_radiation_type            'Mo K\a'
+_diffrn_reflns_number             23456
+_diffrn_reflns_av_R_equivalents   0.0345
+_reflns_number_total              3901
+_refine_ls_R_factor_gt
+0.0412
+_refine_ls_wR_factor_ref          0.1023
+_refine_ls_goodness_of_fit_ref    1.045
+_database_code_depnum_ccdc_archive 'CCDC 2345678'
+loop_
+ _atom_site_label
+ _atom_site_fract_x
+ O1 0.1234(1)
+ N1 0.2345(1)
