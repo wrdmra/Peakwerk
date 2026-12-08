@@ -256,13 +256,15 @@ dem Kopieren bearbeitbar:
 `Yield: 85% (175 mg, 0.85 mmol); colourless solid; mp 75–77 °C; Rf = 0.30 (PE/EtOAc 4:1); ¹H NMR (500 MHz, CDCl3) δ 7.22 …;
 ¹³C NMR (126 MHz, CDCl3) δ 180.7, …; HRMS (ESI): m/z …; Anal. calcd for C13H18O2: C 75.69, H 8.80. Found: C 75.52, H 8.91.`
 
-## Probe gesamt prüfen (NMR + IR)
+## Probe gesamt prüfen (alle Methoden)
 
 **Datei → Probe gesamt prüfen …** (`aprogram/crosscheck.py`) prüft die offenen NMR-Daten gegen die IR-Gruppen:
 C=O ↔ 13C 160–220 ppm, C≡N ↔ 115–125 ppm, breite O–H/N–H ↔ austauschbares 1H, Aromat ↔ 1H 6,5–8,5 ppm. Mit SMILES
 kommen Summenformel/DBE, H-Bilanz und IR-Strukturabgleich dazu; ist im MS-Reiter ein m/z eingetragen, wird die
 HRMS-Abweichung (≤ 5 ppm) geprüft und eine dort eingetragene Formel mit der aus dem SMILES verglichen; eingetragene
-Elementaranalyse-Werte müssen innerhalb ± 0,4 % liegen. Ausgabe: Befunde mit „stimmt überein“, „Hinweis“ oder
+Elementaranalyse-Werte müssen innerhalb ± 0,4 % liegen. Ist im TGA/DSC-Reiter eine TGA offen, wird die erste
+Stufe unter 250 °C mit dem Solvat der Elementaranalyse verglichen (± 1,5 Gew.-%; ohne Solvat: „entspricht n H2O“);
+eine DSC-Messung prüft den ersten Schmelzonset gegen den Smp. aus der Charakterisierung (± 3 °C). Ausgabe: Befunde mit „stimmt überein“, „Hinweis“ oder
 „Widerspruch“.
 
 ## Entwicklung

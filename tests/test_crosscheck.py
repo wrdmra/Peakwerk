@@ -93,3 +93,19 @@ def test_ea_in_crosscheck():
     assert f[-1].topic == "Elementaranalyse" and f[-1].status == crosscheck.OK
     f = crosscheck.check(smiles=ibu, ea=("", {"C": 75.52, "H": 8.91}, "0.5 H2O"))
     assert f[-1].status == crosscheck.BAD and "C +2.99" in f[-1].text
+
+
+def test_tga_solvat_und_dsc_smp():
+    from aprogram import crosscheck as cc
+
+    # C13H18O2 (206,28) · 0,5 H2O: 9,01/(206,28+9,01) = 4,18 % Verlust
+    f = cc.check(tga=[(95.0, 4.3), (300.0, 90.0)], ea=("C13H18O2", {"C": 72.5}, "0.5 H2O"))
+    t = [x for x in f if x.topic == "TGA/Solvat"][0]
+    assert t.status == cc.OK and "erwartet 4.2 %" in t.text
+    assert [x for x in cc.check(tga=[(300.0, 90.0)], ea=("C13H18O2", {"C": 72.5}, "0.5 H2O"))
+            if x.topic == "TGA/Solvat"][0].status == cc.BAD
+    hint = cc.check(tga=[(95.0, 4.18)], smiles="CC(C)Cc1ccc(cc1)C(C)C(=O)O")[-1]
+    assert hint.status == cc.HINT and "0.50 H2O" in hint.text
+    assert cc.check(dsc_melt=75.5, mp="75-77")[-1].status == cc.OK
+    assert cc.check(dsc_melt=60.0, mp="75–77")[-1].status == cc.BAD
+    assert cc.check(dsc_melt=60.0)[-1].status == cc.HINT

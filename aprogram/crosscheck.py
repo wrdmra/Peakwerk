@@ -1,4 +1,5 @@
-"""Probe gesamt prüfen: NMR (1H-Multipletts, 13C-Peaks) und IR-Gruppen gegeneinander (und gegen ein SMILES).
+"""Probe gesamt prüfen: NMR (1H-Multipletts, 13C-Peaks), IR-Gruppen, HRMS, Elementaranalyse und TGA/DSC
+gegeneinander (und gegen ein SMILES).
 
 Hinweise, keine Beweise. Rechenkern ohne Oberfläche.
 
@@ -26,10 +27,12 @@ class Finding:
 
 def check(mults: list | None = None, c_ppms: list[float] | None = None, ir_groups: list[dict] | None = None,
           smiles: str = "", pmin: float = 0.5, hrms: tuple[str, str, float | None] | None = None,
-          ea: tuple[str, dict[str, float], str] | None = None) -> list[Finding]:
+          ea: tuple[str, dict[str, float], str] | None = None, tga: list[tuple[float, float]] | None = None,
+          dsc_melt: float | None = None, mp: str = "") -> list[Finding]:
     """Befunde aus den vorhandenen Daten (``None`` = nicht gemessen, die Prüfung entfällt).
     ``hrms``: (Summenformel aus dem MS-Reiter oder "", Ion, gemessenes m/z).
-    ``ea``: (Summenformel oder "", gefundene Massenanteile in %, Solvat)."""
+    ``ea``: (Summenformel oder "", gefundene Massenanteile in %, Solvat).
+    ``tga``: Stufen (Onset °C, Massenverlust %); ``dsc_melt``: Onset des ersten Endotherms; ``mp``: Smp. „75-77“."""
     out: list[Finding] = []
     add = lambda t, ok, text: out.append(Finding(t, OK if ok is True else BAD if ok is False else HINT, text))  # noqa: E731
     found = {k for g in ir_groups or [] if g["p"] >= pmin for k in irs._FOUND.get(g["group"], [])}
@@ -83,7 +86,64 @@ def check(mults: list | None = None, c_ppms: list[float] | None = None, ir_group
         out += _hrms(*hrms, smiles)
     if ea and ea[1]:
         out += _ea(*ea, smiles)
+    if tga is not None:
+        out += _tga(tga, ea[0] if ea else "", ea[2] if ea else "", smiles)
+    if dsc_melt is not None:
+        out += _dsc(dsc_melt, mp)
     return out
+
+
+def _formula(text: str, smiles: str) -> dict[str, int] | None:
+    from .ms import core as ms
+
+    try:
+        return ms.parse_formula(text) if text.strip() else (
+            ms.parse_formula(chem.formula(chem.parse_smiles(smiles))) if smiles.strip() else None)
+    except ValueError:
+        return None
+
+
+def _tga(steps: list[tuple[float, float]], text: str, solvate: str, smiles: str) -> list[Finding]:
+    """Erste TGA-Stufe unter 250 °C gegen das Solvat der Elementaranalyse (± 1,5 Gew.-%); ohne Solvat Hinweis
+    mit der Wassermenge, die der Verlust bedeuten würde."""
+    from .ms import core as ms
+
+    low = [(t, loss) for t, loss in steps if t < 250 and loss >= 1.0]
+    f = _formula(text, smiles)
+    if f is None:
+        return [Finding("TGA", HINT, f"Verlust {low[0][1]:.1f} % ab {low[0][0]:.0f} °C (für den Vergleich Formel "
+                                     "oder SMILES eintragen)")] if low else []
+    m = ms.average_mass(f)
+    if solvate.strip():
+        try:
+            m_solv = ms.average_mass(ms.with_solvate(f, solvate)) - m
+        except ValueError:
+            return []
+        expect = 100 * m_solv / (m + m_solv)
+        got = low[0][1] if low else 0.0
+        ok = abs(got - expect) <= 1.5
+        return [Finding("TGA/Solvat", OK if ok else BAD, f"{solvate.strip()} erwartet {expect:.1f} % Verlust, "
+                        f"TGA {got:.1f} %" + ("" if low else " (keine Stufe unter 250 °C)"))]
+    if not low:
+        return [Finding("TGA", OK, "kein Massenverlust unter 250 °C – lösungsmittelfrei")]
+    t, loss = low[0]
+    n = loss / 100 * m / ((1 - loss / 100) * ms.average_mass({"H": 2, "O": 1}))
+    return [Finding("TGA", HINT, f"Verlust {loss:.1f} % ab {t:.0f} °C ≙ {n:.2f} H2O je Formeleinheit – "
+                                 "Solvat in der Elementaranalyse angeben?")]
+
+
+def _dsc(onset: float, mp: str) -> list[Finding]:
+    """DSC-Schmelzonset gegen den angegebenen Schmelzpunkt (± 3 °C um den Bereich)."""
+    import re
+
+    nums = [float(x) for x in re.findall(r"\d+(?:[.,]\d+)?", mp.replace(",", "."))]
+    if not nums:
+        return [Finding("DSC", HINT, f"erstes Endotherm (Schmelzen?) Onset {onset:.1f} °C – Smp. in der "
+                                     "Charakterisierung eintragen")]
+    lo, hi = min(nums), max(nums)
+    ok = lo - 3 <= onset <= hi + 3
+    return [Finding("DSC/Smp.", OK if ok else BAD, f"DSC-Onset {onset:.1f} °C, Smp. {mp.strip()} °C"
+                    + ("" if ok else " – weicht ab (Polymorph, Zersetzung, Reinheit?)"))]
 
 
 def _ea(text: str, found: dict[str, float], solvate: str, smiles: str) -> list[Finding]:
@@ -131,6 +191,6 @@ def _hrms(text: str, name: str, found: float | None, smiles: str) -> list[Findin
 def report(findings: list[Finding]) -> str:
     """Klartext, ein Befund je Zeile, Zusammenfassung zuletzt."""
     if not findings:
-        return "Keine Daten zum Prüfen (NMR- und IR-Auswertung nötig)."
+        return "Keine Daten zum Prüfen (NMR, IR, HRMS, Elementaranalyse oder TGA/DSC auswerten)."
     n = sum(f.status == BAD for f in findings)
     return "\n".join(f"[{f.status}] {f.topic}: {f.text}" for f in findings) + f"\n\n{n} Widerspruch/Widersprüche."
