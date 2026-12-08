@@ -351,15 +351,26 @@ Reiter **CD** (`aprogram/cd/`): Circulardichroismus als CSV/TXT (nm, CD in mdeg,
 
 ## Kristall (CIF)
 
-Reiter **Kristall (CIF)** (`aprogram/cif/`): CIF aus SHELXL/Olex2 öffnen oder ablegen (`.cif` landet immer hier).
+Reiter **Kristall (CIF)** (`aprogram/cif/`): CIF aus SHELXL/Olex2 oder SHELX-Datei `.res`/`.ins` öffnen oder
+ablegen (`.cif`, `.res` und `.ins` landen immer hier).
+- **SHELX `.res`/`.ins`:** CELL, ZERR (Z), LATT (Inversion und Zentrierung), SYMM, SFAC/UNIT (Formel), FVAR und die
+  Kodierung 10·m + p (feste Werte, freie Variablen), Fortsetzungszeilen mit `=`; Q-Peaks werden übersprungen, R1, wR2
+  und GooF aus den REM-Zeilen nach HKLF gelesen. Ueq anisotroper Atome als Mittel von U11/U22/U33 (genähert).
+- **Strukturbild** (Reiter „Struktur“): Kugel-Stab-Modell in Elementfarben, Bindungen aus den Kovalenzradien
+  (Cordero 2008, + 0,45 Å), Elementarzelle mit a, b, c; Ziehen dreht, Mausrad zoomt, Doppelklick zeigt alles.
+  „Moleküle vervollständigen“ ergänzt über die Symmetrie fortgesetzte Molekülteile (z. B. Molekül auf einem
+  Inversionszentrum; ergänzte Atome heller umrandet und mit ' benannt). Wasserstoff, Beschriftung und Zelle
+  abschaltbar. Das Bild steht im PDF und im Probenbericht.
+- **Bindungen & Winkel** ohne H (mit mindestens einem Atom der asymmetrischen Einheit), ohne Standardabweichungen –
+  für die Publikation die `_geom`-Tabellen aus SHELXL verwenden.
 - **Kristalldaten** als Tabelle: Formel, M, Kristallsystem, Raumgruppe, Zelle mit Standardabweichungen, V, Z, T,
   Strahlung, μ, Dcalc, Reflexe, Rint, R1, wR2, GooF, Flack, CCDC.
 - **Absatz** im Zeitschriftenstil (nur Winkel ≠ 90°): `Crystal data for 3a (C20H24N2O2, M = 324.41 g/mol): monoclinic,
   space group P21/c (no. 14), a = 10.1234(4) Å, … Final R1 = 0.0412 (I > 2σ(I)), wR2 = 0.1023 (all data), GooF = 1.045. CCDC 2345678.`
 - **Prüfung:** Summenformel gegen MS-Formel/SMILES (Vielfaches bei Z′ ≠ 1, Überschuss als mögliches Lösungsmittel oder
   Gegenion); Hinweise bei R1 > 0,10, wR2 > 0,25, GooF außerhalb 0,8–1,5, |Flack| > 0,3 und fehlender CCDC-Nummer.
-- Im Probenbericht als eigene Seite (ohne Bild).
-- **Berechnetes Pulverdiagramm** („Als PXRD-Referenz verwenden“ oder CIF im PXRD-Reiter als Referenz laden):
+- Im Probenbericht als eigene Seite mit Strukturbild.
+- **Berechnetes Pulverdiagramm** („Als PXRD-Referenz verwenden“ oder CIF/.res im PXRD-Reiter als Referenz laden):
   alle hkl bis zum Messbereich, Strukturfaktor über alle symmetrieäquivalenten Lagen (Auslöschungen ergeben sich
   daraus), Lorentz-Polarisation, Flächenhäufigkeit; wird beim Wechsel der Anode neu berechnet. Lagen exakt,
   Intensitäten genähert (Formfaktor ohne Tabelle; NaCl: 111/200/220/222 = 10/100/57/14 statt 13/100/55/15).

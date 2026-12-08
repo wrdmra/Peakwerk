@@ -67,10 +67,8 @@ class ThermalView(QtWidgets.QWidget):
 
         self.table = _table([""])
         self.table.cellDoubleClicked.connect(self._zoom)
-        self.line_edit = QtWidgets.QLineEdit(readOnly=True)
-        self.line_edit.setMinimumWidth(500)
-        bottom = ui.column(self.table, ui.row(self.line_edit, ui.button(
-            "Kopieren", lambda: QtWidgets.QApplication.clipboard().setText(self.exp_line())), stretch_last=False),
+        self.line_edit = ui.exp_text()
+        bottom = ui.column(self.table, ui.exp_card(self.line_edit, self.exp_line),
             margins=(0, 6, 0, 0))
         vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
         vsplit.addWidget(self.plot)

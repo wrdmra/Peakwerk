@@ -192,3 +192,77 @@ def badge_icon(text: str, bg: str, fg: str, size: int = 22) -> "QtGui.QIcon":
     p.end()
     pm.setDevicePixelRatio(2)
     return QtGui.QIcon(pm)
+
+
+def exp_text() -> QtWidgets.QLabel:
+    """Text der Experimentalzeile: bricht um, lässt sich markieren (``text()``/``setText()`` wie ein Eingabefeld)."""
+    lab = QtWidgets.QLabel()
+    lab.setObjectName("expText")
+    lab.setWordWrap(True)
+    lab.setTextFormat(QtCore.Qt.TextFormat.PlainText)
+    lab.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
+    lab.setMinimumWidth(200)
+    return lab
+
+
+def exp_card(text: QtWidgets.QLabel, copy_fn, *extra: QtWidgets.QWidget, title: str = "Experimentalteil") -> QtWidgets.QFrame:
+    """Karte mit kleiner Überschrift, Kopieren-Knopf (und weiteren Knöpfen) und dem Text darunter."""
+    card = QtWidgets.QFrame()
+    card.setObjectName("expCard")
+    head = QtWidgets.QLabel(title.upper())
+    head.setObjectName("cardTitle")
+    copy = button("Kopieren", lambda: QtWidgets.QApplication.clipboard().setText(copy_fn()), "In die Zwischenablage")
+    for b in (copy, *extra):
+        if isinstance(b, QtWidgets.QPushButton):
+            b.setProperty("ghost", True)
+    lay = QtWidgets.QVBoxLayout(card)
+    lay.setContentsMargins(14, 8, 8, 12)
+    lay.setSpacing(2)
+    top = QtWidgets.QHBoxLayout()
+    top.addWidget(head)
+    top.addStretch(1)
+    for b in (*extra, copy):
+        top.addWidget(b)
+    lay.addLayout(top)
+    lay.addWidget(text)
+    return card
+
+
+class Metrics(QtWidgets.QWidget):
+    """Kennzahlen als Kacheln nebeneinander: kleine Beschriftung, darunter der Wert (optional mit Farbpunkt)."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.lay = QtWidgets.QHBoxLayout(self)
+        self.lay.setContentsMargins(0, 0, 0, 0)
+        self.lay.setSpacing(8)
+
+    def set(self, items: list[tuple[str, str] | tuple[str, str, str]]) -> None:
+        """``items``: (Beschriftung, Wert) oder (Beschriftung, Wert, Farbe des Punkts)."""
+        while self.lay.count():
+            it = self.lay.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+        for item in items:
+            tile = QtWidgets.QFrame()
+            tile.setObjectName("metric")
+            v = QtWidgets.QVBoxLayout(tile)
+            v.setContentsMargins(12, 8, 12, 8)
+            v.setSpacing(1)
+            cap = QtWidgets.QLabel(item[0])
+            cap.setObjectName("metricLabel")
+            val = QtWidgets.QLabel(item[1])
+            val.setObjectName("metricValue")
+            v.addWidget(cap)
+            if len(item) > 2:
+                dot = QtWidgets.QLabel()
+                dot.setFixedSize(12, 12)
+                dot.setStyleSheet(f"background: {item[2]}; border-radius: 6px; border: 1px solid rgba(0,0,0,0.12);")
+                r = row(dot, val)
+                r.setSpacing(6)
+                v.addLayout(r)
+            else:
+                v.addWidget(val)
+            self.lay.addWidget(tile)
+        self.lay.addStretch(1)
+        self.setVisible(bool(items))

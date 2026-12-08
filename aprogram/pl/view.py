@@ -107,14 +107,11 @@ class PlView(QtWidgets.QWidget):
         self.table = _table(["λem / nm", "I rel. %", "FWHM / nm"])
         self.info = ui.muted("")
         self.info.setWordWrap(True)
-        self.swatch = QtWidgets.QLabel()
-        self.swatch.setFixedSize(28, 28)
-        self.swatch.setToolTip("Emissionsfarbe aus den CIE-Koordinaten (sRGB, volle Helligkeit)")
+        self.metrics = ui.Metrics()
+        self.metrics.setVisible(False)
         self.cie_xy: tuple[float, float] | None = None
-        self.line_edit = QtWidgets.QLineEdit(readOnly=True)
-        self.line_edit.setMinimumWidth(500)
-        bottom = ui.column(self.table, ui.row(self.swatch, self.info, stretch_last=True), ui.row(self.line_edit, ui.button(
-            "Kopieren", lambda: QtWidgets.QApplication.clipboard().setText(self.exp_line())), stretch_last=False),
+        self.line_edit = ui.exp_text()
+        bottom = ui.column(self.metrics, self.table, self.info, ui.exp_card(self.line_edit, self.exp_line),
             margins=(0, 6, 0, 0))
         vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
         vsplit.addWidget(self.plot)
@@ -247,19 +244,23 @@ class PlView(QtWidgets.QWidget):
         ok = all(v > 0 for v in (self.a.value(), self.a_ref.value(), self.f_ref.value(), self.phi_ref.value(), f))
         self.phi = core.quantum_yield(f, self.a.value(), self.n.value(), self.f_ref.value(), self.a_ref.value(),
                                       self.n_ref.value(), self.phi_ref.value()) if ok else None
-        info = [f"Integrierte Emission ab {lo:.0f} nm: {f:.4g}"]
-        if self._stokes() is not None:
-            info.append(f"Stokes-Verschiebung {self._stokes():.0f} cm⁻¹ (λabs {self.lam_abs.value():.0f} nm)")
-        info.append(f"ΦF = {self.phi:.3f}" if self.phi is not None else
-                    "ΦF: A(λex), Standard, A und F des Standards eintragen")
         self.cie_xy = core.cie(self.x, self.y) if self.em else None
+        w = core.fwhm(self.x, self.y, self.em[0].nm) if self.em else None
+        tiles = [("λem", ", ".join(f"{b.nm:.0f}" for b in self.em[:3]) + " nm" if self.em else "–"),
+                 ("FWHM", f"{w:.0f} nm" if w else "–"),
+                 ("Stokes-Verschiebung", f"{self._stokes():.0f} cm⁻¹" if self._stokes() is not None else "–"),
+                 ("ΦF", f"{self.phi:.3f}" if self.phi is not None else "–")]
         if self.cie_xy:
-            info.append("CIE 1931 (x, y) = ({:.3f}, {:.3f})".format(*self.cie_xy))
-            self.swatch.setStyleSheet(f"background: {core.srgb(*self.cie_xy)}; border: 1px solid #8a94a6;")
-        self.swatch.setVisible(self.cie_xy is not None)
+            tiles.append(("CIE 1931 (x, y)", "{:.3f}, {:.3f}".format(*self.cie_xy), core.srgb(*self.cie_xy)))
+        tiles.append((f"Integral ab {lo:.0f} nm", f"{f:.4g}"))
+        self.metrics.set(tiles)
+        self.tiles = tiles
+        hints = [] if self.phi is not None else ["ΦF: A(λex), Standard, A und F des Standards eintragen"]
+        if self._stokes() is None:
+            hints.append("Stokes-Verschiebung: λabs eintragen oder aus dem UV/Vis-Reiter übernehmen")
         if max(self.a.value(), self.a_ref.value()) > 0.1:
-            info.append("Achtung: A > 0,1 – Innerer-Filter-Effekt, verdünnen")
-        self.info.setText(". ".join(info) + ".")
+            hints.insert(0, "Achtung: A > 0,1 – Innerer-Filter-Effekt, verdünnen")
+        self.info.setText(" · ".join(hints))
         self.line_edit.setText(self.exp_line())
 
     def _excitation(self, absorption: tuple[np.ndarray, np.ndarray] | None) -> None:
@@ -296,7 +297,8 @@ class PlView(QtWidgets.QWidget):
 
         ui.write_pdf(path, self.plot, "".join([
             f"<h3>Experimentalteil</h3><p>{html.escape(self.exp_line())}</p>" if self.em else "",
-            f"<p>{html.escape(self.info.text())}</p>",
+            "<p>" + html.escape("; ".join(f"{t[0]}: {t[1]}" for t in getattr(self, "tiles", []))) + "</p>",
+            f"<p>{html.escape(self.info.text())}</p>" if self.info.text() else "",
             f"<p>Standard: {html.escape(self.standard.currentText())}"
             + (f", Spektrum {html.escape(self.ref_path.name)}" if self.ref_path else "") + "</p>"
             if self.standard.currentIndex() > 0 else "",

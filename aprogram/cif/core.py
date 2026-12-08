@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import re
 import shlex
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -345,3 +346,246 @@ def powder(d: dict[str, str], lps: list[dict[str, list[str]]], wavelength: float
         refl.append((float(np.degrees(2 * th[grp[0]])), float(dd[grp[0]]), tot, tuple(int(x) for x in hkl[best])))
     top = max((r[2] for r in refl), default=0.0) or 1.0
     return [(t, dv, 100 * i / top, h) for t, dv, i, h in refl if 100 * i / top >= max(min_rel, 1e-6)]  # ausgelöscht ≈ 0
+
+
+# ------------------------------------------------------------------ SHELX .res/.ins
+
+# Befehle, die kein Atom sind (SHELXL-Handbuch); alles andere mit SFAC-Nummer und drei Koordinaten ist ein Atom
+SHELX_CMDS = set("""TITL CELL ZERR LATT SYMM SFAC DISP UNIT LAUE REM MORE TIME END HKLF OMIT SHEL BASF TWIN EXTI SWAT
+HOPE MERG SPEC RESI MOVE ANIS AFIX HFIX FRAG FEND EXYZ EADP EQIV CONN PART BIND FREE DFIX DANG BUMP SAME SADI CHIV
+FLAT DELU SIMU DEFS ISOR NCSY SUMP L.S. CGLS BLOC DAMP STIR WGHT FVAR BOND CONF MPLA RTAB HTAB LIST ACTA SIZE TEMP
+WPDB FMAP GRID PLAN MOLE NEUT ABIN ANSC ANSR NOTR XNPD RIGU WIGL STEP PRIG BEDT LONE""".split())
+LATT_CENTRING = {1: [], 2: [(0.5, 0.5, 0.5)], 3: [(2 / 3, 1 / 3, 1 / 3), (1 / 3, 2 / 3, 2 / 3)],
+                 4: [(0, 0.5, 0.5), (0.5, 0, 0.5), (0.5, 0.5, 0)], 5: [(0, 0.5, 0.5)], 6: [(0.5, 0, 0.5)],
+                 7: [(0.5, 0.5, 0)]}
+
+
+def _fv(v: float, fvars: list[float]) -> float:
+    """SHELX-Kodierung 10·m + p: m = 1 fest, m ≥ 2 an die freie Variable m gekoppelt (negativ: p·(1 − fv))."""
+    a = abs(v)
+    m = int(round(a / 10)) if a >= 5 else 0
+    p = a - 10 * m
+    if m == 0:
+        return v
+    if m == 1:
+        return p if v > 0 else -p
+    fv = fvars[m - 1] if m - 1 < len(fvars) else 1.0
+    return p * fv if v > 0 else p * (1 - fv)
+
+
+def _xyz_op(m: np.ndarray, t: np.ndarray) -> str:
+    parts = []
+    for r in range(3):
+        s = "".join(("+" if m[r, c] > 0 else "-") + "xyz"[c] for c in range(3) if m[r, c])
+        if t[r]:
+            s += f"{t[r]:+.4g}"
+        parts.append(s.lstrip("+") or "0")
+    return ",".join(parts)
+
+
+def shelx(text: str) -> tuple[dict[str, str], list[dict[str, list[str]]]]:
+    """SHELX-Datei (.res/.ins) in dieselbe Form wie eine CIF: Kenngrößen (CIF-Namen) und Schleifen mit
+    Symmetrieoperationen und Atomlagen. Liest CELL, ZERR, LATT, SYMM, SFAC, UNIT, FVAR, Atome und die R-Werte aus den
+    REM-Zeilen einer .res. shortcut: Ueq anisotroper Atome als Mittel von U11, U22, U33 und reitende H (U < 0) mit
+    0,03 Å² – genügt für Bild, Geometrie und Pulverdiagramm; für Verfeinerung SHELXL verwenden."""
+    raw = text.splitlines()
+    lines: list[str] = []
+    for ln in raw:  # Fortsetzungszeilen: '=' am Zeilenende
+        if lines and lines[-1].endswith("="):
+            lines[-1] = lines[-1][:-1] + " " + ln.strip()
+        else:
+            lines.append(ln.rstrip())
+    d: dict[str, str] = {}
+    sfac: list[str] = []
+    unit: list[float] = []
+    fvars: list[float] = [1.0]
+    latt = 1
+    ops = [(np.eye(3), np.zeros(3))]
+    at: dict[str, list[str]] = {k: [] for k in ("_atom_site_label", "_atom_site_type_symbol", "_atom_site_fract_x",
+                                                 "_atom_site_fract_y", "_atom_site_fract_z", "_atom_site_occupancy",
+                                                 "_atom_site_u_iso_or_equiv")}
+    after = False  # nach HKLF folgen in einer .res nur noch R-Werte (REM) und Q-Peaks
+    for ln in lines:
+        tok = ln.split()
+        if not tok or ln.startswith(" "):
+            continue
+        cmd = tok[0].upper()
+        if cmd == "END":
+            break
+        if cmd == "HKLF":
+            after = True
+        elif after and cmd != "REM":
+            continue
+        elif cmd == "TITL" and (m := re.search(r"\bin\s+(\S+)", ln, re.I)):
+            d["_symmetry_space_group_name_h-m"] = m.group(1).replace("(", "").replace(")", "")
+        elif cmd == "CELL" and len(tok) >= 8:
+            d["_diffrn_radiation_wavelength"] = tok[1]
+            for k, v in zip(("a", "b", "c"), tok[2:5]):
+                d[f"_cell_length_{k}"] = v
+            for k, v in zip(("alpha", "beta", "gamma"), tok[5:8]):
+                d[f"_cell_angle_{k}"] = v
+        elif cmd == "ZERR" and len(tok) > 1:
+            d["_cell_formula_units_z"] = tok[1]
+        elif cmd == "LATT" and len(tok) > 1:
+            latt = int(float(tok[1]))
+        elif cmd == "SYMM":
+            ops += symops([{"_symmetry_equiv_pos_as_xyz": [" ".join(tok[1:])]}])
+        elif cmd == "SFAC":
+            sfac += [x.capitalize() for x in tok[1:] if re.fullmatch(r"[A-Za-z]{1,2}", x)]
+        elif cmd == "UNIT":
+            unit = [float(x) for x in tok[1:]]
+        elif cmd == "FVAR":
+            fvars = [float(x) for x in tok[1:]] or [1.0]
+        elif cmd == "REM":
+            for key, pat in (("_refine_ls_r_factor_gt", r"R1\s*=\s*([\d.]+)"),
+                             ("_refine_ls_wr_factor_ref", r"wR2\s*=\s*([\d.]+)"),
+                             ("_refine_ls_goodness_of_fit_ref", r"GooF\s*=\s*S\s*=\s*([\d.]+)")):
+                if key not in d and (m := re.search(pat, ln)):
+                    d[key] = m.group(1)
+        elif cmd not in SHELX_CMDS and len(tok) >= 5 and re.fullmatch(r"[A-Za-z][\w'^]*", tok[0]) \
+                and not re.fullmatch(r"Q\d+", tok[0], re.I):  # Restelektronendichte-Peaks nicht als Atome
+            try:
+                n = int(tok[1])
+                x, y, z = (_fv(float(v), fvars) for v in tok[2:5])
+                sof = _fv(float(tok[5]), fvars) if len(tok) > 5 else 1.0
+                us = [float(v) for v in tok[6:12]]
+            except ValueError:
+                continue
+            if not 1 <= n <= len(sfac):
+                continue
+            u = (sum(us[:3]) / 3 if len(us) >= 6 else us[0]) if us else 0.02
+            for k, v in zip(at, (tok[0], sfac[n - 1], x, y, z, sof, u if u > 0 else 0.03)):
+                at[k].append(str(v))
+    # LATT: positiv = zentrosymmetrisch (Inversion ergänzen), Betrag = Zentrierung
+    if latt > 0:
+        ops += [(-m, -t) for m, t in ops]
+    ops += [(m, t + np.array(c)) for c in LATT_CENTRING.get(abs(latt), []) for m, t in list(ops)]
+    z = number(d.get("_cell_formula_units_z", "")) or 0
+    if sfac and len(unit) == len(sfac) and z:
+        d["_chemical_formula_sum"] = " ".join(f"{e}{n / z:g}" if n / z != 1 else e for e, n in zip(sfac, unit) if n)
+    a, b, c, al, be, ga = cell(d)
+    if a and b and c:
+        ca, cb, cg = (np.cos(np.radians(x)) for x in (al, be, ga))
+        d["_cell_volume"] = f"{a * b * c * np.sqrt(1 - ca * ca - cb * cb - cg * cg + 2 * ca * cb * cg):.1f}"
+    sym = {"_space_group_symop_operation_xyz": [_xyz_op(m, t) for m, t in ops]}
+    return d, [sym, at]
+
+
+def read(path) -> tuple[dict[str, str], list[dict[str, list[str]]]]:
+    """Kenngrößen und Schleifen aus einer CIF oder SHELX-Datei (.res/.ins)."""
+    text = Path(path).read_text(encoding="utf-8", errors="replace")
+    if Path(path).suffix.lower() in (".res", ".ins"):
+        d, lps = shelx(text)
+        if not any(cell(d)[:3]):
+            raise ValueError(f"{Path(path).name}: keine CELL-Zeile – keine SHELX-Datei?")
+        return d, lps
+    d = parse(text)
+    if not d:
+        raise ValueError(f"{Path(path).name}: kein Datenblock mit Zellparametern gefunden")
+    return d, loops(text)
+
+
+# ------------------------------------------------------------------ Geometrie und Bild
+
+# Kovalenzradien in Å (Cordero et al., Dalton Trans. 2008); fehlende Elemente 1,5 Å
+COV = {"H": 0.31, "B": 0.84, "C": 0.76, "N": 0.71, "O": 0.66, "F": 0.57, "Si": 1.11, "P": 1.07, "S": 1.05,
+       "Cl": 1.02, "Br": 1.20, "I": 1.39, "Li": 1.28, "Na": 1.66, "K": 2.03, "Mg": 1.41, "Ca": 1.76, "Al": 1.21,
+       "Ti": 1.60, "V": 1.53, "Cr": 1.39, "Mn": 1.39, "Fe": 1.32, "Co": 1.26, "Ni": 1.24, "Cu": 1.32, "Zn": 1.22,
+       "Ga": 1.22, "Ge": 1.20, "As": 1.19, "Se": 1.20, "Zr": 1.75, "Mo": 1.54, "Ru": 1.46, "Rh": 1.42, "Pd": 1.39,
+       "Ag": 1.45, "Cd": 1.44, "Sn": 1.39, "Sb": 1.39, "Te": 1.38, "W": 1.62, "Re": 1.51, "Os": 1.44, "Ir": 1.41,
+       "Pt": 1.36, "Au": 1.36, "Hg": 1.32, "Pb": 1.46, "Bi": 1.48, "Ln": 1.9}
+# Farben nach dem üblichen CPK/Jmol-Schema
+COLOR = {"H": "#ffffff", "C": "#909090", "N": "#3050f8", "O": "#ff0d0d", "F": "#90e050", "Cl": "#1ff01f",
+         "Br": "#a62929", "I": "#940094", "S": "#ffff30", "P": "#ff8000", "B": "#ffb5b5", "Si": "#f0c8a0",
+         "Fe": "#e06633", "Co": "#f090a0", "Ni": "#50d050", "Cu": "#c88033", "Zn": "#7d80b0", "Pd": "#006985",
+         "Pt": "#d0d0e0", "Au": "#ffd123", "Ag": "#c0c0c0", "Ru": "#248f8f", "Rh": "#0a7d8c", "Ir": "#175487",
+         "Li": "#cc80ff", "Na": "#ab5cf2", "K": "#8f40d4", "Mg": "#8aff00", "Ca": "#3dff00"}
+
+
+def to_cartesian(c: tuple[float, ...]) -> np.ndarray:
+    """Matrix von Bruch- in kartesische Koordinaten (Å), a entlang x, b in der xy-Ebene."""
+    a, b, cc, al, be, ga = c
+    ca, cb, cg, sg = np.cos(np.radians(al)), np.cos(np.radians(be)), np.cos(np.radians(ga)), np.sin(np.radians(ga))
+    v = np.sqrt(1 - ca * ca - cb * cb - cg * cg + 2 * ca * cb * cg)
+    return np.array([[a, b * cg, cc * cb], [0, b * sg, cc * (ca - cb * cg) / sg], [0, 0, cc * v / sg]])
+
+
+@dataclass
+class Structure:
+    labels: list[str]
+    elements: list[str]
+    xyz: np.ndarray  # kartesisch, Å
+    asym: np.ndarray  # True = Atom der asymmetrischen Einheit, False = symmetrieerzeugt
+    bonds: list[tuple[int, int]]
+    cell_m: np.ndarray  # Bruch → kartesisch
+
+
+def _bonded(e1: str, e2: str, dist: float) -> bool:
+    return 0.5 < dist < COV.get(e1, 1.5) + COV.get(e2, 1.5) + 0.45 and not (e1 == e2 == "H")
+
+
+def structure(d: dict[str, str], lps: list[dict[str, list[str]]], grow: bool = True) -> Structure | None:
+    """Atome mit Bindungen (Abstand < Summe der Kovalenzradien + 0,45 Å). Mit ``grow`` werden Moleküle, die die
+    asymmetrische Einheit über Symmetrie fortsetzt, vervollständigt (wie „grow“ in Olex2), höchstens zehn Runden."""
+    c = cell(d)
+    if not all(c[:3]):
+        return None
+    m = to_cartesian(tuple(x or 90.0 for x in c))
+    lp = _loop(lps, "_atom_site_label")
+    base = [(lab, ELEMENTS[z - 1], xyz) for lab, (z, xyz, _o, _u) in zip(lp.get("_atom_site_label", []), atoms(lps))]
+    if not base:
+        return None
+    labels, els = [b[0] for b in base], [b[1] for b in base]
+    frac = [b[2] for b in base]
+    asym = [True] * len(base)
+    if grow:
+        ops = symops(lps)
+        cand = [(i, (mm @ f + t) + np.array(s)) for i, f in enumerate(frac) for mm, t in ops
+                for s in np.ndindex(3, 3, 3)]
+        cand = [(i, p - 1) for i, p in cand]  # Verschiebungen −1, 0, +1
+        for _ in range(10):
+            cart = np.array(frac) @ m.T
+            added = False
+            for i, p in cand:
+                q = m @ p
+                dd = np.linalg.norm(cart - q, axis=1)
+                if dd.min() < 0.1:
+                    continue
+                if any(_bonded(els[i], els[j], dd[j]) for j in np.flatnonzero(dd < 3.5)):
+                    labels.append(labels[i] + "'")
+                    els.append(els[i])
+                    frac.append(p)
+                    asym.append(False)
+                    cart = np.vstack([cart, q])
+                    added = True
+            if not added:
+                break
+    xyz = np.array(frac) @ m.T
+    bonds = [(i, j) for i in range(len(xyz)) for j in range(i + 1, len(xyz))
+             if _bonded(els[i], els[j], float(np.linalg.norm(xyz[i] - xyz[j])))]
+    return Structure(labels, els, xyz, np.array(asym), bonds, m)
+
+
+def geometry(s: Structure) -> tuple[list[tuple[str, str, float]], list[tuple[str, str, str, float]]]:
+    """Bindungslängen (Å) und Winkel (°) ohne H, nur mit mindestens einem Atom der asymmetrischen Einheit.
+    shortcut: ohne Standardabweichungen (die braucht die Kovarianzmatrix der Verfeinerung) – für die Publikation die
+    _geom-Tabellen der CIF aus SHELXL verwenden."""
+    heavy = {i for i, e in enumerate(s.elements) if e != "H"}
+    nb: dict[int, list[int]] = {i: [] for i in heavy}
+    bonds = []
+    for i, j in s.bonds:
+        if i in heavy and j in heavy and (s.asym[i] or s.asym[j]):
+            bonds.append((s.labels[i], s.labels[j], float(np.linalg.norm(s.xyz[i] - s.xyz[j]))))
+        if i in heavy and j in heavy:
+            nb[i].append(j)
+            nb[j].append(i)
+    angles = []
+    for c in sorted(heavy):
+        if not s.asym[c]:
+            continue
+        for k, a in enumerate(nb[c]):
+            for b in nb[c][k + 1:]:
+                u, v = s.xyz[a] - s.xyz[c], s.xyz[b] - s.xyz[c]
+                ang = float(np.degrees(np.arccos(np.clip(u @ v / np.linalg.norm(u) / np.linalg.norm(v), -1, 1))))
+                angles.append((s.labels[a], s.labels[c], s.labels[b], ang))
+    return bonds, angles

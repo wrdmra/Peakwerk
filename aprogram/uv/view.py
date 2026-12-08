@@ -89,12 +89,10 @@ class UvView(QtWidgets.QWidget):
 
         self.table = _table(["λmax / nm", "A", "ε / L mol⁻¹ cm⁻¹", "lg ε"])
         self.table.cellDoubleClicked.connect(self._zoom)
-        self.line_edit = QtWidgets.QLineEdit(readOnly=True)
+        self.line_edit = ui.exp_text()
         self.gap = ui.muted("")
-        bottom = ui.column(self.table, self.gap, ui.row(self.line_edit, ui.button(
-            "Kopieren", lambda: QtWidgets.QApplication.clipboard().setText(self.exp_line())), stretch_last=False),
+        bottom = ui.column(self.table, self.gap, ui.exp_card(self.line_edit, self.exp_line),
             margins=(0, 6, 0, 0))
-        self.line_edit.setMinimumWidth(500)
 
         vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
         vsplit.addWidget(self.plot)

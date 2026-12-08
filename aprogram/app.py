@@ -41,7 +41,7 @@ NAV = [
     ("Trennung & Thermik", ("#edf3ec", "#346538"), [(ChromView, "LC", "Peaks, Reinheit, Auflösung"),
                                                     (ThermalView, "TG", "Massenverlust, Stufen, DSC-Signale")]),
     ("Festkörper", ("#fdebec", "#9f2f2d"), [(XrdView, "XR", "Reflexe, Kristallitgröße, Referenzvergleich"),
-                                            (CifView, "CIF", "Kristalldaten, Prüfungen, Pulverdiagramm")]),
+                                            (CifView, "CIF", "CIF oder SHELX .res: Strukturbild, Geometrie, Pulverdiagramm")]),
     ("Elektrochemie & Magnetik", ("#f1ecf9", "#6940a5"), [(CvView, "CV", "Redoxpotentiale, Reversibilität"),
                                                           (EprView, "EP", "g-Werte, Hyperfeinkopplung")]),
 ]
@@ -213,7 +213,7 @@ class MainWindow(QtWidgets.QMainWindow):
         cur = self.tabs.currentWidget()
         if p.is_file() and isinstance(cur, (MsView, UvView, ChromView, ThermalView, XrdView, PlView, CvView, DecayView, EprView, RamanView, CdView)) and p.suffix.lower() in (".csv", ".txt", ".xy", ".dat", ".asc"):
             cur.open_path(p)  # CSV ist mehrdeutig: im MS- bzw. UV-Reiter abgelegt = Spektrum dieser Art
-        elif p.is_file() and p.suffix.lower() == ".cif":
+        elif p.is_file() and p.suffix.lower() in (".cif", ".res", ".ins"):  # Einkristall: CIF oder SHELX
             self._show(CifView).open_path(p)
         elif p.is_file() and p.suffix.lower() == ".xy":  # übliches Exportformat der Diffraktometer
             self._show(XrdView).open_path(p)

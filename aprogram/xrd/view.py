@@ -77,10 +77,8 @@ class XrdView(QtWidgets.QWidget):
         self.table.cellDoubleClicked.connect(self._zoom)
         self.summary = ui.muted("")
         self.summary.setWordWrap(True)
-        self.line_edit = QtWidgets.QLineEdit(readOnly=True)
-        self.line_edit.setMinimumWidth(500)
-        bottom = ui.column(self.table, self.summary, ui.row(self.line_edit, ui.button(
-            "Kopieren", lambda: QtWidgets.QApplication.clipboard().setText(self.exp_line())), stretch_last=False),
+        self.line_edit = ui.exp_text()
+        bottom = ui.column(self.table, self.summary, ui.exp_card(self.line_edit, self.exp_line),
             margins=(0, 6, 0, 0))
         vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
         vsplit.addWidget(self.plot)
@@ -109,12 +107,12 @@ class XrdView(QtWidgets.QWidget):
     def open_ref_dialog(self) -> None:
         start = QtCore.QSettings("aprogram", "aprogram").value("last_dir", "")
         f, _ = QtWidgets.QFileDialog.getOpenFileName(self, "Referenz laden", start,
-                                                     "Referenz (*.cif *.xy *.csv *.txt *.dat *.asc);;Alle (*)")
+                                                     "Referenz (*.cif *.res *.ins *.xy *.csv *.txt *.dat *.asc);;Alle (*)")
         if f:
             self.set_reference(Path(f))
 
     def _ref_is_cif(self) -> bool:
-        return bool(self.ref_path and self.ref_path.suffix.lower() == ".cif")
+        return bool(self.ref_path and self.ref_path.suffix.lower() in (".cif", ".res", ".ins"))
 
     def open_path(self, path: Path) -> None:
         try:
@@ -131,12 +129,11 @@ class XrdView(QtWidgets.QWidget):
     def set_reference(self, path: Path | None) -> None:
         self.ref_path, self.ref = path, []
         lam = core.ANODES[self.anode.currentText()]
-        if path and path.suffix.lower() == ".cif":
+        if path and path.suffix.lower() in (".cif", ".res", ".ins"):
             from ..cif import core as cif
 
             try:
-                text = path.read_text(encoding="utf-8", errors="replace")
-                calc = cif.powder(cif.parse(text), cif.loops(text), lam, float(self.tt.max()) if len(self.tt) else 80.0)
+                calc = cif.powder(*cif.read(path), lam, float(self.tt.max()) if len(self.tt) else 80.0)
             except (OSError, ValueError, np.linalg.LinAlgError) as e:
                 calc, err = [], str(e)
             else:
