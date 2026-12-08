@@ -50,6 +50,7 @@ def to_dict(window, base: Path) -> dict:
             "epr": window.views[10].state(),
             "raman": window.views[11].state(),
             "cd": window.views[12].state(),
+            "cif": window.views[13].state(),
             "sample": window.sample, "tab": window.tabs.currentIndex(), "base": str(base)}
 
 
@@ -200,6 +201,12 @@ def load(window, path: Path) -> list[str]:
         errors.append(f"{cdp}: nicht gefunden")
         cdp = None
     window.views[12].restore(cd, cdp)
+    ci = data.get("cif") or {}
+    cip = _find(ci["path"], old_base, path.parent) if ci.get("path") else None
+    if cip and not cip.exists():
+        errors.append(f"{cip}: nicht gefunden")
+        cip = None
+    window.views[13].restore(ci, cip)
     window.sample = data.get("sample") or {}
     window.tabs.setCurrentIndex(data.get("tab", 0))
     v.changed = False

@@ -1,6 +1,6 @@
 # aprogram – Spektrenauswertung für den Laboralltag
 
-Desktop-Programm (Windows) für NMR-, IR-, UV/Vis-, Fluoreszenz- und Massenspektren, Chromatogramme (HPLC/GC), Thermoanalyse (TGA/DSC), Pulverdiffraktogramme (PXRD), Cyclovoltammogramme (CV) Lumineszenz-Abklingkurven (Lebensdauer), EPR-, Raman- und CD-Spektren. Baut auf [wrdmra/nmr](https://github.com/wrdmra/nmr)
+Desktop-Programm (Windows) für NMR-, IR-, UV/Vis-, Fluoreszenz- und Massenspektren, Chromatogramme (HPLC/GC), Thermoanalyse (TGA/DSC), Pulverdiffraktogramme (PXRD), Cyclovoltammogramme (CV) Lumineszenz-Abklingkurven (Lebensdauer), EPR-, Raman- und CD-Spektren sowie Einkristallstrukturen (CIF). Baut auf [wrdmra/nmr](https://github.com/wrdmra/nmr)
 (Bruker-Verarbeitung) und [wrdmra/ir](https://github.com/wrdmra/ir) (IR-Analyse) auf.
 
 ## Herunterladen
@@ -335,6 +335,17 @@ Reiter **CD** (`aprogram/cd/`): Circulardichroismus als CSV/TXT (nm, CD in mdeg,
 - **Dissymmetriefaktor** g_abs = Δε/ε, wenn im UV/Vis-Reiter das Absorptionsspektrum derselben Lösung offen ist.
 - **Experimentalteil:** `CD (MeCN, c = 1.0 × 10^−4 M): λ (Δε) = 260 (+11.9), 290 (−7.9) nm.` – steht nach der UV/Vis-Zeile.
 
+## Kristall (CIF)
+
+Reiter **Kristall (CIF)** (`aprogram/cif/`): CIF aus SHELXL/Olex2 öffnen oder ablegen (`.cif` landet immer hier).
+- **Kristalldaten** als Tabelle: Formel, M, Kristallsystem, Raumgruppe, Zelle mit Standardabweichungen, V, Z, T,
+  Strahlung, μ, Dcalc, Reflexe, Rint, R1, wR2, GooF, Flack, CCDC.
+- **Absatz** im Zeitschriftenstil (nur Winkel ≠ 90°): `Crystal data for 3a (C20H24N2O2, M = 324.41 g/mol): monoclinic,
+  space group P21/c (no. 14), a = 10.1234(4) Å, … Final R1 = 0.0412 (I > 2σ(I)), wR2 = 0.1023 (all data), GooF = 1.045. CCDC 2345678.`
+- **Prüfung:** Summenformel gegen MS-Formel/SMILES (Vielfaches bei Z′ ≠ 1, Überschuss als mögliches Lösungsmittel oder
+  Gegenion); Hinweise bei R1 > 0,10, wR2 > 0,25, GooF außerhalb 0,8–1,5, |Flack| > 0,3 und fehlender CCDC-Nummer.
+- Im Probenbericht als eigene Seite (ohne Bild).
+
 ## Drehwert
 
 Im Charakterisierungsdialog (Zeile „Drehwert“): gemessener Winkel α, Konzentration c (g/100 mL), Küvettenlänge l (dm),
@@ -351,7 +362,7 @@ Im Charakterisierungsdialog (Zeile „Evans“): Verschiebung Δδ des Referenzs
 
 **Datei → Probenbericht (alle Methoden) als PDF …** (Strg+Umschalt+P): ein PDF für die ganze Probe – vorn der
 Charakterisierungsabsatz und die Befunde der Gesamtprüfung, danach je Methode mit Daten (NMR, IR, MS/EA, UV/Vis,
-HPLC/GC, TGA/DSC, PXRD, Fluoreszenz, CV, Lebensdauer, EPR, Raman, CD) eine Seite mit Spektrum/Kurve, Experimentalzeile und Ergebnistabelle.
+HPLC/GC, TGA/DSC, PXRD, Fluoreszenz, CV, Lebensdauer, EPR, Raman, CD, CIF) eine Seite mit Spektrum/Kurve, Experimentalzeile und Ergebnistabelle.
 Dateiname-Vorschlag ist der Probenname.
 
 ## Probe gesamt prüfen (alle Methoden)

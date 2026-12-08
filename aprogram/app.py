@@ -23,10 +23,11 @@ from .decay.view import DecayView
 from .epr.view import EprView
 from .raman.view import RamanView
 from .cd.view import CdView
+from .cif.view import CifView
 from .nmr import core
 from .nmr.view import NmrView
 
-MODULES = [NmrView, IrView, MsView, UvView, ChromView, ThermalView, XrdView, PlView, CvView, DecayView, EprView, RamanView, CdView]
+MODULES = [NmrView, IrView, MsView, UvView, ChromView, ThermalView, XrdView, PlView, CvView, DecayView, EprView, RamanView, CdView, CifView]
 IR_SUFFIXES = {".csv", ".txt", ".dpt", ".jdx", ".dx", ".jcamp"}
 SESSION = ".aprog"
 
@@ -52,6 +53,7 @@ class MainWindow(QtWidgets.QMainWindow):
         uv = self.views[3]
         self.views[7].absorption = lambda: (uv.x, uv.y) if len(uv.x) else None
         self.views[12].absorption = self.views[7].absorption
+        self.views[13].expected = self._formula
         pl = self.views[7]
         self.views[9].from_pl = lambda: (pl.phi, pl.em[0].nm if pl.em else 0.0, pl.lam_ex.value(), pl.solvent.currentText())
         self.session_path: Path | None = None
@@ -70,6 +72,7 @@ class MainWindow(QtWidgets.QMainWindow):
         m.addAction("EPR-Spektrum öffnen …", lambda: self._show(EprView).open_dialog())
         m.addAction("Raman-Spektrum öffnen …", lambda: self._show(RamanView).open_dialog())
         m.addAction("CD-Spektrum öffnen …", lambda: self._show(CdView).open_dialog())
+        m.addAction("Kristallstruktur (CIF) öffnen …", lambda: self._show(CifView).open_dialog())
         self.recent_menu = m.addMenu("Zuletzt geöffnet")
         self._fill_recent()
         m.addSeparator()
@@ -102,6 +105,8 @@ class MainWindow(QtWidgets.QMainWindow):
         cur = self.tabs.currentWidget()
         if p.is_file() and isinstance(cur, (MsView, UvView, ChromView, ThermalView, XrdView, PlView, CvView, DecayView, EprView, RamanView, CdView)) and p.suffix.lower() in (".csv", ".txt", ".xy", ".dat", ".asc"):
             cur.open_path(p)  # CSV ist mehrdeutig: im MS- bzw. UV-Reiter abgelegt = Spektrum dieser Art
+        elif p.is_file() and p.suffix.lower() == ".cif":
+            self._show(CifView).open_path(p)
         elif p.is_file() and p.suffix.lower() == ".xy":  # übliches Exportformat der Diffraktometer
             self._show(XrdView).open_path(p)
         elif p.is_file() and p.suffix.lower() in IR_SUFFIXES and not core.is_nmr_jcamp(p):
@@ -199,8 +204,8 @@ class MainWindow(QtWidgets.QMainWindow):
     def export_pdf(self) -> None:
         v = self.tabs.currentWidget()
         if not ((isinstance(v, NmrView) and v.ds) or (isinstance(v, IrView) and v.path)
-                or (isinstance(v, MsView) and (v.path or v.formula.text().strip())) or (isinstance(v, (UvView, ChromView, ThermalView, XrdView, PlView, CvView, DecayView, EprView, RamanView, CdView)) and v.path)):
-            QtWidgets.QMessageBox.information(self, "Bericht", "Zuerst ein 1D-NMR-, IR-, UV/Vis- oder Massenspektrum, Chromatogramm, TGA/DSC, Diffraktogramm, CV, eine Abklingkurve ein EPR-, Raman- oder CD-Spektrum auswählen "
+                or (isinstance(v, MsView) and (v.path or v.formula.text().strip())) or (isinstance(v, (UvView, ChromView, ThermalView, XrdView, PlView, CvView, DecayView, EprView, RamanView, CdView, CifView)) and v.path)):
+            QtWidgets.QMessageBox.information(self, "Bericht", "Zuerst ein 1D-NMR-, IR-, UV/Vis- oder Massenspektrum, Chromatogramm, TGA/DSC, Diffraktogramm, CV, eine Abklingkurve ein EPR-, Raman-, CD-Spektrum oder eine CIF auswählen "
                                               "(MS: oder eine Formel eintragen).")
             return
         f, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Bericht als PDF", settings().value("last_dir", ""),
@@ -271,8 +276,8 @@ class MainWindow(QtWidgets.QMainWindow):
             dsc_melt=next((e.onset for e in th.result if e.kind == "endo"), None)
             if th.path and th.kind.currentText() == "DSC" else None, mp=self.sample.get("mp", "")))
 
-    def _molar_mass(self) -> float | None:
-        """Molmasse aus der Formel im MS-Reiter, sonst aus dem SMILES des NMR-Reiters."""
+    def _formula(self) -> dict | None:
+        """Summenformel aus dem MS-Reiter, sonst aus dem SMILES des NMR-Reiters."""
         from . import chem
         from .ms import core as msc
 
@@ -284,11 +289,17 @@ class MainWindow(QtWidgets.QMainWindow):
             except (ValueError, KeyError):
                 f = None
             if f:
-                return msc.average_mass(f)
+                return f
         return None
 
+    def _molar_mass(self) -> float | None:
+        from .ms import core as msc
+
+        f = self._formula()
+        return msc.average_mass(f) if f else None
+
     def characterisation_text(self) -> str:
-        nmr, ir, ms, uv, ch, th, xrd, pl, cv, dec, epr, ram, cd = self.views
+        nmr, ir, ms, uv, ch, th, xrd, pl, cv, dec, epr, ram, cd, _cif = self.views
         s = self.sample
         head = characterisation.sample_line(s.get("mass", 0.0), self._molar_mass(), s.get("theo", 0.0),
                                             s.get("appearance", ""), s.get("mp", ""), s.get("rf", ""), s.get("eluent", ""),
