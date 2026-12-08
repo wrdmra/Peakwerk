@@ -286,6 +286,12 @@ dem Kopieren bearbeitbar:
 `Yield: 85% (175 mg, 0.85 mmol); colourless solid; mp 75–77 °C; Rf = 0.30 (PE/EtOAc 4:1); ¹H NMR (500 MHz, CDCl3) δ 7.22 …;
 ¹³C NMR (126 MHz, CDCl3) δ 180.7, …; HRMS (ESI): m/z …; Anal. calcd for C13H18O2: C 75.69, H 8.80. Found: C 75.52, H 8.91.`
 
+## Drehwert
+
+Im Charakterisierungsdialog (Zeile „Drehwert“): gemessener Winkel α, Konzentration c (g/100 mL), Küvettenlänge l (dm),
+Lösungsmittel und Temperatur → [α] = 100·α/(l·c) als `[α]D²⁰ = +12.3 (c 1.00, CHCl3)` im Kopf des Absatzes; wird in
+der `.aprog`-Auswertung gespeichert.
+
 ## Probenbericht (alle Methoden)
 
 **Datei → Probenbericht (alle Methoden) als PDF …** (Strg+Umschalt+P): ein PDF für die ganze Probe – vorn der

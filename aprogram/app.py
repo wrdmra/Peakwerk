@@ -280,7 +280,9 @@ class MainWindow(QtWidgets.QMainWindow):
         nmr, ir, ms, uv, ch, th, xrd, pl, cv = self.views
         s = self.sample
         head = characterisation.sample_line(s.get("mass", 0.0), self._molar_mass(), s.get("theo", 0.0),
-                                            s.get("appearance", ""), s.get("mp", ""), s.get("rf", ""), s.get("eluent", ""))
+                                            s.get("appearance", ""), s.get("mp", ""), s.get("rf", ""), s.get("eluent", ""),
+                                            characterisation.rotation_line(s.get("alpha", ""), s.get("conc", ""), s.get("path_dm", "1"),
+                                                                           s.get("rot_solvent", ""), s.get("rot_temp", "20")))
         return characterisation.paragraph([head] + characterisation.nmr_lines(nmr.sets, nmr.ds),
                                           ir.exp_line() if ir.res else "", ms.line(), "; ".join(x for x in (uv.exp_line(), pl.exp_line()) if x),
                                           ms.ea_line() if ms._ea_found() else "", ch.exp_line(),
@@ -297,7 +299,10 @@ class MainWindow(QtWidgets.QMainWindow):
         theo.setToolTip("Theoretische Stoffmenge (Unterschusskomponente) für die Ausbeute in %")
         texts = {k: QtWidgets.QLineEdit(s.get(k, ""), placeholderText=ph) for k, ph in (
             ("appearance", "z. B. colourless solid"), ("mp", "z. B. 75-77"), ("rf", "z. B. 0.30"),
-            ("eluent", "z. B. PE/EtOAc 4:1"))}
+            ("eluent", "z. B. PE/EtOAc 4:1"), ("alpha", "α gemessen, z. B. +0.123"), ("conc", "c in g/100 mL"),
+            ("path_dm", "l in dm"), ("rot_solvent", "z. B. CHCl3"), ("rot_temp", "T in °C"))}
+        texts["path_dm"].setText(s.get("path_dm", "1"))
+        texts["rot_temp"].setText(s.get("rot_temp", "20"))
         mw = self._molar_mass()
         form = QtWidgets.QFormLayout()
         form.addRow("Ausbeute", ui_row(mass, QtWidgets.QLabel("von"), theo,
@@ -305,6 +310,9 @@ class MainWindow(QtWidgets.QMainWindow):
         form.addRow("Aussehen", texts["appearance"])
         form.addRow("Smp. (°C)", texts["mp"])
         form.addRow("Rf", ui_row(texts["rf"], QtWidgets.QLabel("Laufmittel"), texts["eluent"]))
+        form.addRow("Drehwert", ui_row(texts["alpha"], QtWidgets.QLabel("°   c (g/100 mL)"), texts["conc"],
+                                       QtWidgets.QLabel("l (dm)"), texts["path_dm"], QtWidgets.QLabel("in"), texts["rot_solvent"],
+                                       QtWidgets.QLabel("bei (°C)"), texts["rot_temp"]))
 
         def update() -> None:
             self.sample = {"mass": mass.value(), "theo": theo.value(), **{k: w.text() for k, w in texts.items()}}
