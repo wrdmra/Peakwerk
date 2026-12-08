@@ -1,4 +1,7 @@
+import math
 import os
+
+import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -82,3 +85,16 @@ def test_probe_kopf(tmp_path):
     w2 = MainWindow()
     session.load(w2, f)
     assert w2.sample["appearance"] == "colourless solid"
+
+
+def test_evans():
+    chi, mu, n = characterisation.evans(0.5, 10.0, 298.0)
+    assert chi == pytest.approx(3 * 0.5e-6 / (4 * math.pi * 1e-5)) and mu == pytest.approx(5.33, abs=0.01)
+    assert n == pytest.approx(4.4, abs=0.05)
+    assert characterisation.evans(0.5, 10.0, 298.0, 400)[1] == pytest.approx(5.38, abs=0.01)  # + diamagn. Korrektur
+    assert characterisation.evans(0.0, 10.0) is None and characterisation.evans(0.5, 0) is None
+    assert characterisation.evans_line(0.5, 10.0, 298, None, "CD2Cl2") == "μeff = 5.33 μB (Evans method, CD2Cl2, 298 K)"
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = MainWindow()
+    w.sample = {"evans_dd": "0,5", "evans_c": "10", "evans_solvent": "CD2Cl2"}
+    assert "μeff = 5.33 μB (Evans method, CD2Cl2, 298 K)." in w.characterisation_text()

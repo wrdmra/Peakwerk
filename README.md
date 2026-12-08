@@ -1,6 +1,6 @@
 # aprogram – Spektrenauswertung für den Laboralltag
 
-Desktop-Programm (Windows) für NMR-, IR-, UV/Vis-, Fluoreszenz- und Massenspektren, Chromatogramme (HPLC/GC), Thermoanalyse (TGA/DSC), Pulverdiffraktogramme (PXRD), Cyclovoltammogramme (CV) und Lumineszenz-Abklingkurven (Lebensdauer). Baut auf [wrdmra/nmr](https://github.com/wrdmra/nmr)
+Desktop-Programm (Windows) für NMR-, IR-, UV/Vis-, Fluoreszenz- und Massenspektren, Chromatogramme (HPLC/GC), Thermoanalyse (TGA/DSC), Pulverdiffraktogramme (PXRD), Cyclovoltammogramme (CV) Lumineszenz-Abklingkurven (Lebensdauer) und EPR-Spektren. Baut auf [wrdmra/nmr](https://github.com/wrdmra/nmr)
 (Bruker-Verarbeitung) und [wrdmra/ir](https://github.com/wrdmra/ir) (IR-Analyse) auf.
 
 ## Herunterladen
@@ -303,17 +303,34 @@ umgerechnet, µs/ms für Phosphoreszenz wählbar), logarithmisch mit Residuen.
 - **Experimentalteil:** `τ1 = 0.49 ns (16%), τ2 = 3.99 ns (84%), τav = 1.89 ns (λex = 375 nm); kr = 2.1 × 10^8 s−1, …`
   – auch im Charakterisierungsabsatz und im Probenbericht.
 
+## EPR
+
+Reiter **EPR** (`aprogram/epr/`): Ableitungsspektrum als CSV/TXT (Feld in mT oder G – Werte über 1000 gelten als G –,
+Signal).
+- **Linien** aus Maximum/Minimum-Paaren (Schwelle mindestens 6× Rauschen), Mitte am Nulldurchgang,
+  g = 71,4477 · ν(GHz) / B(mT), Linienbreite ΔBpp; Mikrowellenfrequenz aus dem Messprotokoll eintragen.
+- **Hyperfein-Multiplett:** giso aus der Mitte, A aus dem mittleren Linienabstand (mT und MHz), Kernspin I = (n−1)/2
+  bei einem Kern; Hinweis bei ungleichen Abständen. Doppelintegral als relatives Maß der Spinzahl.
+- **g unter dem Mauszeiger** für anisotrope Pulverspektren (g∥, g⊥ ablesen).
+- **Experimentalteil:** `EPR (X-band, 9.43 GHz, toluene, 298 K): giso = 2.0057, A = 1.57 mT (44.1 MHz, 3 lines, I = 1)`.
+
 ## Drehwert
 
 Im Charakterisierungsdialog (Zeile „Drehwert“): gemessener Winkel α, Konzentration c (g/100 mL), Küvettenlänge l (dm),
 Lösungsmittel und Temperatur → [α] = 100·α/(l·c) als `[α]D²⁰ = +12.3 (c 1.00, CHCl3)` im Kopf des Absatzes; wird in
 der `.aprog`-Auswertung gespeichert.
 
+## Evans-Methode
+
+Im Charakterisierungsdialog (Zeile „Evans“): Verschiebung Δδ des Referenzsignals (Koaxialröhrchen), Konzentration
+(mmol/L), Lösungsmittel, Temperatur → χM = 3·Δδ·10⁻⁶/(4π·c) (supraleitender Magnet), diamagnetische Korrektur
+−M/2·10⁻⁶ aus der Molmasse, μeff = 2,828·√(χM·T): `μeff = 5.92 μB (Evans method, CD2Cl2, 298 K)`.
+
 ## Probenbericht (alle Methoden)
 
 **Datei → Probenbericht (alle Methoden) als PDF …** (Strg+Umschalt+P): ein PDF für die ganze Probe – vorn der
 Charakterisierungsabsatz und die Befunde der Gesamtprüfung, danach je Methode mit Daten (NMR, IR, MS/EA, UV/Vis,
-HPLC/GC, TGA/DSC, PXRD, Fluoreszenz, CV, Lebensdauer) eine Seite mit Spektrum/Kurve, Experimentalzeile und Ergebnistabelle.
+HPLC/GC, TGA/DSC, PXRD, Fluoreszenz, CV, Lebensdauer, EPR) eine Seite mit Spektrum/Kurve, Experimentalzeile und Ergebnistabelle.
 Dateiname-Vorschlag ist der Probenname.
 
 ## Probe gesamt prüfen (alle Methoden)

@@ -47,6 +47,7 @@ def to_dict(window, base: Path) -> dict:
             "pl": window.views[7].state(),
             "cv": window.views[8].state(),
             "decay": window.views[9].state(),
+            "epr": window.views[10].state(),
             "sample": window.sample, "tab": window.tabs.currentIndex(), "base": str(base)}
 
 
@@ -179,6 +180,12 @@ def load(window, path: Path) -> list[str]:
         if q and not q.exists():
             errors.append(f"{q}: nicht gefunden")
     window.views[9].restore(dc, dp if dp and dp.exists() else None, dq if dq and dq.exists() else None)
+    ep = data.get("epr") or {}
+    epp = _find(ep["path"], old_base, path.parent) if ep.get("path") else None
+    if epp and not epp.exists():
+        errors.append(f"{epp}: nicht gefunden")
+        epp = None
+    window.views[10].restore(ep, epp)
     window.sample = data.get("sample") or {}
     window.tabs.setCurrentIndex(data.get("tab", 0))
     v.changed = False
