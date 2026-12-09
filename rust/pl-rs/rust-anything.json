@@ -1,0 +1,363 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "aprogram/pl/",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "pl-rs",
+  "exports": [
+    {
+      "name": "maxima",
+      "file": "aprogram/pl/core.py",
+      "line": 38,
+      "params": [
+        {
+          "name": "x",
+          "ts_type": "np.ndarray",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "y",
+          "ts_type": "np.ndarray",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "lo",
+          "ts_type": "number",
+          "optional": true,
+          "rest": false,
+          "default": "250.0"
+        },
+        {
+          "name": "rel",
+          "ts_type": "number",
+          "optional": true,
+          "rest": false,
+          "default": "0.1"
+        }
+      ],
+      "returns": "uv.Band[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "fwhm",
+      "file": "aprogram/pl/core.py",
+      "line": 44,
+      "params": [
+        {
+          "name": "x",
+          "ts_type": "np.ndarray",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "y",
+          "ts_type": "np.ndarray",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "peak_nm",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "integral",
+      "file": "aprogram/pl/core.py",
+      "line": 62,
+      "params": [
+        {
+          "name": "x",
+          "ts_type": "np.ndarray",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "y",
+          "ts_type": "np.ndarray",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "lo",
+          "ts_type": "number",
+          "optional": true,
+          "rest": false,
+          "default": "0.0"
+        },
+        {
+          "name": "hi",
+          "ts_type": "number",
+          "optional": true,
+          "rest": false,
+          "default": "1e9"
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "stokes",
+      "file": "aprogram/pl/core.py",
+      "line": 69,
+      "params": [
+        {
+          "name": "abs_nm",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "em_nm",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "quantum_yield",
+      "file": "aprogram/pl/core.py",
+      "line": 74,
+      "params": [
+        {
+          "name": "f",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "a",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "n",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "f_ref",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "a_ref",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "n_ref",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "phi_ref",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "cie",
+      "file": "aprogram/pl/core.py",
+      "line": 94,
+      "params": [
+        {
+          "name": "x",
+          "ts_type": "np.ndarray",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "y",
+          "ts_type": "np.ndarray",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "srgb",
+      "file": "aprogram/pl/core.py",
+      "line": 106,
+      "params": [
+        {
+          "name": "cx",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "cy",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "excitation_match",
+      "file": "aprogram/pl/core.py",
+      "line": 115,
+      "params": [
+        {
+          "name": "ex",
+          "ts_type": "uv.Band[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "absorb",
+          "ts_type": "uv.Band[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "tol",
+          "ts_type": "number",
+          "optional": true,
+          "rest": false,
+          "default": "10.0"
+        }
+      ],
+      "returns": "tuple[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "exp_line",
+      "file": "aprogram/pl/core.py",
+      "line": 128,
+      "params": [
+        {
+          "name": "em",
+          "ts_type": "uv.Band[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "solvent",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        },
+        {
+          "name": "lam_ex",
+          "ts_type": "number",
+          "optional": true,
+          "rest": false,
+          "default": "0.0"
+        },
+        {
+          "name": "stokes_cm",
+          "ts_type": "number | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "phi",
+          "ts_type": "number | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "standard",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        },
+        {
+          "name": "cie_xy",
+          "ts_type": "tuple | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "ex",
+          "ts_type": "uv.Band[] | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "cmf",
+      "file": "aprogram/pl/core.py",
+      "line": 84,
+      "reason": "gibt numpy-Felder zurück (ADR-011)"
+    },
+    {
+      "name": "Standard",
+      "file": "aprogram/pl/core.py",
+      "line": 22,
+      "reason": "class: decorated with `@dataclass`, public class attribute `n`, public class attribute `name`, public class attribute `phi`, public class attribute `solvent`"
+    },
+    {
+      "name": "PlView",
+      "file": "aprogram/pl/view.py",
+      "line": 21,
+      "reason": "class: inherits from QtWidgets.QWidget, public attribute `a_ref`, public attribute `a`, public attribute `abs_curve`, public attribute `absorption`, public attribute `cie_xy`, public attribute `curve`, public attribute `em`, public attribute `ex_curve`, public attribute `ex_name`, public attribute `ex_path`, public attribute `ex_xy`, public attribute `ex`, public attribute `f_ref`, public attribute `info`, public attribute `lam_abs`, public attribute `lam_ex`, public attribute `line_edit`, public attribute `lo`, public attribute `metrics`, public attribute `n_ref`, public attribute `n`, public attribute `name`, public attribute `path`, public attribute `phi_ref`, public attribute `phi`, public attribute `ref_curve`, public attribute `ref_name`, public attribute `ref_path`, public attribute `ref_xy`, public attribute `rel`, public attribute `solvent`, public attribute `standard`, public attribute `table`, public attribute `x`, public attribute `y`, public class attribute `title`"
+    }
+  ],
+  "float_tolerance": 1e-9,
+  "end_state": "bindings"
+}
