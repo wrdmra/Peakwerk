@@ -151,14 +151,14 @@ class NmrView(QtWidgets.QWidget):
         diff = bar.addAction("Differenz", self._difference)
         diff.setToolTip("Aktuelles Spektrum minus das zweite ausgewählte (Strg-Klick), automatisch skaliert – "
                         "z. B. Produkt − Edukt")
-        # Befehlszeile unter dem Spektrum wie in TopSpin
+        # Befehlszeile wie in TopSpin, rechts neben den Tabellenreitern: keine eigene Zeile, mehr Platz für Tabellen;
+        # die Antwort steht in der Statuszeile und im Tooltip
         self.cmd = QtWidgets.QLineEdit()
-        self.cmd.setPlaceholderText("Befehl, z. B. lb 1 · efp · si 64k · help")
-        self.cmd.setFixedWidth(300)
-        self.cmd.returnPressed.connect(lambda: self.cmd_out.setText(self.run_command(self.cmd.text())) or self.cmd.clear())
-        self.cmd_out = ui.muted("")
-        self.cmd_out.setWordWrap(False)
-        page1d = ui.column(bar, self.plot, ui.row(self.cmd, self.cmd_out, stretch_last=True))
+        self.cmd.setPlaceholderText("Befehl, z. B. lb 1")
+        self.cmd.setFixedWidth(150)
+        self.cmd.setToolTip("TopSpin-Befehle wie lb 1, efp, si 64k; help listet alle")
+        self.cmd.returnPressed.connect(lambda: self._cmd_done(self.run_command(self.cmd.text())))
+        page1d = ui.column(bar, self.plot)
         page1d.layout().setSpacing(4)
 
         # Mitte unten: Signale & Zuordnung (Hauptansicht) und die übrigen Tabellen
@@ -171,6 +171,7 @@ class NmrView(QtWidgets.QWidget):
         self.tabs.addTab(self._lit_page(), "Literatur && Bibliothek")
         self.tabs.addTab(self._detail_page(), "Struktur-Details")
         self.tabs.addTab(self._param_page(), "Parameter")
+        self.tabs.setCornerWidget(self.cmd, QtCore.Qt.Corner.TopRightCorner)
         for t, col, editable in ((self.peak_table, 0, ()), (self.int_table, None, (2,)), (self.mult_table, 0, (3,)),
                                  (self.lit_table, 1, ()), (self.assign_table, 0, ())):
             t.cellDoubleClicked.connect(lambda r, c, t=t, col=col, ed=editable: c not in ed and self._zoom_row(t, r, col))
@@ -210,6 +211,14 @@ class NmrView(QtWidgets.QWidget):
         lay.setContentsMargins(0, 0, 0, 0)
         lay.addWidget(split)
         self.setEnabled(True)
+
+    def _cmd_done(self, text: str) -> None:
+        """Antwort im Tooltip der Befehlszeile und in der Statuszeile."""
+        self.cmd.setToolTip(text)
+        w = self.window()
+        if isinstance(w, QtWidgets.QMainWindow) and text:
+            w.statusBar().showMessage(text.splitlines()[0], 8000)
+        self.cmd.clear()
 
     def _set_mode(self, mode: str) -> None:
         """Werkzeug wie in TopSpin: Zoom, Integral, Multiplett oder Referenz; Mauszeiger zeigt den Modus."""
@@ -470,7 +479,7 @@ class NmrView(QtWidgets.QWidget):
     # ------------------------------------------------------------ Laden
 
     def open_dialog(self) -> None:
-        start = QtCore.QSettings("aprogram", "aprogram").value("last_dir", "")
+        start = ui.settings().value("last_dir", "")
         d = QtWidgets.QFileDialog.getExistingDirectory(self, "Bruker-Ordner (Probe oder Experiment) wählen", start)
         if d:
             w = self.window()
@@ -1477,7 +1486,7 @@ class NmrView(QtWidgets.QWidget):
         if not self.ds or not self.ds.peaks:
             QtWidgets.QMessageBox.information(self, "Peaks", "Zuerst Peaks picken.")
             return
-        start = QtCore.QSettings("aprogram", "aprogram").value("last_dir", "")
+        start = ui.settings().value("last_dir", "")
         f, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Peakliste speichern", str(Path(start) / "peaklist.xml"),
                                                      "TopSpin-Peakliste (*.xml)")
         if f:
@@ -1487,7 +1496,7 @@ class NmrView(QtWidgets.QWidget):
         if not self.ds or not self.ds.integrals:
             QtWidgets.QMessageBox.information(self, "Integrale", "Zuerst Integralbereiche setzen.")
             return
-        start = QtCore.QSettings("aprogram", "aprogram").value("last_dir", "")
+        start = ui.settings().value("last_dir", "")
         f, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Integralbereiche speichern", str(Path(start) / "intrng"),
                                                      "TopSpin-Integralbereiche (intrng*)")
         if f:

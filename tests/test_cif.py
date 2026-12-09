@@ -22,7 +22,9 @@ def test_lesen_absatz_pruefung(tmp_path):
     assert core.checks(d) == []
     bad = dict(d, _refine_ls_r_factor_gt="0.152", _refine_ls_abs_structure_flack="0.6(1)")
     del bad["_database_code_depnum_ccdc_archive"]
-    assert len(core.checks(bad)) == 3
+    assert core.checks(bad) == ["keine CCDC-Nummer eingetragen"]  # R1 und Flack bewertet die Ampel
+    lv = {name: lv for name, _v, lv, _h in core.quality(bad, None)}
+    assert lv["R1 (I > 2σ)"] == 2 and lv["Flack-Parameter"] == 2
     f = tmp_path / "x.cif"
     f.write_text("data_x\n_chemical_formula_sum 'C H4'\n")
     with pytest.raises(ValueError):
@@ -506,3 +508,33 @@ def test_polyeder_automatisch_nur_bei_metallen(tmp_path):
     st = v.state() | {"poly": True}
     v.restore(st, SUCROSE)
     assert v.show_poly.isChecked()
+
+
+def test_blick_entlang_der_achsen():
+    """a, b, c zeigen nach dem Knopf genau in den Bildschirm; die Drehung bleibt eine echte Drehung."""
+    from PySide6 import QtWidgets
+
+    from aprogram.cif.view import StructurePlot
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    s = core.structure(*core.read(SUCROSE))
+    pl = StructurePlot()
+    pl.set_structure(s)
+    for k in range(3):
+        pl.view_along(k)
+        ax = pl.rot @ s.cell_m[:, k]
+        assert np.allclose(ax[:2], 0, atol=1e-9) and ax[2] > 0
+        assert np.isclose(np.linalg.det(pl.rot), 1) and np.allclose(pl.rot @ pl.rot.T, np.eye(3))
+
+
+def test_kurzpruefung_mit_ampel():
+    """Saccharose: alles grün; schlechte Werte werden gelb bzw. rot, fehlende H im Modell fallen auf."""
+    d, lps = core.read(SUCROSE)
+    s = core.structure(d, lps)
+    q = {name: (value, lv) for name, value, lv, _h in core.quality(d, s)}
+    assert q["R1 (I > 2σ)"] == ("0.0280", 0) and all(lv == 0 for _v, lv in q.values())
+    bad = dict(d, _refine_ls_r_factor_gt="0.12", _refine_ls_goodness_of_fit_ref="1.35")
+    nh = core.Structure(["C1"], ["C"], np.zeros((1, 3)), np.ones(1, bool), [], np.eye(3),
+                        np.array([0.02 * np.eye(3)]), np.ones(1, bool), np.zeros(1, int))
+    q = {name: lv for name, _v, lv, _h in core.quality(bad, nh)}
+    assert q["R1 (I > 2σ)"] == 2 and q["GooF"] == 1 and q["H-Atome"] == 1

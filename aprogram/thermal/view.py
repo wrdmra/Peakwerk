@@ -84,7 +84,7 @@ class ThermalView(QtWidgets.QWidget):
         lay.addWidget(split)
 
     def open_dialog(self) -> None:
-        start = QtCore.QSettings("aprogram", "aprogram").value("last_dir", "")
+        start = ui.settings().value("last_dir", "")
         f, _ = QtWidgets.QFileDialog.getOpenFileName(self, "TGA/DSC-Messung öffnen", start,
                                                      "Thermoanalyse (*.csv *.txt *.dat *.asc);;Alle (*)")
         if f:

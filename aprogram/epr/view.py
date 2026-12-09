@@ -78,7 +78,7 @@ class EprView(QtWidgets.QWidget):
         lay.addWidget(split)
 
     def open_dialog(self) -> None:
-        start = QtCore.QSettings("aprogram", "aprogram").value("last_dir", "")
+        start = ui.settings().value("last_dir", "")
         f, _ = QtWidgets.QFileDialog.getOpenFileName(self, "EPR-Spektrum öffnen", start,
                                                      "EPR (*.csv *.txt *.dat *.asc);;Alle (*)")
         if f:

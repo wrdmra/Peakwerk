@@ -26,6 +26,7 @@ from .cd.view import CdView
 from .cif.view import CifView
 from .nmr import core
 from .nmr.view import NmrView
+from .plot import SpectrumPlot
 
 MODULES = [NmrView, IrView, MsView, UvView, ChromView, ThermalView, XrdView, PlView, CvView, DecayView, EprView, RamanView, CdView, CifView]
 # Seitenleiste: Gruppe, Pastellfarbe (Hintergrund, Schrift), je Methode Kürzel und Kurzbeschreibung
@@ -64,7 +65,7 @@ def _panel_icon(right: bool) -> QtGui.QIcon:
 
 
 def settings() -> QtCore.QSettings:
-    return QtCore.QSettings("aprogram", "aprogram")
+    return ui.settings()
 
 
 class MainWindow(QtWidgets.QMainWindow):
@@ -83,6 +84,11 @@ class MainWindow(QtWidgets.QMainWindow):
             self.tabs.addTab(v, v.title)
         self.setCentralWidget(self._frame())
         self._uniform_plots()
+        for v in self.views:  # leerer Hauptplot: wie man Daten hineinbekommt
+            if isinstance(getattr(v, "plot", None), SpectrumPlot):
+                v.plot.hint = ("Noch keine Daten.\nBruker-Ordner hierher ziehen oder „Öffnen …“ oben rechts."
+                               if isinstance(v, NmrView) else
+                               "Noch keine Daten.\nDatei hierher ziehen oder „Öffnen …“ oben rechts.")
         uv = self.views[3]
         self.views[7].absorption = lambda: (uv.x, uv.y) if len(uv.x) else None
         self.views[12].absorption = self.views[7].absorption
@@ -153,6 +159,13 @@ class MainWindow(QtWidgets.QMainWindow):
         m.addAction("Bedienung", self._help, QtGui.QKeySequence("F1"))
         m.addAction("Beenden", self.close, QtGui.QKeySequence.StandardKey.Quit)
         self.addActions([a for a in m.actions() + o.actions() if not a.menu()])  # Kürzel ohne Menüleiste
+        order = [self.nav.item(r) for r in range(self.nav.count())
+                 if self.nav.item(r).data(QtCore.Qt.ItemDataRole.UserRole) >= 0]
+        for k, it in enumerate(order[:9], 1):  # Strg+1 … 9: Methoden in der Reihenfolge der Seitenleiste
+            QtGui.QShortcut(QtGui.QKeySequence(f"Ctrl+{k}"), self, activated=lambda it=it: (
+                self.nav.setCurrentItem(it), self._leave_start()))
+            it.setToolTip(f"Strg+{k}")
+        QtGui.QShortcut(QtGui.QKeySequence("Ctrl+0"), self, activated=self.show_start)
         self.menu_button.setMenu(m)
         self.statusBar().showMessage("Bruker-Ordner oder IR-Datei hierher ziehen oder über Datei öffnen.")
 
@@ -225,7 +238,7 @@ class MainWindow(QtWidgets.QMainWindow):
         hl.addWidget(ui.button("Charakterisierung", lambda: self.characterisation(), "Text für den Experimentalteil (Strg+K)"))
         hl.addWidget(ui.button("PDF", lambda: self.export_pdf(), "Bericht der aktiven Methode als PDF (Strg+P)"))
         hl.addWidget(ui.button("Speichern", lambda: self.save(), "Auswertung speichern (Strg+S)"))
-        hl.addWidget(ui.button("Öffnen …", lambda: self.tabs.currentWidget().open_dialog(),
+        hl.addWidget(ui.button("Öffnen …", lambda: self._leave_start() or self.tabs.currentWidget().open_dialog(),
                                "Datei für die aktive Methode öffnen – oder einfach ins Fenster ziehen"))
         hl.addWidget(self.menu_button)
         hl.addWidget(self.right_button)
@@ -235,7 +248,11 @@ class MainWindow(QtWidgets.QMainWindow):
         ml.setContentsMargins(0, 0, 0, 0)
         ml.setSpacing(0)
         ml.addWidget(head)
-        ml.addWidget(self.tabs, 1)
+        self.pages = QtWidgets.QStackedWidget()  # 0: Startseite, 1: Methoden
+        self.pages.addWidget(self._start_page())
+        self.pages.addWidget(self.tabs)
+        self.pages.setCurrentIndex(1)
+        ml.addWidget(self.pages, 1)
         w = QtWidgets.QWidget()
         lay = QtWidgets.QHBoxLayout(w)
         lay.setContentsMargins(0, 0, 0, 0)
@@ -245,7 +262,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self.nav.currentItemChanged.connect(
             lambda it, _: it and it.data(QtCore.Qt.ItemDataRole.UserRole) >= 0
             and self.tabs.setCurrentIndex(it.data(QtCore.Qt.ItemDataRole.UserRole)))
+        self.nav.itemClicked.connect(lambda it: it.data(QtCore.Qt.ItemDataRole.UserRole) >= 0 and self._leave_start())
         self.tabs.currentChanged.connect(self._sync_nav)
+        self.tabs.currentChanged.connect(lambda _: self._leave_start())
         self._sync_nav(0)
         return w
 
@@ -287,9 +306,61 @@ class MainWindow(QtWidgets.QMainWindow):
     def _show(self, cls):
         v = next(v for v in self.views if isinstance(v, cls))
         self.tabs.setCurrentWidget(v)
+        self._leave_start()
         return v
 
+    # ------------------------------------------------------------ Startseite
+
+    def _start_page(self) -> QtWidgets.QWidget:
+        """Zuletzt geöffnete Dateien und Auswertungen mit einem Klick wieder öffnen."""
+        self.start_list = QtWidgets.QListWidget()
+        self.start_list.itemActivated.connect(lambda it: self.open_path(Path(it.data(QtCore.Qt.ItemDataRole.UserRole))))
+        self.start_list.itemClicked.connect(lambda it: self.open_path(Path(it.data(QtCore.Qt.ItemDataRole.UserRole))))
+        self.start_empty = ui.muted("Noch nichts geöffnet. Datei oder Bruker-Ordner ins Fenster ziehen oder links "
+                                    "eine Methode wählen.")
+        head = QtWidgets.QLabel("Zuletzt geöffnet")
+        head.setObjectName("paneTitle")
+        box = ui.column(head, self.start_empty, self.start_list,
+                        ui.row(ui.button("Auswertung öffnen …", self.load_dialog, "Gespeicherte Auswertung (.aprog)"),
+                               ui.muted("Strg+1 bis 9: Methode wählen · Strg+0: diese Seite"), stretch_last=True),
+                        margins=(28, 20, 28, 20))
+        box.setMaximumWidth(860)
+        page = QtWidgets.QWidget()
+        lay = QtWidgets.QHBoxLayout(page)
+        lay.addWidget(box, 1)
+        lay.addStretch(0)
+        return page
+
+    def _fill_start(self) -> None:
+        self.start_list.clear()
+        for x in settings().value("recent", [], list):
+            p = Path(x)
+            if not p.exists():  # verschoben oder gelöscht: nicht anbieten
+                continue
+            kind = "Auswertung" if p.suffix.lower() == SESSION else "Ordner" if p.is_dir() else p.suffix.lstrip(".").upper()
+            it = QtWidgets.QListWidgetItem(f"{p.name}    ·  {kind}  ·  {p.parent}")
+            it.setData(QtCore.Qt.ItemDataRole.UserRole, x)
+            it.setToolTip(x)
+            it.setSizeHint(QtCore.QSize(0, 34))
+            self.start_list.addItem(it)
+        self.start_empty.setVisible(not self.start_list.count())
+        self.start_list.setVisible(bool(self.start_list.count()))
+
+    def show_start(self) -> None:
+        self._fill_start()
+        self.pages.setCurrentIndex(0)
+        self.nav.setCurrentRow(-1)
+        self.page_title.setText("Start")
+        self.page_sub.setText("Zuletzt geöffnete Dateien und Auswertungen")
+
+    def _leave_start(self) -> None:
+        if self.pages.currentIndex() == 0:
+            self.pages.setCurrentIndex(1)
+            self._sync_nav(self.tabs.currentIndex())
+
     def open_path(self, p: Path) -> None:
+        p = p.resolve()  # relativ (Kommandozeile) fänden Sitzung und Startseite die Daten später nicht wieder
+        self._leave_start()
         if p.suffix.lower() == SESSION:
             return self.load(p)
         self._remember(p)
@@ -308,6 +379,7 @@ class MainWindow(QtWidgets.QMainWindow):
     # ------------------------------------------------------------ zuletzt geöffnet
 
     def _remember(self, p: Path) -> None:
+        p = p.resolve()  # auch für load(): relativ gemerkt fände die Startseite die Datei nicht
         recent = [str(p)] + [x for x in settings().value("recent", [], list) if x != str(p)]
         settings().setValue("recent", recent[:10])
         settings().setValue("last_dir", str(p.parent if p.is_file() else p))
@@ -318,6 +390,8 @@ class MainWindow(QtWidgets.QMainWindow):
         for x in settings().value("recent", [], list):
             self.recent_menu.addAction(x, lambda x=x: self.open_path(Path(x)))
         self.recent_menu.setEnabled(not self.recent_menu.isEmpty())
+        if self.pages.currentIndex() == 0:
+            self._fill_start()
 
     # ------------------------------------------------------------ Auswertung speichern/laden
 
@@ -328,6 +402,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.load(Path(f))
 
     def load(self, p: Path) -> None:
+        self._leave_start()
         QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.CursorShape.WaitCursor)
         try:
             errors = session.load(self, p)
@@ -682,6 +757,8 @@ def main() -> None:
     style.apply(app)
     w = MainWindow()
     w.show()
+    if len(sys.argv) == 1:
+        w.show_start()
     for arg in sys.argv[1:]:
         w.open_path(Path(arg))
     if os.environ.get("APROGRAM_SMOKE"):  # Build-Prüfung: Fenster öffnen, Daten laden, beenden

@@ -7,6 +7,8 @@ Desktop-Programm (PySide6, pyqtgraph, nmrglue, numpy, scipy) zur Auswertung von 
 ## Regeln
 
 - **Tests:** `.venv/Scripts/python -m pytest -q` (Windows, Python 3.14 in `.venv`). Alles muss grün sein.
+  Zwischendurch schneller: `.venv/Scripts/python -m pytest -q -m "not slow"` (ohne die Tests, die das ganze
+  Hauptfenster bauen). Vor einem Commit läuft trotzdem alles.
 - **Aufbau:** Die Rechenkerne liegen ohne GUI in eigenen Modulen (`aprogram/nmr/core.py`, `core2d.py`, `relax.py`,
   `literature.py`, …) und werden mit echten Daten aus `tests/data` getestet. Die Oberflächen liegen in `view.py`,
   `view2d.py`, `aprogram/ir/view.py` und `app.py`. Auswertungen werden in `session.py` als `.aprog`-JSON gespeichert.

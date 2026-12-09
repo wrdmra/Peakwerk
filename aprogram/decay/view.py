@@ -110,7 +110,7 @@ class DecayView(QtWidgets.QWidget):
         lay.addWidget(split)
 
     def _ask(self, title: str) -> Path | None:
-        start = QtCore.QSettings("aprogram", "aprogram").value("last_dir", "")
+        start = ui.settings().value("last_dir", "")
         f, _ = QtWidgets.QFileDialog.getOpenFileName(self, title, start, "Abklingkurve (*.csv *.txt *.dat *.asc);;Alle (*)")
         return Path(f) if f else None
 

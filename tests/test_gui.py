@@ -288,3 +288,35 @@ def test_seitenleisten_und_einheitliche_spektrumhoehe():
     finally:
         settings().setValue("ui/left", old[0])
         settings().setValue("ui/right", old[1])
+
+
+def test_startseite(tmp_path):
+    """Startseite: zuletzt Geöffnetes (absolut gemerkt) per Klick öffnen; auch eine Auswertung zu laden
+    verlässt die Startseite."""
+    import os
+
+    from PySide6 import QtWidgets
+
+    from aprogram import session
+    from aprogram.app import MainWindow, settings
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    settings().setValue("recent", [])
+    w = MainWindow()
+    w.show()
+    cwd = os.getcwd()
+    os.chdir(Path(__file__).parent)
+    try:
+        w.open_path(Path("data") / "ibuprofen_1h")  # relativ geöffnet
+    finally:
+        os.chdir(cwd)
+    assert settings().value("recent", [], list)[0] == str((Path(__file__).parent / "data" / "ibuprofen_1h").resolve())
+    w.show_start()
+    assert w.pages.currentIndex() == 0 and w.start_list.count() == 1 and w.page_title.text() == "Start"
+    w.start_list.itemClicked.emit(w.start_list.item(0))
+    assert w.pages.currentIndex() == 1 and w.page_title.text() == "NMR"
+    f = tmp_path / "a.aprog"
+    session.save(w, f)
+    w.show_start()
+    w.load(f)
+    assert w.pages.currentIndex() == 1

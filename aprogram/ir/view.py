@@ -135,7 +135,7 @@ class IrView(QtWidgets.QWidget):
         lay.addWidget(split)
 
     def open_dialog(self) -> None:
-        start = QtCore.QSettings("aprogram", "aprogram").value("last_dir", "")
+        start = ui.settings().value("last_dir", "")
         f, _ = QtWidgets.QFileDialog.getOpenFileName(self, "IR-Spektrum öffnen", start,
                                                      "IR-Spektren (*.csv *.txt *.dpt *.jdx *.dx *.jcamp);;Alle (*)")
         if f:

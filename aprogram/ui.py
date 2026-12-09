@@ -5,6 +5,12 @@ from __future__ import annotations
 from PySide6 import QtCore, QtWidgets
 
 
+def settings() -> QtCore.QSettings:
+    """Einstellungen (zuletzt geöffnet, Ordner, Seitenleisten). Format über QSettings.setDefaultFormat: im Programm
+    die Registry, in den Tests eine Datei im Testordner (tests/conftest.py), damit Tests nichts Echtes ändern."""
+    return QtCore.QSettings(QtCore.QSettings.defaultFormat(), QtCore.QSettings.Scope.UserScope, "aprogram", "aprogram")
+
+
 class Section(QtWidgets.QWidget):
     """Abschnitt im Inspektor: Überschrift zum Auf- und Zuklappen, darunter der Inhalt."""
 

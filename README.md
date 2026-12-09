@@ -412,7 +412,8 @@ eine DSC-Messung prüft den ersten Schmelzonset gegen den Smp. aus der Charakter
 
 ```bash
 pip install -e .[dev]
-pytest
+pytest                    # alles (gut 10 Minuten)
+pytest -m "not slow"      # ohne die Tests mit dem ganzen Hauptfenster
 python -m aprogram
 ```
 

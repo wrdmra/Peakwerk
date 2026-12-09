@@ -296,6 +296,19 @@ class StructurePlot(pg.PlotWidget):
         self.rot = rx @ ry @ self.rot
         self._update()
 
+    def view_along(self, k: int) -> None:
+        """Blick entlang der Kristallachse a, b oder c (k = 0, 1, 2) wie in Olex2: diese Achse zeigt in den
+        Bildschirm, die nächste (b bzw. c bzw. a) nach rechts."""
+        if self.s is None:
+            return
+        cols = self.s.cell_m.T  # Zeilen: a, b, c kartesisch
+        z = cols[k] / np.linalg.norm(cols[k])
+        x = cols[(k + 1) % 3] - (cols[(k + 1) % 3] @ z) * z
+        x /= np.linalg.norm(x)
+        self.rot = np.array([x, np.cross(z, x), z])  # rechtshändig, det = +1
+        self._update()
+        self.fit()
+
     def _project(self) -> tuple[np.ndarray, np.ndarray]:
         s = self.s
         centre = s.xyz[self._vis].mean(axis=0) if self._vis.any() else np.zeros(3)
@@ -676,6 +689,12 @@ class CifView(QtWidgets.QWidget):
             row.addWidget(QtWidgets.QLabel(name))
             row.addWidget(w, 1)
             g.addLayout(row)
+        along = QtWidgets.QHBoxLayout()
+        along.addWidget(QtWidgets.QLabel("Blick entlang"))
+        for k, ax in enumerate("abc"):
+            along.addWidget(ui.button(ax, lambda k=k: self.plot.view_along(k), f"Struktur entlang der Achse {ax} "
+                                      "ausrichten (für Packungsbilder)"), 1)
+        g.addLayout(along)
         g.addWidget(ui.button("Messung merken", self.keep_measure,
                               "Die angezeigte Messung (Abstand, Winkel, Torsion, Ebene) in die Liste „Messungen“ "
                               "übernehmen; die Liste kommt in den PDF-Bericht"))
@@ -695,6 +714,7 @@ class CifView(QtWidgets.QWidget):
         self.hb_table = _table(["D–H···A", "d(D–H) / Å", "d(H···A) / Å", "d(D···A) / Å", "∠DHA / °", "Symmetrie A"])
         self.hb: list[core.HBond] = []
         self.measure_table = _table(["Messung"])
+        self.quality_table = _table(["Größe", "Wert", "Bewertung"])
         self.info = ui.muted("")
         self.info.setWordWrap(True)
         self.text = ui.exp_text()
@@ -703,6 +723,7 @@ class CifView(QtWidgets.QWidget):
         self.tabs.setObjectName("bottomTabs")
         self.tabs.addTab(self.plot, "Struktur")
         self.tabs.addTab(self.table, "Kristalldaten")
+        self.tabs.addTab(self.quality_table, "Prüfung")
         geo = QtWidgets.QSplitter()
         geo.addWidget(self.bond_table)
         geo.addWidget(self.angle_table)
@@ -722,7 +743,7 @@ class CifView(QtWidgets.QWidget):
         self._options()  # Plot-Voreinstellungen = Häkchen
 
     def open_dialog(self) -> None:
-        start = QtCore.QSettings("aprogram", "aprogram").value("last_dir", "")
+        start = ui.settings().value("last_dir", "")
         f, _ = QtWidgets.QFileDialog.getOpenFileName(self, "Struktur öffnen", start,
                                                      "Kristallstruktur (*.cif *.res *.ins);;Alle (*)")
         if f:
@@ -822,6 +843,18 @@ class CifView(QtWidgets.QWidget):
         info = [x for x in (self.formula_check(), *core.checks(self.d)) if x]
         self.info.setText("; ".join(info) + ("." if info else ""))
         self.text.setText(self.exp_line())
+        q = core.quality(self.d, self.struct)
+        _fill(self.quality_table, [[name, value, hint] for name, value, _lv, hint in q])
+        colours = (("#d5f5e3", "#1e5631", "gut"), ("#fdebd0", "#5a3a00", "prüfen"), ("#fadbd8", "#7b1d16", "auffällig"))
+        for r, (*_x, lv, _h) in enumerate(q):
+            bg, fg, word = colours[lv]
+            it = self.quality_table.item(r, 1)
+            it.setBackground(QtGui.QColor(bg))
+            it.setForeground(QtGui.QColor(fg))
+            it.setToolTip(word)
+        worst = max((lv for *_x, lv, _h in q), default=0)
+        self.tabs.setTabText(self.tabs.indexOf(self.quality_table),
+                             "Prüfung" + ("" if not q else (" ●" if worst else " ✓")))
 
     def exp_line(self) -> str:
         return core.paragraph(self.d, self.label.text().strip()) if self.d else ""
@@ -833,6 +866,7 @@ class CifView(QtWidgets.QWidget):
             f"<h3>Experimentalteil</h3><p>{html.escape(self.exp_line())}</p>",
             f"<p>{html.escape(self.info.text())}</p>" if self.info.text() else "",
             "<h3>Kristalldaten</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
+            "<h3>Prüfung</h3>" + ui.html_table(self.quality_table) if self.quality_table.rowCount() else "",
             "<h3>Bindungslängen (ohne H)</h3>" + ui.html_table(self.bond_table) if self.bond_table.rowCount() else "",
             "<h3>Wasserstoffbrücken</h3>" + ui.html_table(self.hb_table) if self.hb_table.rowCount() else "",
             "<h3>Messungen</h3>" + ui.html_table(self.measure_table) if self.measure_table.rowCount() else "",

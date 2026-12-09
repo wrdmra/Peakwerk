@@ -199,24 +199,65 @@ def density(d: dict[str, str]) -> float | None:
 
 
 def checks(d: dict[str, str]) -> list[str]:
-    """Hinweise auf auffällige Gütewerte (grobe Faustregeln aus checkCIF)."""
+    """Hinweise, die nicht in der Ampel (quality) stehen: Dichte passt nicht zu Z·M/V, keine CCDC-Nummer."""
     out = []
     rho, given = density(d), get(d, ["_exptl_crystal_density_diffrn"])
     if rho and given and number(given) and abs(rho - number(given)) > 0.01:
         out.append(f"Dcalc in der CIF {given} g/cm³, aus Z·M/V berechnet {rho:.3f} g/cm³ (Z oder Formel prüfen)")
-    r1, wr2, goof = (number(get(d, [k])) if get(d, [k]) else None for k in
-                     ("_refine_ls_r_factor_gt", "_refine_ls_wr_factor_ref", "_refine_ls_goodness_of_fit_ref"))
-    if r1 is not None and r1 > 0.10:
-        out.append(f"R1 = {r1:.3f} über 0,10")
-    if wr2 is not None and wr2 > 0.25:
-        out.append(f"wR2 = {wr2:.3f} über 0,25")
-    if goof is not None and not 0.8 <= goof <= 1.5:
-        out.append(f"GooF = {goof:.2f} außerhalb 0,8–1,5")
-    fl = get(d, ["_refine_ls_abs_structure_flack"])
-    if fl and number(fl) is not None and abs(number(fl)) > 0.3:
-        out.append(f"Flack = {fl}: absolute Konfiguration unsicher oder invertiert")
     if not get(d, ["_database_code_depnum_ccdc_archive"]):
         out.append("keine CCDC-Nummer eingetragen")
+    return out
+
+
+def _level(x: float, green: float, yellow: float) -> int:
+    """0 grün, 1 gelb, 2 rot: je größer x, desto schlechter."""
+    return 0 if x <= green else 1 if x <= yellow else 2
+
+
+def quality(d: dict[str, str], s: Structure | None) -> list[tuple[str, str, int, str]]:
+    """Kurzprüfung wie checkCIF mit Ampel: (Größe, Wert, 0 grün / 1 gelb / 2 rot, Hinweis). Fehlt ein Wert in der
+    Datei, fehlt die Zeile. shortcut: feste Faustgrenzen (Δρ nur grob nach Schweratomen), kein echtes checkCIF;
+    für die Veröffentlichung weiter checkCIF der IUCr verwenden."""
+    out = []
+
+    def val(key: str) -> float | None:
+        v = get(d, [key])
+        return number(v) if v else None
+
+    for name, key, green, yellow, hint in (
+            ("R1 (I > 2σ)", "_refine_ls_r_factor_gt", 0.07, 0.10, "Anteil nicht erklärter Messdaten; gut unter 0,07"),
+            ("wR2 (alle Daten)", "_refine_ls_wr_factor_ref", 0.15, 0.25, "gewichtet, alle Reflexe; gut unter 0,15"),
+            ("Rint", "_diffrn_reflns_av_r_equivalents", 0.08, 0.15, "Übereinstimmung gleichwertiger Reflexe")):
+        if (x := val(key)) is not None:
+            out.append((name, f"{x:.4f}", _level(x, green, yellow), hint))
+    if (g := val("_refine_ls_goodness_of_fit_ref")) is not None:
+        out.append(("GooF", f"{g:.3f}", _level(abs(g - 1), 0.2, 0.5), "sollte nahe 1 liegen (Gewichtung passt)"))
+    if (c := val("_diffrn_measured_fraction_theta_full")) is not None:
+        out.append(("Vollständigkeit", f"{100 * c:.1f} %", _level(1 - c, 0.02, 0.05), "gemessene Reflexe bis θ(full)"))
+    heavy = s is not None and any(e in ELEMENTS and ELEMENTS.index(e) >= 36 for e in s.elements)  # ab Rb
+    lim = 2.0 if heavy else 1.0  # Schweratome hinterlassen größere Restdichte
+    hi, lo = val("_refine_diff_density_max"), val("_refine_diff_density_min")
+    if hi is not None or lo is not None:
+        m = max(abs(hi or 0), abs(lo or 0))
+        out.append(("Restelektronendichte", f"{hi or 0:+.2f} / {lo or 0:+.2f} e/Å³", _level(m, lim, 2 * lim),
+                    f"größter Rest; bis {lim:g} e/Å³ unauffällig" + (" (Schweratome)" if heavy else "")))
+    if (f := val("_refine_ls_abs_structure_flack")) is not None:
+        out.append(("Flack-Parameter", get(d, ["_refine_ls_abs_structure_flack"]), _level(abs(f), 0.1, 0.3),
+                    "nahe 0: absolute Konfiguration richtig; nahe 1: invertiert"))
+    if s is not None:
+        asym = np.flatnonzero(s.asym & s.aniso)
+        ev = np.linalg.eigvalsh(s.u[asym]) if len(asym) else np.zeros((0, 3))
+        npd = [s.labels[i] for i, e in zip(asym, ev) if e[0] <= 0]
+        out.append(("Ellipsoide positiv definit", f"{len(npd)} NPD" if npd else "alle", 2 if npd else 0,
+                    ", ".join(npd[:8]) + (" …" if len(npd) > 8 else "") if npd else "alle anisotropen Atome physikalisch sinnvoll"))
+        ok = [(lab, e[2] / e[0]) for lab, e in zip((s.labels[i] for i in asym), ev) if e[0] > 0]
+        long = sorted((r, lab) for lab, r in ok if r > 4)[::-1]
+        if ok:
+            out.append(("Ellipsoidform (Umax/Umin)", f"max. {max(r for _, r in ok):.1f}", _level(max(r for _, r in ok), 4, 8),
+                        ("lang gestreckt: " + ", ".join(lab for _, lab in long[:6])) if long else
+                        "größter/kleinster Hauptwert von U; ab 4 auf Fehlordnung prüfen (wie checkCIF)"))
+        if re.search(r"H(?![a-z])", formula(d)) and "H" not in s.elements:  # H, nicht Hf/Hg/Ho/He
+            out.append(("H-Atome", "fehlen im Modell", 1, "die Summenformel enthält H, die Struktur keine H-Atome"))
     return out
 
 

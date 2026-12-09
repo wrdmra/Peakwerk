@@ -84,7 +84,7 @@ class CdView(QtWidgets.QWidget):
         lay.addWidget(split)
 
     def open_dialog(self) -> None:
-        start = QtCore.QSettings("aprogram", "aprogram").value("last_dir", "")
+        start = ui.settings().value("last_dir", "")
         f, _ = QtWidgets.QFileDialog.getOpenFileName(self, "CD-Spektrum öffnen", start,
                                                      "CD (*.csv *.txt *.dat *.asc);;Alle (*)")
         if f:
