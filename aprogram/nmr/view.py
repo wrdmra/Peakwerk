@@ -179,9 +179,9 @@ class NmrView(QtWidgets.QWidget):
         vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
         vsplit.addWidget(page1d)
         vsplit.addWidget(self.tabs)
-        vsplit.setStretchFactor(0, 3)
+        vsplit.setStretchFactor(0, 5)  # Spektrum groß wie in den anderen Reitern; Tabellen darunter ziehbar
         vsplit.setStretchFactor(1, 2)
-        vsplit.setSizes([500, 380])
+        vsplit.setSizes([640, 260])
 
         # rechts: schmaler Inspektor
         self.right_1d = ui.inspector(
@@ -205,7 +205,7 @@ class NmrView(QtWidgets.QWidget):
         for w in (left, self.center, self.right):
             split.addWidget(w)
         split.setStretchFactor(1, 1)
-        split.setSizes([250, 1000, 300])
+        split.setSizes([200, 1050, 300])  # Liste schmal: meist nur wenige Spektren; ziehbar
         lay = QtWidgets.QHBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.addWidget(split)
@@ -767,6 +767,21 @@ class NmrView(QtWidgets.QWidget):
                 text(t, INT_C, x, ybr - 3 * py, (0.5, 0))
                 if abs(x - (a + b) / 2) > 3 * px:
                     line(INT_C, [x, (a + b) / 2], [ybr - 3 * py, ybr])
+        # Integralkurven wie in TopSpin: laufende Summe über jedem Bereich, knapp über dem Signal; gemeinsamer
+        # Maßstab, damit die Stufenhöhen die Flächen vergleichbar zeigen
+        cums = []
+        for a, b, _t in regs:
+            sl = s.window(a, b)
+            x, y = s.ppm[sl], s.real[sl]
+            if len(x) > 1:
+                order = np.argsort(-x)  # von hohem zu niedrigem δ, wie gelesen
+                cums.append((x[order], np.cumsum(y[order]), float(y.max())))
+        if cums:
+            big = max(c[-1] for _x, c, _m in cums) or 1.0
+            step = 0.25 * (y1 - y0)  # größte Stufe: ein Viertel der Höhe
+            for x, c, peak in cums:
+                base = min(peak + 0.04 * (y1 - y0), y1 - step - (self._strips()[0] + 4) * py)  # unter den Namen
+                add(pg.PlotCurveItem(x, base + c / big * step, pen=pg.mkPen(INT_C, width=1.3)))
         for k in ds.frag_hl:  # markierte Signale (Tabelle/Fragment): Fläche unter dem Signal
             if k < len(ds.mults):
                 sl = s.window(ds.mults[k].lo, ds.mults[k].hi)

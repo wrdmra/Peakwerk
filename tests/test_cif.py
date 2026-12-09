@@ -465,3 +465,44 @@ def test_polyeder_um_metall():
     pl.set_structure(s)
     assert len(pl._polys) == 1 and len(pl._polys[0][1]) == 4
     assert not pl._polys[0][0].path().isEmpty()
+
+
+def test_standardabweichungen_aus_der_cif():
+    """_geom-Schleifen: Abstand, Winkel, Torsion erscheinen mit esd, wenn der berechnete Wert passt; Kopien (')
+    zählen wie ihr Original; ein unpassender Wert (andere Symmetrie) bleibt ohne esd."""
+    lps = [{"_geom_bond_atom_site_label_1": ["C1", "C1"], "_geom_bond_atom_site_label_2": ["O1", "C2"],
+            "_geom_bond_distance": ["1.4300(15)", "1.520(2)"]},
+           {"_geom_angle_atom_site_label_1": ["O1"], "_geom_angle_atom_site_label_2": ["C1"],
+            "_geom_angle_atom_site_label_3": ["C2"], "_geom_angle": ["109.47(12)"]}]
+    esd = core.geom_esd(lps)
+    assert esd[("O1", "C1")] == "1.4300(15)" and esd[("C2", "C1", "O1")] == "109.47(12)"
+    assert core.with_esd(esd, ["C1", "O1'"], 1.430, 0.01) == "1.4300(15)"
+    assert core.with_esd(esd, ["C1", "C2"], 2.10, 0.01) is None
+    xyz = np.array([[0, 0, 0], [1.43, 0, 0], [-0.5067, 1.4331, 0]])
+    s = core.Structure(["C1", "O1", "C2"], ["C", "O", "C"], xyz, np.ones(3, bool), [(0, 1), (0, 2)], np.eye(3),
+                       np.array([0.02 * np.eye(3)] * 3), np.zeros(3, bool), np.zeros(3, int))
+    assert core.measure(s, [0, 1], esd).endswith("1.4300(15) Å")
+    assert "109.47(12)°" in core.measure(s, [1, 0, 2], esd)
+    assert core.measure(s, [0, 1]).endswith("1.430 Å")  # ohne CIF-Werte wie bisher
+
+
+def test_polyeder_automatisch_nur_bei_metallen(tmp_path):
+    """Struktur mit Metall: Polyeder an; ohne Metall: aus; aus einer Sitzung: wie gespeichert."""
+    from PySide6 import QtWidgets
+
+    from aprogram.app import MainWindow
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = MainWindow()
+    v = w.views[13]
+    f = tmp_path / "ni.res"
+    f.write_text("TITL t\nCELL 0.71 10 10 10 90 90 90\nZERR 1 0 0 0 0 0 0\nLATT -1\nSFAC NI O\nUNIT 1 4\n"
+                 "NI1 1 0 0 0 11 0.02\nO1 2 0.11 0.11 0.11 11 0.02\nO2 2 0.11 -0.11 -0.11 11 0.02\n"
+                 "O3 2 -0.11 0.11 -0.11 11 0.02\nO4 2 -0.11 -0.11 0.11 11 0.02\nHKLF 4\nEND\n")
+    v.open_path(f)
+    assert v.show_poly.isChecked() and len(v.plot._polys) == 1
+    v.open_path(SUCROSE)
+    assert not v.show_poly.isChecked()
+    st = v.state() | {"poly": True}
+    v.restore(st, SUCROSE)
+    assert v.show_poly.isChecked()

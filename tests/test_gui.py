@@ -225,3 +225,66 @@ def test_kalibrierung_bleibt_nach_auswertung_und_neuem_signal():
     assert nh == pytest.approx([2 * x for x in before], abs=0.1)
     assert [float(v._int_text(r)) for *_, r in v.ds.integrals] == pytest.approx(nh, abs=0.02)
     assert [v.sig_table.item(r, 3).text() for r in range(v.sig_table.rowCount())] == [f"{x:.2f}" for x in nh]
+
+
+def test_integralkurven_ueber_den_signalen():
+    """Je sichtbarem Signal eine Integralkurve; die Stufenhöhe folgt der Fläche (CH3-Dublett 6 H > CH 1 H)."""
+    import numpy as np
+    import pyqtgraph as pg
+    from PySide6 import QtWidgets
+
+    from aprogram.app import MainWindow
+    from aprogram.nmr.view import INT_C
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = MainWindow()
+    w.resize(1200, 800)
+    w.show()
+    w.open_path(Path(__file__).parent / "data" / "ibuprofen_1h")
+    v = w.views[0]
+    v.evaluate()
+    v._annotate()
+    curves = [it for it in v._ann if isinstance(it, pg.PlotCurveItem) and it.opts["pen"].color().name() == INT_C
+              and it.opts["pen"].widthF() == 1.3]
+    assert len(curves) == len(v.ds.mults)
+    rise = {round(float(np.mean(c.getData()[0])), 1): float(np.ptp(c.getData()[1])) for c in curves}
+    assert rise[0.9] > 4 * rise[min(rise, key=lambda x: abs(x - 1.85))]
+
+
+def test_seitenleisten_und_einheitliche_spektrumhoehe():
+    """Alle Reiter außer NMR/Kristall: Spektrum gleich hoch; Seitenleisten links/rechts ein- und ausblendbar."""
+    import pyqtgraph as pg
+    from PySide6 import QtWidgets
+
+    from aprogram.app import MainWindow, settings
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    old = settings().value("ui/left", True, bool), settings().value("ui/right", True, bool)
+    settings().setValue("ui/left", True)  # unabhängig davon, was im offenen Programm eingestellt ist
+    settings().setValue("ui/right", True)
+    w = MainWindow()
+    w.resize(1500, 950)
+    w.show()
+    try:
+        heights = set()
+        for i, v in enumerate(w.views[1:13], 1):
+            w.tabs.setCurrentIndex(i)
+            QtWidgets.QApplication.processEvents()
+            heights.add(max(p.height() for p in v.findChildren(pg.PlotWidget) if p.isVisible()))
+        assert max(heights) - min(heights) <= 10, heights
+        w.tabs.setCurrentIndex(11)
+        v = w.views[11]
+        width = v.plot.width()
+        w.left_action.trigger()
+        w.right_action.trigger()
+        QtWidgets.QApplication.processEvents()
+        assert not w.side.isVisible() and not w.right_button.isChecked() and w.left_open.isVisible()
+        assert v.plot.width() > width + 400
+        w.left_open.click()  # Leiste zu: Schalter in der Kopfzeile
+        w.right_button.click()
+        QtWidgets.QApplication.processEvents()
+        assert w.side.isVisible() and not w.left_open.isVisible() and not w.right_button.isVisible()
+        assert v.plot.width() == width
+    finally:
+        settings().setValue("ui/left", old[0])
+        settings().setValue("ui/right", old[1])

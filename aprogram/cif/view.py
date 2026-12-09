@@ -122,6 +122,7 @@ class StructurePlot(pg.PlotWidget):
         self.rot = np.eye(3)
         self.show_h, self.show_cell = True, False
         self.show_poly = False  # Koordinationspolyeder um Metalle
+        self.esd: dict[tuple[str, ...], str] = {}  # CIF-Werte mit Standardabweichung (core.geom_esd)
         self._polys: list[tuple[QtWidgets.QGraphicsPathItem, np.ndarray]] = []
         self.label_mode = "keine"
         self.style = self.STYLES[0]
@@ -494,7 +495,7 @@ class StructurePlot(pg.PlotWidget):
             text = "<br>".join(core.atom_info(self.s, i))
             text = "<b>" + text.replace("<br>", "</b><br>", 1)
         elif (b := self.bond_at(pos)) is not None:
-            text = core.measure(self.s, list(b))
+            text = core.measure(self.s, list(b), self.esd)
         else:
             QtWidgets.QToolTip.hideText()
             return
@@ -521,7 +522,7 @@ class StructurePlot(pg.PlotWidget):
         p = self._p
         self.sel_item.setData(x=p[sel, 0], y=p[sel, 1], size=[2.6 * self._pick_r[i] for i in sel])
         self.sel_line.setData(p[sel, 0], p[sel, 1]) if 2 <= len(sel) <= 4 else self.sel_line.setData([], [])
-        text = core.measure(self.s, sel) or ", ".join(_pretty(self.s.labels[i], self.s.elements[i]) for i in sel)
+        text = core.measure(self.s, sel, self.esd) or ", ".join(_pretty(self.s.labels[i], self.s.elements[i]) for i in sel)
         self.measure_label.setText(text)
         self.measure_label.adjustSize()
         self.measure_label.move(10, self.height() - self.measure_label.height() - 10)
@@ -727,12 +728,18 @@ class CifView(QtWidgets.QWidget):
         if f:
             self.open_path(Path(f))
 
-    def open_path(self, path: Path) -> None:
+    def open_path(self, path: Path, auto: bool = True) -> None:
+        """Struktur laden; mit ``auto`` Polyeder an, sobald Metalle darin sind (aus einer Sitzung: wie gespeichert)."""
         try:
             self.d, self.lps = core.read(path)
         except (OSError, ValueError) as e:
             QtWidgets.QMessageBox.warning(self, "Kristallstruktur", str(e))
             return
+        if auto:
+            self.show_poly.blockSignals(True)
+            self.show_poly.setChecked(any(x[1] not in NONMETALS for x in core._sites(self.lps)))
+            self.show_poly.blockSignals(False)
+            self.plot.show_poly = self.show_poly.isChecked()  # _build zeichnet gleich neu
         self.path = path
         _fill(self.measure_table, [])  # Messungen gehören zur alten Struktur
         self.name.setText(f"<b>{path.name}</b><br>{core.formula(self.d) or 'ohne Summenformel'}")
@@ -743,6 +750,7 @@ class CifView(QtWidgets.QWidget):
         """Strukturmodell, Bild und Geometrietabellen neu aufbauen."""
         self.struct = core.structure(self.d, self.lps, self.grow.isChecked(), self.minor.isChecked())             if self.d else None
         self.hb = core.hbonds(self.struct, self.lps) if self.struct else []
+        self.plot.esd = core.geom_esd(self.lps)
         self.plot.hb = self.hb if self.show_hb.isChecked() else []
         shown = core.pack(self.struct, self.lps) if self.struct and self.packing.isChecked() else self.struct
         self._fill_fragments(shown)
@@ -753,8 +761,9 @@ class CifView(QtWidgets.QWidget):
         _fill(self.hb_table, [[f"{b.d}–{b.h}···{b.a}", f"{b.d_dh:.2f}", f"{b.d_ha:.2f}", f"{b.d_da:.3f}",
                                f"{b.angle:.0f}", b.sym or "x,y,z"] for b in self.hb])
         bonds, angles = core.geometry(self.struct) if self.struct else ([], [])
-        _fill(self.bond_table, [[a, b, f"{x:.3f}"] for a, b, x in bonds])
-        _fill(self.angle_table, [[a, b, c, f"{x:.1f}"] for a, b, c, x in angles])
+        _fill(self.bond_table, [[a, b, core.with_esd(self.plot.esd, [a, b], x, 0.01) or f"{x:.3f}"] for a, b, x in bonds])
+        _fill(self.angle_table, [[a, b, c, core.with_esd(self.plot.esd, [a, b, c], x, 0.2) or f"{x:.1f}"]
+                                 for a, b, c, x in angles])
 
     def _fill_fragments(self, s: core.Structure | None) -> None:
         """Auswahl „Molekül“: zusammenhängende Teile mit Summenformel, größte zuerst."""
@@ -853,7 +862,7 @@ class CifView(QtWidgets.QWidget):
         self.label_mode.blockSignals(False)
         self._options()
         if path:
-            self.open_path(path)
+            self.open_path(path, auto=False)
         _fill(self.measure_table, [[m] for m in s.get("measures", [])])
         self.analyse()
 

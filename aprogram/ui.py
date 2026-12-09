@@ -57,6 +57,20 @@ def inspector(*sections: QtWidgets.QWidget, width: int = 310) -> QtWidgets.QScro
     return area
 
 
+PLOT_SHARE = 0.65  # Anteil des Spektrums an der Höhe, in allen Reitern gleich
+
+
+def share_plot(s: QtWidgets.QSplitter) -> None:
+    """Senkrechte Teilung: oben das Spektrum mit PLOT_SHARE der Höhe, die übrigen sichtbaren Teile (Tabellen,
+    Zusatzplots) teilen sich den Rest; beim Vergrößern des Fensters im selben Verhältnis."""
+    shown = [k for k in range(1, s.count()) if not s.widget(k).isHidden()]
+    rest = (1 - PLOT_SHARE) / max(len(shown), 1)
+    share = [PLOT_SHARE] + [rest if k in shown else 0 for k in range(1, s.count())]
+    s.setSizes([round(1000 * x) for x in share])
+    for k, x in enumerate(share):
+        s.setStretchFactor(k, round(100 * x))
+
+
 def row(*items, stretch_last: bool = False) -> QtWidgets.QHBoxLayout:
     """Waagrechte Zeile; Strings werden zu Beschriftungen."""
     lay = QtWidgets.QHBoxLayout()
