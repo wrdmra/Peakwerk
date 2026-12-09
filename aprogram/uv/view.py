@@ -109,7 +109,7 @@ class UvView(QtWidgets.QWidget):
         lay.addWidget(split)
 
     def open_dialog(self) -> None:
-        start = QtCore.QSettings("aprogram", "aprogram").value("last_dir", "")
+        start = ui.settings().value("last_dir", "")
         f, _ = QtWidgets.QFileDialog.getOpenFileName(self, "UV/Vis-Spektrum öffnen", start,
                                                      "UV/Vis (*.csv *.txt *.dat);;Alle (*)")
         if f:

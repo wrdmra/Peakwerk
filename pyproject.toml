@@ -24,3 +24,4 @@ include = ["aprogram*"]
 
 [tool.pytest.ini_options]
 pythonpath = [".", "rust/phase-rs/python"]
+markers = ["slow: baut das ganze Hauptfenster (automatisch in tests/conftest.py); schnell: pytest -m \"not slow\""]

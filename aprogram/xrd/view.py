@@ -95,7 +95,7 @@ class XrdView(QtWidgets.QWidget):
     # ------------------------------------------------------------ Dateien
 
     def _ask(self, title: str) -> Path | None:
-        start = QtCore.QSettings("aprogram", "aprogram").value("last_dir", "")
+        start = ui.settings().value("last_dir", "")
         f, _ = QtWidgets.QFileDialog.getOpenFileName(self, title, start,
                                                      "Diffraktogramm (*.xy *.csv *.txt *.dat *.asc);;Alle (*)")
         return Path(f) if f else None
@@ -105,7 +105,7 @@ class XrdView(QtWidgets.QWidget):
             self.open_path(p)
 
     def open_ref_dialog(self) -> None:
-        start = QtCore.QSettings("aprogram", "aprogram").value("last_dir", "")
+        start = ui.settings().value("last_dir", "")
         f, _ = QtWidgets.QFileDialog.getOpenFileName(self, "Referenz laden", start,
                                                      "Referenz (*.cif *.res *.ins *.xy *.csv *.txt *.dat *.asc);;Alle (*)")
         if f:

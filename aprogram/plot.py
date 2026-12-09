@@ -80,9 +80,29 @@ class SpectrumViewBox(pg.ViewBox):
         return super().wheelEvent(ev, axis=1)
 
 
-def make_plot(xlabel: str) -> tuple[pg.PlotWidget, SpectrumViewBox]:
+class SpectrumPlot(pg.PlotWidget):
+    """Plot, der ohne Daten einen grauen Hinweis in der Mitte zeigt (``hint``, leer = keiner)."""
+
+    hint = ""
+
+    def drawBackground(self, p: QtGui.QPainter, rect) -> None:  # noqa: N802
+        super().drawBackground(p, rect)
+        if not self.hint or any(len(it.getData()[0] if it.getData()[0] is not None else ())
+                                for it in self.getPlotItem().listDataItems()):
+            return
+        p.save()
+        p.resetTransform()  # in Fensterkoordinaten zeichnen, unabhängig vom Zoom
+        f = QtGui.QFont(["Segoe UI Variable Text", "Segoe UI"])
+        f.setPointSizeF(11)
+        p.setFont(f)
+        p.setPen(QtGui.QColor("#a5a4a0"))
+        p.drawText(self.viewport().rect(), QtCore.Qt.AlignmentFlag.AlignCenter, self.hint)
+        p.restore()
+
+
+def make_plot(xlabel: str) -> tuple[SpectrumPlot, SpectrumViewBox]:
     vb = SpectrumViewBox()
-    w = pg.PlotWidget(viewBox=vb, axisItems={"left": ClippedAxis("left")})
+    w = SpectrumPlot(viewBox=vb, axisItems={"left": ClippedAxis("left")})
     w.setLabel("bottom", xlabel)
     for name in ("bottom", "left"):  # leise Achsen: helle Linie, graue Beschriftung
         ax = w.getAxis(name)
