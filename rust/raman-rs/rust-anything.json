@@ -1,0 +1,176 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "aprogram/raman/",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "raman-rs",
+  "exports": [
+    {
+      "name": "assign",
+      "file": "aprogram/raman/core.py",
+      "line": 37,
+      "params": [
+        {
+          "name": "nu",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "bands",
+      "file": "aprogram/raman/core.py",
+      "line": 57,
+      "params": [
+        {
+          "name": "x",
+          "ts_type": "np.ndarray",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "y",
+          "ts_type": "np.ndarray",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "lo",
+          "ts_type": "number",
+          "optional": true,
+          "rest": false,
+          "default": "100.0"
+        },
+        {
+          "name": "rel",
+          "ts_type": "number",
+          "optional": true,
+          "rest": false,
+          "default": "0.05"
+        }
+      ],
+      "returns": "Band[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "carbon",
+      "file": "aprogram/raman/core.py",
+      "line": 70,
+      "params": [
+        {
+          "name": "x",
+          "ts_type": "np.ndarray",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "y",
+          "ts_type": "np.ndarray",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "ir_compare",
+      "file": "aprogram/raman/core.py",
+      "line": 91,
+      "params": [
+        {
+          "name": "bs",
+          "ts_type": "Band[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "ir",
+          "ts_type": "number[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "tol",
+          "ts_type": "number",
+          "optional": true,
+          "rest": false,
+          "default": "10.0"
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "exp_line",
+      "file": "aprogram/raman/core.py",
+      "line": 108,
+      "params": [
+        {
+          "name": "bs",
+          "ts_type": "Band[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "laser_nm",
+          "ts_type": "number",
+          "optional": true,
+          "rest": false,
+          "default": "0.0"
+        },
+        {
+          "name": "conditions",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "baseline",
+      "file": "aprogram/raman/core.py",
+      "line": 41,
+      "reason": "gibt ein numpy-Feld zurück (ADR-011)"
+    },
+    {
+      "name": "Band",
+      "file": "aprogram/raman/core.py",
+      "line": 47,
+      "reason": "class: `@property` method `label`, decorated with `@dataclass`, public class attribute `fwhm`, public class attribute `nu`, public class attribute `rel`"
+    },
+    {
+      "name": "RamanView",
+      "file": "aprogram/raman/view.py",
+      "line": 18,
+      "reason": "class: inherits from QtWidgets.QWidget, public attribute `base`, public attribute `bs`, public attribute `c`, public attribute `conditions`, public attribute `curve`, public attribute `info`, public attribute `ir_bands`, public attribute `ir_note`, public attribute `laser`, public attribute `line_edit`, public attribute `lo`, public attribute `metrics`, public attribute `name`, public attribute `path`, public attribute `raw`, public attribute `rel`, public attribute `table`, public attribute `use_base`, public attribute `width`, public attribute `x`, public attribute `y`, public attribute `yc`, public class attribute `title`"
+    }
+  ],
+  "float_tolerance": 1e-9,
+  "end_state": "bindings"
+}

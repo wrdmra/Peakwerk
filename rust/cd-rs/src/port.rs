@@ -4,49 +4,10 @@
 #![forbid(unsafe_code)]
 
 use aprogram_common::{
-    Arr, as_array, as_float, attr_f, find_peaks, fmt, iterate, num, object, operand, py_sort,
-    py_strip, truthy, type_name,
+    Arr, as_array, as_float, attr_f, find_peaks, fmt, iterate, masked, num, object, operand,
+    py_sort, py_strip, truthy, type_name,
 };
 use serde_json::{Value, json};
-
-/// `x, y = np.asarray(...)`, `m = x >= lo`, `x[m], y[m]` mit numpys Fehlern; None bei 0-dimensionalem x.
-/// Ausgewählte Punkte (x, y).
-type Points = (Vec<f64>, Vec<f64>);
-
-fn masked(x: &Value, y: &Value, lo: &Value) -> Result<Option<Points>, String> {
-    let (x, y) = (as_array(x)?, as_array(y)?);
-    let x = match x {
-        Arr::Scalar => {
-            operand(lo, ">=")?;
-            return Ok(None);
-        }
-        Arr::List(x) => x,
-    };
-    let lo = if x.is_empty() {
-        0.0
-    } else {
-        operand(lo, ">=")?
-    };
-    let Arr::List(y) = y else {
-        return Err(
-            "IndexError: too many indices for array: array is 0-dimensional, but 1 were indexed"
-                .into(),
-        );
-    };
-    if x.len() != y.len() {
-        return Err(format!(
-            "IndexError: boolean index did not match indexed array along axis 0; size of axis is {} but size of corresponding boolean axis is {}",
-            y.len(),
-            x.len()
-        ));
-    }
-    Ok(Some(
-        (0..x.len())
-            .filter(|&i| x[i] >= lo)
-            .map(|i| (x[i], y[i]))
-            .unzip(),
-    ))
-}
 
 /// `np.abs(ys).max()`: NaN setzt sich durch.
 fn abs_max(ys: &[f64]) -> f64 {

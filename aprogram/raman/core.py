@@ -3,6 +3,7 @@ Intensität und Halbwertsbreite, typische Zuordnungen, D/G-Verhältnis für Kohl
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 
 import numpy as np
@@ -56,6 +57,7 @@ class Band:
 
 def bands(x: np.ndarray, y: np.ndarray, lo: float = 100.0, rel: float = 0.05) -> list[Band]:
     """Maxima ab ``lo`` mit Prominenz über ``rel`` × stärkster Bande (Basislinie vorher abziehen)."""
+    x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
     m = x >= lo
     if m.sum() < 5:
         return []
@@ -70,6 +72,7 @@ def bands(x: np.ndarray, y: np.ndarray, lo: float = 100.0, rel: float = 0.05) ->
 def carbon(x: np.ndarray, y: np.ndarray) -> dict | None:
     """D- (1300–1400) und G-Bande (1550–1620 cm⁻¹): Höhenverhältnis ID/IG, dazu I2D/IG, wenn eine 2D-Bande da ist.
     None, wenn eine der beiden fehlt."""
+    x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
     def top(a, b):
         m = (x >= a) & (x <= b)
         if not m.any():
@@ -112,3 +115,21 @@ def exp_line(bs: list[Band], laser_nm: float = 0.0, conditions: str = "") -> str
     head = ", ".join(x for x in (f"λexc = {laser_nm:.0f} nm" if laser_nm else "", conditions.strip()) if x)
     body = ", ".join(f"{b.nu:.0f} ({b.label})" for b in sorted(bs, key=lambda b: -b.nu))
     return f"Raman{f' ({head})' if head else ''}: ν̃ = {body} cm−1."
+
+
+# Rust-Port aus rust/raman-rs (alle aufgezeichneten Fälle gleich, ADR-006); ohne Build gelten die Fassungen oben.
+try:  # APROGRAM_PYTHON_ONLY=1: nur Python, z. B. zum Aufzeichnen des Originals für rust-anything
+    import raman_rs as _rs
+except ImportError:
+    _rs = None
+if _rs is not None and not os.environ.get("APROGRAM_PYTHON_ONLY"):
+    assign = _rs.assign  # noqa: F811
+    ir_compare = _rs.ir_compare  # noqa: F811
+    exp_line = _rs.exp_line  # noqa: F811
+
+    def bands(x, y, lo: float = 100.0, rel: float = 0.05) -> list[Band]:  # noqa: F811
+        x, y = np.asarray(x, dtype=float).tolist(), np.asarray(y, dtype=float).tolist()
+        return [Band(**d["attrs"]) for d in _rs.bands(x, y, lo, rel)]
+
+    def carbon(x, y) -> dict | None:  # noqa: F811
+        return _rs.carbon(np.asarray(x, dtype=float).tolist(), np.asarray(y, dtype=float).tolist())
