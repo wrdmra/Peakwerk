@@ -10,8 +10,15 @@ Ziel: alle Rechenkerne in Rust, Oberfläche bleibt PySide6 (ADR-001). Entscheidu
 | aprogram/cd/ | done: rust/cd-rs, gate bestanden, 723/723 exakt; to_delta_eps, molar_ellipticity, g_factor bleiben Python; eingebunden |
 | aprogram/ir/ | done: rust/ir-rs (structure.py), gate bestanden, 603/603 exakt; library.py bleibt Python (Dateien des Nutzers, vendor/irlib); eingebunden |
 | aprogram/raman/ | done: rust/raman-rs, gate bestanden, 901/901 exakt; baseline bleibt Python (gibt ein Feld zurück); eingebunden |
-| aprogram/epr/, pl/, uv/ | offen |
-| aprogram/cv/, decay/, ms/, thermal/, xrd/, cif/ | offen (Vorsicht) |
+| aprogram/epr/ | done: rust/epr-rs, 996/996; eingebunden, im Windows-Build |
+| aprogram/pl/ | done: rust/pl-rs, 1935/1935; eingebunden, im Windows-Build |
+| aprogram/uv/ | done: rust/uv-rs, 1224/1224; eingebunden, im Windows-Build |
+| aprogram/xrd/ | done: rust/xrd-rs, gate bestanden; eingebunden, im Windows-Build |
+| aprogram/cv/ | done: rust/cv-rs, 1000/1000; eingebunden, im Windows-Build |
+| aprogram/decay/ | done: rust/decay-rs, 868/868; der Fit bleibt Python (scipy-Endpunkt hält 1e-6 mit levenberg-marquardt nicht, Entscheidung offen); eingebunden, im Windows-Build |
+| aprogram/thermal/ | done: rust/thermal-rs, 912/912; eingebunden, im Windows-Build |
+| aprogram/ms/ | done: rust/ms-rs, 5122/5122; eingebunden, im Windows-Build |
+| aprogram/cif/ | offen (Vorsicht) |
 | aprogram/nmr/ (core, core2d, relax, literature, …) | offen (Vorsicht, nmrglue) |
 | aprogram/ (app.py, session.py, chem.py, …) | GUI bleibt; chem.py offen (parse_smiles ohne Klassen schon in rust/common/src/smiles.rs) |
 

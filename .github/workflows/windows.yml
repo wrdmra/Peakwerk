@@ -19,27 +19,29 @@ jobs:
           python-version: "3.12"
       - name: Installieren
         run: pip install .[dev]
-      - name: Rust-Module bauen (rust/phase-rs, chrom-rs, cd-rs, ir-rs, raman-rs)
+      - name: Rust-Module bauen (rust/<teil>-rs, je Teil ein Modul)
         shell: pwsh
         run: |
           # shortcut: je Teil ein eigenes Modul; ADR-009 (ein gemeinsames aprogram_rs) folgt, sobald mehr Teile da sind
-          foreach ($m in "phase", "chrom", "cd", "ir", "raman") {
+          foreach ($m in "phase", "chrom", "cd", "ir", "raman", "epr", "pl", "uv", "xrd", "cv", "decay", "thermal", "ms") {
             cargo build --release --manifest-path rust/$m-rs/Cargo.toml
             if ($LASTEXITCODE -ne 0) { throw "cargo build fehlgeschlagen: $m" }
             Copy-Item rust/$m-rs/target/release/${m}_rs.dll rust/$m-rs/python/${m}_rs/_native.pyd
           }
-          $env:PYTHONPATH = "rust/phase-rs/python;rust/chrom-rs/python;rust/cd-rs/python;rust/ir-rs/python;rust/raman-rs/python"
-          python -c "import phase_rs, chrom_rs, cd_rs, ir_rs, raman_rs; print('Rust-Module geladen')"
+          $env:PYTHONPATH = "rust/phase-rs/python;rust/chrom-rs/python;rust/cd-rs/python;rust/ir-rs/python;rust/raman-rs/python;rust/epr-rs/python;rust/pl-rs/python;rust/uv-rs/python;rust/xrd-rs/python;rust/cv-rs/python;rust/decay-rs/python;rust/thermal-rs/python;rust/ms-rs/python"
+          python -c "import phase_rs, chrom_rs, cd_rs, ir_rs, raman_rs, epr_rs, pl_rs, uv_rs, xrd_rs, cv_rs, decay_rs, thermal_rs, ms_rs; print('Rust-Module geladen')"
       - name: Tests
         env:
           QT_QPA_PLATFORM: offscreen
         run: pytest -q
       - name: Programm bauen
         run: >
-          pyinstaller --noconfirm --windowed --name aprogram --paths . --paths rust/phase-rs/python
-          --paths rust/chrom-rs/python --paths rust/cd-rs/python --paths rust/ir-rs/python --paths rust/raman-rs/python
-          --hidden-import phase_rs --hidden-import ir_rs --hidden-import raman_rs
-          --hidden-import chrom_rs --hidden-import cd_rs
+          pyinstaller --noconfirm --windowed --name aprogram --paths .
+          --paths rust/phase-rs/python --paths rust/chrom-rs/python --paths rust/cd-rs/python --paths rust/ir-rs/python --paths rust/raman-rs/python
+          --paths rust/epr-rs/python --paths rust/pl-rs/python --paths rust/uv-rs/python --paths rust/xrd-rs/python --paths rust/cv-rs/python
+          --paths rust/decay-rs/python --paths rust/thermal-rs/python --paths rust/ms-rs/python
+          --hidden-import phase_rs --hidden-import chrom_rs --hidden-import cd_rs --hidden-import ir_rs --hidden-import raman_rs --hidden-import epr_rs --hidden-import pl_rs
+          --hidden-import uv_rs --hidden-import xrd_rs --hidden-import cv_rs --hidden-import decay_rs --hidden-import thermal_rs --hidden-import ms_rs
           --add-data "aprogram/ir/vendor;aprogram/ir/vendor"
           --add-data "aprogram/icon.png;aprogram" --icon tools/icon.ico
           aprogram/__main__.py
