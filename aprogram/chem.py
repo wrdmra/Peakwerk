@@ -117,6 +117,12 @@ def count(mol: Mol, el: str) -> int:
     return sum(a.h if el == "H" else a.el == el for a in mol.atoms)
 
 
+def visible_h(mol: Mol, exchange: bool) -> int:
+    """H, die im 1H-Spektrum erscheinen: alle, oder bei ``exchange`` (D2O, CD3OD) nur die nicht an O, N, S
+    gebundenen – OH, NH, SH tauschen dort gegen D aus."""
+    return sum(a.h for a in mol.atoms if not (exchange and a.el in ("O", "N", "S")))
+
+
 def dbe(mol: Mol) -> float:
     """Doppelbindungsäquivalente (C + 1 + (N+P)/2 − (H+Halogen)/2)."""
     x = sum(count(mol, e) for e in _HALOGEN)

@@ -415,3 +415,53 @@ def test_bindung_unter_der_maus_und_ringgrenze():
     pl.RIM_MAX = 10
     pl.redraw()
     assert all(r is None for r in pl._rims)
+
+
+def test_polyeder_messliste_und_bildexport(tmp_path):
+    """Polyeder um Metalle (NaCl-artige Testzelle hat keine → leer bei Saccharose), Messung merken, Export."""
+    from PySide6 import QtCore, QtGui, QtWidgets
+
+    from aprogram.app import MainWindow
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = MainWindow()
+    w.resize(1000, 700)
+    w.show()
+    w.open_path(SUCROSE)
+    v = w.views[13]
+    v.show_poly.setChecked(True)
+    assert v.plot._polys == []  # Saccharose: kein Metall
+    pl = v.plot
+    i, j = pl._bonds[0]
+    for k in (i, j):
+        pl._clicked(pl.box.mapViewToScene(QtCore.QPointF(pl._p[k, 0], pl._p[k, 1])))
+    v.keep_measure()
+    v.keep_measure()  # doppelt nicht
+    assert v.measure_table.rowCount() == 1 and "Å" in v.measures()[0]
+    assert v.state()["measures"] == v.measures()
+    png, svg = tmp_path / "s.png", tmp_path / "s.svg"
+    pl.export(str(png))
+    pl.export(str(svg))
+    im = QtGui.QImage(str(png))
+    assert im.width() == 3 * pl.viewport().width() and im.pixelColor(0, im.height() - 1).alpha() == 0  # durchsichtig
+    assert svg.stat().st_size > 1000
+
+
+def test_polyeder_um_metall():
+    """Ni mit vier O (Tetraeder) ergibt ein Polyeder aus vier Dreiecken; H und Metall-Metall zählen nicht."""
+    from PySide6 import QtWidgets
+
+    from aprogram.cif.view import StructurePlot
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    xyz = np.array([[0, 0, 0], [1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]], float) * [1, 1, 1]
+    xyz[1:] *= 1.9 / np.sqrt(3)
+    n = len(xyz)
+    s = core.Structure(["Ni1", "O1", "O2", "O3", "O4"], ["Ni", "O", "O", "O", "O"], xyz, np.ones(n, bool),
+                       [(0, k) for k in range(1, n)], np.eye(3) * 10, np.array([0.02 * np.eye(3)] * n),
+                       np.zeros(n, bool), np.zeros(n, int))
+    pl = StructurePlot()
+    pl.show_poly = True
+    pl.set_structure(s)
+    assert len(pl._polys) == 1 and len(pl._polys[0][1]) == 4
+    assert not pl._polys[0][0].path().isEmpty()

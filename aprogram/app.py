@@ -301,7 +301,9 @@ class MainWindow(QtWidgets.QMainWindow):
                                                      "PNG (*.png);;SVG (*.svg)")
         if not f:
             return
-        if f.lower().endswith(".svg"):
+        if isinstance(v, CifView):  # Kristall: wie auf dem Bildschirm, mit Namen und Legende
+            v.plot.export(f if f.lower().endswith((".png", ".svg")) else f + ".png")
+        elif f.lower().endswith(".svg"):
             ex.SVGExporter(item).export(f)
         else:
             e = ex.ImageExporter(item)

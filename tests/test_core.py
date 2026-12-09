@@ -440,3 +440,26 @@ def test_einheit_abgeschwaechtes_signal_nicht_wegwerfen():
     Früher galt Hα als Verunreinigung und alle H-Zahlen halbierten sich (1,5 und 3); richtig ist die Einheit 1."""
     u = core.proton_unit([0.73, 3.0, 6.17])
     assert abs(u - 1.0) < 0.05
+
+
+def test_einheit_mit_gesamt_h_und_abgeschwaechtem_signal():
+    """Mit Gesamt-H 10 (Leucin in D2O) nicht Summe/10: Hα mit 0,73 zöge sonst alle anderen Signale krumm."""
+    u = core.proton_unit([0.73, 3.0, 6.17], 10)
+    assert abs(u - 1.0) < 0.05
+    assert abs(core.proton_unit([2.0, 3.0], 5) - 1.0) < 1e-9  # saubere Daten unverändert
+
+
+def test_wasserunterdrueckung_erkannt():
+    s = core.Spectrum.__new__(core.Spectrum)
+    s.nucleus, s.solvent = "1H", "D2O"
+    s.pulprog = "zgcppr"
+    assert core.suppressed_water(s) == 4.79
+    s.pulprog = "zg30"
+    assert core.suppressed_water(s) is None
+
+
+def test_sichtbare_h_aus_smiles():
+    from aprogram import chem
+
+    leu = chem.parse_smiles("CC(C)CC(N)C(=O)O")
+    assert chem.visible_h(leu, False) == 13 and chem.visible_h(leu, True) == 10  # NH2, COOH tauschen in D2O

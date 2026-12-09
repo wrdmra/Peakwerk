@@ -121,6 +121,8 @@ class StructurePlot(pg.PlotWidget):
         self.s: core.Structure | None = None
         self.rot = np.eye(3)
         self.show_h, self.show_cell = True, False
+        self.show_poly = False  # Koordinationspolyeder um Metalle
+        self._polys: list[tuple[QtWidgets.QGraphicsPathItem, np.ndarray]] = []
         self.label_mode = "keine"
         self.style = self.STYLES[0]
         self.fragment: list[int] | None = None  # nur diese Atome zeigen (ein Molekül), None = alle
@@ -209,8 +211,10 @@ class StructurePlot(pg.PlotWidget):
 
     def redraw(self) -> None:
         """Zeichenobjekte für die aktuelle Struktur und die Optionen neu anlegen, dann zeichnen."""
-        for it in self._labels + self._ells + [r for r in self._rims if r] + [b[0] for b in self._bond_items]:
+        for it in (self._labels + self._ells + [r for r in self._rims if r] + [b[0] for b in self._bond_items]
+                   + [q[0] for q in self._polys]):
             self.removeItem(it)
+        self._polys = []
         self._labels, self._ells, self._rims, self._bond_items = [], [], [], []
         self._legend()
         s = self.s
@@ -227,6 +231,8 @@ class StructurePlot(pg.PlotWidget):
         mm = metal[bonds[:, 0]] & metal[bonds[:, 1]] if len(bonds) else np.zeros(0, bool)
         self._metal_bonds, bonds = bonds[mm], bonds[~mm]  # Metall···Metall-Kontakte nur als dünne Linie
         self._bonds = bonds
+        if self.show_poly:
+            self._make_polys(bonds, metal)
         # Bindungshälften nach Farbe: Hälfte am Atom i in der Farbe von i (wie Olex2)
         halves = np.concatenate([bonds, bonds[:, ::-1]]) if len(bonds) else bonds
         colors = np.array([core.COLOR.get(s.elements[i], "#e0a0c0") for i in halves[:, 0]]) if len(halves) else []
@@ -306,11 +312,13 @@ class StructurePlot(pg.PlotWidget):
         if self.ellipsoids:
             self.atom_item.setData([], [])
             rank = {i: k for k, i in enumerate(order)}
-            for it, rim, i in zip(self._ells, self._rims, self._atoms):
+            for it, i in zip(self._ells, self._atoms):
                 self._place_ellipsoid(it, i, p)
                 it.setZValue(1 + rank[i] * 1e-4)
-                if rim is not None:
-                    rim.setPath(self._rim_path(i, p))
+            rims = [(r, i) for r, i in zip(self._rims, self._atoms) if r is not None]
+            if rims:
+                for (rim, i), path in zip(rims, self._rim_paths(np.array([i for _, i in rims]), p)):
+                    rim.setPath(path)
                     rim.setZValue(1 + rank[i] * 1e-4 + 5e-5)
         elif self.style == self.STYLES[2]:  # Stäbe: keine Atomkugeln
             self.atom_item.setData([], [])
@@ -324,6 +332,12 @@ class StructurePlot(pg.PlotWidget):
             self.bond_item.setData(*np.stack([p[b[:, 0], :2], p[b[:, 1], :2]], 1).reshape(-1, 2).T)
         else:
             self.bond_item.setData([], [])
+        for it, tri in self._polys:
+            path = QtGui.QPainterPath()
+            for t3 in tri:
+                path.addPolygon(QtGui.QPolygonF([QtCore.QPointF(*p[k, :2]) for k in t3]))
+                path.closeSubpath()
+            it.setPath(path)
         for it, i, j in self._bond_items:  # vom Atom bis zur Bindungsmitte
             seg = np.stack([p[i, :2], (p[i, :2] + p[j, :2]) / 2], 1).reshape(-1, 2)
             it.setData(seg[:, 0], seg[:, 1])
@@ -407,6 +421,35 @@ class StructurePlot(pg.PlotWidget):
 
     # -------------------------------------------------------------- Maus: Überfahren und Messen
 
+    def _make_polys(self, bonds: np.ndarray, metal: np.ndarray) -> None:
+        """Koordinationspolyeder: konvexe Hülle der gebundenen Nichtmetall-Nachbarn (ohne H) jedes Metalls mit
+        mindestens drei Nachbarn; drei Nachbarn ergeben ein Dreieck. Durchscheinend in der Metallfarbe."""
+        from scipy.spatial import ConvexHull, QhullError
+
+        s = self.s
+        nb: dict[int, list[int]] = {}
+        for i, j in bonds:
+            for m, l in ((i, j), (j, i)):
+                if metal[m] and not metal[l] and s.elements[l] != "H":
+                    nb.setdefault(int(m), []).append(int(l))
+        for m, ls in nb.items():
+            ls = np.array(sorted(set(ls)))
+            if len(ls) < 3:
+                continue
+            try:
+                tri = ls[ConvexHull(s.xyz[ls]).simplices] if len(ls) > 3 else ls[None, :]
+            except QhullError:  # alle Nachbarn in einer Ebene
+                tri = ls[None, :3]
+            col = QtGui.QColor(core.COLOR.get(s.elements[m], "#e0a0c0"))
+            it = QtWidgets.QGraphicsPathItem()
+            it.setBrush(QtGui.QColor(col.red(), col.green(), col.blue(), 45))
+            pen = QtGui.QPen(col.darker(130), 1)
+            pen.setCosmetic(True)
+            it.setPen(pen)
+            it.setZValue(-0.9)  # hinter Bindungen und Atomen
+            self.addItem(it)
+            self._polys.append((it, tri))
+
     def _size(self, i: int) -> float:
         """Gezeichneter Radius (Å) von Atom ``i`` im aktuellen Stil; zugleich Fangradius der Maus."""
         s, e = self.s, self.s.elements[i]
@@ -486,23 +529,21 @@ class StructurePlot(pg.PlotWidget):
 
     _T = np.linspace(0, 2 * np.pi, 41)
 
-    def _rim_path(self, i: int, p: np.ndarray) -> QtGui.QPainterPath:
-        """Hauptachsen-Ringe (wie ORTEP/Olex2): die drei Ellipsen in den Ebenen je zweier Hauptachsen, nur wo die
-        Oberfläche zum Betrachter zeigt (Normale ∝ U⁻¹·x mit positiver z-Komponente)."""
-        u = self.rot @ self.s.u[i] @ self.rot.T
+    def _rim_paths(self, idx: np.ndarray, p: np.ndarray) -> list[QtGui.QPainterPath]:
+        """Hauptachsen-Ringe (wie ORTEP/Olex2) für die Atome ``idx`` auf einmal: je Atom die drei Ellipsen in den
+        Ebenen je zweier Hauptachsen, nur wo die Oberfläche zum Betrachter zeigt (Normale ∝ U⁻¹·x, z > 0)."""
+        u = np.einsum("ij,njk,lk->nil", self.rot, self.s.u[idx], self.rot)
         w, v = np.linalg.eigh(u)
-        ax = v * (core.TELP50 * np.sqrt(np.clip(w, 1e-6, None)))  # Spalten: Halbachsen
-        uinv = np.linalg.inv(u + 1e-9 * np.eye(3))
-        xs, ys, conn = [], [], []
-        for a, b in ((0, 1), (0, 2), (1, 2)):
-            pts = np.outer(np.cos(self._T), ax[:, a]) + np.outer(np.sin(self._T), ax[:, b])
-            front = (pts @ uinv.T)[:, 2] > 0
-            xs.append(p[i, 0] + pts[:, 0])
-            ys.append(p[i, 1] + pts[:, 1])
-            c = front & np.roll(front, -1)
-            c[-1] = False  # Ringe nicht miteinander verbinden
-            conn.append(c)
-        return pg.arrayToQPath(np.concatenate(xs), np.concatenate(ys), connect=np.concatenate(conn))
+        ax = v * (core.TELP50 * np.sqrt(np.clip(w, 1e-6, None)))[:, None, :]  # (n, 3, 3), Spalten: Halbachsen
+        uz = np.linalg.inv(u + 1e-9 * np.eye(3))[:, 2, :]  # z-Zeile von U⁻¹
+        c, s = np.cos(self._T)[None, :, None], np.sin(self._T)[None, :, None]
+        rings = np.concatenate([c * ax[:, None, :, a] + s * ax[:, None, :, b] for a, b in ((0, 1), (0, 2), (1, 2))],
+                               axis=1)  # (n, 3·41, 3)
+        front = np.einsum("ntj,nj->nt", rings, uz) > 0
+        conn = front & np.roll(front, -1, axis=1)
+        conn[:, len(self._T) - 1::len(self._T)] = False  # Ringe nicht miteinander verbinden
+        xs, ys = rings[:, :, 0] + p[idx, 0, None], rings[:, :, 1] + p[idx, 1, None]
+        return [pg.arrayToQPath(xs[k], ys[k], connect=conn[k]) for k in range(len(idx))]
 
     def _legend(self) -> None:
         s = self.s
@@ -513,8 +554,45 @@ class StructurePlot(pg.PlotWidget):
         self.legend.adjustSize()
 
     def drawBackground(self, painter: QtGui.QPainter, rect: QtCore.QRectF) -> None:  # noqa: N802
-        """Einheitlich weiß (Olex2 hat einen blauen Verlauf; Weiß ist ruhiger und druckt sauber)."""
-        painter.fillRect(rect, QtGui.QColor("#ffffff"))
+        """Einheitlich weiß (Olex2 hat einen blauen Verlauf; Weiß ist ruhiger und druckt sauber); beim Export
+        als PNG durchsichtig."""
+        if not self._transparent:
+            painter.fillRect(rect, QtGui.QColor("#ffffff"))
+
+    _transparent = False
+
+    def export(self, path: str, scale: int = 3) -> None:
+        """Bild wie auf dem Bildschirm samt Legende: PNG ``scale``-fach vergrößert mit durchsichtigem Hintergrund,
+        SVG als Vektorgrafik. Über die Ansicht statt über den Szenen-Export von pyqtgraph, weil die Namen in
+        Bildschirmpixeln gesetzt sind und dort winzig und verrutscht erschienen."""
+        w, h = self.viewport().width(), self.viewport().height()
+        if path.lower().endswith(".svg"):
+            from PySide6 import QtSvg
+
+            dev = QtSvg.QSvgGenerator()
+            dev.setFileName(path)
+            dev.setSize(QtCore.QSize(w, h))
+            dev.setViewBox(QtCore.QRect(0, 0, w, h))
+            scale = 1
+        else:
+            dev = QtGui.QImage(w * scale, h * scale, QtGui.QImage.Format.Format_ARGB32)
+            dev.fill(QtCore.Qt.GlobalColor.transparent)
+            self._transparent = True
+        painter = QtGui.QPainter(dev)
+        for lab in self._labels:  # Namen ignorieren die Vergrößerung des Painters, also selbst mitwachsen
+            lab.setTransform(QtGui.QTransform.fromScale(scale, scale))
+        try:
+            painter.setRenderHints(QtGui.QPainter.RenderHint.Antialiasing | QtGui.QPainter.RenderHint.TextAntialiasing)
+            painter.scale(scale, scale)
+            self.render(painter, QtCore.QRectF(0, 0, w, h), self.viewport().rect())
+            self.legend.render(painter, self.legend.pos())
+        finally:
+            painter.end()
+            self._transparent = False
+            for lab in self._labels:
+                lab.setTransform(QtGui.QTransform())
+        if isinstance(dev, QtGui.QImage):
+            dev.save(path)
 
     def fit(self) -> None:
         """Auf das Molekül einpassen (die Zelle darf überstehen)."""
@@ -579,12 +657,15 @@ class CifView(QtWidgets.QWidget):
         self.style.setToolTip("Ellipsoide: thermische Auslenkung aus den Uij (50 % Aufenthaltswahrscheinlichkeit), "
                               "isotrope Atome punktiert · Kugeln und Stäbe · Stäbe · Kalotten mit van-der-Waals-Radien")
         self.style.currentTextChanged.connect(lambda _: self._options())
+        self.show_poly = QtWidgets.QCheckBox("Polyeder um Metalle")
+        self.show_poly.setToolTip("Koordinationspolyeder: Hülle der gebundenen Nichtmetall-Nachbarn jedes Metalls "
+                                  "(ab drei Nachbarn), durchscheinend in der Metallfarbe")
         self.packing = QtWidgets.QCheckBox("Packung (Elementarzelle)")
         self.packing.setToolTip("Alle symmetrieäquivalenten Moleküle, deren Schwerpunkt in der Elementarzelle liegt")
         self.packing.toggled.connect(lambda _: self._build())
         g = QtWidgets.QVBoxLayout()
         g.addWidget(self.packing)
-        for w in (self.grow, self.minor, self.show_h, self.show_hb, self.show_cell):
+        for w in (self.grow, self.minor, self.show_h, self.show_hb, self.show_poly, self.show_cell):
             if w not in (self.grow, self.minor):
                 w.setChecked(w in (self.show_h, self.show_hb))
                 w.toggled.connect(lambda _: self._options())
@@ -594,6 +675,11 @@ class CifView(QtWidgets.QWidget):
             row.addWidget(QtWidgets.QLabel(name))
             row.addWidget(w, 1)
             g.addLayout(row)
+        g.addWidget(ui.button("Messung merken", self.keep_measure,
+                              "Die angezeigte Messung (Abstand, Winkel, Torsion, Ebene) in die Liste „Messungen“ "
+                              "übernehmen; die Liste kommt in den PDF-Bericht"))
+        g.addWidget(ui.button("Bild speichern …", lambda: self.window().export_image(),
+                              "PNG (3-fach, durchsichtig) oder SVG, wie auf dem Bildschirm mit Namen und Legende"))
         g.addWidget(ui.muted("Ziehen dreht, Mausrad zoomt, Doppelklick zeigt alles. Maus über einem Atom: Daten; "
                              "Klick auf 2–4 Atome: Abstand, Winkel, Torsion, ab 5: Ebene; Klick ins Leere: aufheben."))
         side = ui.inspector(
@@ -607,6 +693,7 @@ class CifView(QtWidgets.QWidget):
         self.tors_table = _table(["Atom 1", "Atom 2", "Atom 3", "Atom 4", "Torsion / °"])
         self.hb_table = _table(["D–H···A", "d(D–H) / Å", "d(H···A) / Å", "d(D···A) / Å", "∠DHA / °", "Symmetrie A"])
         self.hb: list[core.HBond] = []
+        self.measure_table = _table(["Messung"])
         self.info = ui.muted("")
         self.info.setWordWrap(True)
         self.text = ui.exp_text()
@@ -621,6 +708,7 @@ class CifView(QtWidgets.QWidget):
         self.tabs.addTab(geo, "Bindungen && Winkel")
         self.tabs.addTab(self.tors_table, "Torsionen")
         self.tabs.addTab(self.hb_table, "Wasserstoffbrücken")
+        self.tabs.addTab(self.measure_table, "Messungen")
         main = ui.column(self.tabs, self.info, ui.exp_card(self.text, self.exp_line))
         split = QtWidgets.QSplitter()
         split.addWidget(main)
@@ -646,6 +734,7 @@ class CifView(QtWidgets.QWidget):
             QtWidgets.QMessageBox.warning(self, "Kristallstruktur", str(e))
             return
         self.path = path
+        _fill(self.measure_table, [])  # Messungen gehören zur alten Struktur
         self.name.setText(f"<b>{path.name}</b><br>{core.formula(self.d) or 'ohne Summenformel'}")
         self._build()
         self.analyse()
@@ -683,7 +772,8 @@ class CifView(QtWidgets.QWidget):
         self.fragment.blockSignals(False)
 
     def _options(self) -> None:
-        self.plot.show_h, self.plot.show_cell = (w.isChecked() for w in (self.show_h, self.show_cell))
+        self.plot.show_h, self.plot.show_cell, self.plot.show_poly = (
+            w.isChecked() for w in (self.show_h, self.show_cell, self.show_poly))
         self.plot.label_mode = self.label_mode.currentText()
         k = self.fragment.currentIndex()
         self.plot.fragment = self._frags[k - 1] if 0 < k <= len(self._frags) else None
@@ -736,18 +826,19 @@ class CifView(QtWidgets.QWidget):
             "<h3>Kristalldaten</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
             "<h3>Bindungslängen (ohne H)</h3>" + ui.html_table(self.bond_table) if self.bond_table.rowCount() else "",
             "<h3>Wasserstoffbrücken</h3>" + ui.html_table(self.hb_table) if self.hb_table.rowCount() else "",
+            "<h3>Messungen</h3>" + ui.html_table(self.measure_table) if self.measure_table.rowCount() else "",
         ]), self.path.name if self.path else "Kristallstruktur")
 
     def state(self) -> dict:
         return {"path": str(self.path) if self.path else None, "label": self.label.text(),
                 "grow": self.grow.isChecked(), "h": self.show_h.isChecked(), "labels": self.label_mode.currentText(),
                 "minor": self.minor.isChecked(),
-                "cell": self.show_cell.isChecked(), "hb": self.show_hb.isChecked(),
-                "style": self.style.currentText(), "packing": self.packing.isChecked()}
+                "cell": self.show_cell.isChecked(), "hb": self.show_hb.isChecked(), "poly": self.show_poly.isChecked(),
+                "style": self.style.currentText(), "packing": self.packing.isChecked(), "measures": self.measures()}
 
     def restore(self, s: dict, path: Path | None) -> None:
         self.label.setText(s.get("label", ""))
-        for w, k in ((self.grow, "grow"), (self.show_h, "h"), (self.show_cell, "cell"), (self.minor, "minor"),
+        for w, k in ((self.grow, "grow"), (self.show_h, "h"), (self.show_cell, "cell"), (self.minor, "minor"), (self.show_poly, "poly"),
                      (self.show_hb, "hb"), (self.packing, "packing")):
             w.blockSignals(True)
             w.setChecked(s.get(k, w in (self.show_h, self.show_hb)))
@@ -763,4 +854,14 @@ class CifView(QtWidgets.QWidget):
         self._options()
         if path:
             self.open_path(path)
+        _fill(self.measure_table, [[m] for m in s.get("measures", [])])
         self.analyse()
+
+    def measures(self) -> list[str]:
+        return [self.measure_table.item(r, 0).text() for r in range(self.measure_table.rowCount())]
+
+    def keep_measure(self) -> None:
+        """Angezeigte Messung an die Liste anhängen (doppelte nicht)."""
+        text = self.plot.measure_label.text() if len(self.plot.selection) >= 2 else ""
+        if text and text not in self.measures():
+            _fill(self.measure_table, [[m] for m in self.measures() + [text]])

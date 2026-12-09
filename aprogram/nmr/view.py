@@ -942,6 +942,17 @@ class NmrView(QtWidgets.QWidget):
                            None if not ds.match else GREEN if lits else GREY,
                            GREY if k in foreign and not names.get(k) else None, loose))
         _fill(self.sig_table, rows, {3} if ds.mults else set())
+        water = core.suppressed_water(s)
+        self.sig_table.blockSignals(True)  # Farbe/Tooltip sind keine Änderung der H-Zahl
+        for k, m in enumerate(ds.mults if water is not None else []):
+            if abs(m.center - water) <= core.WATER_WINDOW:  # Integral wahrscheinlich zu klein
+                it = self.sig_table.item(k, 3)
+                it.setBackground(QtGui.QColor("#fdebd0"))
+                it.setForeground(QtGui.QColor("#5a3a00"))  # dunkle Schrift: sonst weiß auf Hellorange (dunkles Design)
+                it.setToolTip(f"Nahe am unterdrückten Wasser ({water:.2f} ppm, Pulsprogramm {s.pulprog}): das Signal "
+                              "wird mit gesättigt, das Integral ist oft zu klein. Mit einem Signal weiter weg "
+                              "kalibrieren.")
+        self.sig_table.blockSignals(False)
         for k, (ce, cl, cf, loose) in enumerate(colors):
             for col, c in ((5, ce), (6, cl), (4, cf)):
                 if c:
@@ -949,6 +960,7 @@ class NmrView(QtWidgets.QWidget):
             if loose:  # auffällig: Verunreinigung oder fehlt in der Struktur
                 it = self.sig_table.item(k, 0)
                 it.setBackground(QtGui.QColor("#fbf3db"))
+                it.setForeground(QtGui.QColor("#4a3b00"))
                 it.setToolTip("Signal ist keinem Fragment, keiner Strukturumgebung und keiner Literaturangabe "
                               "zugeordnet – Verunreinigung oder fehlt in der Struktur?")
 
@@ -959,8 +971,27 @@ class NmrView(QtWidgets.QWidget):
             self._ann_timer.start()
 
     def _struct_changed(self) -> None:
+        self._h_from_smiles()
         if self.ds:
             self._tables()
+
+    _auto_h = 0  # zuletzt aus dem SMILES eingetragene H-Zahl; eine Zahl von Hand wird nicht überschrieben
+
+    def _h_from_smiles(self) -> None:
+        """Gesamt-H aus dem SMILES vorbelegen (in D2O/CD3OD ohne OH, NH, SH), solange keine Zahl von Hand steht."""
+        if self.total_h.value() not in (0, self._auto_h):
+            return
+        try:
+            mol = chem.parse_smiles(self.smiles.text()) if self.smiles.text().strip() else None
+        except ValueError:
+            mol = None
+        solv = core.solvent_key(self.ds.spec.solvent) if self.ds else None
+        n = chem.visible_h(mol, solv in ("d2o", "cd3od")) if mol else 0
+        self._auto_h = n
+        self.total_h.setValue(n)
+        self.total_h.setToolTip("Gesamtzahl H laut Summenformel (0: aus den Integralen bestimmen)"
+                                + (f"; aus dem SMILES: {n} H" + (" ohne OH/NH/SH (austauschend)" if solv in ("d2o", "cd3od") else "")
+                                   if mol else ""))
 
     def evaluate(self) -> None:
         """Ein Klick für das gewählte Spektrum: 1H → Multipletts, Integrale, Fragmente; sonst Peaks.

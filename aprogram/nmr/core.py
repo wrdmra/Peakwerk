@@ -121,6 +121,21 @@ def solvent_key(name: str | None) -> str | None:
     return k if k in SOLVENTS else None
 
 
+# Pulsprogramme mit Wasserunterdrückung: Vorsättigung (zgpr, zgcppr, noesypr1d …), Excitation Sculpting (zgesgp),
+# WATERGATE (p3919gp, zggpw5), WET
+_SUPPRESS = re.compile(r"pr|esgp|w5|3919|wet", re.I)
+WATER_WINDOW = 1.1  # ppm; Leucin, Milchsäure, Phenylalanin (Hα 0,7–1,1 ppm vom Wasser) zeigen 65–75 % der H
+
+
+def suppressed_water(spec: Spectrum) -> float | None:
+    """Lage des unterdrückten Wassers (ppm), wenn das 1H-Spektrum mit Wasserunterdrückung aufgenommen wurde;
+    Signale in der Nähe werden mit gesättigt und ihre Integrale sind zu klein. Sonst None."""
+    key = solvent_key(spec.solvent)
+    if spec.nucleus != "1H" or not _SUPPRESS.search(spec.pulprog or "") or not key:
+        return None
+    return SOLVENTS[key]["water"][0]
+
+
 @dataclass
 class Spectrum:
     """Ein 1D-Spektrum. ``complex_data`` ist ungephast; ``real`` ist das angezeigte Spektrum."""
@@ -1068,8 +1083,16 @@ def proton_unit(integrals: list[float], total_h: int | None = None) -> float:
         return 1.0
     total = sum(ints)
     if total_h:
+        # nicht einfach Summe / total_h: ein abgeschwächtes Signal (Wasserunterdrückung) verzerrte dann alle.
+        # Gesucht ist die Einheit, bei der die Signale ganzzahlig werden und zusammen total_h ergeben.
         main = [i for i in ints if i >= 0.25 * float(np.median(ints))]
-        return sum(main) / total_h
+        tot = sum(main)
+
+        def fit(u: float) -> float:
+            return (sum(i * abs(i / u - round(i / u)) for i in main) / tot
+                    + abs(sum(round(i / u) for i in main) - total_h) / total_h)
+
+        return min({tot / total_h} | {i / k for i in main for k in range(1, 7)}, key=fit)
 
     def score(u: float) -> float:
         kept = [i for i in ints if i >= 0.5 * u]
