@@ -5,6 +5,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from pathlib import Path  # noqa: E402
 
+import pytest  # noqa: E402
 from PySide6 import QtWidgets  # noqa: E402
 
 from aprogram.app import MainWindow  # noqa: E402
@@ -196,3 +197,31 @@ def test_command_line_and_parameters():
     assert len(v.ds.spec.real) == 32768 and v.ds.spec.from_fid and v.lb.value() == 2.5
     assert v.run_command("pp") == "pp Peaks gepickt" and v.ds.peaks
     assert v.run_command("xyz").startswith("Unbekannt") and "efp" in v.run_command("help")
+
+
+def test_kalibrierung_bleibt_nach_auswertung_und_neuem_signal():
+    from pathlib import Path
+
+    from PySide6 import QtWidgets
+
+    from aprogram.app import MainWindow
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = MainWindow()
+    w.open_path(Path(__file__).parent / "data" / "ibuprofen_1h")
+    v = w.views[0]
+    v.evaluate()
+    before = [m.nh for m in v.ds.mults]
+    assert before == pytest.approx([2, 2, 1, 2, 1, 3, 6], abs=0.1)
+    v.vb.mode = "mult"  # Signal von Hand dazu: die automatische H-Zuordnung bleibt
+    v._range(1.58, 1.62)
+    assert [m.nh for m in v.ds.mults if abs(m.center - 1.6) > 0.05] == before
+    v.evaluate()
+    k = min(range(len(v.ds.mults)), key=lambda i: abs(v.ds.mults[i].center - 0.9))
+    v._calibrate(v.ds.mults[k].integral, 12)  # absichtlich doppelt: alle folgen
+    assert [m.nh for m in v.ds.mults] == pytest.approx([2 * x for x in before], abs=0.1)
+    v.evaluate()  # neu auswerten: Kalibrierung gilt weiter, Integraltabelle = Signaltabelle
+    nh = [m.nh for m in v.ds.mults]
+    assert nh == pytest.approx([2 * x for x in before], abs=0.1)
+    assert [float(v._int_text(r)) for *_, r in v.ds.integrals] == pytest.approx(nh, abs=0.02)
+    assert [v.sig_table.item(r, 3).text() for r in range(v.sig_table.rowCount())] == [f"{x:.2f}" for x in nh]

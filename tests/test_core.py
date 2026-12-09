@@ -433,3 +433,10 @@ def test_impurities_cdcl3():
     assert found[0] == ["Ethylacetat"] and found[1] == ["Ethylacetat"] and found[3] == ["Wasser"]
     assert found[4] == ["Ethanol"]  # q 3.72 und t 1.25 vorhanden (das t teilt es sich mit Ethylacetat)
     assert core.impurities(s, ms[:1]) == {}  # das q allein genügt nicht
+
+
+def test_einheit_abgeschwaechtes_signal_nicht_wegwerfen():
+    """Leucin in D2O mit Wasserunterdrückung: Hα (1 H) erscheint nur mit 0,73, CH2+CH mit 3 und 2×CH3 mit 6,17.
+    Früher galt Hα als Verunreinigung und alle H-Zahlen halbierten sich (1,5 und 3); richtig ist die Einheit 1."""
+    u = core.proton_unit([0.73, 3.0, 6.17])
+    assert abs(u - 1.0) < 0.05

@@ -33,11 +33,13 @@ def _shaded(color: str) -> QtGui.QBrush:
 
 
 class _RotateBox(pg.ViewBox):
-    """Linksziehen dreht das Modell (``on_rotate(dx, dy)``), Mausrad zoomt, Doppelklick: alles zeigen."""
+    """Linksziehen dreht das Modell (``on_rotate(dx, dy)``), Mausrad zoomt, Doppelklick: Molekül einpassen."""
 
     def __init__(self) -> None:
         super().__init__(lockAspect=True, enableMenu=False)
         self.on_rotate: Callable[[float, float], None] = lambda dx, dy: None
+        self.on_fit: Callable[[], None] = lambda: None
+        self.on_click: Callable[[QtCore.QPointF], None] = lambda pos: None
 
     def mouseDragEvent(self, ev, axis=None):  # noqa: N802
         if ev.button() != QtCore.Qt.MouseButton.LeftButton:
@@ -49,11 +51,66 @@ class _RotateBox(pg.ViewBox):
     def mouseClickEvent(self, ev):  # noqa: N802
         if ev.double():
             ev.accept()
-            self.autoRange()
+            self.on_fit()
+        elif ev.button() == QtCore.Qt.MouseButton.LeftButton:
+            ev.accept()
+            self.on_click(ev.scenePos())
+
+
+NONMETALS = set("H He B C N O F Ne Si P S Cl Ar Ge As Se Br Kr Sb Te I Xe".split())
+
+
+_pretty = core.pretty
+
+
+def _radius(el: str) -> float:
+    return 0.22 + 0.25 * core.COV.get(el, 1.5)
+
+
+class _Label(QtWidgets.QGraphicsItem):
+    """Atomname ohne Kasten: dunkle Schrift mit weißem Rand (Halo), immer in Bildschirmpixeln."""
+
+    def __init__(self, text: str, font: QtGui.QFont) -> None:
+        super().__init__()
+        self.path = QtGui.QPainterPath()
+        self.path.addText(0, 0, font, text)
+        r = self.path.boundingRect()
+        self.path.translate(-r.left(), -r.top())  # (0, 0) = linke obere Ecke
+        self.size = (r.width(), r.height())
+        self._br = QtCore.QRectF(-3, -3, r.width() + 6, r.height() + 6)
+        self.setFlag(QtWidgets.QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations)
+        self._halo = QtGui.QPen(QtGui.QColor(255, 255, 255, 235), 3.5)
+        self._halo.setJoinStyle(QtCore.Qt.PenJoinStyle.RoundJoin)
+
+    def boundingRect(self) -> QtCore.QRectF:  # noqa: N802
+        return self._br
+
+    def paint(self, painter: QtGui.QPainter, *_) -> None:
+        painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+        painter.strokePath(self.path, self._halo)
+        painter.fillPath(self.path, QtGui.QColor("#11151a"))
+
+
+# Kandidaten für die Lage eines Namens relativ zum Atom: (dx, dy) in Einheiten von (Atomradius + Abstand),
+# Bildschirm-y nach unten; rechts oben zuerst wie üblich
+_SPOTS = [(1, -1), (1, 1), (-1, -1), (-1, 1), (0, -1.3), (0, 1.3), (1.3, 0), (-1.3, 0)]
 
 
 class StructurePlot(pg.PlotWidget):
-    """Kugel-Stab-Modell in Parallelprojektion: Atome nach Tiefe sortiert (vorne verdeckt hinten), Elementfarben."""
+    """Strukturbild in Parallelprojektion, angelehnt an Olex2: Bindungen zweifarbig nach den Atomen, Atome als
+    Kugeln oder 50-%-Ellipsoide nach Tiefe sortiert (vorne verdeckt hinten). Die Zeichenobjekte werden nur bei
+    neuer Struktur oder neuen Optionen erzeugt (``redraw``); beim Drehen werden sie nur verschoben (``_update``)."""
+
+    LABEL_MODES = ("automatisch", "alle", "Heteroatome", "keine")
+    STYLES = ("Ellipsoide (50 %)", "Kugeln und Stäbe", "Stäbe", "Kalotten (van der Waals)")  # wie Olex2: telp,
+    # pers, tubes, sfil
+
+    @property
+    def ellipsoids(self) -> bool:
+        return self.style == self.STYLES[0]
+
+    # Hauptachsen-Ringe kosten je anisotropem Atom und Drehschritt Zeit; große Packungen ohne Ringe
+    RIM_MAX = 600
 
     def __init__(self) -> None:
         self.box = _RotateBox()
@@ -63,18 +120,62 @@ class StructurePlot(pg.PlotWidget):
             self.getPlotItem().hideAxis(ax)
         self.s: core.Structure | None = None
         self.rot = np.eye(3)
-        self.show_h = self.show_labels = self.show_cell = True
-        self.bond_item = pg.PlotDataItem(pen=pg.mkPen("#8f8d88", width=3), connect="pairs")
+        self.show_h, self.show_cell = True, False
+        self.label_mode = "keine"
+        self.style = self.STYLES[0]
+        self.fragment: list[int] | None = None  # nur diese Atome zeigen (ein Molekül), None = alle
+        self.hb: list[core.HBond] = []
+        self._ells: list[QtWidgets.QGraphicsEllipseItem] = []
+        self._rims: list[QtWidgets.QGraphicsPathItem | None] = []
+        self.legend = QtWidgets.QLabel(self)  # Elemente oben links wie in Olex2
+        self.legend.setStyleSheet("background: transparent; color: #2f3437; font-size: 13px;")
+        self.legend.move(10, 8)
+        self._labels: list[_Label] = []
+        self._label_atoms: list[int] = []
+        self._bond_items: list[tuple[pg.PlotDataItem, np.ndarray, np.ndarray]] = []
+        self.hb_item = pg.PlotDataItem(pen=pg.mkPen("#3a7bd5", width=1.4, style=QtCore.Qt.PenStyle.DashLine),
+                                       connect="pairs")
+        self.bond_item = pg.PlotDataItem(pen=pg.mkPen("#4a4c55", width=3.6), connect="pairs")  # dunkler Rand
+        self.metal_item = pg.PlotDataItem(pen=pg.mkPen("#4a5a8a", width=1.2), connect="pairs")  # M···M dünn
         self.cell_item = pg.PlotDataItem(pen=pg.mkPen("#b8b6b0", width=1, style=QtCore.Qt.PenStyle.DashLine),
                                          connect="pairs")
         self.atom_item = pg.ScatterPlotItem(pxMode=False)
-        for it in (self.cell_item, self.bond_item, self.atom_item):
+        for z, it in ((-3, self.cell_item), (-2, self.hb_item), (-1, self.bond_item), (-0.8, self.metal_item),
+                      (1, self.atom_item)):
+            it.setZValue(z)
             self.addItem(it)
-        self._labels: list[pg.TextItem] = []
+        self._axes = [pg.TextItem(n, color="#9a9893", anchor=(0.5, 0.5)) for n in "abc"]
+        for it in self._axes:
+            it.setZValue(3)
+            self.addItem(it)
         self.box.on_rotate = self._rotate
+        self.box.on_fit = self.fit
+        self.box.on_click = self._clicked
+        self.selection: list[int] = []  # angeklickte Atome (Messen wie in Olex2)
+        self.sel_item = pg.ScatterPlotItem(pxMode=False, brush=pg.mkBrush(None),
+                                           pen=pg.mkPen("#e67e22", width=2.5))
+        self.sel_line = pg.PlotDataItem(pen=pg.mkPen("#e67e22", width=1.5, style=QtCore.Qt.PenStyle.DashLine))
+        for z, it in ((4, self.sel_item), (3.9, self.sel_line)):
+            it.setZValue(z)
+            self.addItem(it)
+        self.measure_label = QtWidgets.QLabel(self)
+        self.measure_label.setStyleSheet("background: rgba(255,255,255,225); color: #11151a; font-size: 13px;"
+                                         "border: 1px solid #e67e22; border-radius: 4px; padding: 3px 6px;")
+        self.measure_label.hide()
+        self._p = np.zeros((0, 3))
+        self._pick_r = np.zeros(0)
+        self.scene().sigMouseMoved.connect(self._hover)
+        self.leader_item = pg.PlotDataItem(pen=pg.mkPen("#5d6670", width=1.2, style=QtCore.Qt.PenStyle.DotLine),
+                                         connect="pairs")  # Namen → Atom, gepunktet: nicht mit Bindungen verwechseln
+        self.leader_item.setZValue(2.9)
+        self.addItem(self.leader_item)
+        self.box.sigRangeChanged.connect(lambda *_: self._place_labels(self._p) if len(self._p) else None)  # Zoom
+
+    # -------------------------------------------------------------- Aufbau
 
     def set_structure(self, s: core.Structure | None) -> None:
         self.s = s
+        self.selection = []
         if s is not None and len(s.xyz) > 2:  # Anfangsblick: größte Ausdehnung in der Bildebene
             x = s.xyz - s.xyz.mean(axis=0)
             w, v = np.linalg.eigh(x.T @ x)
@@ -82,60 +183,347 @@ class StructurePlot(pg.PlotWidget):
             if np.linalg.det(self.rot) < 0:
                 self.rot[2] *= -1
         self.redraw()
-        self.box.autoRange(padding=0.08)
+        self.fit()
+
+    def _visible(self) -> np.ndarray:
+        s = self.s
+        vis = np.array([self.show_h or e != "H" for e in s.elements], bool)
+        if self.fragment is not None:
+            only = np.zeros(len(vis), bool)
+            only[[i for i in self.fragment if i < len(vis)]] = True
+            vis &= only
+        return vis
+
+    def labelled(self) -> list[int]:
+        """Atome mit Beschriftung: Atome der asymmetrischen Einheit ohne H; „automatisch“ = alle bei höchstens 30
+        solchen Atomen, sonst nur Heteroatome (nicht C) – sonst überdecken die Namen das Bild."""
+        s = self.s
+        if s is None or self.label_mode == "keine":
+            return []
+        vis = self._visible()
+        cand = [i for i in range(len(s.labels)) if s.asym[i] and s.elements[i] != "H" and vis[i]]
+        mode = self.label_mode
+        if mode == "automatisch":
+            mode = "alle" if len(cand) <= 30 else "Heteroatome"
+        return cand if mode == "alle" else [i for i in cand if s.elements[i] != "C"]
+
+    def redraw(self) -> None:
+        """Zeichenobjekte für die aktuelle Struktur und die Optionen neu anlegen, dann zeichnen."""
+        for it in self._labels + self._ells + [r for r in self._rims if r] + [b[0] for b in self._bond_items]:
+            self.removeItem(it)
+        self._labels, self._ells, self._rims, self._bond_items = [], [], [], []
+        self._legend()
+        s = self.s
+        if s is None:
+            for it in (self.atom_item, self.bond_item, self.cell_item, self.hb_item, self.metal_item, self.leader_item):
+                it.setData([], [])
+            for it in self._axes:
+                it.setVisible(False)
+            return
+        vis = self._visible()
+        self._vis = vis
+        bonds = np.array([(i, j) for i, j in s.bonds if vis[i] and vis[j]], int).reshape(-1, 2)
+        metal = np.array([e not in NONMETALS for e in s.elements], bool)
+        mm = metal[bonds[:, 0]] & metal[bonds[:, 1]] if len(bonds) else np.zeros(0, bool)
+        self._metal_bonds, bonds = bonds[mm], bonds[~mm]  # Metall···Metall-Kontakte nur als dünne Linie
+        self._bonds = bonds
+        # Bindungshälften nach Farbe: Hälfte am Atom i in der Farbe von i (wie Olex2)
+        halves = np.concatenate([bonds, bonds[:, ::-1]]) if len(bonds) else bonds
+        colors = np.array([core.COLOR.get(s.elements[i], "#e0a0c0") for i in halves[:, 0]]) if len(halves) else []
+        for col in sorted(set(colors)):
+            sel = halves[np.asarray(colors) == col]
+            it = pg.PlotDataItem(pen=pg.mkPen(QtGui.QColor(col).darker(110),
+                                              width=5.5 if self.style == self.STYLES[2] else 2.2), connect="pairs")
+            it.setVisible(self.style != self.STYLES[3])
+            it.setZValue(-0.5)
+            self.addItem(it)
+            self._bond_items.append((it, sel[:, 0], sel[:, 1]))
+        self._atoms = np.flatnonzero(vis)
+        # Fangradius für Maus: ungefähr die gezeichnete Größe
+        self._pick_r = np.array([self._size(i) for i in range(len(s.elements))])
+        tubes, space = self.style == self.STYLES[2], self.style == self.STYLES[3]
+        self.bond_item.setPen(pg.mkPen("#4a4c55", width=7 if tubes else 3.6))
+        for it in (self.bond_item, self.metal_item):
+            it.setVisible(not space)  # Kalotten: Bindungen liegen in den Kugeln
+        self.selection = [i for i in self.selection if i < len(vis) and vis[i]]
+        self._brush = [_shaded(core.COLOR.get(e, "#e0a0c0")) for e in s.elements]
+        self._pen = [pg.mkPen("#4a4845" if a else "#9a9893", width=1) for a in s.asym]
+        if self.ellipsoids:
+            for i in self._atoms:
+                it = QtWidgets.QGraphicsEllipseItem(-1, -1, 2, 2)
+                it.setBrush(self._brush[i])
+                pen = pg.mkPen("#4a4845" if s.asym[i] else "#9a9893", width=1)
+                pen.setCosmetic(True)
+                if not s.aniso[i]:
+                    pen.setStyle(QtCore.Qt.PenStyle.DotLine)  # isotrop: Kugel aus U_iso
+                it.setPen(pen)
+                self.addItem(it)
+                self._ells.append(it)
+                rim = None
+                if s.aniso[i] and s.aniso[self._atoms].sum() <= self.RIM_MAX:
+                    rim = QtWidgets.QGraphicsPathItem()
+                    rp = pg.mkPen("#33343c", width=0.8)
+                    rp.setCosmetic(True)
+                    rim.setPen(rp)
+                    self.addItem(rim)
+                self._rims.append(rim)
+        font = QtGui.QFont(["Segoe UI Variable Text", "Segoe UI"])
+        font.setPointSizeF(9.5)
+        font.setWeight(QtGui.QFont.Weight.DemiBold)
+        self._label_atoms = self.labelled()
+        for i in self._label_atoms:
+            t = _Label(_pretty(s.labels[i], s.elements[i]), font)
+            t.setZValue(3)
+            self.addItem(t)
+            self._labels.append(t)
+        for it in self._axes:
+            it.setVisible(self.show_cell)
+        self._update()
+
+    # -------------------------------------------------------------- Drehen
 
     def _rotate(self, dx: float, dy: float) -> None:
         a, b = np.radians(dx * 0.5), np.radians(dy * 0.5)
         ry = np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]])
         rx = np.array([[1, 0, 0], [0, np.cos(b), -np.sin(b)], [0, np.sin(b), np.cos(b)]])
         self.rot = rx @ ry @ self.rot
-        self.redraw()
+        self._update()
 
-    def redraw(self) -> None:
-        for t in self._labels:
-            self.removeItem(t)
-        self._labels = []
+    def _project(self) -> tuple[np.ndarray, np.ndarray]:
+        s = self.s
+        centre = s.xyz[self._vis].mean(axis=0) if self._vis.any() else np.zeros(3)
+        return (s.xyz - centre) @ self.rot.T, centre
+
+    def _update(self) -> None:
+        """Vorhandene Zeichenobjekte auf die aktuelle Drehung setzen."""
         s = self.s
         if s is None:
-            for it in (self.atom_item, self.bond_item, self.cell_item):
-                it.setData([], [])
             return
-        keep = np.array([self.show_h or e != "H" for e in s.elements])
-        centre = s.xyz[keep].mean(axis=0) if keep.any() else np.zeros(3)
-        p = (s.xyz - centre) @ self.rot.T
-        order = [i for i in np.argsort(p[:, 2]) if keep[i]]  # hinten zuerst
-        self.atom_item.setData(
-            x=p[order, 0], y=p[order, 1],
-            size=[2 * (0.22 + 0.25 * core.COV.get(s.elements[i], 1.5)) for i in order],
-            brush=[_shaded(core.COLOR.get(s.elements[i], "#e0a0c0")) for i in order],
-            pen=[pg.mkPen("#4a4845" if s.asym[i] else "#9a9893", width=1) for i in order])
-        seg = [p[k, :2] for i, j in s.bonds if keep[i] and keep[j] for k in (i, j)]
-        seg = np.array(seg) if seg else np.zeros((0, 2))
-        self.bond_item.setData(seg[:, 0], seg[:, 1]) if len(seg) else self.bond_item.setData([], [])
+        p, centre = self._project()
+        self._p = p
+        self._draw_selection()
+        order = self._atoms[np.argsort(p[self._atoms, 2])]  # hinten zuerst
+        if self.ellipsoids:
+            self.atom_item.setData([], [])
+            rank = {i: k for k, i in enumerate(order)}
+            for it, rim, i in zip(self._ells, self._rims, self._atoms):
+                self._place_ellipsoid(it, i, p)
+                it.setZValue(1 + rank[i] * 1e-4)
+                if rim is not None:
+                    rim.setPath(self._rim_path(i, p))
+                    rim.setZValue(1 + rank[i] * 1e-4 + 5e-5)
+        elif self.style == self.STYLES[2]:  # Stäbe: keine Atomkugeln
+            self.atom_item.setData([], [])
+        else:
+            self.atom_item.setData(x=p[order, 0], y=p[order, 1], size=[2 * self._pick_r[i] for i in order],
+                                   brush=[self._brush[i] for i in order], pen=[self._pen[i] for i in order])
+        mb = self._metal_bonds
+        self.metal_item.setData(*np.stack([p[mb[:, 0], :2], p[mb[:, 1], :2]], 1).reshape(-1, 2).T) if len(mb)             else self.metal_item.setData([], [])
+        b = self._bonds
+        if len(b):
+            self.bond_item.setData(*np.stack([p[b[:, 0], :2], p[b[:, 1], :2]], 1).reshape(-1, 2).T)
+        else:
+            self.bond_item.setData([], [])
+        for it, i, j in self._bond_items:  # vom Atom bis zur Bindungsmitte
+            seg = np.stack([p[i, :2], (p[i, :2] + p[j, :2]) / 2], 1).reshape(-1, 2)
+            it.setData(seg[:, 0], seg[:, 1])
+        hb = [x for h in self.hb if self.show_h for x in (p[h.h_i, :2], ((h.a_xyz - centre) @ self.rot.T)[:2])]
+        self.hb_item.setData(*np.array(hb).T) if hb else self.hb_item.setData([], [])
         if self.show_cell:
             corners = np.array(list(np.ndindex(2, 2, 2)), float)
-            edges = [(a, b) for a in range(8) for b in range(a + 1, 8) if np.sum(corners[a] != corners[b]) == 1]
+            edges = [(a, c) for a in range(8) for c in range(a + 1, 8) if np.sum(corners[a] != corners[c]) == 1]
             q = (corners @ s.cell_m.T - centre) @ self.rot.T
-            e = np.array([q[k, :2] for a, b in edges for k in (a, b)])
+            e = np.array([q[k, :2] for a, c in edges for k in (a, c)])
             self.cell_item.setData(e[:, 0], e[:, 1])
-            for k, name in ((4, "a"), (2, "b"), (1, "c")):  # Ecken (1,0,0), (0,1,0), (0,0,1)
-                t = pg.TextItem(name, color="#9a9893", anchor=(0.5, 0.5))
-                t.setPos(*q[k, :2])
-                self.addItem(t)
-                self._labels.append(t)
+            for it, k in zip(self._axes, (4, 2, 1)):  # Ecken (1,0,0), (0,1,0), (0,0,1)
+                it.setPos(*q[k, :2])
         else:
             self.cell_item.setData([], [])
-        if self.show_labels:
-            font = QtGui.QFont(["Segoe UI Variable Text", "Segoe UI"])
-            font.setPointSizeF(8)
-            for i in order:
-                if s.asym[i] and s.elements[i] != "H":
-                    t = pg.TextItem(s.labels[i], color="#2f3437", anchor=(0, 1))
-                    t.setFont(font)
-                    r = 0.22 + 0.25 * core.COV.get(s.elements[i], 1.5)  # neben die Kugel, nicht darauf
-                    t.setPos(p[i, 0] + 0.75 * r, p[i, 1] + 0.75 * r)
-                    self.addItem(t)
-                    self._labels.append(t)
+        self._place_labels(p)
+
+    def _place_labels(self, p: np.ndarray) -> None:
+        """Namen gierig ohne Überlappung setzen: je Name die erste von acht Lagen rund um das Atom (drei Abstände, abgerückte mit Hinweislinie),
+        die weder einen schon gesetzten Namen noch ein anderes Atom verdeckt; sonst die mit den wenigsten
+        Überschneidungen. Gerechnet in Bildschirmpixeln, damit es bei jedem Zoom passt."""
+        if not self._labels:
+            self.leader_item.setData([], [])
+            return
+        sx, sy = self.box.viewPixelSize()
+        if not sx or not sy:
+            return
+        vis = self._atoms
+        ax, ay = p[vis, 0] / sx, -p[vis, 1] / sy  # Pixel, y nach unten
+        ar = self._pick_r[vis] / sx
+        placed: list[tuple[float, float, float, float]] = []
+        lines: list[float] = []
+        order = sorted(range(len(self._labels)), key=lambda k: -p[self._label_atoms[k], 2])  # vorn zuerst
+        for k in order:
+            t, i = self._labels[k], self._label_atoms[k]
+            w, h = t.size
+            cx, cy, r = p[i, 0] / sx, -p[i, 1] / sy, self._pick_r[i] / sx
+            best = None
+            for gap in (3, 14, 30):  # weiter weg nur mit Hinweislinie
+                for dx, dy in _SPOTS:
+                    # Rechteck so an den Kreis legen, dass die zum Atom zeigende Ecke/Kante den Abstand hält
+                    x0 = cx + dx * (r + gap) - (w if dx < 0 else w / 2 if dx == 0 else 0)
+                    y0 = cy + dy * (r + gap) - (h if dy < 0 else h / 2 if dy == 0 else 0)
+                    x1, y1 = x0 + w, y0 + h
+                    nx = np.clip(ax, x0, x1) - ax
+                    ny = np.clip(ay, y0, y1) - ay
+                    hit_atoms = int(np.count_nonzero(nx * nx + ny * ny < ar * ar))
+                    hit_labels = sum(not (x1 + 2 < a or x0 - 2 > c or y1 + 2 < b or y0 - 2 > d)  # 2 px Luft
+                                     for a, b, c, d in placed)
+                    score = 10 * hit_labels + hit_atoms + gap / 30  # bei Gleichstand nah am Atom
+                    if best is None or score < best[0]:
+                        best = (score, x0, y0, x1, y1, gap)
+                    if score == 0:
+                        break
+                if best[0] == 0:
+                    break
+            _, x0, y0, x1, y1, gap = best
+            placed.append((x0, y0, x1, y1))
+            t.setPos(x0 * sx, -y0 * sy)  # linke obere Ecke zurück in Ansichtskoordinaten
+            # Hinweislinie vom Atomrand zum nächsten Punkt des Namens, nur für abgerückte Namen
+            qx, qy = np.clip(cx, x0, x1), np.clip(cy, y0, y1)
+            d = np.hypot(qx - cx, qy - cy)
+            if gap > 3 and d - r > 5:
+                ex, ey = cx + (qx - cx) * r / d, cy + (qy - cy) * r / d
+                lines += [ex * sx, -ey * sy, qx * sx, -qy * sy]
+        xy = np.array(lines).reshape(-1, 2)
+        self.leader_item.setData(xy[:, 0], xy[:, 1]) if len(xy) else self.leader_item.setData([], [])
+
+    def _place_ellipsoid(self, it: QtWidgets.QGraphicsEllipseItem, i: int, p: np.ndarray) -> None:
+        """50-%-Ellipsoid: kartesisches U in die Blickrichtung drehen, den Bildebenen-Anteil (2×2) zerlegen und als
+        gedrehte Ellipse mit Halbachsen 1,5382·√λ zeichnen. shortcut: Umriss der Projektion ohne Hauptachsen-
+        Oktanten wie in ORTEP – für Publikationsbilder Olex2/Mercury verwenden."""
+        s = self.s
+        w, v = np.linalg.eigh((self.rot @ s.u[i] @ self.rot.T)[:2, :2])
+        a = core.TELP50 * np.sqrt(np.clip(w, 1e-6, None))
+        if s.elements[i] == "H" and not s.aniso[i]:
+            a = np.array([0.12, 0.12])  # ORTEP-Konvention: isotropes H als kleine Kugel mit festem Radius
+        # Einheitskreis → Ellipse: Spalten von v·diag(a), verschoben auf die Atomlage
+        it.setTransform(QtGui.QTransform(v[0, 0] * a[0], v[1, 0] * a[0], v[0, 1] * a[1], v[1, 1] * a[1],
+                                         p[i, 0], p[i, 1]))
+
+    # -------------------------------------------------------------- Maus: Überfahren und Messen
+
+    def _size(self, i: int) -> float:
+        """Gezeichneter Radius (Å) von Atom ``i`` im aktuellen Stil; zugleich Fangradius der Maus."""
+        s, e = self.s, self.s.elements[i]
+        if self.style == self.STYLES[3]:
+            return core.VDW.get(e, 2.0)
+        if self.style == self.STYLES[2]:
+            return 0.2
+        if self.ellipsoids:
+            if e == "H" and not s.aniso[i]:
+                return 0.15
+            return max(0.2, core.TELP50 * float(np.sqrt(max(np.linalg.eigvalsh(s.u[i])[-1], 0))))
+        return _radius(e)
+
+    def atom_at(self, pos: QtCore.QPointF) -> int | None:
+        """Vorderstes sichtbares Atom unter der Szenenposition ``pos``."""
+        if self.s is None or not len(self._p):
+            return None
+        v = self.box.mapSceneToView(pos)
+        idx = self._atoms
+        d = np.hypot(self._p[idx, 0] - v.x(), self._p[idx, 1] - v.y())
+        hit = idx[d <= self._pick_r[idx]]
+        return int(hit[np.argmax(self._p[hit, 2])]) if len(hit) else None
+
+    def bond_at(self, pos: QtCore.QPointF) -> tuple[int, int] | None:
+        if self.s is None or not len(self._p):
+            return None
+        v = self.box.mapSceneToView(pos)
+        b = np.array(list(self._bonds) + list(self._metal_bonds), int).reshape(-1, 2)
+        if not len(b):
+            return None
+        a, ab = self._p[b[:, 0], :2], self._p[b[:, 1], :2] - self._p[b[:, 0], :2]
+        q = np.array([v.x(), v.y()])
+        t = np.clip(np.einsum("ij,ij->i", q - a, ab) / np.maximum(np.einsum("ij,ij->i", ab, ab), 1e-9), 0, 1)
+        d = np.linalg.norm(a + t[:, None] * ab - q, axis=1)  # Abstand Maus ↔ Strecke
+        k = int(np.argmin(d))
+        return (int(b[k, 0]), int(b[k, 1])) if d[k] < 0.12 else None
+
+    def _hover(self, pos: QtCore.QPointF) -> None:
+        """Daten zum Atom bzw. zur Bindung unter der Maus als Tooltip (wie Olex2)."""
+        i = self.atom_at(pos)
+        if i is not None:
+            text = "<br>".join(core.atom_info(self.s, i))
+            text = "<b>" + text.replace("<br>", "</b><br>", 1)
+        elif (b := self.bond_at(pos)) is not None:
+            text = core.measure(self.s, list(b))
+        else:
+            QtWidgets.QToolTip.hideText()
+            return
+        QtWidgets.QToolTip.showText(QtGui.QCursor.pos(), text, self)
+
+    def _clicked(self, pos: QtCore.QPointF) -> None:
+        """Klick auf ein Atom wählt es (nochmal: abwählen), Klick ins Leere leert die Auswahl."""
+        i = self.atom_at(pos)
+        if i is None:
+            self.selection = []
+        elif i in self.selection:
+            self.selection.remove(i)
+        else:
+            self.selection.append(i)
+        self._draw_selection()
+
+    def _draw_selection(self) -> None:
+        sel = self.selection
+        if self.s is None or not sel or not len(self._p):
+            self.sel_item.setData([], [])
+            self.sel_line.setData([], [])
+            self.measure_label.hide()
+            return
+        p = self._p
+        self.sel_item.setData(x=p[sel, 0], y=p[sel, 1], size=[2.6 * self._pick_r[i] for i in sel])
+        self.sel_line.setData(p[sel, 0], p[sel, 1]) if 2 <= len(sel) <= 4 else self.sel_line.setData([], [])
+        text = core.measure(self.s, sel) or ", ".join(_pretty(self.s.labels[i], self.s.elements[i]) for i in sel)
+        self.measure_label.setText(text)
+        self.measure_label.adjustSize()
+        self.measure_label.move(10, self.height() - self.measure_label.height() - 10)
+        self.measure_label.show()
+
+    _T = np.linspace(0, 2 * np.pi, 41)
+
+    def _rim_path(self, i: int, p: np.ndarray) -> QtGui.QPainterPath:
+        """Hauptachsen-Ringe (wie ORTEP/Olex2): die drei Ellipsen in den Ebenen je zweier Hauptachsen, nur wo die
+        Oberfläche zum Betrachter zeigt (Normale ∝ U⁻¹·x mit positiver z-Komponente)."""
+        u = self.rot @ self.s.u[i] @ self.rot.T
+        w, v = np.linalg.eigh(u)
+        ax = v * (core.TELP50 * np.sqrt(np.clip(w, 1e-6, None)))  # Spalten: Halbachsen
+        uinv = np.linalg.inv(u + 1e-9 * np.eye(3))
+        xs, ys, conn = [], [], []
+        for a, b in ((0, 1), (0, 2), (1, 2)):
+            pts = np.outer(np.cos(self._T), ax[:, a]) + np.outer(np.sin(self._T), ax[:, b])
+            front = (pts @ uinv.T)[:, 2] > 0
+            xs.append(p[i, 0] + pts[:, 0])
+            ys.append(p[i, 1] + pts[:, 1])
+            c = front & np.roll(front, -1)
+            c[-1] = False  # Ringe nicht miteinander verbinden
+            conn.append(c)
+        return pg.arrayToQPath(np.concatenate(xs), np.concatenate(ys), connect=np.concatenate(conn))
+
+    def _legend(self) -> None:
+        s = self.s
+        els = [] if s is None else sorted({e for e, v in zip(s.elements, self._visible()) if v},
+                                         key=lambda e: (e != "C", e != "H", e))
+        dot = lambda e: core.COLOR.get(e, "#e0a0c0") if QtGui.QColor(core.COLOR.get(e, "#e0a0c0")).lightness() < 225             else "#c4c7cc"  # weiße Elemente (H) auf weißem Grund grau  # noqa: E731
+        self.legend.setText("<br>".join(f"<font size='+2' color='{dot(e)}'>●</font>&nbsp;<b>{e}</b>" for e in els))
+        self.legend.adjustSize()
+
+    def drawBackground(self, painter: QtGui.QPainter, rect: QtCore.QRectF) -> None:  # noqa: N802
+        """Einheitlich weiß (Olex2 hat einen blauen Verlauf; Weiß ist ruhiger und druckt sauber)."""
+        painter.fillRect(rect, QtGui.QColor("#ffffff"))
+
+    def fit(self) -> None:
+        """Auf das Molekül einpassen (die Zelle darf überstehen)."""
+        if self.s is None or not self._vis.any():
+            return
+        p, _c = self._project()
+        q = p[self._vis, :2]
+        lo, hi = q.min(axis=0) - 1.2, q.max(axis=0) + 1.2
+        self.box.setRange(xRange=(lo[0], hi[0]), yRange=(lo[1], hi[1]), padding=0.02)
 
 
 class CifView(QtWidgets.QWidget):
@@ -165,18 +553,49 @@ class CifView(QtWidgets.QWidget):
         self.grow = QtWidgets.QCheckBox("Moleküle vervollständigen")
         self.grow.setToolTip("Über die Symmetrie fortgesetzte Molekülteile ergänzen (z. B. Molekül auf einem "
                              "Inversionszentrum); ergänzte Atome sind heller umrandet und mit ' benannt")
-        self.grow.setChecked(True)
+        self.grow.setChecked(False)  # wie Olex2: zuerst die asymmetrische Einheit
         self.grow.toggled.connect(lambda _: self._build())
         self.show_h = QtWidgets.QCheckBox("Wasserstoff")
-        self.show_labels = QtWidgets.QCheckBox("Beschriftung")
         self.show_cell = QtWidgets.QCheckBox("Elementarzelle")
+        self.label_mode = QtWidgets.QComboBox()
+        self.label_mode.addItems(StructurePlot.LABEL_MODES)
+        self.label_mode.setCurrentText("keine")  # wie Olex2; die Legende zeigt die Elemente
+        self.label_mode.setToolTip("„automatisch“: alle Nicht-H-Atome bis 30 Atome, darüber nur Heteroatome")
+        self.label_mode.currentTextChanged.connect(lambda _: self._options())
+        self.minor = QtWidgets.QCheckBox("Fehlordnung: alle Lagen")
+        self.minor.setToolTip("Sonst nur die Hauptlage fehlgeordneter Gruppen (PART mit Besetzung > 0,5); "
+                              "Bindungen nie zwischen verschiedenen Lagen")
+        self.minor.toggled.connect(lambda _: self._build())
+        self.fragment = QtWidgets.QComboBox()
+        self.fragment.setToolTip("Nur ein Molekül zeigen (z. B. bei mehreren unabhängigen Molekülen oder "
+                                 "Lösungsmittel); die Tabellen gelten weiter für alle")
+        self.fragment.currentIndexChanged.connect(lambda _: (self._options(), self.plot.fit()))
+        self._frags: list[list[int]] = []
+        self.show_hb = QtWidgets.QCheckBox("Wasserstoffbrücken")
+        self.show_hb.setToolTip("D–H···A mit D, A = N, O, F, S, Cl, Br; D···A ≤ 3,2 Å, Winkel ≥ 120°; gestrichelt, "
+                                "auch zu Nachbarmolekülen")
+        self.style = QtWidgets.QComboBox()
+        self.style.addItems(StructurePlot.STYLES)
+        self.style.setToolTip("Ellipsoide: thermische Auslenkung aus den Uij (50 % Aufenthaltswahrscheinlichkeit), "
+                              "isotrope Atome punktiert · Kugeln und Stäbe · Stäbe · Kalotten mit van-der-Waals-Radien")
+        self.style.currentTextChanged.connect(lambda _: self._options())
+        self.packing = QtWidgets.QCheckBox("Packung (Elementarzelle)")
+        self.packing.setToolTip("Alle symmetrieäquivalenten Moleküle, deren Schwerpunkt in der Elementarzelle liegt")
+        self.packing.toggled.connect(lambda _: self._build())
         g = QtWidgets.QVBoxLayout()
-        for w in (self.grow, self.show_h, self.show_labels, self.show_cell):
-            if w is not self.grow:
-                w.setChecked(True)
+        g.addWidget(self.packing)
+        for w in (self.grow, self.minor, self.show_h, self.show_hb, self.show_cell):
+            if w not in (self.grow, self.minor):
+                w.setChecked(w in (self.show_h, self.show_hb))
                 w.toggled.connect(lambda _: self._options())
             g.addWidget(w)
-        g.addWidget(ui.muted("Ziehen dreht, Mausrad zoomt, Doppelklick zeigt alles."))
+        for name, w in (("Stil", self.style), ("Beschriftung", self.label_mode), ("Molekül", self.fragment)):
+            row = QtWidgets.QHBoxLayout()
+            row.addWidget(QtWidgets.QLabel(name))
+            row.addWidget(w, 1)
+            g.addLayout(row)
+        g.addWidget(ui.muted("Ziehen dreht, Mausrad zoomt, Doppelklick zeigt alles. Maus über einem Atom: Daten; "
+                             "Klick auf 2–4 Atome: Abstand, Winkel, Torsion, ab 5: Ebene; Klick ins Leere: aufheben."))
         side = ui.inspector(
             ui.column(ui.button("Struktur öffnen …", self.open_dialog, "CIF aus SHELXL/Olex2 oder SHELX .res/.ins",
                                 primary=True), self.name),
@@ -185,6 +604,9 @@ class CifView(QtWidgets.QWidget):
         self.table = _table(["Größe", "Wert"])
         self.bond_table = _table(["Atom 1", "Atom 2", "d / Å"])
         self.angle_table = _table(["Atom 1", "Atom 2", "Atom 3", "Winkel / °"])
+        self.tors_table = _table(["Atom 1", "Atom 2", "Atom 3", "Atom 4", "Torsion / °"])
+        self.hb_table = _table(["D–H···A", "d(D–H) / Å", "d(H···A) / Å", "d(D···A) / Å", "∠DHA / °", "Symmetrie A"])
+        self.hb: list[core.HBond] = []
         self.info = ui.muted("")
         self.info.setWordWrap(True)
         self.text = ui.exp_text()
@@ -197,6 +619,8 @@ class CifView(QtWidgets.QWidget):
         geo.addWidget(self.bond_table)
         geo.addWidget(self.angle_table)
         self.tabs.addTab(geo, "Bindungen && Winkel")
+        self.tabs.addTab(self.tors_table, "Torsionen")
+        self.tabs.addTab(self.hb_table, "Wasserstoffbrücken")
         main = ui.column(self.tabs, self.info, ui.exp_card(self.text, self.exp_line))
         split = QtWidgets.QSplitter()
         split.addWidget(main)
@@ -206,6 +630,7 @@ class CifView(QtWidgets.QWidget):
         lay = QtWidgets.QHBoxLayout(self)
         lay.setContentsMargins(8, 6, 0, 0)
         lay.addWidget(split)
+        self._options()  # Plot-Voreinstellungen = Häkchen
 
     def open_dialog(self) -> None:
         start = QtCore.QSettings("aprogram", "aprogram").value("last_dir", "")
@@ -227,15 +652,43 @@ class CifView(QtWidgets.QWidget):
 
     def _build(self) -> None:
         """Strukturmodell, Bild und Geometrietabellen neu aufbauen."""
-        self.struct = core.structure(self.d, self.lps, self.grow.isChecked()) if self.d else None
-        self.plot.set_structure(self.struct)
+        self.struct = core.structure(self.d, self.lps, self.grow.isChecked(), self.minor.isChecked())             if self.d else None
+        self.hb = core.hbonds(self.struct, self.lps) if self.struct else []
+        self.plot.hb = self.hb if self.show_hb.isChecked() else []
+        shown = core.pack(self.struct, self.lps) if self.struct and self.packing.isChecked() else self.struct
+        self._fill_fragments(shown)
+        self.plot.fragment = self._frags[self.fragment.currentIndex() - 1] if self.fragment.currentIndex() > 0             else None
+        self.plot.set_structure(shown)  # Tabellen bleiben bei der asymmetrischen Einheit
+        _fill(self.tors_table, [[a, b, c, e, f"{x:.1f}"] for a, b, c, e, x in
+                                (core.torsions(self.struct) if self.struct else [])])
+        _fill(self.hb_table, [[f"{b.d}–{b.h}···{b.a}", f"{b.d_dh:.2f}", f"{b.d_ha:.2f}", f"{b.d_da:.3f}",
+                               f"{b.angle:.0f}", b.sym or "x,y,z"] for b in self.hb])
         bonds, angles = core.geometry(self.struct) if self.struct else ([], [])
         _fill(self.bond_table, [[a, b, f"{x:.3f}"] for a, b, x in bonds])
         _fill(self.angle_table, [[a, b, c, f"{x:.1f}"] for a, b, c, x in angles])
 
+    def _fill_fragments(self, s: core.Structure | None) -> None:
+        """Auswahl „Molekül“: zusammenhängende Teile mit Summenformel, größte zuerst."""
+        self._frags = sorted((g for g in core._components(len(s.labels), s.bonds) if len(g) > 1), key=len,
+                             reverse=True) if s else []
+        self.fragment.blockSignals(True)
+        self.fragment.clear()
+        self.fragment.addItem("alle")
+        for k, g in enumerate(self._frags, 1):
+            f: dict[str, int] = {}
+            for i in g:
+                f[s.elements[i]] = f.get(s.elements[i], 0) + 1
+            self.fragment.addItem(f"{k}: {ms.hill(f)}")
+        self.fragment.setEnabled(len(self._frags) > 1)
+        self.fragment.blockSignals(False)
+
     def _options(self) -> None:
-        self.plot.show_h, self.plot.show_labels, self.plot.show_cell = (
-            w.isChecked() for w in (self.show_h, self.show_labels, self.show_cell))
+        self.plot.show_h, self.plot.show_cell = (w.isChecked() for w in (self.show_h, self.show_cell))
+        self.plot.label_mode = self.label_mode.currentText()
+        k = self.fragment.currentIndex()
+        self.plot.fragment = self._frags[k - 1] if 0 < k <= len(self._frags) else None
+        self.plot.style = self.style.currentText()
+        self.plot.hb = self.hb if self.show_hb.isChecked() else []
         self.plot.redraw()
 
     def formula_check(self) -> str:
@@ -282,19 +735,31 @@ class CifView(QtWidgets.QWidget):
             f"<p>{html.escape(self.info.text())}</p>" if self.info.text() else "",
             "<h3>Kristalldaten</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
             "<h3>Bindungslängen (ohne H)</h3>" + ui.html_table(self.bond_table) if self.bond_table.rowCount() else "",
+            "<h3>Wasserstoffbrücken</h3>" + ui.html_table(self.hb_table) if self.hb_table.rowCount() else "",
         ]), self.path.name if self.path else "Kristallstruktur")
 
     def state(self) -> dict:
         return {"path": str(self.path) if self.path else None, "label": self.label.text(),
-                "grow": self.grow.isChecked(), "h": self.show_h.isChecked(), "labels": self.show_labels.isChecked(),
-                "cell": self.show_cell.isChecked()}
+                "grow": self.grow.isChecked(), "h": self.show_h.isChecked(), "labels": self.label_mode.currentText(),
+                "minor": self.minor.isChecked(),
+                "cell": self.show_cell.isChecked(), "hb": self.show_hb.isChecked(),
+                "style": self.style.currentText(), "packing": self.packing.isChecked()}
 
     def restore(self, s: dict, path: Path | None) -> None:
         self.label.setText(s.get("label", ""))
-        for w, k in ((self.grow, "grow"), (self.show_h, "h"), (self.show_labels, "labels"), (self.show_cell, "cell")):
+        for w, k in ((self.grow, "grow"), (self.show_h, "h"), (self.show_cell, "cell"), (self.minor, "minor"),
+                     (self.show_hb, "hb"), (self.packing, "packing")):
             w.blockSignals(True)
-            w.setChecked(s.get(k, True))
+            w.setChecked(s.get(k, w in (self.show_h, self.show_hb)))
             w.blockSignals(False)
+        style = s.get("style") or StructurePlot.STYLES[0 if s.get("ellipsoids", True) else 1]  # ältere Sitzungen
+        self.style.blockSignals(True)
+        self.style.setCurrentText(style)
+        self.style.blockSignals(False)
+        mode = s.get("labels", "keine")  # ältere Sitzungen: True/False
+        self.label_mode.blockSignals(True)
+        self.label_mode.setCurrentText(mode if isinstance(mode, str) else ("automatisch" if mode else "keine"))
+        self.label_mode.blockSignals(False)
         self._options()
         if path:
             self.open_path(path)

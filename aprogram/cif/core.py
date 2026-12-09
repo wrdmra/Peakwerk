@@ -105,7 +105,10 @@ def get(d: dict[str, str], names: list[str]) -> str:
 
 
 def table(d: dict[str, str]) -> list[tuple[str, str]]:
-    return [(label, v.replace("\\a", "α").replace("\\b", "β")) for label, names in FIELDS if (v := get(d, names))]
+    rows = [(label, v.replace("\\a", "α").replace("\\b", "β")) for label, names in FIELDS if (v := get(d, names))]
+    if (rho := density(d)) is not None:
+        rows.append(("ρ berechnet / g cm⁻³", f"{rho:.3f}"))
+    return rows
 
 
 def number(v: str) -> float | None:
@@ -180,9 +183,27 @@ def paragraph(d: dict[str, str], name: str = "") -> str:
     return s
 
 
+def density(d: dict[str, str]) -> float | None:
+    """Röntgendichte ρ = Z·M / (N_A·V) in g/cm³ (V in Å³, also N_A·10⁻²⁴ = 0,602214076); M aus der CIF oder aus
+    der Summenformel."""
+    from ..ms import core as ms
+
+    z, v = (number(get(d, [k])) for k in ("_cell_formula_units_z", "_cell_volume"))
+    mw = number(get(d, ["_chemical_formula_weight"])) if get(d, ["_chemical_formula_weight"]) else None
+    if mw is None and formula(d):
+        try:
+            mw = ms.average_mass(ms.parse_formula(formula(d)))
+        except (ValueError, KeyError):
+            return None
+    return z * mw / (v * 0.602214076) if z and v and mw else None
+
+
 def checks(d: dict[str, str]) -> list[str]:
     """Hinweise auf auffällige Gütewerte (grobe Faustregeln aus checkCIF)."""
     out = []
+    rho, given = density(d), get(d, ["_exptl_crystal_density_diffrn"])
+    if rho and given and number(given) and abs(rho - number(given)) > 0.01:
+        out.append(f"Dcalc in der CIF {given} g/cm³, aus Z·M/V berechnet {rho:.3f} g/cm³ (Z oder Formel prüfen)")
     r1, wr2, goof = (number(get(d, [k])) if get(d, [k]) else None for k in
                      ("_refine_ls_r_factor_gt", "_refine_ls_wr_factor_ref", "_refine_ls_goodness_of_fit_ref"))
     if r1 is not None and r1 > 0.10:
@@ -267,6 +288,11 @@ def symops(lps: list[dict[str, list[str]]]) -> list[tuple[np.ndarray, np.ndarray
 
 def atoms(lps: list[dict[str, list[str]]]) -> list[tuple[int, np.ndarray, float, float]]:
     """(Ordnungszahl, Lage, Besetzung, Uiso) je Atom der asymmetrischen Einheit."""
+    return [(ELEMENTS.index(el) + 1, xyz, occ, u) for _lab, el, xyz, occ, u, _p in _sites(lps)]
+
+
+def _sites(lps: list[dict[str, list[str]]]) -> list[tuple[str, str, np.ndarray, float, float, int]]:
+    """(Label, Element, Lage, Besetzung, Uiso, Fehlordnungslage PART) je Atom der asymmetrischen Einheit."""
     lp = _loop(lps, "_atom_site_label")
     out = []
     for k, label in enumerate(lp.get("_atom_site_label", [])):
@@ -283,7 +309,25 @@ def atoms(lps: list[dict[str, list[str]]]) -> list[tuple[int, np.ndarray, float,
             continue
         occ = number(lp.get("_atom_site_occupancy", ["1"] * (k + 1))[k]) or 1.0
         u = number(lp.get("_atom_site_u_iso_or_equiv", ["0.02"] * (k + 1))[k]) or 0.02
-        out.append((ELEMENTS.index(el) + 1, xyz, occ, u))
+        part = number(lp.get("_atom_site_disorder_group", ["."] * (k + 1))[k])
+        out.append((label, el, xyz, occ, u, abs(int(part)) if part is not None else 0))
+    return out
+
+
+ANISO = ("11", "22", "33", "12", "13", "23")  # Reihenfolge der CIF-Spalten _atom_site_aniso_U_ij
+
+
+def adps(lps: list[dict[str, list[str]]]) -> dict[str, np.ndarray]:
+    """Label → anisotrope Auslenkung U (3×3, Å², auf die Kristallachsen bezogen wie in der CIF)."""
+    lp = _loop(lps, "_atom_site_aniso_label")
+    out = {}
+    for k, lab in enumerate(lp.get("_atom_site_aniso_label", [])):
+        try:
+            u11, u22, u33, u12, u13, u23 = (number(lp[f"_atom_site_aniso_u_{ij}"][k]) for ij in ANISO)
+        except (KeyError, IndexError):
+            break
+        if None not in (u11, u22, u33, u12, u13, u23):
+            out[lab] = np.array([[u11, u12, u13], [u12, u22, u23], [u13, u23, u33]])
     return out
 
 
@@ -403,7 +447,9 @@ def shelx(text: str) -> tuple[dict[str, str], list[dict[str, list[str]]]]:
     ops = [(np.eye(3), np.zeros(3))]
     at: dict[str, list[str]] = {k: [] for k in ("_atom_site_label", "_atom_site_type_symbol", "_atom_site_fract_x",
                                                  "_atom_site_fract_y", "_atom_site_fract_z", "_atom_site_occupancy",
-                                                 "_atom_site_u_iso_or_equiv")}
+                                                 "_atom_site_u_iso_or_equiv", "_atom_site_disorder_group")}
+    an: dict[str, list[str]] = {"_atom_site_aniso_label": [], **{f"_atom_site_aniso_u_{ij}": [] for ij in ANISO}}
+    part = 0
     after = False  # nach HKLF folgen in einer .res nur noch R-Werte (REM) und Q-Peaks
     for ln in lines:
         tok = ln.split()
@@ -436,6 +482,8 @@ def shelx(text: str) -> tuple[dict[str, str], list[dict[str, list[str]]]]:
             unit = [float(x) for x in tok[1:]]
         elif cmd == "FVAR":
             fvars = [float(x) for x in tok[1:]] or [1.0]
+        elif cmd == "PART":
+            part = int(float(tok[1])) if len(tok) > 1 and re.fullmatch(r"-?\d+", tok[1]) else 0
         elif cmd == "REM":
             for key, pat in (("_refine_ls_r_factor_gt", r"R1\s*=\s*([\d.]+)"),
                              ("_refine_ls_wr_factor_ref", r"wR2\s*=\s*([\d.]+)"),
@@ -454,8 +502,12 @@ def shelx(text: str) -> tuple[dict[str, str], list[dict[str, list[str]]]]:
             if not 1 <= n <= len(sfac):
                 continue
             u = (sum(us[:3]) / 3 if len(us) >= 6 else us[0]) if us else 0.02
-            for k, v in zip(at, (tok[0], sfac[n - 1], x, y, z, sof, u if u > 0 else 0.03)):
+            for k, v in zip(at, (tok[0], sfac[n - 1], x, y, z, sof, u if u > 0 else 0.03, part)):
                 at[k].append(str(v))
+            if len(us) >= 6:  # SHELX-Reihenfolge U11 U22 U33 U23 U13 U12
+                an["_atom_site_aniso_label"].append(tok[0])
+                for ij, v in zip(("11", "22", "33", "23", "13", "12"), us):
+                    an[f"_atom_site_aniso_u_{ij}"].append(str(v))
     # LATT: positiv = zentrosymmetrisch (Inversion ergänzen), Betrag = Zentrierung
     if latt > 0:
         ops += [(-m, -t) for m, t in ops]
@@ -468,7 +520,7 @@ def shelx(text: str) -> tuple[dict[str, str], list[dict[str, list[str]]]]:
         ca, cb, cg = (np.cos(np.radians(x)) for x in (al, be, ga))
         d["_cell_volume"] = f"{a * b * c * np.sqrt(1 - ca * ca - cb * cb - cg * cg + 2 * ca * cb * cg):.1f}"
     sym = {"_space_group_symop_operation_xyz": [_xyz_op(m, t) for m, t in ops]}
-    return d, [sym, at]
+    return d, [sym, at, an]
 
 
 def read(path) -> tuple[dict[str, str], list[dict[str, list[str]]]]:
@@ -494,12 +546,20 @@ COV = {"H": 0.31, "B": 0.84, "C": 0.76, "N": 0.71, "O": 0.66, "F": 0.57, "Si": 1
        "Ga": 1.22, "Ge": 1.20, "As": 1.19, "Se": 1.20, "Zr": 1.75, "Mo": 1.54, "Ru": 1.46, "Rh": 1.42, "Pd": 1.39,
        "Ag": 1.45, "Cd": 1.44, "Sn": 1.39, "Sb": 1.39, "Te": 1.38, "W": 1.62, "Re": 1.51, "Os": 1.44, "Ir": 1.41,
        "Pt": 1.36, "Au": 1.36, "Hg": 1.32, "Pb": 1.46, "Bi": 1.48, "Ln": 1.9}
+# Van-der-Waals-Radien in Å (Bondi 1964; Ag, Se u. a. nach Alvarez 2013) für das Kalottenmodell; sonst 2,0 Å
+VDW = {"H": 1.20, "B": 1.92, "C": 1.70, "N": 1.55, "O": 1.52, "F": 1.47, "Si": 2.10, "P": 1.80, "S": 1.80,
+       "Cl": 1.75, "Br": 1.85, "I": 1.98, "Se": 1.90, "Te": 2.06, "As": 1.85, "Na": 2.27, "K": 2.75, "Mg": 1.73,
+       "Ni": 1.63, "Cu": 1.40, "Zn": 1.39, "Pd": 1.63, "Ag": 1.72, "Pt": 1.75, "Au": 1.66, "Hg": 1.55, "Sn": 2.17}
 # Farben nach dem üblichen CPK/Jmol-Schema
-COLOR = {"H": "#ffffff", "C": "#909090", "N": "#3050f8", "O": "#ff0d0d", "F": "#90e050", "Cl": "#1ff01f",
+COLOR = {"H": "#ffffff", "C": "#8e8a8a", "N": "#3050f8", "O": "#ff0d0d", "F": "#90e050", "Cl": "#1ff01f",
          "Br": "#a62929", "I": "#940094", "S": "#ffff30", "P": "#ff8000", "B": "#ffb5b5", "Si": "#f0c8a0",
          "Fe": "#e06633", "Co": "#f090a0", "Ni": "#50d050", "Cu": "#c88033", "Zn": "#7d80b0", "Pd": "#006985",
-         "Pt": "#d0d0e0", "Au": "#ffd123", "Ag": "#c0c0c0", "Ru": "#248f8f", "Rh": "#0a7d8c", "Ir": "#175487",
-         "Li": "#cc80ff", "Na": "#ab5cf2", "K": "#8f40d4", "Mg": "#8aff00", "Ca": "#3dff00"}
+         "Pt": "#d0d0e0", "Au": "#ffd123", "Ag": "#34479a", "Ru": "#248f8f", "Rh": "#0a7d8c", "Ir": "#175487",
+         "Li": "#cc80ff", "Na": "#ab5cf2", "K": "#8f40d4", "Mg": "#8aff00", "Ca": "#3dff00",
+         "Se": "#7d9cc4", "Te": "#d47a00", "As": "#bd80e3", "Sb": "#9e63b5", "Sn": "#668080", "Ge": "#668f8f",
+         "Ga": "#c28f8f", "Al": "#bfa6a6", "Hg": "#b8b8d0", "Cd": "#ffd98f", "Pb": "#575961", "Bi": "#9e4fb5",
+         "Mo": "#54b5b5", "W": "#2194d6", "Mn": "#9c7ac7", "Cr": "#8a99c7", "Ti": "#bfc2c7", "V": "#a6a6ab",
+         "Zr": "#94e0e0", "Os": "#266696", "Re": "#267dab", "Ln": "#70d4ff"}  # C, Ag, Se wie in Olex2, sonst Jmol
 
 
 def to_cartesian(c: tuple[float, ...]) -> np.ndarray:
@@ -518,52 +578,186 @@ class Structure:
     asym: np.ndarray  # True = Atom der asymmetrischen Einheit, False = symmetrieerzeugt
     bonds: list[tuple[int, int]]
     cell_m: np.ndarray  # Bruch → kartesisch
+    u: np.ndarray  # (n, 3, 3) Auslenkung kartesisch, Å²; isotrope Atome U·I
+    aniso: np.ndarray  # True = anisotrop verfeinert
+    part: np.ndarray  # Fehlordnungslage (SHELX PART, CIF _atom_site_disorder_group), 0 = geordnet
+    occ: np.ndarray | None = None  # Besetzung
 
 
-def _bonded(e1: str, e2: str, dist: float) -> bool:
-    return 0.5 < dist < COV.get(e1, 1.5) + COV.get(e2, 1.5) + 0.45 and not (e1 == e2 == "H")
+# Halbachsen-Faktor des 50-%-Ellipsoids: √χ²(0,5; 3 Freiheitsgrade)
+TELP50 = 1.5382
 
 
-def structure(d: dict[str, str], lps: list[dict[str, list[str]]], grow: bool = True) -> Structure | None:
+def u_cart(u: np.ndarray, m: np.ndarray) -> np.ndarray:
+    """CIF-Uij (auf a, b, c bezogen) → kartesisch: U_c = M·N·U·N·Mᵀ mit N = diag(a*, b*, c*)."""
+    an = m @ np.diag(np.linalg.norm(np.linalg.inv(m), axis=1))
+    return an @ u @ an.T
+
+
+def _bond_ok(els: list[str], part: np.ndarray, i: np.ndarray, j: np.ndarray, dist: np.ndarray) -> np.ndarray:
+    """Bindung, wenn 0,5 Å < d < r_i + r_j + 0,45 Å; nie H–H und nie zwischen verschiedenen Fehlordnungslagen
+    (PART n bindet nur an PART 0 und an PART n, wie in SHELXL)."""
+    r = np.array([COV.get(e, 1.5) for e in els])
+    h = np.array([e == "H" for e in els])
+    return ((dist > 0.5) & (dist < r[i] + r[j] + 0.45) & ~(h[i] & h[j])
+            & ((part[i] == 0) | (part[j] == 0) | (part[i] == part[j])))
+
+
+def _bond_list(els: list[str], xyz: np.ndarray, part: np.ndarray) -> list[tuple[int, int]]:
+    from scipy.spatial import cKDTree
+
+    if len(xyz) < 2:
+        return []
+    cut = 2 * max(COV.get(e, 1.5) for e in els) + 0.45
+    pr = cKDTree(xyz).query_pairs(cut, output_type="ndarray")
+    if not len(pr):
+        return []
+    i, j = pr[:, 0], pr[:, 1]
+    ok = _bond_ok(els, part, i, j, np.linalg.norm(xyz[i] - xyz[j], axis=1))
+    return sorted((int(x), int(y)) for x, y in zip(i[ok], j[ok]))
+
+
+def _near(f: np.ndarray, centre: np.ndarray) -> np.ndarray:
+    """Bild um ganze Zellen neben ``centre`` legen; die Suche über −1…+1 Zellen erfasst dann auch Atome der
+    asymmetrischen Einheit außerhalb von 0…1 (z. B. auf einer Achse bei x = y = 1)."""
+    return f - np.round(f - centre)
+
+
+def major(occ: float, part: int) -> bool:
+    """Gehört das Atom zur Hauptlage? PART 0 immer; sonst Besetzung > 0,5, bei genau 0,5 die ungerade Lage.
+    shortcut: wertet jedes Atom einzeln aus – bei Fehlordnung mit drei Lagen (je < 0,5) entfallen alle; dann
+    „Fehlordnung: alle Lagen“ wählen."""
+    return part == 0 or occ > 0.5 + 1e-6 or (abs(occ - 0.5) < 1e-6 and part % 2 == 1)
+
+
+def structure(d: dict[str, str], lps: list[dict[str, list[str]]], grow: bool = True,
+              minor: bool = False) -> Structure | None:
     """Atome mit Bindungen (Abstand < Summe der Kovalenzradien + 0,45 Å). Mit ``grow`` werden Moleküle, die die
-    asymmetrische Einheit über Symmetrie fortsetzt, vervollständigt (wie „grow“ in Olex2), höchstens zehn Runden."""
+    asymmetrische Einheit über Symmetrie fortsetzt, vervollständigt (wie „grow“ in Olex2), höchstens zehn Runden.
+    Ohne ``minor`` nur die Hauptlage fehlgeordneter Gruppen."""
+    from scipy.spatial import cKDTree
+
     c = cell(d)
     if not all(c[:3]):
         return None
     m = to_cartesian(tuple(x or 90.0 for x in c))
-    lp = _loop(lps, "_atom_site_label")
-    base = [(lab, ELEMENTS[z - 1], xyz) for lab, (z, xyz, _o, _u) in zip(lp.get("_atom_site_label", []), atoms(lps))]
+    base = [x for x in _sites(lps) if minor or major(x[3], x[5])]
     if not base:
         return None
     labels, els = [b[0] for b in base], [b[1] for b in base]
-    frac = [b[2] for b in base]
+    frac = np.array([b[2] for b in base])
+    part = np.array([b[5] for b in base])
+    ani = adps(lps)
+    us = [u_cart(ani[b[0]], m) if b[0] in ani else b[4] * np.eye(3) for b in base]
+    aniso = [lab in ani for lab in labels]
+    occ = [b[3] for b in base]
     asym = [True] * len(base)
     if grow:
         ops = symops(lps)
-        cand = [(i, (mm @ f + t) + np.array(s)) for i, f in enumerate(frac) for mm, t in ops
-                for s in np.ndindex(3, 3, 3)]
-        cand = [(i, p - 1) for i, p in cand]  # Verschiebungen −1, 0, +1
+        minv = np.linalg.inv(m)
+        rots = [m @ mm @ minv for mm, _t in ops]  # Drehung kartesisch für U
+        shifts = np.array(list(np.ndindex(3, 3, 3))) - 1
+        # alle Bilder: Atom × Operation × Verschiebung −1, 0, +1
+        src = np.repeat(np.arange(len(base)), len(ops) * len(shifts))
+        opi = np.tile(np.repeat(np.arange(len(ops)), len(shifts)), len(base))
+        cen = frac.mean(axis=0)
+        cf = np.concatenate([np.concatenate([_near(f @ mm.T + t, cen) + shifts for mm, t in ops])
+                             for f in frac[:, None, :]])
+        cq = cf @ m.T
+        cut = 2 * max(COV.get(e, 1.5) for e in els) + 0.45
+        cart = frac @ m.T
         for _ in range(10):
-            cart = np.array(frac) @ m.T
-            added = False
-            for i, p in cand:
-                q = m @ p
-                dd = np.linalg.norm(cart - q, axis=1)
-                if dd.min() < 0.1:
-                    continue
-                if any(_bonded(els[i], els[j], dd[j]) for j in np.flatnonzero(dd < 3.5)):
-                    labels.append(labels[i] + "'")
-                    els.append(els[i])
-                    frac.append(p)
-                    asym.append(False)
-                    cart = np.vstack([cart, q])
-                    added = True
-            if not added:
+            dist, idx = cKDTree(cart).query(cq, k=min(12, len(cart)), distance_upper_bound=cut)
+            dist, idx = dist.reshape(len(cq), -1), idx.reshape(len(cq), -1)
+            new = dist[:, 0] >= 0.1  # noch nicht vorhanden
+            found = idx < len(cart)
+            jj = np.where(found, idx, 0)
+            r = np.array([COV.get(e, 1.5) for e in els])  # vorhandene Atome; die ersten len(base) sind die Quellen
+            h = np.array([e == "H" for e in els])
+            ok = np.zeros(len(cq), bool)
+            for k in range(dist.shape[1]):  # gleiche Regel wie _bond_ok: vorhandenes Atom j ↔ Bild von src
+                j, dk = jj[:, k], dist[:, k]
+                ok |= (found[:, k] & (dk > 0.5) & (dk < r[j] + r[src] + 0.45) & ~(h[j] & h[src])
+                       & ((part[j] == 0) | (part[src] == 0) | (part[j] == part[src])))
+            pick = np.flatnonzero(new & ok)
+            if not len(pick):
                 break
-    xyz = np.array(frac) @ m.T
-    bonds = [(i, j) for i in range(len(xyz)) for j in range(i + 1, len(xyz))
-             if _bonded(els[i], els[j], float(np.linalg.norm(xyz[i] - xyz[j])))]
-    return Structure(labels, els, xyz, np.array(asym), bonds, m)
+            keep: list[int] = []  # gleiche Lage über zwei Operationen nur einmal
+            for k in pick:
+                if not keep or np.min(np.linalg.norm(cq[keep] - cq[k], axis=1)) >= 0.1:
+                    keep.append(int(k))
+            for k in keep:
+                i = int(src[k])
+                labels.append(labels[i] + "'")
+                els.append(els[i])
+                us.append(rots[opi[k]] @ us[i] @ rots[opi[k]].T)
+                aniso.append(aniso[i])
+                occ.append(occ[i])
+                asym.append(False)
+            part = np.concatenate([part, part[src[keep]]])
+            cart = np.vstack([cart, cq[keep]])
+            frac = np.vstack([frac, cf[keep]])
+    xyz = frac @ m.T
+    return Structure(labels, els, xyz, np.array(asym), _bond_list(els, xyz, part), m, np.array(us), np.array(aniso),
+                     part, np.array(occ))
+
+
+HB_ELEMENTS = {"N", "O", "F", "S", "Cl", "Br"}  # Donoren und Akzeptoren
+
+
+@dataclass
+class HBond:
+    d: str
+    h: str
+    a: str
+    d_dh: float
+    d_ha: float
+    d_da: float
+    angle: float  # D–H···A, °
+    sym: str  # Symmetrieoperation des Akzeptors, leer = asymmetrische Einheit
+    h_i: int  # Index des H in Structure
+    a_xyz: np.ndarray  # Akzeptorlage kartesisch, Å
+
+
+def hbonds(s: Structure, lps: list[dict[str, list[str]]], max_da: float = 3.2,
+           min_angle: float = 120.0) -> list[HBond]:
+    """Wasserstoffbrücken D–H···A der asymmetrischen Einheit: D, A ∈ N, O, F, S, Cl, Br, D···A ≤ ``max_da`` und
+    D–H···A ≥ ``min_angle``. Akzeptoren auch in Nachbarmolekülen (alle Symmetrieoperationen, Zellen −1…+1).
+    shortcut: feste Grenzen statt van-der-Waals-Summen – für lange Brücken zu Cl/Br ``max_da`` erhöhen."""
+    asym = np.flatnonzero(s.asym)
+    minv = np.linalg.inv(s.cell_m)
+    acc = [i for i in asym if s.elements[i] in HB_ELEMENTS]
+    if not acc:
+        return []
+    ops = symops(lps)
+    shifts = np.array(list(np.ndindex(3, 3, 3))) - 1
+    fa = np.array([minv @ s.xyz[i] for i in acc])
+    out = []
+    for i, j in s.bonds:
+        for h, dn in ((i, j), (j, i)):
+            if s.elements[h] != "H" or s.elements[dn] not in HB_ELEMENTS or not s.asym[h]:
+                continue
+            seen: list[np.ndarray] = []
+            for k, (mm, t) in enumerate(ops):
+                img = fa @ mm.T + t
+                base = _near(img, minv @ s.xyz[dn])  # Bilder neben dem Donor
+                for sh in shifts:
+                    q = (base + sh) @ s.cell_m.T
+                    dda = np.linalg.norm(q - s.xyz[dn], axis=1)
+                    for n in np.flatnonzero((dda <= max_da) & (dda > 0.5)):
+                        if any(np.linalg.norm(q[n] - x) < 0.01 for x in seen):
+                            continue
+                        u, v = s.xyz[dn] - s.xyz[h], q[n] - s.xyz[h]
+                        ang = float(np.degrees(np.arccos(np.clip(u @ v / np.linalg.norm(u) / np.linalg.norm(v), -1, 1))))
+                        if ang < min_angle:
+                            continue
+                        seen.append(q[n])
+                        tr = np.round(base[n] + sh - img[n]) + t  # tatsächliche Verschiebung des Akzeptors
+                        same = k == 0 and not tr.any()
+                        out.append(HBond(s.labels[dn], s.labels[h], s.labels[acc[n]], float(np.linalg.norm(u)),
+                                         float(np.linalg.norm(v)), float(dda[n]), ang,
+                                         "" if same else _xyz_op(mm, tr), h, q[n]))
+    return sorted(out, key=lambda b: b.d_da)
 
 
 def geometry(s: Structure) -> tuple[list[tuple[str, str, float]], list[tuple[str, str, str, float]]]:
@@ -589,3 +783,136 @@ def geometry(s: Structure) -> tuple[list[tuple[str, str, float]], list[tuple[str
                 ang = float(np.degrees(np.arccos(np.clip(u @ v / np.linalg.norm(u) / np.linalg.norm(v), -1, 1))))
                 angles.append((s.labels[a], s.labels[c], s.labels[b], ang))
     return bonds, angles
+
+
+def torsion(a: np.ndarray, b: np.ndarray, c: np.ndarray, d: np.ndarray) -> float:
+    """Torsionswinkel A–B–C–D in ° (−180…180, IUPAC-Vorzeichen: im Uhrzeigersinn positiv)."""
+    b0, b1, b2 = b - a, c - b, d - c
+    n1, n2 = np.cross(b0, b1), np.cross(b1, b2)
+    return float(np.degrees(np.arctan2(np.cross(n1, n2) @ b1 / np.linalg.norm(b1), n1 @ n2)))
+
+
+def torsions(s: Structure) -> list[tuple[str, str, str, str, float]]:
+    """Torsionswinkel ohne H über jede Bindung B–C mit mindestens einem Atom der asymmetrischen Einheit."""
+    heavy = {i for i, e in enumerate(s.elements) if e != "H"}
+    nb: dict[int, list[int]] = {i: [] for i in heavy}
+    for i, j in s.bonds:
+        if i in heavy and j in heavy:
+            nb[i].append(j)
+            nb[j].append(i)
+    out = []
+    for b, c in s.bonds:
+        if b not in heavy or c not in heavy or not (s.asym[b] or s.asym[c]):
+            continue
+        for a in nb[b]:
+            for d in nb[c]:
+                if a != c and d != b and a != d:
+                    out.append((s.labels[a], s.labels[b], s.labels[c], s.labels[d],
+                                torsion(s.xyz[a], s.xyz[b], s.xyz[c], s.xyz[d])))
+    return out
+
+
+def _components(n: int, bonds: list[tuple[int, int]]) -> list[list[int]]:
+    parent = list(range(n))
+
+    def root(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for i, j in bonds:
+        parent[root(i)] = root(j)
+    groups: dict[int, list[int]] = {}
+    for i in range(n):
+        groups.setdefault(root(i), []).append(i)
+    return list(groups.values())
+
+
+def pack(s: Structure, lps: list[dict[str, list[str]]]) -> Structure:
+    """Packung wie „pack“ in Olex2: jedes Molekül mit allen Symmetrieoperationen, so verschoben, dass sein
+    Schwerpunkt in der Elementarzelle liegt (0 ≤ f < 1). Die Ausgangsatome bleiben unverändert vorne (gleiche
+    Indizes, H-Brücken passen weiter); Kopien sind symmetrieerzeugt (asym = False)."""
+    minv = np.linalg.inv(s.cell_m)
+    frac = s.xyz @ minv.T
+    labels, els, pos, us, ani, asym = list(s.labels), list(s.elements), list(frac), list(s.u), list(s.aniso), list(s.asym)
+    parts = list(s.part)
+    occs = list(s.occ) if s.occ is not None else [1.0] * len(labels)
+    bonds = list(s.bonds)
+    cents = [frac[g].mean(axis=0) for g in _components(len(frac), s.bonds)]
+    for g in _components(len(frac), s.bonds):
+        local = {i: k for k, i in enumerate(g)}
+        gb = [(local[i], local[j]) for i, j in s.bonds if i in local]
+        for mm, t in symops(lps):
+            f = frac[g] @ mm.T + t
+            f -= np.floor(f.mean(axis=0) + 1e-6)
+            c = f.mean(axis=0)
+            if any(np.linalg.norm(((c - x + 0.5) % 1.0 - 0.5) @ s.cell_m.T) < 0.05 for x in cents):
+                continue  # dieses Molekül liegt schon da (auch um eine Zelle verschoben)
+            cents.append(c)
+            r = s.cell_m @ mm @ minv
+            off = len(pos)
+            for k, i in enumerate(g):
+                labels.append(s.labels[i] if s.labels[i].endswith("'") else s.labels[i] + "'")
+                els.append(s.elements[i])
+                pos.append(f[k])
+                us.append(r @ s.u[i] @ r.T)
+                ani.append(s.aniso[i])
+                parts.append(s.part[i])
+                occs.append(occs[i])
+                asym.append(False)
+            bonds += [(off + i, off + j) for i, j in gb]
+    return Structure(labels, els, np.array(pos) @ s.cell_m.T, np.array(asym), bonds, s.cell_m, np.array(us),
+                     np.array(ani), np.array(parts), np.array(occs))
+
+
+def pretty(label: str, el: str) -> str:
+    """SHELX schreibt Namen oft groß („AG16“); angezeigt wird das Element wie üblich („Ag16“)."""
+    return el + label[len(el):] if label[:len(el)].upper() == el.upper() else label
+
+
+def _name(s: Structure, i: int) -> str:
+    return pretty(s.labels[i], s.elements[i])
+
+
+def atom_info(s: Structure, i: int) -> list[str]:
+    """Angaben zu einem Atom wie beim Überfahren in Olex2: Name, Lage, Besetzung, Auslenkung, Bindungen."""
+    f = np.linalg.solve(s.cell_m, s.xyz[i])
+    out = [f"{_name(s, i)} ({s.elements[i]})" + ("" if s.asym[i] else " – symmetrieerzeugt"),
+           f"x, y, z = {f[0]:.4f}, {f[1]:.4f}, {f[2]:.4f}"]
+    occ = float(s.occ[i]) if s.occ is not None else 1.0
+    out.append(f"Besetzung {occ:.3f}" + (f", PART {int(s.part[i])}" if s.part[i] else ""))
+    w = np.linalg.eigvalsh(s.u[i])
+    if s.aniso[i]:
+        out.append(f"Ueq = {np.trace(s.u[i]) / 3:.4f} Å² (U₁, U₂, U₃ = {w[2]:.4f}, {w[1]:.4f}, {w[0]:.4f})")
+        if w[0] <= 0:
+            out.append("nicht positiv definit (NPD)!")
+    else:
+        out.append(f"Uiso = {w[0]:.4f} Å²")
+    nb = sorted(((float(np.linalg.norm(s.xyz[i] - s.xyz[j])), _name(s, j)) for a, b in s.bonds if i in (a, b)
+                 for j in (b if a == i else a,)))
+    if nb:
+        out.append("Bindungen: " + ", ".join(f"{lab} {d:.3f} Å" for d, lab in nb))
+    return out
+
+
+def measure(s: Structure, sel: list[int]) -> str:
+    """Messung der ausgewählten Atome wie in Olex2: 2 → Abstand, 3 → Winkel am mittleren Atom, 4 → Torsion,
+    ab 5 → mittlere Ebene (RMS- und größte Abweichung). Ohne Standardabweichungen (dafür die CIF-Tabellen)."""
+    lab = [_name(s, i) for i in sel]
+    x = s.xyz[sel]
+    if len(sel) == 2:
+        return f"{lab[0]}–{lab[1]}  {np.linalg.norm(x[0] - x[1]):.3f} Å"
+    if len(sel) == 3:
+        u, v = x[0] - x[1], x[2] - x[1]
+        ang = np.degrees(np.arccos(np.clip(u @ v / np.linalg.norm(u) / np.linalg.norm(v), -1, 1)))
+        return f"{lab[0]}–{lab[1]}–{lab[2]}  {ang:.2f}°"
+    if len(sel) == 4:
+        return f"{'–'.join(lab)}  {torsion(*x):.2f}° (Torsion)"
+    if len(sel) >= 5:
+        c = x - x.mean(axis=0)
+        n = np.linalg.svd(c)[2][2]  # Normale = Richtung kleinster Streuung
+        d = c @ n
+        return (f"Ebene durch {len(sel)} Atome: RMS {np.sqrt(np.mean(d ** 2)):.3f} Å, "
+                f"größte Abweichung {lab[int(np.argmax(abs(d)))]} {np.max(abs(d)):.3f} Å")
+    return ""
