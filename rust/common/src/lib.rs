@@ -510,3 +510,4 @@ mod tests {
         assert!(!truthy(&json!({})) && truthy(&json!({"$object": "Band", "attrs": {}})));
     }
 }
+pub mod smiles;
