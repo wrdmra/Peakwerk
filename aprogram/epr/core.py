@@ -4,6 +4,7 @@ Doppelintegral, Experimentalzeile."""
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 
 import numpy as np
@@ -42,6 +43,7 @@ class Line:
 def lines(b: np.ndarray, y: np.ndarray, nu_ghz: float, rel: float = 0.1) -> list[Line]:
     """Je Linie ein positives Maximum und das nächste Minimum rechts davon (Ableitung einer Absorption);
     Mitte = Nulldurchgang dazwischen (linear interpoliert), sonst die Mitte der beiden."""
+    b, y = np.asarray(b, dtype=float), np.asarray(y, dtype=float)
     y = np.convolve(y - np.median(y), np.ones(5) / 5, mode="same")
     span = float(y.max() - y.min()) or 1.0
     noise = float(np.median(np.abs(np.diff(y)))) / 0.6745 / np.sqrt(2) * np.sqrt(5)  # σ vor der Glättung
@@ -94,6 +96,7 @@ def hyperfine(ls: list[Line], nu_ghz: float) -> Hyperfine | None:
 def double_integral(b: np.ndarray, y: np.ndarray) -> float:
     """Fläche unter der Absorption (einmal integrierte Ableitung, Untergrund linear abgezogen) – relatives Maß für
     die Spinzahl; nur zwischen Messungen gleicher Bedingungen vergleichbar."""
+    b, y = np.asarray(b, dtype=float), np.asarray(y, dtype=float)
     y = y - np.linspace(np.mean(y[:10]), np.mean(y[-10:]), len(y))
     a = np.concatenate([[0], np.cumsum((y[1:] + y[:-1]) / 2 * np.diff(b))])
     a = a - np.linspace(a[0], a[-1], len(a))
@@ -114,3 +117,25 @@ def exp_line(ls: list[Line], nu_ghz: float, conditions: str = "", hf: Hyperfine 
         if len(ls) == 1:
             body += f" (ΔBpp = {ls[0].dbpp:.2f} mT)"
     return f"EPR ({head}): {body}"
+
+
+# Rust-Port aus rust/epr-rs (alle aufgezeichneten Fälle gleich, ADR-006); ohne Build gelten die Fassungen oben.
+try:  # APROGRAM_PYTHON_ONLY=1: nur Python, z. B. zum Aufzeichnen des Originals für rust-anything
+    import epr_rs as _rs
+except ImportError:
+    _rs = None
+if _rs is not None and not os.environ.get("APROGRAM_PYTHON_ONLY"):
+    g_value = _rs.g_value  # noqa: F811
+    band = _rs.band  # noqa: F811
+    exp_line = _rs.exp_line  # noqa: F811
+
+    def lines(b, y, nu_ghz: float, rel: float = 0.1) -> list[Line]:  # noqa: F811
+        b, y = np.asarray(b, dtype=float).tolist(), np.asarray(y, dtype=float).tolist()
+        return [Line(**d["attrs"]) for d in _rs.lines(b, y, nu_ghz, rel)]
+
+    def hyperfine(ls: list[Line], nu_ghz: float) -> Hyperfine | None:  # noqa: F811
+        d = _rs.hyperfine(ls, nu_ghz)
+        return Hyperfine(**d["attrs"]) if d else None
+
+    def double_integral(b, y) -> float:  # noqa: F811
+        return _rs.double_integral(np.asarray(b, dtype=float).tolist(), np.asarray(y, dtype=float).tolist())

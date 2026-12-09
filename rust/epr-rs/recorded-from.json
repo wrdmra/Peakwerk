@@ -1,0 +1,27 @@
+{
+  "unit": "aprogram/epr/",
+  "files": 22,
+  "fingerprint": "69a9faa29656c9dc",
+  "loosened": {
+    "float_tolerance": 1e-9,
+    "ignore_key_order": false,
+    "messages": false
+  },
+  "cases": 996,
+  "cases_hash": "8d24de4069db35cf",
+  "coverage": {
+    "lines": 98,
+    "reached": 82,
+    "files": [
+      {
+        "file": "aprogram/epr/core.py",
+        "lines": 98,
+        "reached": 82,
+        "missed": "23-24, 61, 125-126, 128-130, 132-134, 136-138, 140-141"
+      }
+    ]
+  },
+  "generated": 996,
+  "dropped": 0,
+  "inapplicable": 0
+}
