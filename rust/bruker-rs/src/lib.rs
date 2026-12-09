@@ -5,7 +5,8 @@
 #![forbid(unsafe_code)]
 
 use num_complex::Complex64;
-use numpy::{IntoPyArray, PyReadonlyArray1};
+use numpy::ndarray::Array2;
+use numpy::{IntoPyArray, PyReadonlyArray1, PyReadonlyArrayDyn};
 use pyo3::exceptions::{PyIndexError, PyOSError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
@@ -300,13 +301,71 @@ fn transform(v: &mut [Complex64], forward: bool) {
     f.process(v);
 }
 
-/// `nmrglue.proc_base.fft`: FFT in NMR-Reihenfolge (`fftshift(fft(data))`).
+/// `f` auf jede Zeile (letzte Achse) eines 1D- oder 2D-Felds anwenden; alle Zeilen werden gleich lang.
+fn rows(
+    py: Python<'_>,
+    data: &PyReadonlyArrayDyn<'_, Complex64>,
+    f: impl Fn(Vec<Complex64>) -> Vec<Complex64>,
+) -> PyResult<Py<PyAny>> {
+    let a = data.as_array();
+    match a.ndim() {
+        1 => Ok(f(a.iter().copied().collect())
+            .into_pyarray(py)
+            .into_any()
+            .unbind()),
+        2 => {
+            let out: Vec<Vec<Complex64>> = a
+                .outer_iter()
+                .map(|r| f(r.iter().copied().collect()))
+                .collect();
+            let cols = out.first().map_or(0, Vec::len);
+            let flat: Vec<Complex64> = out.into_iter().flatten().collect();
+            let arr = Array2::from_shape_vec((a.shape()[0], cols), flat)
+                .map_err(|e| PyValueError::new_err(e.to_string()))?;
+            Ok(arr.into_pyarray(py).into_any().unbind())
+        }
+        n => Err(PyValueError::new_err(format!(
+            "nur 1D- und 2D-Daten, nicht {n}D"
+        ))),
+    }
+}
+
+/// `nmrglue.proc_base.fft`: FFT in NMR-Reihenfolge (`fftshift(fft(data))`) entlang der letzten Achse.
 #[pyfunction]
-fn fft(py: Python<'_>, data: PyReadonlyArray1<'_, Complex64>) -> PyResult<Py<PyAny>> {
-    let mut v = data.as_slice()?.to_vec();
-    transform(&mut v, true);
-    shift(&mut v, false);
-    Ok(v.into_pyarray(py).into_any().unbind())
+fn fft(py: Python<'_>, data: PyReadonlyArrayDyn<'_, Complex64>) -> PyResult<Py<PyAny>> {
+    rows(py, &data, |mut v| {
+        transform(&mut v, true);
+        shift(&mut v, false);
+        v
+    })
+}
+
+/// `nmrglue.bruker.reorder_submatrix` für 2D: die Datei speichert das Spektrum in Blöcken von `sub` Punkten.
+/// shortcut: nur wenn `shape` ein Vielfaches von `sub` ist; sonst liest der Aufrufer über nmrglue.
+#[pyfunction]
+fn reorder_submatrix(
+    py: Python<'_>,
+    data: PyReadonlyArray1<'_, f64>,
+    shape: (usize, usize),
+    sub: (usize, usize),
+) -> PyResult<Py<PyAny>> {
+    let d = data.as_slice()?;
+    let (r, c) = shape;
+    let (sr, sc) = sub;
+    if sr == 0 || sc == 0 || r % sr != 0 || c % sc != 0 || d.len() != r * c {
+        return Err(PyValueError::new_err("Untermatrix passt nicht zur Größe"));
+    }
+    let mut out = Array2::<f64>::zeros((r, c));
+    let per_row = c / sc;
+    for (k, block) in d.chunks_exact(sr * sc).enumerate() {
+        let (bi, bj) = (k / per_row, k % per_row);
+        for i in 0..sr {
+            for j in 0..sc {
+                out[[bi * sr + i, bj * sc + j]] = block[i * sc + j];
+            }
+        }
+    }
+    Ok(out.into_pyarray(py).into_any().unbind())
 }
 
 /// Gruppenlaufzeit des Bruker-Digitalfilters je DSPFVS und DECIM (Tabelle aus nmrglue, nach W. M. Westler und
@@ -418,7 +477,7 @@ const DSP: [(i64, &[(f64, f64)]); 4] = [
 #[pyfunction]
 fn rm_dig_filter(
     py: Python<'_>,
-    data: PyReadonlyArray1<'_, Complex64>,
+    data: PyReadonlyArrayDyn<'_, Complex64>,
     decim: f64,
     dspfvs: i64,
     grpdly: f64,
@@ -442,7 +501,10 @@ fn rm_dig_filter(
     let phase = phase.floor();
     let skip = (phase + 2.0).floor() as i64;
     let add = (skip - 6).max(0) as usize;
-    let mut v = data.as_slice()?.to_vec();
+    rows(py, &data, |v| fsh2_cut(v, phase, skip, add))
+}
+
+fn fsh2_cut(mut v: Vec<Complex64>, phase: f64, skip: i64, add: usize) -> Vec<Complex64> {
     let n = v.len();
     let s = n as f64;
     // fsh2: fft_positive(exp(2πi·pts·k/n) · ifft_positive(data))
@@ -467,7 +529,7 @@ fn rm_dig_filter(
         *x += t;
     }
     v.truncate(n.saturating_sub(skip.max(0) as usize));
-    Ok(v.into_pyarray(py).into_any().unbind())
+    v
 }
 
 #[pymodule]
@@ -478,6 +540,7 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(read_pdata_binary, m)?)?;
     m.add_function(wrap_pyfunction!(fft, m)?)?;
     m.add_function(wrap_pyfunction!(rm_dig_filter, m)?)?;
+    m.add_function(wrap_pyfunction!(reorder_submatrix, m)?)?;
     Ok(())
 }
 
