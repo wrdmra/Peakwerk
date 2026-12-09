@@ -1,0 +1,27 @@
+{
+  "unit": "aprogram/thermal/",
+  "files": 22,
+  "fingerprint": "216da4fc512168d7",
+  "loosened": {
+    "float_tolerance": 1e-9,
+    "ignore_key_order": false,
+    "messages": false
+  },
+  "cases": 912,
+  "cases_hash": "fa6ed4b3809004d2",
+  "coverage": {
+    "lines": 143,
+    "reached": 106,
+    "files": [
+      {
+        "file": "aprogram/thermal/core.py",
+        "lines": 143,
+        "reached": 106,
+        "missed": "16-18, 24-44, 184-185, 187-188, 190-191, 193-196, 198, 200-201"
+      }
+    ]
+  },
+  "generated": 912,
+  "dropped": 0,
+  "inapplicable": 0
+}
