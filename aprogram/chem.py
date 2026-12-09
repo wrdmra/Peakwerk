@@ -7,6 +7,7 @@ Kleinbuchstaben), Stereo und Ladungen werden gelesen, aber nicht ausgewertet; RD
 """
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass, field
 
@@ -247,3 +248,19 @@ def environments(mol: Mol, nucleus: str) -> list[Env]:
             lo, hi = _range_xh(mol, i)
             out.append(Env("1H", _label(mol, i), a.h * len(idx), lo, hi, None, True, tuple(idx)))
     return sorted(out, key=lambda e: -(e.lo + e.hi))
+
+
+# Rust-Port aus rust/chem-rs (alle aufgezeichneten Fälle gleich, ADR-006); ohne Build gelten die Fassungen oben.
+try:  # APROGRAM_PYTHON_ONLY=1: nur Python, z. B. zum Aufzeichnen des Originals für rust-anything
+    import chem_rs as _rs
+except ImportError:
+    _rs = None
+if _rs is not None and not os.environ.get("APROGRAM_PYTHON_ONLY"):
+    formula, count, visible_h, dbe = _rs.formula, _rs.count, _rs.visible_h, _rs.dbe  # noqa: F811
+
+    def parse_smiles(smiles: str) -> Mol:  # noqa: F811
+        d = _rs.parse_smiles(smiles)["attrs"]
+        return Mol([Atom(**a["attrs"]) for a in d["atoms"]], d["classes"])
+
+    def environments(mol: Mol, nucleus: str) -> list[Env]:  # noqa: F811
+        return [Env(**e["attrs"]) for e in _rs.environments(mol, nucleus)]

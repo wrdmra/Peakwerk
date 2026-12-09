@@ -18,9 +18,10 @@ Ziel: alle Rechenkerne in Rust, Oberfläche bleibt PySide6 (ADR-001). Entscheidu
 | aprogram/decay/ | done: rust/decay-rs, 868/868; der Fit bleibt Python (scipy-Endpunkt hält 1e-6 mit levenberg-marquardt nicht, Entscheidung offen); eingebunden, im Windows-Build |
 | aprogram/thermal/ | done: rust/thermal-rs, 912/912; eingebunden, im Windows-Build |
 | aprogram/ms/ | done: rust/ms-rs, 5122/5122; eingebunden, im Windows-Build |
-| aprogram/cif/ | offen (Vorsicht) |
+| aprogram/cif/ | done: rust/cif-rs (parse, get, number, formula, paragraph, loops, cell, powder, shelx, major, pretty), 2967/2967; Strukturen mit numpy-Feldern, Dichte (ms.core) und geom_esd bleiben Python; eingebunden, im Windows-Build |
 | aprogram/nmr/ (core, core2d, relax, literature, …) | offen (Vorsicht, nmrglue) |
-| aprogram/ (app.py, session.py, chem.py, …) | GUI bleibt; chem.py offen (parse_smiles ohne Klassen schon in rust/common/src/smiles.rs) |
+| aprogram/chem.py | done: rust/chem-rs, 2195/2195 exakt, Zusatzaufrufe in rust/chem-rs/inputs/calls.py; eingebunden, im Windows-Build |
+| aprogram/ (app.py, session.py, …) | GUI bleibt |
 
 ## Hinweise für den nächsten Teil
 - Gemeinsame Bausteine (numpy/scipy, Python-Verhalten) in `rust/common`, als Pfad-Abhängigkeit

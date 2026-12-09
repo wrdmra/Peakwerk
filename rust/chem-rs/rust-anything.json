@@ -1,0 +1,159 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "aprogram/chem.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "chem-rs",
+  "exports": [
+    {
+      "name": "parse_smiles",
+      "file": "aprogram/chem.py",
+      "line": 34,
+      "params": [
+        {
+          "name": "smiles",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Mol",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "formula",
+      "file": "aprogram/chem.py",
+      "line": 106,
+      "params": [
+        {
+          "name": "mol",
+          "ts_type": "Mol",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "count",
+      "file": "aprogram/chem.py",
+      "line": 116,
+      "params": [
+        {
+          "name": "mol",
+          "ts_type": "Mol",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "el",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "visible_h",
+      "file": "aprogram/chem.py",
+      "line": 120,
+      "params": [
+        {
+          "name": "mol",
+          "ts_type": "Mol",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "exchange",
+          "ts_type": "boolean",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "dbe",
+      "file": "aprogram/chem.py",
+      "line": 126,
+      "params": [
+        {
+          "name": "mol",
+          "ts_type": "Mol",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "environments",
+      "file": "aprogram/chem.py",
+      "line": 230,
+      "params": [
+        {
+          "name": "mol",
+          "ts_type": "Mol",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "nucleus",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Env[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "Atom",
+      "file": "aprogram/chem.py",
+      "line": 20,
+      "reason": "class: decorated with `@dataclass`, public class attribute `arom`, public class attribute `el`, public class attribute `explicit_h`, public class attribute `h`, public class attribute `nbrs`"
+    },
+    {
+      "name": "Mol",
+      "file": "aprogram/chem.py",
+      "line": 29,
+      "reason": "class: decorated with `@dataclass`, public class attribute `atoms`, public class attribute `classes`"
+    },
+    {
+      "name": "Env",
+      "file": "aprogram/chem.py",
+      "line": 135,
+      "reason": "class: decorated with `@dataclass`, public class attribute `atoms`, public class attribute `exchangeable`, public class attribute `hi`, public class attribute `label`, public class attribute `lo`, public class attribute `n`, public class attribute `nb`, public class attribute `nucleus`"
+    }
+  ],
+  "float_tolerance": 1e-9,
+  "end_state": "bindings"
+}

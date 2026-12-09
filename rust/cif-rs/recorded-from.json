@@ -1,0 +1,27 @@
+{
+  "unit": "aprogram/cif/",
+  "files": 22,
+  "fingerprint": "e63f78a4fff25e91",
+  "loosened": {
+    "float_tolerance": 1e-9,
+    "ignore_key_order": false,
+    "messages": false
+  },
+  "cases": 3039,
+  "cases_hash": "11a5130429fe0558",
+  "coverage": {
+    "lines": 786,
+    "reached": 452,
+    "files": [
+      {
+        "file": "aprogram/cif/core.py",
+        "lines": 786,
+        "reached": 452,
+        "missed": "94-97, 109-112, 190, 192-199, 204-210, 215, 222, 224-226, 228, 232-262, 364-373, 570-579, 609-612, 635-636, 642-645, 649, 651-659, 665, 680, 682-701, 703-744, 769-802, 809-827, 832-834, 839-854, 858, 860-864, 866-871, 878-908, 917, 922-931, 933-938, 949-959, 965-966, 973-992, 999-1000, 1002-1003"
+      }
+    ]
+  },
+  "generated": 3039,
+  "dropped": 0,
+  "inapplicable": 0
+}
