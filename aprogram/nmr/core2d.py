@@ -6,7 +6,6 @@ import os
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-import nmrglue as ng
 import numpy as np
 from scipy.ndimage import label, maximum_filter, minimum_filter
 from scipy.ndimage import sum as label_sum
@@ -78,7 +77,7 @@ def load(path: Path, from_ser: bool = False) -> Spectrum2D:
     )
     meta["kind"] = experiment_type(meta["pulprog"], meta["nuc1"], meta["nuc2"])
     if not from_ser and (pdata / "2rr").is_file():
-        dic, data = ng.bruker.read_pdata(str(pdata))
+        dic, data = bruker.read_pdata(pdata)
         data = np.asarray(data, dtype=np.float64)
         return Spectrum2D(data=data, f1=_axis(dic["proc2s"], data.shape[0]), f2=_axis(dic["procs"], data.shape[1]),
                           mhz2=float(dic["procs"]["SF"]), from_ser=False, **meta)
@@ -88,18 +87,18 @@ def load(path: Path, from_ser: bool = False) -> Spectrum2D:
 
 
 def _f1(x: np.ndarray, size: int) -> np.ndarray:
-    x = ng.proc_base.sp(x.T, off=0.5, end=1.0, pow=2)
-    return np.asarray(ng.proc_base.fft(ng.proc_base.zf_size(x, size)).T)
+    x = bruker.sp(x.T, off=0.5, end=1.0, pow=2)
+    return np.asarray(bruker.fft(bruker.zf_size(x, size)).T)
 
 
 def _from_ser(path: Path, meta: dict, size: tuple[int, int] = (1024, 2048)) -> Spectrum2D:
     """Betragsspektrum aus der SER (wie ailsa.case.rawproc.process_2d): quadrierter Sinus in beiden
     Dimensionen, Zero-Filling, Echo-Antiecho bzw. States kombiniert. Vorzeichen gehen verloren."""
-    dic, data = ng.bruker.read(str(path))
-    data = ng.bruker.remove_digital_filter(dic, data)
+    dic, data = bruker.read(path)
+    data = bruker.remove_digital_filter(dic, data)
     fnmode = int(_p(dic, "acqu2s", "FnMODE", 0) or 0)
-    data = ng.proc_base.sp(data, off=0.5, end=1.0, pow=2)
-    data = ng.proc_base.fft(ng.proc_base.zf_size(data, size[1]))[:, ::-1]
+    data = bruker.sp(data, off=0.5, end=1.0, pow=2)
+    data = bruker.fft(bruker.zf_size(data, size[1]))[:, ::-1]
     if fnmode == FNMODE_ECHO_ANTIECHO:
         echo, antiecho = data[::2], data[1::2]
         real, imag = echo + antiecho, -1j * (echo - antiecho)
@@ -114,9 +113,8 @@ def _from_ser(path: Path, meta: dict, size: tuple[int, int] = (1024, 2048)) -> S
                       + np.abs(_f1(real.imag + 1j * imag.imag, size[0])) ** 2)
     if fnmode in FNMODE_STATES + (FNMODE_ECHO_ANTIECHO,) or fnmode == 0:
         mag = mag[::-1]  # F1 wie in TopSpin: Zeile 0 = höchste ppm
-    udic = ng.bruker.guess_udic(dic, mag)
-    f1 = np.asarray(ng.fileiobase.uc_from_udic(udic, 0).ppm_scale(), dtype=np.float64)
-    f2 = np.asarray(ng.fileiobase.uc_from_udic(udic, 1).ppm_scale(), dtype=np.float64)
+    f1 = np.asarray(bruker.ppm_scale(dic, mag.shape[0], indirect=True), dtype=np.float64)
+    f2 = np.asarray(bruker.ppm_scale(dic, mag.shape[1]), dtype=np.float64)
     return Spectrum2D(data=mag.astype(np.float64), f1=f1, f2=f2, mhz2=float(_p(dic, "acqus", "SFO1", 0.0)),
                       from_ser=True, **meta)
 

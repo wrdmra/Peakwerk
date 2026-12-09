@@ -6,7 +6,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-import nmrglue as ng
 import numpy as np
 from scipy.optimize import least_squares
 
@@ -51,7 +50,7 @@ def load(path: Path) -> core.Spectrum:
     längsten Wartezeit (voll relaxiert), bei T2 die mit der kürzesten; ihre Phase gilt für alle Zeilen."""
     path = Path(path)
     acq = bruker.read_acqus_file(path)
-    dic, data = ng.bruker.read(str(path))
+    dic, data = bruker.read(path)
     delays = read_times(path)
     data = np.atleast_2d(data)[: len(delays)]
     delays = delays[: len(data)]
@@ -63,12 +62,11 @@ def load(path: Path) -> core.Spectrum:
     for fid in data:
         fid = core.dc_correct(fid, int(proc.get("BC_mod", 0)))
         rows.append(core.apodize(fid, proc, sw))
-    rows = ng.bruker.remove_digital_filter(dic, np.array(rows))
+    rows = bruker.remove_digital_filter(dic, np.array(rows))
     size = int(proc.get("SI", 0)) or 2 * rows.shape[1]
     size = min(1 << int(np.ceil(np.log2(max(size, rows.shape[1], 2)))), 1 << 18)
-    spec_rows = ng.proc_base.fft(ng.proc_base.zf_size(rows, size))[:, ::-1]
-    udic = ng.bruker.guess_udic(dic, spec_rows)
-    ppm = np.asarray(ng.fileiobase.uc_from_udic(udic, 1).ppm_scale(), dtype=np.float64)
+    spec_rows = bruker.fft(bruker.zf_size(rows, size))[:, ::-1]
+    ppm = np.asarray(bruker.ppm_scale(dic, spec_rows.shape[1]), dtype=np.float64)
     last = int(np.argmax(delays) if kind(path) == "T1" else np.argmin(delays))  # jeweils stärkstes, positives Signal
     s = core.Spectrum(path=path, complex_data=spec_rows[last], ppm=ppm, nucleus=nuc,
                       mhz=float(core._p(dic, "acqus", "SFO1", 0.0)), solvent=core._p(acq, "acqus", "SOLVENT"),
