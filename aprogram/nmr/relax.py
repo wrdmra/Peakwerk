@@ -10,7 +10,7 @@ import nmrglue as ng
 import numpy as np
 from scipy.optimize import least_squares
 
-from . import core
+from . import bruker, core
 
 _UNITS = {"s": 1.0, "m": 1e-3, "u": 1e-6}
 
@@ -33,7 +33,7 @@ def read_times(path: Path) -> np.ndarray:
     path = Path(path)
     if kind(path) == "T1":
         return read_vdlist(path)
-    d = ng.bruker.read_acqus_file(str(path))["acqus"]["D"]
+    d = bruker.read_acqus_file(path)["acqus"]["D"]
     return np.array([float(x) for x in (path / "vclist").read_text(errors="replace").split()]) * 2 * float(d[20])
 
 
@@ -50,7 +50,7 @@ def load(path: Path) -> core.Spectrum:
     """Alle Zeilen wie ein 1D-Spektrum verarbeiten (Fenster und SI aus procs). Angezeigt wird bei T1 die Zeile mit der
     längsten Wartezeit (voll relaxiert), bei T2 die mit der kürzesten; ihre Phase gilt für alle Zeilen."""
     path = Path(path)
-    acq = ng.bruker.read_acqus_file(str(path))
+    acq = bruker.read_acqus_file(path)
     dic, data = ng.bruker.read(str(path))
     delays = read_times(path)
     data = np.atleast_2d(data)[: len(delays)]
