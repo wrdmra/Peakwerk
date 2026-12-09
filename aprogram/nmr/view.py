@@ -85,7 +85,6 @@ class NmrView(QtWidgets.QWidget):
     def __init__(self) -> None:
         super().__init__()
         self.sets: list[Dataset | Dataset2D] = []
-        self.changed = False
         self.ds: Dataset | None = None
         self.lib_path = Path(QtCore.QStandardPaths.writableLocation(
             QtCore.QStandardPaths.StandardLocation.AppDataLocation)) / "nmr_bibliothek.json"
@@ -605,8 +604,6 @@ class NmrView(QtWidgets.QWidget):
             self.plot.removeItem(it)
         self._overlay = []
         ds = self.ds
-        if not autorange and not keep:
-            self.changed = True  # für die Rückfrage beim Schließen
         if ds is None:
             self.curve.setData([], [])
             return
