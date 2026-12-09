@@ -1,7 +1,7 @@
 {
   "unit": "aprogram/chrom/",
   "files": 22,
-  "fingerprint": "1ac0e7a26de939ef",
+  "fingerprint": "f75ef31b796ec9ca",
   "loosened": {
     "float_tolerance": 1e-9,
     "ignore_key_order": false,
@@ -10,14 +10,14 @@
   "cases": 955,
   "cases_hash": "b966d59b7c1f29e2",
   "coverage": {
-    "lines": 76,
-    "reached": 74,
+    "lines": 99,
+    "reached": 81,
     "files": [
       {
         "file": "aprogram/chrom/core.py",
-        "lines": 76,
-        "reached": 74,
-        "missed": "17, 19"
+        "lines": 99,
+        "reached": 81,
+        "missed": "18, 20, 122-123, 130-131, 135-136, 138-140, 142-144, 146-148, 150"
       }
     ]
   },
