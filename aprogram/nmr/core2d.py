@@ -11,6 +11,7 @@ import numpy as np
 from scipy.ndimage import label, maximum_filter, minimum_filter
 from scipy.ndimage import sum as label_sum
 
+from . import bruker
 from .core import _p
 
 FNMODE_ECHO_ANTIECHO = 6
@@ -67,7 +68,7 @@ def _axis(p: dict, n: int) -> np.ndarray:
 def load(path: Path, from_ser: bool = False) -> Spectrum2D:
     path = Path(path)
     pdata = path / "pdata" / "1"
-    acq = ng.bruker.read_acqus_file(str(path))
+    acq = bruker.read_acqus_file(path)
     meta = dict(
         path=path,
         nuc1=_p(acq, "acqu2s", "NUC1", "1H"),

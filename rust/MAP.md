@@ -21,6 +21,7 @@ Ziel: alle Rechenkerne in Rust, Oberfläche bleibt PySide6 (ADR-001). Entscheidu
 | aprogram/cif/ | done: rust/cif-rs (parse, get, number, formula, paragraph, loops, cell, powder, shelx, major, pretty), 2967/2967; Strukturen mit numpy-Feldern, Dichte (ms.core) und geom_esd bleiben Python; eingebunden, im Windows-Build |
 | aprogram/nmr/core.py | teilweise: rust/nmr-rs (solvent_key, qnmr_content, stick_lines, saturation_loss, proton_unit), 1179/1179; alles mit Spectrum-Objekten offen (braucht ADR-007) |
 | aprogram/nmr/literature.py | teilweise: rust/nmrlit-rs (parse), 250/250; match/assign arbeiten auf Spectrum |
+| aprogram/nmr/bruker.py (neu, ADR-007) | done: rust/bruker-rs von Hand (PyO3 + numpy, rustfft): JCAMP-Parameter, 1D-fid, 1r/1i, Digitalfilter, FFT; gegen nmrglue geprüft in tests/test_bruker.py (Parameter und Rohdaten exakt, FFT/Filter bis 1e-9); 2D (ser, 2rr) und JCAMP-DX-Spektren lesen weiter über nmrglue |
 | aprogram/nmr/core2d.py | teilweise: rust/nmr2d-rs (experiment_type), 255/255; Laden und Kreuzpeaks auf numpy |
 | aprogram/nmr/ (relax, fragments, structure, purity, assign2d, batch, library) | offen: nehmen Spectrum-Objekte oder fitten mit scipy; erst nach ADR-007 |
 | aprogram/chem.py | done: rust/chem-rs, 2195/2195 exakt, Zusatzaufrufe in rust/chem-rs/inputs/calls.py; eingebunden, im Windows-Build |
