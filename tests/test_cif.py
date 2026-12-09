@@ -181,7 +181,13 @@ def test_res_in_der_ansicht(tmp_path):
     w = MainWindow()
     w.open_path(RES)  # .res landet im Kristall-Reiter
     v = w.views[13]
-    assert w.tabs.currentWidget() is v and v.bond_table.rowCount() == 4 and v.angle_table.rowCount() == 3
+    # Start wie Olex2: asymmetrische Einheit, Ellipsoide, keine Namen, Legende der Elemente
+    assert w.tabs.currentWidget() is v and v.bond_table.rowCount() == 2 and len(v.plot._ells) == 6
+    assert not v.plot._labels and "<b>C</b>" in v.plot.legend.text() and "<b>H</b>" in v.plot.legend.text()
+    assert sum(r is not None for r in v.plot._rims) == 3  # Hauptachsen-Ringe nur für anisotrope Atome
+    v.style.setCurrentText("Kugeln und Stäbe")
+    v.grow.setChecked(True)
+    assert v.bond_table.rowCount() == 4 and v.angle_table.rowCount() == 3
     assert len(v.plot.atom_item.data) == 12
     v.show_h.setChecked(False)
     assert len(v.plot.atom_item.data) == 6
@@ -198,3 +204,214 @@ def test_res_in_der_ansicht(tmp_path):
     assert v2.exp_line() == v.exp_line() and not v2.grow.isChecked() and v2.bond_table.rowCount() == 2
     w.views[6].set_reference(RES)  # .res auch als PXRD-Referenz
     assert "berechnet" in w.views[6].ref_name.text() and w.views[6].ref
+
+
+SUCROSE = Path(__file__).parent / "data" / "cif" / "sucrose.cif"
+
+
+def test_ellipsoide_monoklin_ueq_und_symmetrie():
+    d, lps = core.read(SUCROSE)
+    s = core.structure(d, lps)
+    assert s.aniso.sum() == 23 and not s.aniso[s.labels.index("H23")]
+    # Ueq = Spur(U_cart)/3 muss den Ueq-Wert der CIF treffen (prüft U_c = M·N·U·N·Mᵀ bei β = 103°)
+    ueq = dict(zip(lps[1]["_atom_site_label"], lps[1]["_atom_site_u_iso_or_equiv"]))
+    for i in np.flatnonzero(s.aniso):
+        assert np.trace(s.u[i]) / 3 == pytest.approx(core.number(ueq[s.labels[i]]), abs=6e-4)
+    assert core.u_cart(np.diag([0.01, 0.02, 0.03]), core.to_cartesian((5, 6, 7, 90, 90, 90))) == \
+        pytest.approx(np.diag([0.01, 0.02, 0.03]))  # orthogonal: unverändert
+    _, lres = core.read(RES)  # SHELX-Reihenfolge U11 U22 U33 U23 U13 U12
+    assert np.diag(core.adps(lres)["C1"]) == pytest.approx([0.02, 0.021, 0.019])
+    s2 = core.structure(*core.read(RES))  # symmetrieerzeugtes Atom: U mitgedreht (Inversion → gleich)
+    assert s2.u[s2.labels.index("C1'")] == pytest.approx(s2.u[s2.labels.index("C1")])
+
+
+def test_wasserstoffbruecken_saccharose():
+    d, lps = core.read(SUCROSE)
+    hb = core.hbonds(core.structure(d, lps), lps)
+    assert len(hb) == 7 and all(b.d[0] == "O" == b.a[0] and b.h[0] == "H" for b in hb)
+    b = next(b for b in hb if b.h == "H24")
+    assert (b.a, b.sym) == ("O21", "x-1,y,z") and b.d_da == pytest.approx(2.725, abs=1e-3) and b.angle > 165
+    assert any(b.sym == "" for b in hb)  # Brücke innerhalb der asymmetrischen Einheit
+    assert core.hbonds(core.structure(*core.read(RES)), core.read(RES)[1]) == []  # Benzol: keine
+
+
+def test_ellipsoide_und_bruecken_in_der_ansicht(tmp_path):
+    from PySide6 import QtWidgets
+
+    from aprogram import session
+    from aprogram.app import MainWindow
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = MainWindow()
+    w.open_path(SUCROSE)
+    v = w.views[13]
+    assert v.hb_table.rowCount() == 7 and len(v.plot.hb_item.xData) == 14
+    v.style.setCurrentText("Ellipsoide (50 %)")
+    assert len(v.plot._ells) == 45 and len(v.plot.atom_item.data) == 0
+    v.plot._rotate(30, 10)
+    assert len(v.plot._ells) == 45  # beim Drehen ersetzt, nicht angehäuft
+    v.show_hb.setChecked(False)
+    assert v.plot.hb_item.xData is None or len(v.plot.hb_item.xData) == 0
+    session.save(w, tmp_path / "s.aprog")
+    w2 = MainWindow()
+    assert session.load(w2, tmp_path / "s.aprog") == []
+    assert w2.views[13].style.currentIndex() == 0 and not w2.views[13].show_hb.isChecked()
+
+
+def test_dichte_torsionen_packung():
+    d, lps = core.read(SUCROSE)
+    assert core.density(d) == pytest.approx(1.584, abs=5e-4)  # CIF: 1.584
+    assert core.density(core.load(CIF)) == pytest.approx(1.265, abs=5e-4)
+    assert "Dcalc" in " ".join(core.checks(dict(core.load(CIF), _cell_formula_units_z="2")))  # falsches Z fällt auf
+    assert dict(core.table(d))["ρ berechnet / g cm⁻³"] == "1.584"
+    # IUPAC-Vorzeichen: Blick entlang B→C, A nach D im Uhrzeigersinn = positiv
+    x = [np.array(v, float) for v in ([1, 0, 0], [0, 0, 0], [0, 0, 1], [0, 1, 1])]
+    assert core.torsion(*x) == pytest.approx(90) and core.torsion(*x[::-1]) == pytest.approx(90)
+    s = core.structure(*core.read(RES))
+    tor = core.torsions(s)
+    assert tor and all(abs(t) < 0.01 or abs(abs(t) - 180) < 0.01 for *_, t in tor)  # ebener Ring
+    s = core.structure(d, lps)
+    p = core.pack(s, lps)
+    assert len(p.labels) == 90 and p.asym.sum() == 45  # P2₁: zwei Moleküle in der Zelle
+    assert np.allclose(p.xyz[:45], s.xyz) and len(p.bonds) == 2 * len(s.bonds)
+    c = (p.xyz[45:] @ np.linalg.inv(p.cell_m).T).mean(axis=0)
+    assert np.all((c >= 0) & (c < 1))
+    assert len(core.pack(*(lambda dd, ll: (core.structure(dd, ll), ll))(*core.read(RES))).labels) == 12  # P-1, Z = 1
+
+
+def test_packung_und_torsionen_in_der_ansicht():
+    from PySide6 import QtWidgets
+
+    from aprogram.app import MainWindow
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = MainWindow()
+    w.open_path(SUCROSE)
+    v = w.views[13]
+    assert v.tors_table.rowCount() == len(core.torsions(v.struct)) > 0
+    v.packing.setChecked(True)
+    assert len(v.plot.s.labels) == 90 and len(v.struct.labels) == 45 and v.bond_table.rowCount() > 0
+    assert v.state()["packing"]
+
+
+def test_fehlordnung_hauptlage_und_keine_bindung_zwischen_lagen():
+    text = ("TITL x in P1\nCELL 0.71073 10 10 10 90 90 90\nZERR 1 0 0 0 0 0 0\nLATT -1\nSFAC C\nUNIT 3\n"
+            "FVAR 1.0 0.3\nC1 1 0.10 0.10 0.10 11.0 0.02\nPART 1\nC2 1 0.25 0.10 0.10 21.0 0.02\n"
+            "PART 2\nC3 1 0.24 0.12 0.10 -21.0 0.02\nPART 0\nEND\n")
+    d, lps = core.shelx(text)
+    assert lps[1]["_atom_site_disorder_group"] == ["0", "1", "2"]
+    s = core.structure(d, lps)  # PART 1 hat 30 %, PART 2 70 % → nur C3
+    assert s.labels == ["C1", "C3"] and list(s.part) == [0, 2] and s.bonds == [(0, 1)]
+    s = core.structure(d, lps, minor=True)
+    assert s.labels == ["C1", "C2", "C3"] and (1, 2) not in s.bonds and {(0, 1), (0, 2)} <= set(s.bonds)
+    assert core.major(0.5, 1) and not core.major(0.5, 2) and core.major(0.2, 0)
+
+
+def test_vervollstaendigen_ueber_die_zellgrenze():
+    # Dreiring um die dreizählige Achse bei x = y = 1: die Bilder brauchen eine Verschiebung um +2 Zellen
+    text = ("TITL x in P3\nCELL 0.71073 5 5 5 90 90 120\nZERR 3 0 0 0 0 0 0\nLATT -1\nSYMM -Y, X-Y, Z\n"
+            "SYMM -X+Y, -X, Z\nSFAC C\nUNIT 3\nC1 1 1.18 1.0 0.0 11.0 0.02\nEND\n")
+    s = core.structure(*core.shelx(text))
+    assert len(s.labels) == 3 and len(s.bonds) == 3
+    assert all(np.linalg.norm(s.xyz[i] - s.xyz[j]) == pytest.approx(0.9 * np.sqrt(3), abs=1e-3) for i, j in s.bonds)
+
+
+def test_beschriftung_und_molekuelauswahl_in_der_ansicht():
+    from PySide6 import QtWidgets
+
+    from aprogram.app import MainWindow
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = MainWindow()
+    w.open_path(SUCROSE)
+    v = w.views[13]
+    assert not v.show_cell.isChecked() and not v.plot.cell_item.xData  # Zelle anfangs aus
+    assert not v.plot._labels  # wie Olex2 zunächst ohne Namen
+    v.label_mode.setCurrentText("automatisch")
+    assert len(v.plot._labels) == 23  # automatisch: ≤ 30 Nicht-H-Atome → alle
+    v.label_mode.setCurrentText("Heteroatome")
+    assert len(v.plot._labels) == 11 and all(v.plot.s.elements[i] == "O" for i in v.plot._label_atoms)
+    v.label_mode.setCurrentText("keine")
+    assert not v.plot._labels
+    v.packing.setChecked(True)
+    assert v.fragment.count() == 3 and v.fragment.itemText(1) == "1: C12H22O11"
+    v.fragment.setCurrentIndex(2)  # nur das zweite Molekül der Zelle
+    assert v.plot._vis.sum() == 45 and not v.plot._vis[:45].any()
+    v.label_mode.setCurrentText("alle")
+    assert not v.plot._labels  # beschriftet wird nur die (ausgeblendete) asymmetrische Einheit
+    assert v.state()["labels"] == "alle"
+
+
+def test_atominfo_messen_und_stile():
+    """Überfahren zeigt Lage, Besetzung, Ueq und Bindungen; Klicks messen; alle Stile zeichnen."""
+    from PySide6 import QtCore, QtWidgets
+
+    from aprogram.app import MainWindow
+    from aprogram.cif.view import StructurePlot
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    s = core.structure(*core.read(SUCROSE))
+    info = core.atom_info(s, 0)
+    assert info[0] == "O10 (O)" and info[1] == "x, y, z = 0.3684, 0.5393, 0.3774" and "Ueq = 0.0233" in info[3]
+    assert core.measure(s, [0, 1]).endswith("Å") and core.measure(s, [0, 1, 2]).endswith("°")
+    ring = core.structure(*core.read(RES))
+    assert "Ebene durch" in core.measure(ring, list(range(5)))
+    w = MainWindow()
+    w.open_path(SUCROSE)
+    v = w.views[13]
+    pl = v.plot
+    for st in StructurePlot.STYLES:
+        v.style.setCurrentText(st)
+        pos = pl.box.mapViewToScene(QtCore.QPointF(pl._p[0, 0], pl._p[0, 1]))
+        assert pl.atom_at(pos) is not None
+    v.style.setCurrentIndex(0)  # in Kalotten überdecken sich Nachbarn
+    pl._clicked(pl.box.mapViewToScene(QtCore.QPointF(pl._p[0, 0], pl._p[0, 1])))
+    j = next(b if a == pl.selection[0] else a for a, b in s.bonds if pl.selection[0] in (a, b))
+    pl._clicked(pl.box.mapViewToScene(QtCore.QPointF(pl._p[j, 0], pl._p[j, 1])))
+    assert len(pl.selection) == 2 and "Å" in pl.measure_label.text()
+    pl._clicked(pl.box.mapViewToScene(QtCore.QPointF(1e4, 1e4)))
+    assert not pl.selection
+
+
+def test_namen_ueberlappen_nicht():
+    """Namen werden ohne Kasten so verteilt, dass sich keine zwei überdecken (Saccharose, alle Namen)."""
+    from PySide6 import QtWidgets
+
+    from aprogram.app import MainWindow
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = MainWindow()
+    w.resize(1200, 800)
+    w.show()
+    w.open_path(SUCROSE)
+    v = w.views[13]
+    v.label_mode.setCurrentText("alle")
+    QtWidgets.QApplication.processEvents()
+    from PySide6 import QtCore
+
+    r = [QtCore.QRectF(QtCore.QPointF(v.plot.mapFromScene(t.scenePos())), QtCore.QSizeF(*t.size)) for t in v.plot._labels]
+    assert len(r) == 23
+    assert not [(a, b) for a in range(len(r)) for b in range(a) if r[a].intersects(r[b])]
+    v.label_mode.setCurrentText("keine")  # ohne Namen auch keine Hinweislinien
+    QtWidgets.QApplication.processEvents()
+    assert v.plot.leader_item.xData is None or not len(v.plot.leader_item.xData)
+
+
+def test_bindung_unter_der_maus_und_ringgrenze():
+    """Die Mitte einer Bindung trifft genau diese Bindung; über RIM_MAX sichtbaren Atomen keine Hauptachsen-Ringe."""
+    from PySide6 import QtCore, QtWidgets
+
+    from aprogram.app import MainWindow
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = MainWindow()
+    w.open_path(SUCROSE)
+    pl = w.views[13].plot
+    i, j = pl._bonds[0]
+    mid = (pl._p[i, :2] + pl._p[j, :2]) / 2
+    assert pl.bond_at(pl.box.mapViewToScene(QtCore.QPointF(*mid))) in ((i, j), (j, i))
+    assert pl.bond_at(pl.box.mapViewToScene(QtCore.QPointF(1e4, 1e4))) is None
+    assert any(r is not None for r in pl._rims)
+    pl.RIM_MAX = 10
+    pl.redraw()
+    assert all(r is None for r in pl._rims)

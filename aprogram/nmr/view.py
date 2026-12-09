@@ -826,10 +826,21 @@ class NmrView(QtWidgets.QWidget):
         ints = [[lo, hi, core.signal_integral(self.ds.spec, lo, hi)] for lo, hi in regs]
         self.ds.integrals = ints
         if ms and not regs_given:
-            self.ds.int_ref = ms[0].integral / ms[0].nh
+            self.ds.int_ref = self._unit()
         else:
             self.ds.int_ref = core.proton_unit([r[2] for r in ints], self.total_h.value() or None) if ints else None
         self.redraw()
+
+    def _unit(self) -> float | None:
+        """Integral pro H: die Kalibrierung von Hand, sonst die der Multiplett-Auswertung (Median, nicht ein
+        gerundetes Signal), sonst die der Integraltabelle; ohne Auswertung None."""
+        ds = self.ds
+        if not ds:
+            return None
+        if ds.calibrated:
+            return ds.calibrated
+        units = [m.integral / m.nh for m in ds.mults if m.nh and m.integral > 0]
+        return float(np.median(units)) if units else ds.int_ref
 
     def _calibrate(self, raw: float, val: float) -> None:
         """Ein Integral (Rohwert ``raw``) soll ``val`` H sein: Integrale und H-Zahlen aller Signale folgen."""
@@ -1042,10 +1053,10 @@ class NmrView(QtWidgets.QWidget):
             self.ds.integrals.sort(key=lambda r: -r[0])
         elif self.vb.mode == "mult":
             m = core.analyse_multiplet(self.ds.spec, lo, hi)
+            unit = self._unit()
             self.ds.mults.append(m)
-            ref = next((x for x in self.ds.mults if x.nh), None) if self.ds.h_user else None
-            if ref:
-                m.nh = round(m.integral / ref.integral * ref.nh, 2)
+            if unit:  # vorhandene Auswertung oder Kalibrierung gilt weiter, nur das neue Signal bekommt H
+                m.nh = round(m.integral / unit, 2)
             else:  # bis der Nutzer eine Zahl einträgt: kleinstes Multiplett = 1 H
                 core.normalise(self.ds.mults, min(self.ds.mults, key=lambda x: x.integral), 1)
             self.ds.mults.sort(key=lambda x: -x.center)

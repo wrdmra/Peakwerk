@@ -1074,8 +1074,10 @@ def proton_unit(integrals: list[float], total_h: int | None = None) -> float:
     def score(u: float) -> float:
         kept = [i for i in ints if i >= 0.5 * u]
         err = sum(i * abs(i / u - round(i / u)) for i in kept) / total
-        # Verunreinigungen kosten, und jedes H kostet etwas: sonst passt eine halbe Einheit fast immer
-        return err + 2 * (total - sum(kept)) / total + 0.01 * sum(kept) / u
+        # Verunreinigungen kosten, und jedes H kostet etwas: sonst passt eine halbe Einheit fast immer.
+        # Wegwerfen kostet viel (4): ein echtes, nur abgeschwächtes Signal (Hα neben unterdrücktem Wasser bei
+        # Leucin) darf die Einheit nicht verdoppeln.
+        return err + 4 * (total - sum(kept)) / total + 0.01 * sum(kept) / u
 
     return min({i / k for i in ints for k in (1, 2, 3)}, key=score)
 
