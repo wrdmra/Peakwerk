@@ -12,6 +12,11 @@ from scipy.optimize import least_squares
 
 from ..ms.core import read_spectrum
 
+try:  # Fit-Löser aus rust/fit-rs; ohne Build oder mit APROGRAM_PYTHON_ONLY rechnet scipy
+    import fit_rs as _fit_rs
+except ImportError:
+    _fit_rs = None
+
 UNITS = {"ps": 1e-12, "ns": 1e-9, "µs": 1e-6, "ms": 1e-3}
 
 
@@ -101,9 +106,12 @@ def fit(t: np.ndarray, y: np.ndarray, n: int = 1, irf: np.ndarray | None = None,
     p0 = np.r_[a0, taus0, max(bg0, 0.0)] if tail else np.r_[a0, taus0, max(bg0, 0.0), 0.0]
     lo_b = np.r_[[0.0] * n, [dt / 20] * n, -np.inf] if tail else np.r_[[0.0] * n, [dt / 20] * n, -np.inf, -20 * dt]
     hi_b = np.r_[[np.inf] * n, [np.inf] * n, np.inf] if tail else np.r_[[np.inf] * n, [np.inf] * n, np.inf, 20 * dt]
-    r = least_squares(lambda p: ((model(p) - y) * w)[m], np.clip(p0, lo_b + 1e-12, hi_b - 1e-12), bounds=(lo_b, hi_b),
-                      x_scale="jac")
-    p = r.x
+    p0 = np.clip(p0, lo_b + 1e-12, hi_b - 1e-12)
+    if _fit_rs is not None and not os.environ.get("APROGRAM_PYTHON_ONLY"):
+        # eigener Levenberg-Marquardt mit Grenzen, läuft bis zum Optimum; geprüft in tests/test_fit.py
+        p = _fit_rs.decay(t, y, w, m, n, float(t_ref), p0, lo_b, hi_b, None if tail else np.asarray(irf, float))
+    else:
+        p = least_squares(lambda p: ((model(p) - y) * w)[m], p0, bounds=(lo_b, hi_b), x_scale="jac").x
     res = ((model(p) - y) * w)[m]
     chi2 = float(np.sum(res ** 2) / max(m.sum() - len(p), 1))
     order = np.argsort(p[n:2 * n])
@@ -187,7 +195,7 @@ def sv_line(sv: SternVolmer | None, tau0: float | None = None, unit: str = "ns",
 
 
 # Rust-Port aus rust/decay-rs (alle aufgezeichneten Fälle gleich, ADR-006); ohne Build gelten die Fassungen oben.
-# fit und stern_volmer bleiben Python: numpy-Felder (ADR-011), scipys TRF-Endpunkt nicht auf 1e-6 nachbildbar.
+# fit und stern_volmer bleiben Python (numpy-Felder, ADR-011); den Löser in fit rechnet rust/fit-rs (_fit_rs oben).
 try:  # APROGRAM_PYTHON_ONLY=1: nur Python, z. B. zum Aufzeichnen des Originals für rust-anything
     import decay_rs as _rs
 except ImportError:

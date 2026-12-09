@@ -15,7 +15,7 @@ Ziel: alle Rechenkerne in Rust, Oberfläche bleibt PySide6 (ADR-001). Entscheidu
 | aprogram/uv/ | done: rust/uv-rs, 1224/1224; eingebunden, im Windows-Build |
 | aprogram/xrd/ | done: rust/xrd-rs, gate bestanden; eingebunden, im Windows-Build |
 | aprogram/cv/ | done: rust/cv-rs, 1000/1000; eingebunden, im Windows-Build |
-| aprogram/decay/ | done: rust/decay-rs, 868/868; der Fit bleibt Python (scipy-Endpunkt hält 1e-6 mit levenberg-marquardt nicht, Entscheidung offen); eingebunden, im Windows-Build |
+| aprogram/decay/ | done: rust/decay-rs, 868/868; den Löser von `fit` rechnet rust/fit-rs (eigener Levenberg-Marquardt mit Grenzen, von Hand); geprüft nach der vereinbarten Regel statt gegen scipys Endpunkt: χ² nicht schlechter, Parameter innerhalb max(1e-5 relativ, 1 % ihrer Unsicherheit), tests/test_fit.py; eingebunden, im Windows-Build |
 | aprogram/thermal/ | done: rust/thermal-rs, 912/912; eingebunden, im Windows-Build |
 | aprogram/ms/ | done: rust/ms-rs, 5122/5122; eingebunden, im Windows-Build |
 | aprogram/cif/ | done: rust/cif-rs (parse, get, number, formula, paragraph, loops, cell, powder, shelx, major, pretty), 2967/2967; Strukturen mit numpy-Feldern, Dichte (ms.core) und geom_esd bleiben Python; eingebunden, im Windows-Build |
