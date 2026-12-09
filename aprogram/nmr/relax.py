@@ -6,6 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
+import nmrglue as ng
 import numpy as np
 from scipy.optimize import least_squares
 
@@ -32,7 +33,7 @@ def read_times(path: Path) -> np.ndarray:
     path = Path(path)
     if kind(path) == "T1":
         return read_vdlist(path)
-    d = bruker.read_acqus_file(path)["acqus"]["D"]
+    d = ng.bruker.read_acqus_file(str(path))["acqus"]["D"]
     return np.array([float(x) for x in (path / "vclist").read_text(errors="replace").split()]) * 2 * float(d[20])
 
 
@@ -49,8 +50,8 @@ def load(path: Path) -> core.Spectrum:
     """Alle Zeilen wie ein 1D-Spektrum verarbeiten (Fenster und SI aus procs). Angezeigt wird bei T1 die Zeile mit der
     längsten Wartezeit (voll relaxiert), bei T2 die mit der kürzesten; ihre Phase gilt für alle Zeilen."""
     path = Path(path)
-    acq = bruker.read_acqus_file(path)
-    dic, data = bruker.read(path)
+    acq = ng.bruker.read_acqus_file(str(path))
+    dic, data = ng.bruker.read(str(path))
     delays = read_times(path)
     data = np.atleast_2d(data)[: len(delays)]
     delays = delays[: len(data)]
@@ -62,10 +63,10 @@ def load(path: Path) -> core.Spectrum:
     for fid in data:
         fid = core.dc_correct(fid, int(proc.get("BC_mod", 0)))
         rows.append(core.apodize(fid, proc, sw))
-    rows = bruker.remove_digital_filter(dic, np.array(rows))
+    rows = ng.bruker.remove_digital_filter(dic, np.array(rows))
     size = int(proc.get("SI", 0)) or 2 * rows.shape[1]
     size = min(1 << int(np.ceil(np.log2(max(size, rows.shape[1], 2)))), 1 << 18)
-    spec_rows = bruker.fft(bruker.zf_size(rows, size))[:, ::-1]
+    spec_rows = ng.proc_base.fft(ng.proc_base.zf_size(rows, size))[:, ::-1]
     ppm = np.asarray(bruker.ppm_scale(dic, spec_rows.shape[1]), dtype=np.float64)
     last = int(np.argmax(delays) if kind(path) == "T1" else np.argmin(delays))  # jeweils stärkstes, positives Signal
     s = core.Spectrum(path=path, complex_data=spec_rows[last], ppm=ppm, nucleus=nuc,

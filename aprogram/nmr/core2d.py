@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+import nmrglue as ng
 import numpy as np
 from scipy.ndimage import label, maximum_filter, minimum_filter
 from scipy.ndimage import sum as label_sum
@@ -66,7 +67,7 @@ def _axis(p: dict, n: int) -> np.ndarray:
 def load(path: Path, from_ser: bool = False) -> Spectrum2D:
     path = Path(path)
     pdata = path / "pdata" / "1"
-    acq = bruker.read_acqus_file(path)
+    acq = ng.bruker.read_acqus_file(str(path))
     meta = dict(
         path=path,
         nuc1=_p(acq, "acqu2s", "NUC1", "1H"),
@@ -76,7 +77,7 @@ def load(path: Path, from_ser: bool = False) -> Spectrum2D:
     )
     meta["kind"] = experiment_type(meta["pulprog"], meta["nuc1"], meta["nuc2"])
     if not from_ser and (pdata / "2rr").is_file():
-        dic, data = bruker.read_pdata(pdata)
+        dic, data = ng.bruker.read_pdata(str(pdata))
         data = np.asarray(data, dtype=np.float64)
         return Spectrum2D(data=data, f1=_axis(dic["proc2s"], data.shape[0]), f2=_axis(dic["procs"], data.shape[1]),
                           mhz2=float(dic["procs"]["SF"]), from_ser=False, **meta)
@@ -86,18 +87,18 @@ def load(path: Path, from_ser: bool = False) -> Spectrum2D:
 
 
 def _f1(x: np.ndarray, size: int) -> np.ndarray:
-    x = bruker.sp(x.T, off=0.5, end=1.0, pow=2)
-    return np.asarray(bruker.fft(bruker.zf_size(x, size)).T)
+    x = ng.proc_base.sp(x.T, off=0.5, end=1.0, pow=2)
+    return np.asarray(ng.proc_base.fft(ng.proc_base.zf_size(x, size)).T)
 
 
 def _from_ser(path: Path, meta: dict, size: tuple[int, int] = (1024, 2048)) -> Spectrum2D:
     """Betragsspektrum aus der SER (wie ailsa.case.rawproc.process_2d): quadrierter Sinus in beiden
     Dimensionen, Zero-Filling, Echo-Antiecho bzw. States kombiniert. Vorzeichen gehen verloren."""
-    dic, data = bruker.read(path)
-    data = bruker.remove_digital_filter(dic, data)
+    dic, data = ng.bruker.read(str(path))
+    data = ng.bruker.remove_digital_filter(dic, data)
     fnmode = int(_p(dic, "acqu2s", "FnMODE", 0) or 0)
-    data = bruker.sp(data, off=0.5, end=1.0, pow=2)
-    data = bruker.fft(bruker.zf_size(data, size[1]))[:, ::-1]
+    data = ng.proc_base.sp(data, off=0.5, end=1.0, pow=2)
+    data = ng.proc_base.fft(ng.proc_base.zf_size(data, size[1]))[:, ::-1]
     if fnmode == FNMODE_ECHO_ANTIECHO:
         echo, antiecho = data[::2], data[1::2]
         real, imag = echo + antiecho, -1j * (echo - antiecho)
