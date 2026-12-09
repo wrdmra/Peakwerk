@@ -1,0 +1,27 @@
+{
+  "unit": "aprogram/cv/",
+  "files": 22,
+  "fingerprint": "27977c6a8a007e4f",
+  "loosened": {
+    "float_tolerance": 1e-9,
+    "ignore_key_order": false,
+    "messages": false
+  },
+  "cases": 1000,
+  "cases_hash": "288480894b68327b",
+  "coverage": {
+    "lines": 140,
+    "reached": 98,
+    "files": [
+      {
+        "file": "aprogram/cv/core.py",
+        "lines": 140,
+        "reached": 98,
+        "missed": "18-38, 102, 106-108, 163-164, 169-170, 172-173, 175-176, 178-180, 182-183, 185-186, 188, 190"
+      }
+    ]
+  },
+  "generated": 1000,
+  "dropped": 0,
+  "inapplicable": 0
+}
