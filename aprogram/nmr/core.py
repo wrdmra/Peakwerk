@@ -176,7 +176,7 @@ class Spectrum:
     def phased(self, c: np.ndarray) -> np.ndarray:
         """Realteil von ``c`` mit der Phase dieses Spektrums (Pivot wie in TopSpin), z. B. für Serienzeilen."""
         n = len(self.complex_data)
-        return bruker.ps(c, p0=self.ph0 - self.ph1 * self.pivot / n, p1=self.ph1).real
+        return ng.proc_base.ps(c, p0=self.ph0 - self.ph1 * self.pivot / n, p1=self.ph1).real
 
     def update(self) -> None:
         """Phase (mit Pivotpunkt wie in TopSpin) und optional Basislinie anwenden."""
@@ -375,7 +375,7 @@ def parameters(path: Path) -> list[tuple[str, str, str]]:
     for f in ("acqus", "acqu2s", "pdata/1/procs", "pdata/1/proc2s"):
         if not (path / f).is_file():
             continue
-        for k, v in sorted(bruker.read_jcamp(path / f).items()):
+        for k, v in sorted(ng.bruker.read_jcamp(str(path / f)).items()):
             if k.startswith("_"):  # Kommentare/Kopf von nmrglue
                 continue
             if isinstance(v, list):
@@ -390,7 +390,7 @@ def read_proc(path: Path) -> dict:
     f = Path(path) / "pdata" / "1" / "procs"
     if not f.is_file():
         return {}
-    pr = bruker.read_jcamp(f)
+    pr = ng.bruker.read_jcamp(str(f))
     return {k: float(pr[k]) for k in _PROC_KEYS if k in pr}
 
 
@@ -435,7 +435,7 @@ def load(path: Path, from_fid: bool = False, lb: float | None = None, proc: dict
     ``lb`` überschreibt LB."""
     path = Path(path)
     pdata = path / "pdata" / "1"
-    acq = bruker.read_acqus_file(path)
+    acq = ng.bruker.read_acqus_file(str(path))
     proc = {**read_proc(path), **(proc or {})}
     title = (pdata / "title").read_text(errors="replace").strip() if (pdata / "title").is_file() else ""
     meta = dict(
@@ -446,7 +446,7 @@ def load(path: Path, from_fid: bool = False, lb: float | None = None, proc: dict
         title=title,
     )
     if not from_fid and (pdata / "1r").is_file():
-        dic, data = bruker.read_pdata(pdata, all_components=(pdata / "1i").is_file())
+        dic, data = ng.bruker.read_pdata(str(pdata), all_components=(pdata / "1i").is_file())
         if isinstance(data, list):
             cdata = data[0] + 1j * data[1]
         else:
@@ -457,9 +457,9 @@ def load(path: Path, from_fid: bool = False, lb: float | None = None, proc: dict
         return Spectrum(complex_data=cdata, ppm=ppm, mhz=float(pr["SF"]), from_fid=False, proc=proc, **meta)
     if not (path / "fid").is_file():
         raise FileNotFoundError(f"Weder pdata/1/1r noch fid in {path}")
-    dic, data = bruker.read(path)
+    dic, data = ng.bruker.read(str(path))
     data = dc_correct(data, int(proc.get("BC_mod", 0)))  # vor dem Filter: das FID-Ende ist dort reines Rauschen
-    data = bruker.remove_digital_filter(dic, data)
+    data = ng.bruker.remove_digital_filter(dic, data)
     sw = float(_p(dic, "acqus", "SW_h", 1.0))
     if lb is None:
         lb = proc.get("LB", 0.3 if meta["nucleus"] == "1H" else 1.0)
@@ -467,7 +467,7 @@ def load(path: Path, from_fid: bool = False, lb: float | None = None, proc: dict
     data = apodize(data, proc, sw)
     size = int(proc.get("SI", 0)) or 2 * len(data)  # SI aus procs, sonst einmal Zero-Filling
     size = min(1 << int(np.ceil(np.log2(max(size, 2)))), 1 << 18)
-    data = bruker.fft(bruker.zf_size(data[:size], size))[::-1]  # SI < TD: FID abschneiden wie TopSpin
+    data = ng.proc_base.fft(ng.proc_base.zf_size(data[:size], size))[::-1]  # SI < TD: FID abschneiden wie TopSpin
     ppm = np.asarray(bruker.ppm_scale(dic, len(data)), dtype=np.float64)
     spec = Spectrum(complex_data=data, ppm=ppm, mhz=float(_p(dic, "acqus", "SFO1", 0.0)), from_fid=True, lb=lb,
                     proc=proc, **meta)
@@ -1082,7 +1082,7 @@ def quant_hint(spec: Spectrum) -> str | None:
     """Hinweis, wenn Pulswinkel und Wiederholzeit (D1 + AQ) des 1H-Spektrums keine quantitativen Integrale zulassen."""
     if spec.nucleus != "1H" or not (spec.path / "acqus").is_file():
         return None
-    acq = bruker.read_acqus_file(spec.path)["acqus"]
+    acq = ng.bruker.read_acqus_file(str(spec.path))["acqus"]
     d1, aq = float(acq["D"][1]), float(acq["TD"]) / 2 / float(acq["SW_h"])
     flip = 30.0 if "30" in spec.pulprog else 90.0  # zg30 & Co.; sonst wie zg, zgpr, noesypr1d ein 90°-Puls
     loss = saturation_loss(flip, d1 + aq)
