@@ -3,6 +3,7 @@ umrechnen, Cotton-Effekte (positive und negative Extrema), Dissymmetriefaktor g_
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 
 import numpy as np
@@ -39,6 +40,7 @@ class Band:
 
 def cotton(x: np.ndarray, y: np.ndarray, lo: float = 190.0, rel: float = 0.05) -> list[Band]:
     """Positive und negative Extrema ab ``lo`` mit Prominenz über ``rel`` × größtem Betrag, nach Wellenlänge."""
+    x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)  # auch Listen (rust/cd-rs, ADR-011)
     m = x >= lo
     xs, ys = x[m], y[m]
     if len(xs) < 5:
@@ -54,6 +56,7 @@ def cotton(x: np.ndarray, y: np.ndarray, lo: float = 190.0, rel: float = 0.05) -
 def zero_crossings(x: np.ndarray, y: np.ndarray, lo: float = 190.0, rel: float = 0.05) -> list[float]:
     """Nulldurchgänge zwischen deutlichen Signalen entgegengesetzten Vorzeichens (Exziton-Couplet); Rauschen unter
     ``rel`` × Maximum zählt nicht als Vorzeichenwechsel."""
+    x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)  # auch Listen (rust/cd-rs, ADR-011)
     m = x >= lo
     xs, ys = x[m], y[m]
     if not len(ys):
@@ -94,3 +97,22 @@ def exp_line(bands: list[Band], solvent: str = "", c_mol_l: float = 0.0, convert
     q = "Δε" if converted else "θ"
     vals = ", ".join(f"{b.nm:.0f} ({b.value:+.1f})".replace("-", "−") for b in bands)
     return f"CD{f' ({head})' if head else ''}: λ ({q}) = {vals} nm."
+
+
+# Rust-Port aus rust/cd-rs (alle aufgezeichneten Fälle gleich, ADR-006); ohne Build gelten die Fassungen oben.
+try:  # APROGRAM_PYTHON_ONLY=1: nur Python, z. B. zum Aufzeichnen des Originals für rust-anything
+    import cd_rs as _rs
+except ImportError:
+    _rs = None
+if os.environ.get("APROGRAM_PYTHON_ONLY"):
+    _rs = None
+
+if _rs is not None:
+    def cotton(x, y, lo: float = 190.0, rel: float = 0.05) -> list[Band]:  # noqa: F811
+        x, y = np.asarray(x, dtype=float).tolist(), np.asarray(y, dtype=float).tolist()
+        return [Band(**d["attrs"]) for d in _rs.cotton(x, y, lo, rel)]
+
+    def zero_crossings(x, y, lo: float = 190.0, rel: float = 0.05) -> list[float]:  # noqa: F811
+        return _rs.zero_crossings(np.asarray(x, dtype=float).tolist(), np.asarray(y, dtype=float).tolist(), lo, rel)
+
+    exp_line = _rs.exp_line  # noqa: F811
