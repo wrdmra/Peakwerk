@@ -216,7 +216,7 @@ class Spectrum:
         Nicht über Punktdifferenzen, weil Linienverbreiterung und Zero-Filling Nachbarpunkte koppeln."""
         # shortcut: Schreiben in real ohne update() bemerkt der Speicher nicht; dann real neu zuweisen
         if self._noise[0] is not self.real:
-            self._noise = (self.real, float(np.median([np.std(seg) for seg in np.array_split(self.real, 64)])) or 1e-12)
+            self._noise = (self.real, _noise(self.real) or 1e-12)
         return self._noise[1]
 
     def index(self, ppm: float) -> int:
@@ -225,6 +225,10 @@ class Spectrum:
     def window(self, a: float, b: float) -> slice:
         i, j = sorted((self.index(a), self.index(b)))
         return slice(i, j + 1)
+
+
+def _noise(real: np.ndarray) -> float:
+    return float(np.median([np.std(seg) for seg in np.array_split(real, 64)]))
 
 
 def difference(a: Spectrum, b: Spectrum, k: float | None = None) -> tuple[Spectrum, float]:
@@ -652,19 +656,25 @@ def sino(spec: Spectrum, lo: float, hi: float) -> tuple[float, float, float]:
     if p.get("NOISF1", 0) != p.get("NOISF2", 0):
         nl, nh = sorted((p["NOISF1"], p["NOISF2"]))
     else:
-        n = len(spec.real)
-        w = max(n // 64, 16)
-        best = None
-        for a in range(0, n - w + 1, w // 2):
-            b = a + w - 1
-            if a - w <= top <= b + w:
-                continue  # nicht am gemessenen Signal
-            s = _detrended_std(spec.real[a:b + 1])
-            if best is None or s < best[0]:
-                best = (s, *sorted((float(spec.ppm[a]), float(spec.ppm[b]))))
-        _, nl, nh = best
+        a, b = _quiet_window(spec.real, top)
+        nl, nh = sorted((float(spec.ppm[a]), float(spec.ppm[b])))
     noise = _detrended_std(spec.real[spec.window(nl, nh)])
     return float(sig.max()) / (2 * noise) if noise else float("inf"), nl, nh
+
+
+def _quiet_window(real: np.ndarray, top: int) -> tuple[int, int] | None:
+    """Ruhigstes Fenster (1/64 des Spektrums, halb überlappend) als Indizes (a, b), nicht am Signal ``top``."""
+    n = len(real)
+    w = max(n // 64, 16)
+    best = None
+    for a in range(0, n - w + 1, w // 2):
+        b = a + w - 1
+        if a - w <= top <= b + w:
+            continue  # nicht am gemessenen Signal
+        s = _detrended_std(real[a:b + 1])
+        if best is None or s < best[0]:
+            best = (s, a, b)
+    return best[1:] if best else None
 
 
 def read_intrng(path: Path) -> list[tuple[float, float]]:
@@ -833,8 +843,10 @@ def simulate(spec: Spectrum, mults: list[Multiplet], fwhm_hz: float | list[float
 def fwhm(spec: Spectrum, ppm: float) -> float:
     """Halbwertsbreite (Hz) des Peaks bei ppm: von der Spitze bis zur halben Höhe nach beiden Seiten, linear
     interpoliert. NaN, wenn eine Seite vorher in ein Nachbarsignal läuft (Tal über der halben Höhe)."""
-    y = spec.real
-    i = int(np.argmin(np.abs(spec.ppm - ppm)))
+    return _fwhm(spec.real, spec.ppm, int(np.argmin(np.abs(spec.ppm - ppm))), spec.mhz)
+
+
+def _fwhm(y: np.ndarray, ppm: np.ndarray, i: int, mhz: float) -> float:
     s = 1.0 if y[i] >= 0 else -1.0
     y = s * y
     half = y[i] / 2
@@ -849,8 +861,8 @@ def fwhm(spec: Spectrum, ppm: float) -> float:
         if not 0 <= k + step < len(y):
             return float("nan")
         a, b = y[k], y[k + step]
-        edges.append(spec.ppm[k] + (spec.ppm[k + step] - spec.ppm[k]) * (a - half) / (a - b))
-    return float(abs(edges[1] - edges[0]) * spec.mhz)
+        edges.append(ppm[k] + (ppm[k + step] - ppm[k]) * (a - half) / (a - b))
+    return float(abs(edges[1] - edges[0]) * mhz)
 
 
 def _jtree(lines: list[tuple[float, float]], tol: float, rest: float = 0.2) -> list[float] | None:
@@ -935,13 +947,7 @@ def signal_regions(spec: Spectrum, min_rel: float = 0.015, merge_hz: float = 12.
         1.5 / spec.mhz < abs(p.ppm - c) < near_hz and p.height >= 0.1 * height(c) for p in peaks)]
     water = SOLVENTS[key]["water"] if key and spec.nucleus == "1H" else []
     pad = max(1, int(1.5 / hz))  # 1.5 Hz Rand um jede Linie
-    gap = max(1, int(merge_hz / hz))
-    runs: list[list[int]] = []
-    for i in np.flatnonzero(y > thr):
-        if runs and i - runs[-1][1] <= gap:
-            runs[-1][1] = i
-        else:
-            runs.append([i, i])
+    runs = _runs(y, thr, max(1, int(merge_hz / hz)))
     # Linien eines Multipletts liegen höchstens ~20 Hz auseinander (größte übliche H,H-Kopplung): Bereiche mit
     # größeren Lücken zwischen Peaks an der tiefsten Stelle teilen, auch wenn ein breiter Fuß sie verbindet
     split_pts = int(20.0 / hz)
@@ -973,6 +979,17 @@ def signal_regions(spec: Spectrum, min_rel: float = 0.015, merge_hz: float = 12.
                 continue
             out.append((lo, hi))
     return sorted(out, key=lambda r: -r[1])
+
+
+def _runs(y: np.ndarray, thr: float, gap: int) -> list[tuple[int, int]]:
+    """Läufe von Punkten über ``thr`` als (a, b); Lücken bis ``gap`` Punkte werden überbrückt."""
+    runs: list[list[int]] = []
+    for i in np.flatnonzero(y > thr):
+        if runs and i - runs[-1][1] <= gap:
+            runs[-1][1] = int(i)
+        else:
+            runs.append([int(i), int(i)])
+    return [(a, b) for a, b in runs]
 
 
 def integration_bounds(spec: Spectrum, regions: list[tuple[float, float]]) -> list[tuple[float, float]]:
@@ -1170,3 +1187,32 @@ except ImportError:
 if _rs is not None and not os.environ.get("APROGRAM_PYTHON_ONLY"):
     solvent_key, qnmr_content, stick_lines = _rs.solvent_key, _rs.qnmr_content, _rs.stick_lines  # noqa: F811
     saturation_loss, proton_unit = _rs.saturation_loss, _rs.proton_unit  # noqa: F811
+
+# Rechenkerne des Spektrums aus rust/nmrspec-rs (handgeschrieben wie der Bruker-Leser, ADR-011);
+# gegen die Python-Fassungen oben geprüft in tests/test_nmrspec.py.
+try:
+    import nmrspec_rs as _spec
+except ImportError:
+    _spec = None
+if _spec is not None and not os.environ.get("APROGRAM_PYTHON_ONLY"):
+    _noise_py, _detrended_std_py, _quiet_window_py, _fwhm_py, _runs_py = \
+        _noise, _detrended_std, _quiet_window, _fwhm, _runs
+    _find_peaks_py = find_peaks
+
+    def find_peaks(y, height, prominence):  # noqa: F811
+        return _spec.find_peaks(np.asarray(y, dtype=np.float64), float(height), float(prominence)), {}
+
+    def _noise(real):  # noqa: F811
+        return _spec.noise(np.asarray(real, dtype=np.float64)) if len(real) else _noise_py(real)
+
+    def _detrended_std(y):  # noqa: F811
+        return _spec.detrended_std(np.asarray(y, dtype=np.float64)) if len(y) else _detrended_std_py(y)
+
+    def _quiet_window(real, top):  # noqa: F811
+        return _spec.quiet_window(np.asarray(real, dtype=np.float64), int(top))
+
+    def _fwhm(y, ppm, i, mhz):  # noqa: F811
+        return _spec.fwhm(np.asarray(y, dtype=np.float64), np.asarray(ppm, dtype=np.float64), int(i), float(mhz))
+
+    def _runs(y, thr, gap):  # noqa: F811
+        return _spec.runs(np.asarray(y, dtype=np.float64), float(thr), int(gap))
