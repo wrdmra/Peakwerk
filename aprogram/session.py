@@ -52,6 +52,7 @@ def to_dict(window, base: Path) -> dict:
             "raman": window.views[11].state(),
             "cd": window.views[12].state(),
             "cif": window.views[13].state(),
+            "dls": window.views[14].state(),
             "sample": window.sample, "tab": window.tabs.currentIndex(), "base": str(base)}
 
 
@@ -144,7 +145,7 @@ def load(window, path: Path) -> list[str]:
             iv.analyse()
     for i, key, extra in ((2, "ms", ()), (3, "uv", ()), (4, "chrom", ()), (5, "thermal", ()), (6, "xrd", ("ref",)),
                           (7, "pl", ("ref", "ex")), (8, "cv", ()), (9, "decay", ("irf",)), (10, "epr", ()),
-                          (11, "raman", ()), (12, "cd", ()), (13, "cif", ())):
+                          (11, "raman", ()), (12, "cd", ()), (13, "cif", ()), (14, "dls", ())):
         st = data.get(key) or {}
         window.views[i].restore(st, found(st), *(found(st, k) for k in extra))
     window.sample = data.get("sample") or {}
