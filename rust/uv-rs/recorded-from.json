@@ -1,0 +1,27 @@
+{
+  "unit": "aprogram/uv/",
+  "files": 22,
+  "fingerprint": "6a2777079f79f771",
+  "loosened": {
+    "float_tolerance": 1e-9,
+    "ignore_key_order": false,
+    "messages": false
+  },
+  "cases": 1224,
+  "cases_hash": "f35c4b4329cdb738",
+  "coverage": {
+    "lines": 114,
+    "reached": 70,
+    "files": [
+      {
+        "file": "aprogram/uv/core.py",
+        "lines": 114,
+        "reached": 70,
+        "missed": "19-22, 27-29, 112-113, 122-146, 151-152, 154-156, 158-160, 162-163"
+      }
+    ]
+  },
+  "generated": 1224,
+  "dropped": 0,
+  "inapplicable": 0
+}
