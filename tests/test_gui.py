@@ -111,7 +111,7 @@ def test_session_roundtrip(tmp_path):
     v.q_purity.setValue(99.5)
     f = tmp_path / "a.aprog"
     w.session_path = f
-    assert w.save() and not v.changed
+    assert w.save() and not w.changed()
     w2 = MainWindow()
     w2.load(f)
     v2 = w2.views[0]
@@ -320,3 +320,35 @@ def test_startseite(tmp_path):
     w.show_start()
     w.load(f)
     assert w.pages.currentIndex() == 1
+
+
+def test_aenderung_in_jedem_reiter_und_fehlermeldung(tmp_path, monkeypatch):
+    """Schließen fragt auch bei Änderungen außerhalb des NMR (hier: gemerkte Kristall-Messung); Fehler hinter
+    Knöpfen erscheinen im Fenster statt nur in der (im Build fehlenden) Konsole."""
+    from PySide6 import QtCore, QtWidgets
+
+    from aprogram import app as appmod
+    from aprogram.app import MainWindow
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = MainWindow()
+    w.resize(1000, 700)
+    w.show()
+    assert not w.changed()
+    w.open_path(Path(__file__).parent / "data" / "cif" / "sucrose.cif")
+    w.session_path = tmp_path / "a.aprog"
+    assert w.save() and not w.changed()
+    v = w.views[13]
+    pl = v.plot
+    i, j = pl._bonds[0]
+    for k in (i, j):
+        pl._clicked(pl.box.mapViewToScene(QtCore.QPointF(pl._p[k, 0], pl._p[k, 1])))
+    v.keep_measure()
+    assert w.changed()
+    shown = []
+    monkeypatch.setattr(QtWidgets.QMessageBox, "exec", lambda box: shown.append(box.text()))
+    try:
+        raise PermissionError("gesperrt")
+    except PermissionError as e:
+        appmod.show_error(type(e), e, e.__traceback__)
+    assert shown and "gesperrt" in shown[0]

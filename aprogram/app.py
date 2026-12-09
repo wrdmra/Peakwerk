@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 from pathlib import Path
@@ -168,6 +169,7 @@ class MainWindow(QtWidgets.QMainWindow):
         QtGui.QShortcut(QtGui.QKeySequence("Ctrl+0"), self, activated=self.show_start)
         self.menu_button.setMenu(m)
         self.statusBar().showMessage("Bruker-Ordner oder IR-Datei hierher ziehen oder über Datei öffnen.")
+        self._saved = self._state()  # leeres Fenster gilt als unverändert
 
     def _frame(self) -> QtWidgets.QWidget:
         """Seitenleiste mit den Methoden links, rechts Kopfzeile (Titel, Aktionen) über der aktiven Methode."""
@@ -411,6 +413,7 @@ class MainWindow(QtWidgets.QMainWindow):
         finally:
             QtWidgets.QApplication.restoreOverrideCursor()
         self.session_path = p
+        self._saved = self._state()
         self._remember(p)
         self.setWindowTitle(f"aprogram {__version__} – {p.name}")
         if errors:
@@ -420,7 +423,7 @@ class MainWindow(QtWidgets.QMainWindow):
         if not self.session_path:
             return self.save_as()
         session.save(self, self.session_path)
-        self.views[0].changed = False
+        self._saved = self._state()
         self.statusBar().showMessage(f"Gespeichert: {self.session_path}", 5000)
         return True
 
@@ -433,8 +436,19 @@ class MainWindow(QtWidgets.QMainWindow):
         self.setWindowTitle(f"aprogram {__version__} – {self.session_path.name}")
         return self.save()
 
+    def _state(self) -> dict:
+        """Inhalt aller Reiter wie in der .aprog-Datei, ohne Ablageort und gewählten Reiter (die ändern nichts)."""
+        d = json.loads(json.dumps(session.to_dict(self, Path())))
+        for k in ("base", "tab", "current"):
+            d.pop(k, None)
+        return d
+
+    def changed(self) -> bool:
+        """Seit dem letzten Laden oder Speichern etwas geändert, in irgendeinem Reiter?"""
+        return self._state() != self._saved
+
     def closeEvent(self, e):  # noqa: N802
-        if self.views[0].changed and not os.environ.get("APROGRAM_SMOKE"):
+        if not os.environ.get("APROGRAM_SMOKE") and self.changed():
             b = QtWidgets.QMessageBox.question(
                 self, "Auswertung speichern?", "Die Auswertung wurde geändert. Vor dem Beenden speichern?",
                 QtWidgets.QMessageBox.StandardButton.Save | QtWidgets.QMessageBox.StandardButton.Discard
@@ -620,7 +634,6 @@ class MainWindow(QtWidgets.QMainWindow):
 
         def update() -> None:
             self.sample = {"mass": mass.value(), "theo": theo.value(), **{k: w.text() for k, w in texts.items()}}
-            self.views[0].changed = True
             t.setPlainText(self.characterisation_text())
 
         mass.valueChanged.connect(lambda _: update())
@@ -664,14 +677,21 @@ class MainWindow(QtWidgets.QMainWindow):
         if not rows:
             QtWidgets.QMessageBox.information(self, "Stapelauswertung", f"In {folder} wurde kein 1D-Experiment gefunden.")
             return 0
-        if out is None:
-            f, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Ergebnis speichern",
-                                                         str(Path(settings().value("last_dir", "")) / "auswertung.csv"),
-                                                         "CSV für Excel (*.csv)")
-            if not f:
-                return 0
-            out = Path(f if f.lower().endswith(".csv") else f + ".csv")
-        batch.write_csv(rows, out)
+        while True:  # Datei in Excel offen = gesperrt: die minutenlang berechneten Zeilen nicht wegwerfen
+            if out is None:
+                f, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Ergebnis speichern",
+                                                             str(Path(settings().value("last_dir", "")) / "auswertung.csv"),
+                                                             "CSV für Excel (*.csv)")
+                if not f:
+                    return 0
+                out = Path(f if f.lower().endswith(".csv") else f + ".csv")
+            try:
+                batch.write_csv(rows, out)
+                break
+            except OSError as e:
+                QtWidgets.QMessageBox.warning(self, "Stapelauswertung", f"{out} lässt sich nicht schreiben ({e}).\n"
+                                              "Ist die Datei noch in Excel offen? Schließen oder anderen Namen wählen.")
+                out = None
         self.statusBar().showMessage(f"{len(rows)} Experimente ausgewertet: {out}", 8000)
         return len(rows)
 
@@ -749,12 +769,27 @@ def _smoke_deep(w: MainWindow) -> bool:
         return False
 
 
+def show_error(kind, exc, tb) -> None:
+    """Fehler hinter einem Knopf: PySide schreibt sie sonst nur in die Konsole, und die fehlt im Windows-Build
+    (console=False) – ein fehlgeschlagenes Speichern sähe dann aus wie ein gelungenes."""
+    import traceback
+
+    text = "".join(traceback.format_exception(kind, exc, tb))
+    if sys.stderr:
+        sys.stderr.write(text)
+    box = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Icon.Critical, "Fehler", f"Das hat nicht geklappt:\n{exc}",
+                                parent=QtWidgets.QApplication.activeWindow())
+    box.setDetailedText(text)
+    box.exec()
+
+
 def main() -> None:
     # fester Name: sonst hängt der Benutzerdatenordner (Bibliotheken, eingefügte IR-Daten) am Programmnamen
     QtCore.QCoreApplication.setOrganizationName("aprogram")
     QtCore.QCoreApplication.setApplicationName("aprogram")
     app = QtWidgets.QApplication(sys.argv)
     style.apply(app)
+    sys.excepthook = show_error
     w = MainWindow()
     w.show()
     if len(sys.argv) == 1:

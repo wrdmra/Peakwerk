@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from .. import fileio
 from . import irlib
 
 
@@ -17,7 +18,7 @@ def add_spectrum(path: Path, name: str, xs, ys, smiles: str = "") -> None:
     lib = [e for e in load_library(path) if e["name"] != name]
     lib.append({"name": name, "smiles": smiles, "grid": irlib.to_grid(list(xs), list(ys))})
     Path(path).parent.mkdir(parents=True, exist_ok=True)
-    Path(path).write_text(json.dumps(lib, ensure_ascii=False), encoding="utf-8")
+    fileio.write_text(path, json.dumps(lib, ensure_ascii=False))
 
 
 def search(path: Path, xs, ys, top: int = 10) -> list[dict]:

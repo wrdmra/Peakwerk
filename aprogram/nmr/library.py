@@ -6,6 +6,7 @@ import json
 import re
 from pathlib import Path
 
+from .. import fileio
 from . import literature
 from .core import Spectrum
 
@@ -26,7 +27,7 @@ def add_entry(path: Path, name: str, text: str, nucleus: str | None = None, solv
     lib = [e for e in load_library(path) if (e["name"], e["nucleus"]) != (name, nucleus)]
     lib.append({"name": name, "nucleus": nucleus, "solvent": solvent, "smiles": smiles, "text": text.strip()})
     Path(path).parent.mkdir(parents=True, exist_ok=True)
-    Path(path).write_text(json.dumps(lib, ensure_ascii=False, indent=1), encoding="utf-8")
+    fileio.write_text(path, json.dumps(lib, ensure_ascii=False, indent=1))
 
 
 def import_text(path: Path, text: str) -> int:
