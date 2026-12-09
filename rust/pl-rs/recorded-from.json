@@ -1,0 +1,27 @@
+{
+  "unit": "aprogram/pl/",
+  "files": 24,
+  "fingerprint": "3dd52e445a049853",
+  "loosened": {
+    "float_tolerance": 1e-9,
+    "ignore_key_order": false,
+    "messages": false
+  },
+  "cases": 1935,
+  "cases_hash": "4e53d8d0c4216181",
+  "coverage": {
+    "lines": 109,
+    "reached": 92,
+    "files": [
+      {
+        "file": "aprogram/pl/core.py",
+        "lines": 109,
+        "reached": 92,
+        "missed": "151-152, 154-158, 160-161, 163-164, 166-167, 169-170, 172-173"
+      }
+    ]
+  },
+  "generated": 1935,
+  "dropped": 0,
+  "inapplicable": 0
+}

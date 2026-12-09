@@ -3,6 +3,7 @@ Absorption, relative Quantenausbeute gegen einen Standard, Zeile für den Experi
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 
 import numpy as np
@@ -37,11 +38,13 @@ STANDARDS = [
 
 def maxima(x: np.ndarray, y: np.ndarray, lo: float = 250.0, rel: float = 0.1) -> list[uv.Band]:
     """Emissionsmaxima (wie UV/Vis-Banden), aufsteigend; ``lo`` schneidet Streulicht der Anregung ab."""
+    x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
     return uv.bands(x, y, lo, rel)
 
 
 def fwhm(x: np.ndarray, y: np.ndarray, peak_nm: float) -> float | None:
     """Halbwertsbreite (nm) der Bande um ``peak_nm`` durch lineare Interpolation der Flanken."""
+    x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
     i = int(np.argmin(np.abs(x - peak_nm)))
     half = y[i] / 2
     lo = i
@@ -59,6 +62,7 @@ def fwhm(x: np.ndarray, y: np.ndarray, peak_nm: float) -> float | None:
 
 def integral(x: np.ndarray, y: np.ndarray, lo: float = 0.0, hi: float = 1e9) -> float:
     """Integrierte Emission im Bereich ``lo``–``hi`` nm (Streulicht der Anregung ausschließen)."""
+    x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
     m = (x >= lo) & (x <= hi)
     return float(np.trapezoid(y[m], x[m])) if m.sum() > 1 else 0.0
 
@@ -90,6 +94,7 @@ def cmf(nm: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 
 def cie(x: np.ndarray, y: np.ndarray) -> tuple[float, float] | None:
     """Farbkoordinaten (x, y) des Emissionsspektrums im Bereich 380–780 nm (Untergrund unter 0 abgeschnitten)."""
+    x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
     m = (x >= 380) & (x <= 780)
     if m.sum() < 3:
         return None
@@ -138,3 +143,31 @@ def exp_line(em: list[uv.Band], solvent: str = "", lam_ex: float = 0.0, stokes_c
     if cie_xy:
         parts.append(f"CIE (x, y) = ({cie_xy[0]:.2f}, {cie_xy[1]:.2f})")
     return f"Fluorescence{f' ({cond})' if cond else ''}: " + ", ".join(parts)
+
+
+# Rust-Port aus rust/pl-rs (alle aufgezeichneten Fälle gleich, ADR-006); ohne Build gelten die Fassungen oben.
+try:  # APROGRAM_PYTHON_ONLY=1: nur Python, z. B. zum Aufzeichnen des Originals für rust-anything
+    import pl_rs as _rs
+except ImportError:
+    _rs = None
+if _rs is not None and not os.environ.get("APROGRAM_PYTHON_ONLY"):
+    stokes = _rs.stokes  # noqa: F811
+    quantum_yield = _rs.quantum_yield  # noqa: F811
+    srgb = _rs.srgb  # noqa: F811
+    excitation_match = _rs.excitation_match  # noqa: F811
+    exp_line = _rs.exp_line  # noqa: F811
+
+    def _lists(x, y):
+        return np.asarray(x, dtype=float).tolist(), np.asarray(y, dtype=float).tolist()
+
+    def maxima(x, y, lo: float = 250.0, rel: float = 0.1) -> list[uv.Band]:  # noqa: F811
+        return [uv.Band(**d["attrs"]) for d in _rs.maxima(*_lists(x, y), lo, rel)]
+
+    def fwhm(x, y, peak_nm: float) -> float | None:  # noqa: F811
+        return _rs.fwhm(*_lists(x, y), peak_nm)
+
+    def integral(x, y, lo: float = 0.0, hi: float = 1e9) -> float:  # noqa: F811
+        return _rs.integral(*_lists(x, y), lo, hi)
+
+    def cie(x, y) -> tuple[float, float] | None:  # noqa: F811
+        return _rs.cie(*_lists(x, y))
