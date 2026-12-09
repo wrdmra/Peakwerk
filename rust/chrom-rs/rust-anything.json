@@ -1,0 +1,185 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "aprogram/chrom/",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "chrom-rs",
+  "exports": [
+    {
+      "name": "noise",
+      "file": "aprogram/chrom/core.py",
+      "line": 22,
+      "params": [
+        {
+          "name": "y",
+          "ts_type": "np.ndarray",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "find",
+      "file": "aprogram/chrom/core.py",
+      "line": 37,
+      "params": [
+        {
+          "name": "t",
+          "ts_type": "np.ndarray",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "y",
+          "ts_type": "np.ndarray",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "t_from",
+          "ts_type": "number",
+          "optional": true,
+          "rest": false,
+          "default": "0.0"
+        },
+        {
+          "name": "t_to",
+          "ts_type": "number | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "min_pct",
+          "ts_type": "number",
+          "optional": true,
+          "rest": false,
+          "default": "0.05"
+        },
+        {
+          "name": "snr",
+          "ts_type": "number",
+          "optional": true,
+          "rest": false,
+          "default": "10.0"
+        }
+      ],
+      "returns": "Peak[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "main_peak",
+      "file": "aprogram/chrom/core.py",
+      "line": 83,
+      "params": [
+        {
+          "name": "peaks",
+          "ts_type": "Peak[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Peak | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "enantiomers",
+      "file": "aprogram/chrom/core.py",
+      "line": 87,
+      "params": [
+        {
+          "name": "peaks",
+          "ts_type": "Peak[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "exp_line",
+      "file": "aprogram/chrom/core.py",
+      "line": 100,
+      "params": [
+        {
+          "name": "peaks",
+          "ts_type": "Peak[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "method",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"HPLC\""
+        },
+        {
+          "name": "detector",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        },
+        {
+          "name": "conditions",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        },
+        {
+          "name": "chiral",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "load",
+      "file": "aprogram/chrom/core.py",
+      "line": 15,
+      "reason": "liest eine Datei und gibt numpy-Arrays an die Oberfläche zurück; die Bindings kennen keine Arrays"
+    },
+    {
+      "name": "Peak",
+      "file": "aprogram/chrom/core.py",
+      "line": 28,
+      "reason": "class: decorated with `@dataclass`, public class attribute `area`, public class attribute `end`, public class attribute `height`, public class attribute `pct`, public class attribute `rt`, public class attribute `start`"
+    },
+    {
+      "name": "ChromView",
+      "file": "aprogram/chrom/view.py",
+      "line": 17,
+      "reason": "class: inherits from QtWidgets.QWidget, public attribute `chiral`, public attribute `conditions`, public attribute `curve`, public attribute `detector`, public attribute `ee`, public attribute `line_edit`, public attribute `method`, public attribute `metrics`, public attribute `min_pct`, public attribute `name`, public attribute `path`, public attribute `peaks`, public attribute `snr`, public attribute `t_from`, public attribute `t_to`, public attribute `t`, public attribute `table`, public attribute `y`, public class attribute `title`"
+    }
+  ],
+  "float_tolerance": 1e-9,
+  "end_state": "bindings"
+}
