@@ -3,6 +3,7 @@ Lambert-Beer, Zeile für den Experimentalteil."""
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -42,6 +43,7 @@ class Band:
 def bands(x: np.ndarray, y: np.ndarray, lo: float = 200.0, rel: float = 0.05) -> list[Band]:
     """Maxima oberhalb ``lo`` nm mit Prominenz ≥ ``rel`` × größte Extinktion, aufsteigend nach Wellenlänge.
     Unter 200 nm absorbieren Lösungsmittel und Küvette; die Kante dort ist kein Maximum."""
+    x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
     m = x >= lo
     xs, ys = x[m], y[m]
     if len(ys) < 3:
@@ -80,6 +82,7 @@ def exp_line(bands_: list[Band], solvent: str = "") -> str:
 def band_gap(x: np.ndarray, y: np.ndarray, peak_nm: float | None = None) -> float | None:
     """Optische Bandlücke (eV) aus der Absorptionskante: Wendetangente an der langwelligen Flanke der Bande bei
     ``peak_nm`` (sonst der stärksten), Schnitt mit der Grundlinie; E = 1239,84 / λ. ``None`` ohne Flanke."""
+    x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
     i = int(np.argmin(np.abs(x - peak_nm))) if peak_nm else int(np.argmax(y))
     xs, ys = x[i:], y[i:]
     if len(xs) < 5:
@@ -141,3 +144,20 @@ def tauc(x: np.ndarray, y: np.ndarray, direct: bool = True, km: bool = False, lo
     if slope <= 0:
         return None
     return Tauc(float(-icpt / slope), e, t, float(lo), float(hi), float(slope), float(icpt))
+
+
+try:  # APROGRAM_PYTHON_ONLY=1: nur Python, z. B. zum Aufzeichnen des Originals für rust-anything
+    import uv_rs as _rs
+except ImportError:
+    _rs = None
+if _rs is not None and not os.environ.get("APROGRAM_PYTHON_ONLY"):
+    epsilon = _rs.epsilon  # noqa: F811
+    molar = _rs.molar  # noqa: F811
+    exp_line = _rs.exp_line  # noqa: F811
+
+    def bands(x, y, lo: float = 200.0, rel: float = 0.05) -> list[Band]:  # noqa: F811
+        x, y = np.asarray(x, dtype=float).tolist(), np.asarray(y, dtype=float).tolist()
+        return [Band(**d["attrs"]) for d in _rs.bands(x, y, lo, rel)]
+
+    def band_gap(x, y, peak_nm: float | None = None) -> float | None:  # noqa: F811
+        return _rs.band_gap(np.asarray(x, dtype=float).tolist(), np.asarray(y, dtype=float).tolist(), peak_nm)
