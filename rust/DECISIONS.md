@@ -29,3 +29,28 @@ Decision: Lokaler Branch `rust-port` (von `kristall-olex2`), Rust-Teile unter `r
 Status: angenommen (2026-12-09)
 Decision: Nach jedem Teil mit bestandenem `gate` ein kurzer Bericht; weiter erst nach OK des Nutzers.
 Reihenfolge der leichten Teile: nmr/phase (vorhanden), chrom, cd, ir, raman, epr, pl, uv.
+
+## ADR-006: Dauerhafter Zustand der Teile
+Status: angenommen (2026-12-09)
+Decision: Jeder Teil mit `--end-state bindings`: die Python-Oberfläche ruft den Rust-Kern dauerhaft auf. Die
+Python-Fassung bleibt als Rückfall, bis alle Teile portiert sind; ihr Löschen ist eine eigene Entscheidung.
+
+## ADR-007: Eigener Bruker-/JCAMP-Leser statt nmrglue
+Status: angenommen (2026-12-09)
+Decision: Leser für acqus/procs, fid/ser, 1r/2rr samt Digitalfilter in Rust, FFT mit `rustfft`. Geprüft gegen
+nmrglue mit den echten Daten aus `tests/data`.
+
+## ADR-008: Ersatz für scipy
+Status: angenommen (2026-12-09)
+Decision: find_peaks, peak_widths, ndimage-Filter und linear_sum_assignment selbst nach der Formel; Nachbarsuche
+mit `kiddo`; eigene 3D-Hülle; least_squares mit `levenberg-marquardt`.
+Consequences: Ergebnisse von Kurvenanpassungen dürfen relativ bis 1e-6 abweichen (Ausnahme zu ADR-002).
+
+## ADR-009: Ein gemeinsames Rust-Modul im Build
+Status: angenommen (2026-12-09)
+Decision: Alle Teile werden zu einem Modul `aprogram_rs` zusammengefasst und wie phase-rs in
+`.github/workflows/windows.yml` gebaut. Gemeinsames (Peaksuche, Leser) gibt es nur einmal.
+
+## ADR-010: Zahlenfelder
+Status: angenommen (2026-12-09)
+Decision: `ndarray` in Rust, Austausch mit Python über das PyO3-Paket `numpy`.
