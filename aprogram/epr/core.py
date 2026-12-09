@@ -125,17 +125,9 @@ try:  # APROGRAM_PYTHON_ONLY=1: nur Python, z. B. zum Aufzeichnen des Originals 
 except ImportError:
     _rs = None
 if _rs is not None and not os.environ.get("APROGRAM_PYTHON_ONLY"):
-    g_value = _rs.g_value  # noqa: F811
+    # nur, was mit Rust messbar schneller ist (rust-anything bench, ≥ 1.2×); der Rest bleibt Python
     band = _rs.band  # noqa: F811
-    exp_line = _rs.exp_line  # noqa: F811
 
     def lines(b, y, nu_ghz: float, rel: float = 0.1) -> list[Line]:  # noqa: F811
         b, y = np.asarray(b, dtype=float).tolist(), np.asarray(y, dtype=float).tolist()
         return [Line(**d["attrs"]) for d in _rs.lines(b, y, nu_ghz, rel)]
-
-    def hyperfine(ls: list[Line], nu_ghz: float) -> Hyperfine | None:  # noqa: F811
-        d = _rs.hyperfine(ls, nu_ghz)
-        return Hyperfine(**d["attrs"]) if d else None
-
-    def double_integral(b, y) -> float:  # noqa: F811
-        return _rs.double_integral(np.asarray(b, dtype=float).tolist(), np.asarray(y, dtype=float).tolist())

@@ -318,20 +318,8 @@ try:  # APROGRAM_PYTHON_ONLY=1: nur Python, z. B. zum Aufzeichnen des Originals 
 except ImportError:
     _rs = None
 if _rs is not None and not os.environ.get("APROGRAM_PYTHON_ONLY"):
+    # nur, was mit Rust messbar schneller ist (rust-anything bench, ≥ 1.2×); der Rest bleibt Python
     parse_formula = _rs.parse_formula  # noqa: F811
-    hill = _rs.hill  # noqa: F811
-    mass = _rs.mass  # noqa: F811
-    average_mass = _rs.average_mass  # noqa: F811
-    dbe = _rs.dbe  # noqa: F811
-    adduct = _rs.adduct  # noqa: F811
-    ion = _rs.ion  # noqa: F811
-    mz = _rs.mz  # noqa: F811
-    ppm = _rs.ppm  # noqa: F811
-    hrms_line = _rs.hrms_line  # noqa: F811
-    with_solvate = _rs.with_solvate  # noqa: F811
-    composition = _rs.composition  # noqa: F811
-    ea_line = _rs.ea_line  # noqa: F811
-    ea_check = _rs.ea_check  # noqa: F811
     isotope_pattern = _rs.isotope_pattern  # noqa: F811
 
     def search(found: float, name: str, tol_ppm: float = 5.0, elements: str = "CHNO",  # noqa: F811
@@ -339,9 +327,6 @@ if _rs is not None and not os.environ.get("APROGRAM_PYTHON_ONLY"):
                max_n: int = 30) -> list[Candidate]:
         res = _rs.search(found, name, tol_ppm, elements, limits, observed, max_n)
         return [Candidate(**c["attrs"]) for c in res]
-
-    def is_centroid(x) -> bool:  # noqa: F811
-        return _rs.is_centroid(np.asarray(x, dtype=float).tolist())
 
     def pick(x, y, rel: float = 0.01) -> list[tuple[float, float]]:  # noqa: F811
         return _rs.pick(np.asarray(x, dtype=float).tolist(), np.asarray(y, dtype=float).tolist(), rel)
