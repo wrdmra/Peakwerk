@@ -1,6 +1,6 @@
 # Rust-Portierung von aprogram – Karte
 
-Ziel: alle Rechenkerne in Rust, Oberfläche bleibt PySide6 (ADR-001). Entscheidungen: `DECISIONS.md` (ADR-001 bis 005).
+Ziel: alle Rechenkerne in Rust, Oberfläche bleibt PySide6 (ADR-001). Entscheidungen: `DECISIONS.md` (ADR-001 bis 010).
 
 ## Teile
 | Teil | Zustand |
@@ -12,7 +12,7 @@ Ziel: alle Rechenkerne in Rust, Oberfläche bleibt PySide6 (ADR-001). Entscheidu
 | aprogram/ (app.py, session.py, chem.py, …) | GUI bleibt; chem.py offen |
 
 ## Offene Fragen
-Runde 2: Ende je Teil, Ersatz für nmrglue und scipy, Bau im Windows-Build.
+Keine. Entscheidungen bis ADR-010.
 
 ## Außerhalb
 Oberfläche (view.py, app.py), `aprogram/ir/vendor/` (unverändert, ADR folgt), tools/.
