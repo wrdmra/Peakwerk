@@ -19,14 +19,17 @@ jobs:
           python-version: "3.12"
       - name: Installieren
         run: pip install .[dev]
-      - name: Rust-Modul bauen (rust/phase-rs)
+      - name: Rust-Module bauen (rust/phase-rs, rust/chrom-rs)
         shell: pwsh
         run: |
-          cargo build --release --manifest-path rust/phase-rs/Cargo.toml
-          if ($LASTEXITCODE -ne 0) { throw "cargo build fehlgeschlagen" }
-          Copy-Item rust/phase-rs/target/release/phase_rs.dll rust/phase-rs/python/phase_rs/_native.pyd
-          $env:PYTHONPATH = "rust/phase-rs/python"
-          python -c "import phase_rs; print('phase_rs geladen')"
+          # shortcut: je Teil ein eigenes Modul; ADR-009 (ein gemeinsames aprogram_rs) folgt, sobald mehr Teile da sind
+          foreach ($m in "phase", "chrom") {
+            cargo build --release --manifest-path rust/$m-rs/Cargo.toml
+            if ($LASTEXITCODE -ne 0) { throw "cargo build fehlgeschlagen: $m" }
+            Copy-Item rust/$m-rs/target/release/${m}_rs.dll rust/$m-rs/python/${m}_rs/_native.pyd
+          }
+          $env:PYTHONPATH = "rust/phase-rs/python;rust/chrom-rs/python"
+          python -c "import phase_rs, chrom_rs; print('Rust-Module geladen')"
       - name: Tests
         env:
           QT_QPA_PLATFORM: offscreen
@@ -34,7 +37,7 @@ jobs:
       - name: Programm bauen
         run: >
           pyinstaller --noconfirm --windowed --name aprogram --paths . --paths rust/phase-rs/python
-          --hidden-import phase_rs
+          --paths rust/chrom-rs/python --hidden-import phase_rs --hidden-import chrom_rs
           --add-data "aprogram/ir/vendor;aprogram/ir/vendor"
           --add-data "aprogram/icon.png;aprogram" --icon tools/icon.ico
           aprogram/__main__.py
