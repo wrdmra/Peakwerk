@@ -1,0 +1,502 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "aprogram/ms/",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "ms-rs",
+  "exports": [
+    {
+      "name": "parse_formula",
+      "file": "aprogram/ms/core.py",
+      "line": 41,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, int>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "hill",
+      "file": "aprogram/ms/core.py",
+      "line": 56,
+      "params": [
+        {
+          "name": "f",
+          "ts_type": "Record<string, int>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "mass",
+      "file": "aprogram/ms/core.py",
+      "line": 62,
+      "params": [
+        {
+          "name": "f",
+          "ts_type": "Record<string, int>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "average_mass",
+      "file": "aprogram/ms/core.py",
+      "line": 66,
+      "params": [
+        {
+          "name": "f",
+          "ts_type": "Record<string, int>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "dbe",
+      "file": "aprogram/ms/core.py",
+      "line": 71,
+      "params": [
+        {
+          "name": "f",
+          "ts_type": "Record<string, int>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "adduct",
+      "file": "aprogram/ms/core.py",
+      "line": 75,
+      "params": [
+        {
+          "name": "name",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "ion",
+      "file": "aprogram/ms/core.py",
+      "line": 82,
+      "params": [
+        {
+          "name": "f",
+          "ts_type": "Record<string, int>",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "name",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, int>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "mz",
+      "file": "aprogram/ms/core.py",
+      "line": 92,
+      "params": [
+        {
+          "name": "f",
+          "ts_type": "Record<string, int>",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "name",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "ppm",
+      "file": "aprogram/ms/core.py",
+      "line": 98,
+      "params": [
+        {
+          "name": "found",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "calc",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "hrms_line",
+      "file": "aprogram/ms/core.py",
+      "line": 102,
+      "params": [
+        {
+          "name": "f",
+          "ts_type": "Record<string, int>",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "name",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "found",
+          "ts_type": "number | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "method",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"ESI\""
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "with_solvate",
+      "file": "aprogram/ms/core.py",
+      "line": 113,
+      "params": [
+        {
+          "name": "f",
+          "ts_type": "Record<string, int>",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "solvate",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "Record<string, number>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "composition",
+      "file": "aprogram/ms/core.py",
+      "line": 129,
+      "params": [
+        {
+          "name": "f",
+          "ts_type": "Record<string, number>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, number>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "ea_line",
+      "file": "aprogram/ms/core.py",
+      "line": 136,
+      "params": [
+        {
+          "name": "f",
+          "ts_type": "Record<string, int>",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "found",
+          "ts_type": "Record<string, number>",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "solvate",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "ea_check",
+      "file": "aprogram/ms/core.py",
+      "line": 149,
+      "params": [
+        {
+          "name": "f",
+          "ts_type": "Record<string, int>",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "found",
+          "ts_type": "Record<string, number>",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "solvate",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "Record<string, tuple>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "isotope_pattern",
+      "file": "aprogram/ms/core.py",
+      "line": 155,
+      "params": [
+        {
+          "name": "f",
+          "ts_type": "Record<string, int>",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "name",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "min_rel",
+          "ts_type": "number",
+          "optional": true,
+          "rest": false,
+          "default": "1e-4"
+        },
+        {
+          "name": "merge",
+          "ts_type": "number",
+          "optional": true,
+          "rest": false,
+          "default": "0.005"
+        }
+      ],
+      "returns": "tuple[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "search",
+      "file": "aprogram/ms/core.py",
+      "line": 203,
+      "params": [
+        {
+          "name": "found",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "name",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "tol_ppm",
+          "ts_type": "number",
+          "optional": true,
+          "rest": false,
+          "default": "5.0"
+        },
+        {
+          "name": "elements",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"CHNO\""
+        },
+        {
+          "name": "limits",
+          "ts_type": "Record<string, int> | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "observed",
+          "ts_type": "tuple[] | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "max_n",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "30"
+        }
+      ],
+      "returns": "Candidate[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "is_centroid",
+      "file": "aprogram/ms/core.py",
+      "line": 286,
+      "params": [
+        {
+          "name": "x",
+          "ts_type": "np.ndarray",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "pick",
+      "file": "aprogram/ms/core.py",
+      "line": 294,
+      "params": [
+        {
+          "name": "x",
+          "ts_type": "np.ndarray",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "y",
+          "ts_type": "np.ndarray",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "rel",
+          "ts_type": "number",
+          "optional": true,
+          "rest": false,
+          "default": "0.01"
+        }
+      ],
+      "returns": "tuple[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "read_spectrum",
+      "file": "aprogram/ms/core.py",
+      "line": 267,
+      "reason": "liest Dateien und gibt numpy-Felder zurück (ADR-011)"
+    },
+    {
+      "name": "Candidate",
+      "file": "aprogram/ms/core.py",
+      "line": 191,
+      "reason": "class: `@property` method `text`, decorated with `@dataclass`, public class attribute `dbe`, public class attribute `formula`, public class attribute `iso`, public class attribute `mz`, public class attribute `ppm`"
+    },
+    {
+      "name": "MsView",
+      "file": "aprogram/ms/view.py",
+      "line": 19,
+      "reason": "class: inherits from QtWidgets.QWidget, public attribute `adduct`, public attribute `cand_t`, public attribute `cands`, public attribute `curve`, public attribute `ea_result`, public attribute `ea`, public attribute `elements`, public attribute `formula`, public attribute `found`, public attribute `iso_t`, public attribute `method`, public attribute `metrics`, public attribute `name`, public attribute `path`, public attribute `peak_t`, public attribute `peaks`, public attribute `result`, public attribute `results`, public attribute `solvate`, public attribute `sticks`, public attribute `tol`, public attribute `x`, public attribute `y`, public class attribute `title`"
+    }
+  ],
+  "float_tolerance": 1e-9,
+  "end_state": "bindings"
+}

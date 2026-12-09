@@ -1,0 +1,27 @@
+{
+  "unit": "aprogram/ms/",
+  "files": 20,
+  "fingerprint": "73d992a1cec05db9",
+  "loosened": {
+    "float_tolerance": 1e-9,
+    "ignore_key_order": false,
+    "messages": false
+  },
+  "cases": 5122,
+  "cases_hash": "6bf5586ac9c09264",
+  "coverage": {
+    "lines": 255,
+    "reached": 213,
+    "files": [
+      {
+        "file": "aprogram/ms/core.py",
+        "lines": 255,
+        "reached": 213,
+        "missed": "201, 231, 241-242, 270-271, 273-284, 318-319, 321-335, 337, 340-341, 343-344, 346-347"
+      }
+    ]
+  },
+  "generated": 5122,
+  "dropped": 0,
+  "inapplicable": 0
+}
