@@ -3,6 +3,7 @@ peaks mit Onset, Peaktemperatur und Enthalpie), Zeile für den Experimentalteil.
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -45,6 +46,7 @@ def load(path: Path) -> tuple[np.ndarray, np.ndarray, str]:
 
 def guess_kind(y: np.ndarray) -> str:
     """TGA, wenn das Signal positiv bleibt, nie deutlich über den Anfang steigt und am Ende tiefer liegt (Masse)."""
+    y = np.asarray(y, dtype=float)
     return "TGA" if y.min() > 0 and y.max() <= 1.02 * y[0] and y[-1] < 0.98 * y[0] else "DSC"
 
 
@@ -80,6 +82,7 @@ class Tga:
 
 def tga(t: np.ndarray, m: np.ndarray, min_loss: float = 0.5) -> Tga:
     """Stufen aus den Maxima der DTG (−dm/dT); Grenzen in den DTG-Minima dazwischen. Masse in % der Anfangsmasse."""
+    t, m = np.asarray(t, dtype=float), np.asarray(m, dtype=float)
     g, y = _grid(t, m)
     y = 100 * y / y[: max(1, len(y) // 200)].mean()  # Anfangsmasse = 100 %
     dtg = -np.gradient(_smooth(y, 51), g)
@@ -117,6 +120,7 @@ def dsc(t: np.ndarray, q: np.ndarray, rate: float = 10.0, mass_mg: float = 0.0, 
     """Peaks über ``rel`` × größte Abweichung von der Grundlinie. Grenzen, wo das Signal wieder auf
     Grundlinienniveau ist; lineare Basislinie dazwischen; Onset = Wendetangente ∩ Basislinie.
     Enthalpie = ∫ q dT / Heizrate: mit ``mass_mg`` ist q in mW, ohne in W/g (normiert)."""
+    t, q = np.asarray(t, dtype=float), np.asarray(q, dtype=float)
     g, y = _grid(t, q)
     y = _smooth(y, 15)
     sign = 1 if endo_up else -1  # endotherm nach oben bzw. unten: als positive Peaks suchen
@@ -172,3 +176,26 @@ def dsc_line(events: list[Event], rate: float = 10.0) -> str:
         dh = f", ΔH = {e.enthalpy:.0f} J/g" if e.enthalpy is not None else ""
         parts.append(f"{'endotherm' if e.kind == 'endo' else 'exotherm'} onset {e.onset:.1f} °C, peak {e.peak:.1f} °C{dh}")
     return f"DSC ({rate:g} K/min): " + "; ".join(parts)
+
+
+# Rust-Port aus rust/thermal-rs (alle aufgezeichneten Fälle gleich, ADR-006); ohne Build gelten die Fassungen oben.
+try:  # APROGRAM_PYTHON_ONLY=1: nur Python, z. B. zum Aufzeichnen des Originals für rust-anything
+    import thermal_rs as _rs
+except ImportError:
+    _rs = None
+if _rs is not None and not os.environ.get("APROGRAM_PYTHON_ONLY"):
+    tga_line = _rs.tga_line  # noqa: F811
+    dsc_line = _rs.dsc_line  # noqa: F811
+
+    def guess_kind(y) -> str:  # noqa: F811
+        return _rs.guess_kind(np.asarray(y, dtype=float).tolist())
+
+    def tga(t, m, min_loss: float = 0.5) -> Tga:  # noqa: F811
+        t, m = np.asarray(t, dtype=float).tolist(), np.asarray(m, dtype=float).tolist()
+        r = _rs.tga(t, m, min_loss)["attrs"]
+        return Tga(**{**r, "steps": [Step(**s["attrs"]) for s in r["steps"]]})
+
+    def dsc(t, q, rate: float = 10.0, mass_mg: float = 0.0, endo_up: bool = False,  # noqa: F811
+            rel: float = 0.1) -> list[Event]:
+        t, q = np.asarray(t, dtype=float).tolist(), np.asarray(q, dtype=float).tolist()
+        return [Event(**e["attrs"]) for e in _rs.dsc(t, q, rate, mass_mg, endo_up, rel)]

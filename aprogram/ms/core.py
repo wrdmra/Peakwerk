@@ -3,6 +3,7 @@ Massenspektrum (CSV) lesen und Peaks finden."""
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass
 from itertools import product
@@ -285,6 +286,7 @@ def read_spectrum(path: Path) -> tuple[np.ndarray, np.ndarray]:
 
 def is_centroid(x: np.ndarray) -> bool:
     """Strichspektrum (Peakliste) statt Profil: wenige Punkte oder sehr ungleichmäßige Abstände."""
+    x = np.asarray(x, dtype=float)
     if len(x) < 50:
         return True
     d = np.diff(x)
@@ -293,6 +295,7 @@ def is_centroid(x: np.ndarray) -> bool:
 
 def pick(x: np.ndarray, y: np.ndarray, rel: float = 0.01) -> list[tuple[float, float]]:
     """Peaks (m/z, Intensität) über ``rel`` × Maximum. Profil: lokale Maxima mit Schwerpunkt der oberen Hälfte."""
+    x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
     top = float(y.max()) if len(y) else 0.0
     if is_centroid(x):
         return [(float(a), float(b)) for a, b in zip(x, y) if b >= rel * top]
@@ -307,3 +310,38 @@ def pick(x: np.ndarray, y: np.ndarray, rel: float = 0.01) -> list[tuple[float, f
             w = y[lo:hi + 1]
             out.append((float(np.average(x[lo:hi + 1], weights=w)), float(y[i])))
     return out
+
+
+# Rust-Port aus rust/ms-rs (alle aufgezeichneten Fälle gleich, ADR-006); ohne Build gelten die Fassungen oben.
+try:  # APROGRAM_PYTHON_ONLY=1: nur Python, z. B. zum Aufzeichnen des Originals für rust-anything
+    import ms_rs as _rs
+except ImportError:
+    _rs = None
+if _rs is not None and not os.environ.get("APROGRAM_PYTHON_ONLY"):
+    parse_formula = _rs.parse_formula  # noqa: F811
+    hill = _rs.hill  # noqa: F811
+    mass = _rs.mass  # noqa: F811
+    average_mass = _rs.average_mass  # noqa: F811
+    dbe = _rs.dbe  # noqa: F811
+    adduct = _rs.adduct  # noqa: F811
+    ion = _rs.ion  # noqa: F811
+    mz = _rs.mz  # noqa: F811
+    ppm = _rs.ppm  # noqa: F811
+    hrms_line = _rs.hrms_line  # noqa: F811
+    with_solvate = _rs.with_solvate  # noqa: F811
+    composition = _rs.composition  # noqa: F811
+    ea_line = _rs.ea_line  # noqa: F811
+    ea_check = _rs.ea_check  # noqa: F811
+    isotope_pattern = _rs.isotope_pattern  # noqa: F811
+
+    def search(found: float, name: str, tol_ppm: float = 5.0, elements: str = "CHNO",  # noqa: F811
+               limits: dict[str, int] | None = None, observed: list[tuple[float, float]] | None = None,
+               max_n: int = 30) -> list[Candidate]:
+        res = _rs.search(found, name, tol_ppm, elements, limits, observed, max_n)
+        return [Candidate(**c["attrs"]) for c in res]
+
+    def is_centroid(x) -> bool:  # noqa: F811
+        return _rs.is_centroid(np.asarray(x, dtype=float).tolist())
+
+    def pick(x, y, rel: float = 0.01) -> list[tuple[float, float]]:  # noqa: F811
+        return _rs.pick(np.asarray(x, dtype=float).tolist(), np.asarray(y, dtype=float).tolist(), rel)
