@@ -1,0 +1,174 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "aprogram/decay/",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "decay-rs",
+  "exports": [
+    {
+      "name": "rates",
+      "file": "aprogram/decay/core.py",
+      "line": 123,
+      "params": [
+        {
+          "name": "tau",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "phi",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "unit",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"ns\""
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "exp_line",
+      "file": "aprogram/decay/core.py",
+      "line": 134,
+      "params": [
+        {
+          "name": "f",
+          "ts_type": "Fit | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "unit",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"ns\""
+        },
+        {
+          "name": "lam_ex",
+          "ts_type": "number",
+          "optional": true,
+          "rest": false,
+          "default": "0.0"
+        },
+        {
+          "name": "lam_em",
+          "ts_type": "number",
+          "optional": true,
+          "rest": false,
+          "default": "0.0"
+        },
+        {
+          "name": "solvent",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        },
+        {
+          "name": "phi",
+          "ts_type": "number | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "sv_line",
+      "file": "aprogram/decay/core.py",
+      "line": 178,
+      "params": [
+        {
+          "name": "sv",
+          "ts_type": "SternVolmer | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "tau0",
+          "ts_type": "number | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "unit",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"ns\""
+        },
+        {
+          "name": "dynamic",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "load",
+      "file": "aprogram/decay/core.py",
+      "line": 17,
+      "reason": "liest Dateien, gibt Felder zurück"
+    },
+    {
+      "name": "fit",
+      "file": "aprogram/decay/core.py",
+      "line": 59,
+      "reason": "gibt Fit mit numpy-Feldern zurück (ADR-011); scipys TRF endet bei überbestimmten Fits bis 2e-3 relativ neben dem Optimum, 1e-6 mit LM nicht haltbar"
+    },
+    {
+      "name": "stern_volmer",
+      "file": "aprogram/decay/core.py",
+      "line": 164,
+      "reason": "gibt numpy-Felder zurück (ADR-011)"
+    },
+    {
+      "name": "Fit",
+      "file": "aprogram/decay/core.py",
+      "line": 26,
+      "reason": "class: `@property` method `fractions`, `@property` method `tau_amp`, `@property` method `tau_int`, decorated with `@dataclass`, public class attribute `amps`, public class attribute `bg`, public class attribute `chi2`, public class attribute `model`, public class attribute `resid`, public class attribute `shift`, public class attribute `t`, public class attribute `tail`, public class attribute `taus`, public class attribute `warnings`"
+    },
+    {
+      "name": "SternVolmer",
+      "file": "aprogram/decay/core.py",
+      "line": 156,
+      "reason": "class: decorated with `@dataclass`, public class attribute `icpt`, public class attribute `ksv`, public class attribute `q`, public class attribute `r2`, public class attribute `ratio`"
+    },
+    {
+      "name": "DecayView",
+      "file": "aprogram/decay/view.py",
+      "line": 17,
+      "reason": "class: inherits from QtWidgets.QWidget, public attribute `curve`, public attribute `fit_curve`, public attribute `from_pl`, public attribute `hi`, public attribute `info`, public attribute `irf_curve`, public attribute `irf_label`, public attribute `irf_path`, public attribute `irf`, public attribute `lam_em`, public attribute `lam_ex`, public attribute `line_edit`, public attribute `lo`, public attribute `metrics`, public attribute `n`, public attribute `name`, public attribute `path`, public attribute `phi`, public attribute `plot`, public attribute `region`, public attribute `res_curve`, public attribute `res_plot`, public attribute `res`, public attribute `solvent`, public attribute `sv_data`, public attribute `t`, public attribute `table`, public attribute `unit`, public attribute `y`, public class attribute `title`"
+    }
+  ],
+  "float_tolerance": 1e-9,
+  "end_state": "bindings"
+}
