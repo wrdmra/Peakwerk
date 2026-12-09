@@ -25,11 +25,12 @@ from .epr.view import EprView
 from .raman.view import RamanView
 from .cd.view import CdView
 from .cif.view import CifView
+from .dls.view import DlsView
 from .nmr import core
 from .nmr.view import NmrView
 from .plot import SpectrumPlot
 
-MODULES = [NmrView, IrView, MsView, UvView, ChromView, ThermalView, XrdView, PlView, CvView, DecayView, EprView, RamanView, CdView, CifView]
+MODULES = [NmrView, IrView, MsView, UvView, ChromView, ThermalView, XrdView, PlView, CvView, DecayView, EprView, RamanView, CdView, CifView, DlsView]
 # Seitenleiste: Gruppe, Pastellfarbe (Hintergrund, Schrift), je Methode Kürzel und Kurzbeschreibung
 NAV = [
     ("Struktur", ("#e1f3fe", "#1f6c9f"), [(NmrView, "NMR", "Bruker-Daten und JCAMP, 1D und 2D, Zuordnung"),
@@ -39,7 +40,8 @@ NAV = [
     ("Optik", ("#fbf3db", "#956400"), [(UvView, "UV", "λmax, ε, optische Bandlücke"),
                                        (PlView, "PL", "Emission, Quantenausbeute, Farbe, Anregung"),
                                        (DecayView, "τ", "Abklingkurven, Rekonvolution, Stern-Volmer"),
-                                       (CdView, "CD", "Δε, Cotton-Effekte, Dissymmetriefaktor")]),
+                                       (CdView, "CD", "Δε, Cotton-Effekte, Dissymmetriefaktor"),
+                                       (DlsView, "DLS", "Partikelgröße, Größenverteilung, Z-Average, PDI")]),
     ("Trennung & Thermik", ("#edf3ec", "#346538"), [(ChromView, "LC", "Peaks, Reinheit, Auflösung"),
                                                     (ThermalView, "TG", "Massenverlust, Stufen, DSC-Signale")]),
     ("Festkörper", ("#fdebec", "#9f2f2d"), [(XrdView, "XR", "Reflexe, Kristallitgröße, Referenzvergleich"),
@@ -117,6 +119,7 @@ class MainWindow(QtWidgets.QMainWindow):
         o.addAction("Raman-Spektrum öffnen …", lambda: self._show(RamanView).open_dialog())
         o.addAction("CD-Spektrum öffnen …", lambda: self._show(CdView).open_dialog())
         o.addAction("Kristallstruktur (CIF) öffnen …", lambda: self._show(CifView).open_dialog())
+        o.addAction("DLS-Messung (Partikelgröße) öffnen …", lambda: self._show(DlsView).open_dialog())
         self.recent_menu = m.addMenu("Zuletzt geöffnet")
         self._fill_recent()
         m.addSeparator()
@@ -367,7 +370,7 @@ class MainWindow(QtWidgets.QMainWindow):
             return self.load(p)
         self._remember(p)
         cur = self.tabs.currentWidget()
-        if p.is_file() and isinstance(cur, (MsView, UvView, ChromView, ThermalView, XrdView, PlView, CvView, DecayView, EprView, RamanView, CdView)) and p.suffix.lower() in (".csv", ".txt", ".xy", ".dat", ".asc"):
+        if p.is_file() and isinstance(cur, (MsView, UvView, ChromView, ThermalView, XrdView, PlView, CvView, DecayView, EprView, RamanView, CdView, DlsView)) and p.suffix.lower() in (".csv", ".txt", ".xy", ".dat", ".asc"):
             cur.open_path(p)  # CSV ist mehrdeutig: im MS- bzw. UV-Reiter abgelegt = Spektrum dieser Art
         elif p.is_file() and p.suffix.lower() in (".cif", ".res", ".ins"):  # Einkristall: CIF oder SHELX
             self._show(CifView).open_path(p)
@@ -486,8 +489,8 @@ class MainWindow(QtWidgets.QMainWindow):
     def export_pdf(self) -> None:
         v = self.tabs.currentWidget()
         if not ((isinstance(v, NmrView) and v.ds) or (isinstance(v, IrView) and v.path)
-                or (isinstance(v, MsView) and (v.path or v.formula.text().strip())) or (isinstance(v, (UvView, ChromView, ThermalView, XrdView, PlView, CvView, DecayView, EprView, RamanView, CdView, CifView)) and v.path)):
-            QtWidgets.QMessageBox.information(self, "Bericht", "Zuerst ein 1D-NMR-, IR-, UV/Vis- oder Massenspektrum, Chromatogramm, TGA/DSC, Diffraktogramm, CV, eine Abklingkurve ein EPR-, Raman-, CD-Spektrum oder eine CIF auswählen "
+                or (isinstance(v, MsView) and (v.path or v.formula.text().strip())) or (isinstance(v, (UvView, ChromView, ThermalView, XrdView, PlView, CvView, DecayView, EprView, RamanView, CdView, CifView, DlsView)) and v.path)):
+            QtWidgets.QMessageBox.information(self, "Bericht", "Zuerst ein 1D-NMR-, IR-, UV/Vis- oder Massenspektrum, Chromatogramm, TGA/DSC, Diffraktogramm, CV, eine Abklingkurve ein EPR-, Raman-, CD-Spektrum, eine CIF oder DLS-Messung auswählen "
                                               "(MS: oder eine Formel eintragen).")
             return
         f, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Bericht als PDF", settings().value("last_dir", ""),
@@ -581,7 +584,7 @@ class MainWindow(QtWidgets.QMainWindow):
         return msc.average_mass(f) if f else None
 
     def characterisation_text(self) -> str:
-        nmr, ir, ms, uv, ch, th, xrd, pl, cv, dec, epr, ram, cd, _cif = self.views
+        nmr, ir, ms, uv, ch, th, xrd, pl, cv, dec, epr, ram, cd, _cif, dls = self.views
         s = self.sample
         head = characterisation.sample_line(s.get("mass", 0.0), self._molar_mass(), s.get("theo", 0.0),
                                             s.get("appearance", ""), s.get("mp", ""), s.get("rf", ""), s.get("eluent", ""),
@@ -590,7 +593,7 @@ class MainWindow(QtWidgets.QMainWindow):
         return characterisation.paragraph([head] + characterisation.nmr_lines(nmr.sets, nmr.ds),
                                           "; ".join(x for x in (ir.exp_line() if ir.res else "", ram.exp_line()) if x), ms.line(), "; ".join(x for x in (uv.exp_line(), cd.exp_line(), pl.exp_line(), dec.exp_line()) if x),
                                           ms.ea_line() if ms._ea_found() else "", ch.exp_line(),
-                                          th.exp_line() if th.path else "", xrd.exp_line(),
+                                          th.exp_line() if th.path else "", "; ".join(x for x in (xrd.exp_line(), dls.exp_line()) if x),
                                           "; ".join(x for x in (cv.exp_line(), epr.exp_line(), self._evans_line()) if x))
 
     def _evans_line(self) -> str:
@@ -643,7 +646,7 @@ class MainWindow(QtWidgets.QMainWindow):
         lay = QtWidgets.QVBoxLayout(d)
         lay.addLayout(form)
         lay.addWidget(t)
-        lay.addWidget(QtWidgets.QLabel("Probe, 1H, 13C, 19F, 31P, IR, UV/Vis, HRMS, Elementaranalyse, Fluoreszenz, HPLC/GC, TGA/DSC, PXRD und CV aus den offenen "
+        lay.addWidget(QtWidgets.QLabel("Probe, 1H, 13C, 19F, 31P, IR, UV/Vis, HRMS, Elementaranalyse, Fluoreszenz, HPLC/GC, TGA/DSC, PXRD, DLS und CV aus den offenen "
                                        "Auswertungen. Der Text ist bearbeitbar; eine Änderung oben erzeugt ihn neu."))
         b = QtWidgets.QDialogButtonBox()
         b.addButton("Kopieren", QtWidgets.QDialogButtonBox.ButtonRole.AcceptRole).clicked.connect(

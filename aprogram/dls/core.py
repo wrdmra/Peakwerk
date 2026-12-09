@@ -1,0 +1,212 @@
+"""Dynamische Lichtstreuung (DLS, Photonenkorrelationsspektroskopie) ohne GUI: Größenverteilung aus dem Geräteexport,
+Kennzahlen (Mittelwert, Modus, D10/D50/D90, Span), Kumulantenanalyse der Korrelationsfunktion g2(τ) nach ISO 22412
+(Z-Average, PDI) und Zeile für den Experimentalteil."""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+
+KB = 1.380649e-23  # J/K
+BASES = {"intensity": "Intensität", "volume": "Volumen", "number": "Anzahl"}
+
+
+@dataclass
+class Data:
+    d: np.ndarray = field(default_factory=lambda: np.zeros(0))  # Durchmesser der Größenklassen in nm
+    dist: dict[str, np.ndarray] = field(default_factory=dict)  # Anteil in % je Gewichtung (Schlüssel aus BASES)
+    tau: np.ndarray | None = None  # Verzögerungszeit in s
+    g2: np.ndarray | None = None  # normierte Intensitätskorrelation g2(τ), Grundlinie 1
+
+
+@dataclass(frozen=True)
+class Stats:
+    mean: float  # gewichteter arithmetischer Mittelwert (nm)
+    mode: float
+    d10: float
+    d50: float
+    d90: float
+
+    @property
+    def span(self) -> float:
+        """Breite der Verteilung: (D90 − D10)/D50."""
+        return (self.d90 - self.d10) / self.d50
+
+
+@dataclass(frozen=True)
+class Cumulants:
+    z: float  # Z-Average (hydrodynamischer Durchmesser) in nm
+    pdi: float
+    gamma: float  # mittlere Abklingrate Γ in 1/s
+    beta: float  # Kohärenzfaktor (Achsenabschnitt von g2 − 1)
+    coef: tuple[float, float, float]  # ln(g2 − 1) = c0 + c1·τ + c2·τ²
+    tau_max: float  # letzter ausgewerteter Punkt (s)
+
+    def g2_fit(self, tau: np.ndarray) -> np.ndarray:
+        c0, c1, c2 = self.coef
+        return 1 + np.exp(c0 + c1 * tau + c2 * tau ** 2)
+
+
+def _role(name: str) -> str | None:
+    n = name.lower()
+    if any(k in n for k in ("delay", "time", "tau", "τ", "zeit", "lag")):
+        return "tau"
+    if any(k in n for k in ("corr", "korrel", "g2", "g(2)")):
+        return "g2"
+    if any(k in n for k in ("intens",)):
+        return "intensity"
+    if any(k in n for k in ("vol",)):
+        return "volume"
+    if any(k in n for k in ("number", "num", "anzahl", "zahl")):
+        return "number"
+    if any(k in n for k in ("size", "d.nm", "diam", "durchm", "größe", "groesse", "nm")):
+        return "d"
+    return None
+
+
+def _tau_scale(name: str) -> float:
+    """Einheit der Verzögerungszeit aus dem Spaltenkopf, z. B. „Correlation Delay Times (µs)“."""
+    unit = " ".join(re.findall(r"[(\[]([^)\]]*)[)\]]", name)).strip().lower()
+    for u, f in (("ns", 1e-9), ("µs", 1e-6), ("μs", 1e-6), ("us", 1e-6), ("ms", 1e-3), ("s", 1.0)):
+        if u in unit:
+            return f
+    return 1e-6  # shortcut: ohne Einheit µs wie beim Zetasizer, bei anderen Geräten Einheit im Kopf verlangen
+
+
+def _num(s: str, comma: bool) -> float:
+    s = s.strip().strip('"')
+    if comma:
+        s = s.replace(",", ".")
+    try:
+        return float(s)
+    except ValueError:
+        return np.nan
+
+
+def load(path: str | Path) -> Data:
+    """Liest einen CSV/TXT-Export der Größenverteilung und/oder der Korrelationsfunktion.
+
+    Spaltenköpfe wie beim Malvern-Zetasizer-Export („Size Classes (d.nm)“, „Intensity (Percent)“,
+    „Volume (Percent)“, „Number (Percent)“, „Correlation Delay Times (µs)“, „Correlation Data“); ungleich lange
+    Spalten (Verteilung und Korrelogramm in einer Datei) sind erlaubt. Ohne Kopf: Durchmesser, Intensität,
+    Volumen, Anzahl.
+    shortcut: Spaltenformat angenommen (je Messgröße eine Spalte), nicht der zeilenweise Zetasizer-Datensatzexport
+    mit „Sizes[1] … Sizes[70]“; nachrüsten, sobald eine echte Exportdatei vorliegt.
+    """
+    lines = [ln for ln in Path(path).read_text(encoding="utf-8-sig", errors="replace").splitlines() if ln.strip()]
+    data_lines = [ln for ln in lines if re.match(r"^\s*[-+]?\.?\d", ln)]
+    if not data_lines:
+        raise ValueError(f"{Path(path).name}: keine Zahlenwerte gefunden")
+    first = data_lines[0]
+    sep = "\t" if "\t" in first else ";" if ";" in first else "," if "," in first else None
+    comma = sep != ","  # Dezimalkomma nur, wenn das Komma nicht trennt
+    i0 = lines.index(first)
+    head = lines[i0 - 1].split(sep) if i0 else []
+    rows = [[_num(c, comma) for c in ln.split(sep)] for ln in lines[i0:]]
+    width = max(len(r) for r in rows)
+    a = np.array([r + [np.nan] * (width - len(r)) for r in rows])
+    roles = [_role(h) for h in head] if head else ["d", "intensity", "volume", "number"][:width]
+    cols: dict[str, tuple[int, str]] = {}
+    for j, r in enumerate(roles[:width]):
+        if r and r not in cols:
+            cols[r] = (j, head[j] if head else "")
+    out = Data()
+    if "d" in cols:
+        d = a[:, cols["d"][0]]
+        m = np.isfinite(d) & (d > 0)
+        out.d = d[m]
+        for k in BASES:
+            if k in cols:
+                p = np.nan_to_num(a[m, cols[k][0]])
+                if p.sum() > 0:
+                    out.dist[k] = 100 * p / p.sum()
+        if not out.dist:
+            raise ValueError(f"{Path(path).name}: Größenklassen ohne Intensitäts-, Volumen- oder Anzahlspalte")
+    if "tau" in cols and "g2" in cols:
+        t, g = a[:, cols["tau"][0]] * _tau_scale(cols["tau"][1]), a[:, cols["g2"][0]]
+        m = np.isfinite(t) & np.isfinite(g) & (t > 0)
+        t, g = t[m], g[m]
+        if len(g) and np.median(g[-max(1, len(g) // 10):]) < 0.5:
+            g = g + 1  # Zetasizer exportiert g2 − 1 (Grundlinie 0)
+        out.tau, out.g2 = t, g
+    if not len(out.d) and out.tau is None:
+        raise ValueError(f"{Path(path).name}: weder Größenverteilung noch Korrelationsfunktion erkannt")
+    return out
+
+
+def stats(d: np.ndarray, p: np.ndarray) -> Stats | None:
+    """Kennzahlen einer Verteilung (Klassenmitten ``d`` in nm, Anteile ``p``). Die Perzentile kommen aus der
+    Summenkurve über die Klassengrenzen (geometrische Mitte benachbarter Klassen, also logarithmische Klassen)."""
+    if not len(d) or p.sum() <= 0:
+        return None
+    o = np.argsort(d)
+    d, p = d[o], p[o] / p.sum()
+    ld = np.log(d)
+    if len(d) > 1:
+        mid = (ld[1:] + ld[:-1]) / 2
+        e = np.concatenate([[2 * ld[0] - mid[0]], mid, [2 * ld[-1] - mid[-1]]])
+    else:
+        e = np.array([ld[0], ld[0]])
+    c = np.concatenate([[0.0], np.cumsum(p)])
+
+    def q(x: float) -> float:
+        i = int(np.clip(np.searchsorted(c, x), 1, len(c) - 1))  # c[i−1] < x ≤ c[i]
+        f = (x - c[i - 1]) / (c[i] - c[i - 1]) if c[i] > c[i - 1] else 0.0
+        return float(np.exp(e[i - 1] + f * (e[i] - e[i - 1])))
+
+    return Stats(float(np.sum(p * d)), float(d[np.argmax(p)]), q(0.1), q(0.5), q(0.9))
+
+
+def q_vector(n: float = 1.330, lam_nm: float = 633.0, theta_deg: float = 173.0) -> float:
+    """Betrag des Streuvektors q = 4πn/λ · sin(θ/2) in 1/m."""
+    return 4 * np.pi * n / (lam_nm * 1e-9) * np.sin(np.radians(theta_deg) / 2)
+
+
+def stokes_einstein(D: float, t_c: float = 25.0, eta_mpas: float = 0.8872) -> float:
+    """Hydrodynamischer Durchmesser d = kT/(3πηD) in nm aus dem Diffusionskoeffizienten D (m²/s)."""
+    return KB * (t_c + 273.15) / (3 * np.pi * eta_mpas * 1e-3 * D) * 1e9
+
+
+def cumulants(tau: np.ndarray, g2: np.ndarray, t_c: float = 25.0, eta_mpas: float = 0.8872, n: float = 1.330,
+              lam_nm: float = 633.0, theta_deg: float = 173.0, cutoff: float = 0.1) -> Cumulants | None:
+    """Kumulantenanalyse (ISO 22412): ln(g2 − 1) = ln β − 2Γτ + μ2τ², gewichtet mit (g2 − 1), dann
+    Z-Average aus D = Γ/q² über Stokes-Einstein und PDI = μ2/Γ². Vorgaben: Wasser, 25 °C, 633 nm, 173°.
+    shortcut: Auswertung bis zum ersten Abfall von g2 − 1 unter ``cutoff`` (10 %) des Achsenabschnitts statt der
+    gerätespezifischen Fensterwahl, Kumulanten 2. Ordnung; für schwach streuende Proben Fenster einstellbar machen."""
+    o = np.argsort(tau)
+    tau, y = np.asarray(tau, float)[o], np.asarray(g2, float)[o] - 1
+    if len(y) < 3:
+        return None
+    b0 = float(np.max(y[: max(3, len(y) // 20)]))
+    if b0 <= 0:
+        return None
+    low = np.nonzero(y <= cutoff * b0)[0]
+    end = int(low[0]) if len(low) else len(y)
+    t, yy = tau[:end], y[:end]
+    if len(t) < 3:
+        return None
+    c2, c1, c0 = np.polyfit(t, np.log(yy), 2, w=yy)  # σ(ln y) ≈ σ/y: Gewicht y
+    gamma = -c1 / 2
+    if gamma <= 0:
+        return None
+    D = gamma / q_vector(n, lam_nm, theta_deg) ** 2
+    return Cumulants(stokes_einstein(D, t_c, eta_mpas), float(c2 / gamma ** 2), float(gamma), float(np.exp(c0)),
+                     (float(c0), float(c1), float(c2)), float(t[-1]))
+
+
+def exp_line(st: Stats | None, cu: Cumulants | None, basis: str = "intensity", t_c: float = 25.0,
+             theta_deg: float = 173.0, lam_nm: float = 633.0) -> str:
+    """'DLS (25 °C, 173°, 633 nm): Z-average 101 nm, PDI 0.08; intensity-weighted mean 105 nm, mode 100 nm,
+    D10/D50/D90 = 68/100/147 nm, span 0.79.'"""
+    parts = []
+    if cu:
+        parts.append(f"Z-average {cu.z:.0f} nm, PDI {cu.pdi:.2f}")
+    if st:
+        parts.append(f"{basis}-weighted mean {st.mean:.0f} nm, mode {st.mode:.0f} nm, "
+                     f"D10/D50/D90 = {st.d10:.0f}/{st.d50:.0f}/{st.d90:.0f} nm, span {st.span:.2f}")
+    if not parts:
+        return ""
+    return f"DLS ({t_c:.0f} °C, {theta_deg:.0f}°, {lam_nm:.0f} nm): " + "; ".join(parts) + "."

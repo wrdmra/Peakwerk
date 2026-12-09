@@ -1,6 +1,6 @@
 # aprogram – Spektrenauswertung für den Laboralltag
 
-Desktop-Programm (Windows) für NMR-, IR-, UV/Vis-, Fluoreszenz- und Massenspektren, Chromatogramme (HPLC/GC), Thermoanalyse (TGA/DSC), Pulverdiffraktogramme (PXRD), Cyclovoltammogramme (CV) Lumineszenz-Abklingkurven (Lebensdauer), EPR-, Raman- und CD-Spektren sowie Einkristallstrukturen (CIF). Baut auf [wrdmra/nmr](https://github.com/wrdmra/nmr)
+Desktop-Programm (Windows) für NMR-, IR-, UV/Vis-, Fluoreszenz- und Massenspektren, Chromatogramme (HPLC/GC), Thermoanalyse (TGA/DSC), Pulverdiffraktogramme (PXRD), Cyclovoltammogramme (CV) Lumineszenz-Abklingkurven (Lebensdauer), EPR-, Raman- und CD-Spektren, DLS-Messungen (Partikelgröße) sowie Einkristallstrukturen (CIF). Baut auf [wrdmra/nmr](https://github.com/wrdmra/nmr)
 (Bruker-Verarbeitung) und [wrdmra/ir](https://github.com/wrdmra/ir) (IR-Analyse) auf.
 
 ## Herunterladen
@@ -352,6 +352,19 @@ Reiter **CD** (`aprogram/cd/`): Circulardichroismus als CSV/TXT (nm, CD in mdeg,
 - **Dissymmetriefaktor** g_abs = Δε/ε, wenn im UV/Vis-Reiter das Absorptionsspektrum derselben Lösung offen ist.
 - **Experimentalteil:** `CD (MeCN, c = 1.0 × 10^−4 M): λ (Δε) = 260 (+11.9), 290 (−7.9) nm.` – steht nach der UV/Vis-Zeile.
 
+## DLS (Partikelgröße)
+
+Reiter **DLS** (`aprogram/dls/`): Export der dynamischen Lichtstreuung als CSV/TXT mit Spaltenköpfen wie beim
+Malvern Zetasizer (`Size Classes (d.nm)`, `Intensity (Percent)`, `Volume (Percent)`, `Number (Percent)`,
+`Correlation Delay Times (µs)`, `Correlation Data`); Verteilung und Korrelogramm dürfen in einer Datei stehen.
+- **Histogramm** der Größenverteilung über logarithmischer Durchmesserachse, wählbar nach Intensität, Volumen oder
+  Anzahl (soweit in der Datei); D10/D50/D90 als Linien.
+- **Kennzahlen:** gewichteter Mittelwert, Modus, D10/D50/D90 (Summenkurve über logarithmische Klassengrenzen) und
+  Span = (D90 − D10)/D50, für jede Gewichtung in der Tabelle.
+- **Kumulantenanalyse** (ISO 22412) von g2(τ): Z-Average über Stokes-Einstein und PDI; Temperatur, Viskosität,
+  Brechungsindex, Wellenlänge und Streuwinkel einstellbar (Vorgabe Wasser, 25 °C, 633 nm, 173°).
+- **Experimentalteil:** `DLS (25 °C, 173°, 633 nm): Z-average 100 nm, PDI 0.20; intensity-weighted mean 105 nm, mode 106 nm, D10/D50/D90 = 68/100/148 nm, span 0.80.` – steht nach der PXRD-Zeile.
+
 ## Kristall (CIF)
 
 Reiter **Kristall (CIF)** (`aprogram/cif/`): CIF aus SHELXL/Olex2 oder SHELX-Datei `.res`/`.ins` öffnen oder
@@ -394,7 +407,7 @@ Im Charakterisierungsdialog (Zeile „Evans“): Verschiebung Δδ des Referenzs
 
 **Menü → Probenbericht (alle Methoden) als PDF …** (Strg+Umschalt+P): ein PDF für die ganze Probe – vorn der
 Charakterisierungsabsatz und die Befunde der Gesamtprüfung, danach je Methode mit Daten (NMR, IR, MS/EA, UV/Vis,
-HPLC/GC, TGA/DSC, PXRD, Fluoreszenz, CV, Lebensdauer, EPR, Raman, CD, CIF) eine Seite mit Spektrum/Kurve, Experimentalzeile und Ergebnistabelle.
+HPLC/GC, TGA/DSC, PXRD, Fluoreszenz, CV, Lebensdauer, EPR, Raman, CD, CIF, DLS) eine Seite mit Spektrum/Kurve, Experimentalzeile und Ergebnistabelle.
 Dateiname-Vorschlag ist der Probenname.
 
 ## Probe gesamt prüfen (alle Methoden)
