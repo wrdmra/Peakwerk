@@ -1,0 +1,255 @@
+{"fn": "experiment_type", "args": [":", "straße", "HELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["hello world  padded  ", "日本語のテキスト", "key_name-1"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["a😀b😀cünïcödé", "atrailing.", "straße"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["a", "a", "ns:key.path"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["a:b:c", "straßeΣΊΣΥΦΟΣ", ".leading"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["trailing.", ":b:c", "a:b:c"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["tab\tseparated", "line1\nline2", "src/a/b.ts"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["line1\nline2", "a:b:c", "é"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["  padded  ", "{name} has {count} items", "abc"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["İstanbul", "ΣΊΣΥΦΟΣ", "ΣΊΣΥΦ"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["hello", "hello", "日本語のテキスト"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["ünïcödé", "key_name-1", "trailing.ns:key.path"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["Hello World", "emoji 👍🏽 mix", "oji 👍🏽 mix"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["hello world", "HELLOünïcödé", "é"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["src/a/b.ts", "hello", "İstanbul"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["", "emoji 👍🏽 mix", "a..btab\tseparated"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["emoji 👍🏽 mixline1\nline2", "Hello World", "é"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["hello", "T} ", "{name} has {count} items"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["ΣΊΣΥΦΟΣ", "a😀b😀c", "😀"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["line1\nline2", "line1\nline2", "é"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["abc", "./x/**/*.json", ""], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["a:b:c", "hello./x/**/*.json", "./x/**/*.json"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["日本語のテキストhell", "  padded  ", "日本語のテキストhello world"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["{name} has {count} items", "  padded  ", "key_name-1a.b.c"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["ab", "日本語のテキスト", "./x/**/*.json"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["M", "﻿bom", "hello"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["trailing.", "﻿bom", "straße"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["abcé", "😀a", "İstanbul"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["😀ünïcödé", "./x/**/*.json", "hello world"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["m", "key_name-1", "ünïcödé"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["😀", "😀", "abc"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["a.b.c", "", "abHello World"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["ey", "日本語のテキスト", "ns:key.path"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["a..babc", "ab", "a..bünïcödé"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["😀", "ΣΊΣΥΦΟΣ", "a.b.c"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["hello", "a:b:c", "tab\tseparatedhello world"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "tab\tseparated", "tab\tseparated"], "ok": "2D", "post": true}
+{"fn": "experiment_type", "args": ["ΣΊΣΥΦΟΣ", "日本語のテキスト", "./x/**/*.json"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["abc", "😀", "ΣΊΣΥΦΟΣ"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["ünïcödé", ":", "ΣΊΣΥΦΟΣ"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["Hello World", "  padded  ", "a😀b😀c"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["a😀b😀c", "ab", "b😀c"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["hello worldtrailing.", "HELLO", "a"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["é", "é", ".leading"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["ΣΊΣΥΦΟΣ", "ΣΊΣΥΦΟΣ", "a:b:c"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["ünïcödé", "日本語のテキスト", "ΣΊΣΥΦΟΣ./x/**/*.json"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["aß", "straße", "src/a/b.ts"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["tab\tseparated", "hello world", "😀"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["hello", "key_name-1", "src/a/b.ts"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["straße", "é", ".leadingns:key.path"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["HELL", "./x/**/*.json日本語のテキスト", "HELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [".leading", "a😀b😀c", "a..bHELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["😀", "{name} has {count} items", "a"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["ab", "A", "line1\nline2a:b:c"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [".leading", "a:b:c", ""], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["😀", ":", "abc"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["..", "a..b", "straße"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["key_name-1", "a", "key_name-1"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["a", "ünïcödé", "trailing."], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["s", "src/a/b.ts", "é"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "ns:key.pathsrc/a/b.ts", "line1\nline2"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [".leading", "İstanbul", "u"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["é", "😀", "key_name-1"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["", "line1\nline2", ":"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["hellohello world", "a..b", "ünïcödéab"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["trailing.İstanbul", "a", "  padded  hello world"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["key_name-1", "aab", "aa"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["日本語のテキスト", "﻿bom", "é"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["a.b.c", "ab", "line1\nline2{name} has {count} items"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["a😀b😀c:", ".leading", "  padded  "], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["ab", "src/a/b.ts", "Hello WorldHello World"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["abcΣΊΣΥΦΟΣ", "abcΣΊΣΥΦ", ":./x/**/*.json"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["b", "aemoji 👍🏽 mix", "aab"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["key_name-1", "a:b:cΣΊΣΥΦΟΣ", "ab"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["{name} has {count} items", "emoji 👍🏽 mix", "HELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["", "é", "tab\tseparated"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["😀", "emoji 👍🏽 mix", "﻿bom"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["hello日本語のテキスト", "a😀b😀c", ".leading"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["line1\nline2", "﻿bom", "m"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [" 👍🏽 ", "emoji 👍🏽 mixhello world", "﻿bom"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["trailing.", "straße", "ing."], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["src/a/b.ts", "ab", "{name} has {count} items"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["tab\tseparatedtrailing.", "ns:key.pathemoji 👍🏽 mix", "é"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "﻿bom", "ΣΊΣΥΦΟΣ"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["ab", "src/a/b.ts", "日本語のテキスト"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["key_name-1", "{name} has {count} items😀", "é"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["trailing.", "é", "😀"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["ΣΊΣΥΦΟΣ", "trailing.İstanbul", "src/a/b.ts"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["a..bhello world", "﻿bom", "﻿bom"], "ok": "2D", "post": true}
+{"fn": "experiment_type", "args": ["HELLO", "hello worldhello world", "abc"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["ns:key.path", "key_name-1", "é"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["HELLO﻿bom", "BO", "﻿bom"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["hello world", "😀ΣΊΣΥΦΟΣ", "tab\tseparated"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["﻿bom", "hello", "é"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["😀", "O", "hello world"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["key_name-1", "", "key_name-1"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["a.b.c", "src/a/b.ts", "a😀b😀chello"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["HELLO", "a..b", "trailing."], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["😀", ".leadingsrc/a/b.ts", "a:b:c"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["emoji 👍🏽 mix", "key_name-1", "1"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["ab", "﻿bom", "ab"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["src/a/b.ts", "a.b.c", "é"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["trailing.ünïcödé", "a..b:", "il"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["ed  ", "  padded  ", "İstanbul  padded  "], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["key_name-1", ".leading", "  padded  ΣΊΣΥΦΟΣ"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["ns:key.path", "src/a/b.ts", "﻿bom"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["lo", "hello world", "hello"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["ünïcödé", "b:", "a:b:c"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["hello world", "hello world", "ΣΊΣΥΦΟΣ.leading"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["テ", "hello world日本語のテキスト", "abHello World"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["a:b:c", "n", "line1\nline2"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["{name} has {count} items", "abc", "ount} "], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["  padded  ", "a😀", "hello world"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["Hello World", "abcab", "日本語のテキスト"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["abc", "ab", ".leading"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["hello world", "{name} has {count} items", "{name} has {count} items"], "ok": "2D", "post": true}
+{"fn": "experiment_type", "args": ["ΥΦΟΣ", "line1\nline2", "ΣΊΣΥΦΟΣ"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["ΣΊΣΥΦΟΣ", "  padded  İstanbul", "a..b"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["abctab\tseparated", "é", "line1\nline2"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["src/a/b.ts", "é", "emoji 👍🏽 mix"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["hello worl", "hello world", "Hello World"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["A😀", "a:b:c", "a😀b😀c"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["src/a/b.ts", "a:b:c", "日本語のテキストhello"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["hello world", "src/a/b.ts", ".leading"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["{name} has {count} items", "tab\tseparated", "hello world"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "a:b:c", "a.b.c"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["./x/**/*.json", "ns:key.path", "pat"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["DI", ".leading", ":"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["oji 👍🏽 ", "emoji 👍🏽 mix", "﻿bom"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["日本語のテキスト", "HELLO", "ns:key.path"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["abckey_name-1", "src/a/b.ts", "hello world"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["ns:key.path", "éline1\nline2", "tab\tseparated"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["hello world", "{name} has {count} items", "tab\tseparated"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["a", "{name} has {count} items", "A"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":é", "日本語のテキスト", "a.b.c"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "src/a/b.ts", "{name} has {count} items"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["src/a/b.ts.leading", "a", "emoji 👍🏽 mixabc"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["hello", "Hello World", "emoji 👍🏽 mixİstanbul"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["ns:key.path", "😀", "HELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["日本語のテキスト", "HELLOstraße", "{name} has {count} items"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["e-1", "straße", "key_name-1"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["hello world", "L", "İstanbul"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["src/a/b.ts", "Hello World", "hello"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["{name} has {count} items", "a:b:c", "ite"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["日本語のテキスト", "a.b.cHello World", "a😀b😀c"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["a", "  padded  ", "line1\nline2"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["tab\tseparated", "﻿bom", "key_name-1emoji 👍🏽 mix"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["😀", "  padded  ", "ΣΊΣΥΦΟΣ"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["﻿bom", "ΣΊΣΥΦΟΣ", "a😀b😀chello"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":key.pat", "ns:key.path", "HELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["ns:key.path", "", "é"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":src/a/b.ts", "İstanbul", "﻿bom:"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["Hello WorldΣΊΣΥΦΟΣ", "ab", "ab"], "ok": "2D", "post": true}
+{"fn": "experiment_type", "args": ["tab\tseparated", ":", "tab\tseparated"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["ns:key.pathtab\tseparated", "abc", "hello"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["ünïcödé", "ünïcödé", "hello"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["emoji 👍🏽 mix", "  padded  ", "abc"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["", "a😀b😀c", "HELLOemoji 👍🏽 mix"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["ünïcödé", "ΣΊΣΥΦΟΣab", "ns:key.patha😀b😀c"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["日本語のテキスト", "key_name-1", "a:b:c"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["key_name-1", "straße", ":"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["line1\nline2  padded  ", "a.b.c", "tab\tseparated"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["hello world", "hello", "key_name-1"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["ünïcödéns:key.path", "a😀b😀c", "line1\nline2"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["B", "﻿bom", "a..b"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["a..bİstanbul", "a:b:c", "src/a/b.ts"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["a😀b😀ca:b:c", "ΣΊΣΥΦΟΣ", "ab"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "İstanbul", "İs"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["{name} has {count} items", "emoji 👍🏽 mix", " "], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["ΟΣ", "日本語のテキスト", "straßeΣΊΣΥΦΟΣ"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["helloHELLO", "", "src/a/b.ts"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["  PADDED  ", "  padded  ", "Hello World"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["é", "😀", "́"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["B", "ab", "ΣΊΣΥΦΟΣ"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["ns:key.path", "abünïcödé", "d"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["src/a/b.ts", "emoji 👍🏽 mix", "abc"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["﻿bom", "a😀b😀", "a😀b😀c"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["src/a/b.ts{name} has {count} items", "src/a/b.ts", "src/a/b.ts😀"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["a😀b😀c", "a😀b😀c", "src/a/b.ts"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["straßens:key.path", "日本語のテキスト", "line1\nline2"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["é", "﻿bomtab\tseparated", "é"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["😀", "😀", "hello world"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "  padded  ", "straßea.b.c"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["ünïcödé", "Hello World", "ünïcödé{name} has {count} items"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["src/a/b.ts", "{name} has {count} items", "hello world"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["line1\nline2", "😀", "a:b:c"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["ns:key.path", "straße", "y.pat"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["ünïcödé", "日本語のテキスト", "ns:key.path"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["", "abc", "ns:key.path"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["trailing.", "é", "abc"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["src/a/b.ts", "a", "/"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["ns:key.pathİstanbul", "ded ", "  padded  "], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["./x/**/*.json", "😀", ""], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["trailing.", "trailing.日本語のテキスト", "./x/**/*.json"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["a:b:c", "  padded  ", "a.b.c"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["a.b.c﻿bom", "ns:key.path", "ΣΊΣΥΦΟΣ"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["a:b:c", "é", "hello world"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["a.b.c", "a", ":"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["HELLO", "trailing.", "ab"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["key_name-1", "abc", "name-1"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["héllo wörld", "straße", "HELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["👍🏽 thumbs", "straße", "HELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["日本語", "straße", "HELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["", "straße", "HELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["é", "straße", "HELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["İstanbul", "straße", "HELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["straße", "straße", "HELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["ılık ırmak", "straße", "HELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["👨‍👩‍👧 family", "straße", "HELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["a b", "straße", "HELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["ΣΊΣΥΦΟΣ", "straße", "HELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["a😀b", "straße", "HELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["﻿bom", "straße", "HELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["a²b x½ y①", "straße", "HELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["aⅠb Ⅻ", "straße", "HELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["a𐐀b 𝐀bc", "straße", "HELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["कि ٣٤", "straße", "HELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "héllo wörld", "HELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "👍🏽 thumbs", "HELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "日本語", "HELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "", "HELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "é", "HELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "İstanbul", "HELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "ılık ırmak", "HELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "👨‍👩‍👧 family", "HELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "a b", "HELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "ΣΊΣΥΦΟΣ", "HELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "a😀b", "HELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "﻿bom", "HELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "a²b x½ y①", "HELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "aⅠb Ⅻ", "HELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "a𐐀b 𝐀bc", "HELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "कि ٣٤", "HELLO"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "straße", "héllo wörld"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "straße", "👍🏽 thumbs"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "straße", "日本語"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "straße", ""], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "straße", "é"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "straße", "İstanbul"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "straße", "straße"], "ok": "2D", "post": true}
+{"fn": "experiment_type", "args": [":", "straße", "ılık ırmak"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "straße", "👨‍👩‍👧 family"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "straße", "a b"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "straße", "ΣΊΣΥΦΟΣ"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "straße", "a😀b"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "straße", "﻿bom"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "straße", "a²b x½ y①"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "straße", "aⅠb Ⅻ"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "straße", "a𐐀b 𝐀bc"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": [":", "straße", "कि ٣٤"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["cosygpqf", "1H", "1H"], "ok": "COSY", "post": true}
+{"fn": "experiment_type", "args": ["hsqcedetgpsisp", "13C", "1H"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["inv4gplplrndqf", "13C", "1H"], "ok": "HMBC", "post": true}
+{"fn": "experiment_type", "args": ["inv4gpqf", "13C", "1H"], "ok": "HSQC", "post": true}
+{"fn": "experiment_type", "args": ["hsqcedetgpsisp2.3", "13C", "1H"], "ok": "HSQC", "post": true}

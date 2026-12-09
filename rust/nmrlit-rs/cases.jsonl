@@ -1,0 +1,250 @@
+{"fn": "parse", "args": [""], "ok": [], "post": true}
+{"fn": "parse", "args": ["é"], "ok": [], "post": true}
+{"fn": "parse", "args": ["İstanbul"], "ok": [], "post": true}
+{"fn": "parse", "args": ["a.b.c﻿bom"], "ok": [], "post": true}
+{"fn": "parse", "args": ["HELLO"], "ok": [], "post": true}
+{"fn": "parse", "args": ["a"], "ok": [], "post": true}
+{"fn": "parse", "args": ["hello"], "ok": [], "post": true}
+{"fn": "parse", "args": ["ΣΊΣΥΦΟΣ"], "ok": [], "post": true}
+{"fn": "parse", "args": ["./x/**/*.json"], "ok": [], "post": true}
+{"fn": "parse", "args": ["a./x/**/*.json"], "ok": [], "post": true}
+{"fn": "parse", "args": ["emoji 👍🏽 mix"], "ok": [], "post": true}
+{"fn": "parse", "args": ["hello world"], "ok": [], "post": true}
+{"fn": "parse", "args": [":"], "ok": [], "post": true}
+{"fn": "parse", "args": ["{name} has {count} items"], "ok": [], "post": true}
+{"fn": "parse", "args": ["trailing."], "ok": [], "post": true}
+{"fn": "parse", "args": ["a{name} has {count} items"], "ok": [], "post": true}
+{"fn": "parse", "args": ["a:b:c日本語のテキスト"], "ok": [], "post": true}
+{"fn": "parse", "args": ["line1\nline2"], "ok": [], "post": true}
+{"fn": "parse", "args": ["hello world:"], "ok": [], "post": true}
+{"fn": "parse", "args": ["İstanbulkey_name-1"], "ok": [], "post": true}
+{"fn": "parse", "args": ["ab"], "ok": [], "post": true}
+{"fn": "parse", "args": ["a..b"], "ok": [], "post": true}
+{"fn": "parse", "args": ["﻿bom"], "ok": [], "post": true}
+{"fn": "parse", "args": ["straße"], "ok": [], "post": true}
+{"fn": "parse", "args": ["a😀b😀cHello World"], "ok": [], "post": true}
+{"fn": "parse", "args": ["a😀b😀c"], "ok": [], "post": true}
+{"fn": "parse", "args": ["日本語のテキスト"], "ok": [], "post": true}
+{"fn": "parse", "args": ["ünïcödé"], "ok": [], "post": true}
+{"fn": "parse", "args": ["Hello World"], "ok": [], "post": true}
+{"fn": "parse", "args": ["ns:key.path"], "ok": [], "post": true}
+{"fn": "parse", "args": [".leadinghello world"], "ok": [], "post": true}
+{"fn": "parse", "args": ["  padded  :"], "ok": [], "post": true}
+{"fn": "parse", "args": ["src/a/b.ts"], "ok": [], "post": true}
+{"fn": "parse", "args": ["straßeünïcödé"], "ok": [], "post": true}
+{"fn": "parse", "args": ["İstanbulünïcödé"], "ok": [], "post": true}
+{"fn": "parse", "args": ["a.b.c"], "ok": [], "post": true}
+{"fn": "parse", "args": ["😀"], "ok": [], "post": true}
+{"fn": "parse", "args": ["abc"], "ok": [], "post": true}
+{"fn": "parse", "args": ["a:b:c"], "ok": [], "post": true}
+{"fn": "parse", "args": ["İstanbula.b.c"], "ok": [], "post": true}
+{"fn": "parse", "args": ["key_name-1a.b.c"], "ok": [], "post": true}
+{"fn": "parse", "args": ["tab\tseparated"], "ok": [], "post": true}
+{"fn": "parse", "args": ["emoji 👍🏽 mixabc"], "ok": [], "post": true}
+{"fn": "parse", "args": ["  padded  "], "ok": [], "post": true}
+{"fn": "parse", "args": ["İstanbulsrc/a/b.ts"], "ok": [], "post": true}
+{"fn": "parse", "args": [".leading"], "ok": [], "post": true}
+{"fn": "parse", "args": ["ΣΊΣΥΦΟΣ  padded  "], "ok": [], "post": true}
+{"fn": "parse", "args": ["İstanbulHELLO"], "ok": [], "post": true}
+{"fn": "parse", "args": ["  padded  src/a/b.ts"], "ok": [], "post": true}
+{"fn": "parse", "args": ["éa"], "ok": [], "post": true}
+{"fn": "parse", "args": ["line1\nline2tab\tseparated"], "ok": [], "post": true}
+{"fn": "parse", "args": ["ns:key.patha.b.c"], "ok": [], "post": true}
+{"fn": "parse", "args": ["key_name-1"], "ok": [], "post": true}
+{"fn": "parse", "args": ["a😀b😀c.leading"], "ok": [], "post": true}
+{"fn": "parse", "args": ["ΣΊΣΥΦΟΣİstanbul"], "ok": [], "post": true}
+{"fn": "parse", "args": ["straße{name} has {count} items"], "ok": [], "post": true}
+{"fn": "parse", "args": ["ab﻿bom"], "ok": [], "post": true}
+{"fn": "parse", "args": ["HELLOab"], "ok": [], "post": true}
+{"fn": "parse", "args": ["ünïcödéa.b.c"], "ok": [], "post": true}
+{"fn": "parse", "args": ["ΣΊΣΥΦΟΣa"], "ok": [], "post": true}
+{"fn": "parse", "args": ["straßeΣΊΣΥΦΟΣ"], "ok": [], "post": true}
+{"fn": "parse", "args": ["ünïcödé:"], "ok": [], "post": true}
+{"fn": "parse", "args": ["src/a/b.tsİstanbul"], "ok": [], "post": true}
+{"fn": "parse", "args": ["😀hello world"], "ok": [], "post": true}
+{"fn": "parse", "args": ["a.b.ca.b.c"], "ok": [], "post": true}
+{"fn": "parse", "args": ["a..b﻿bom"], "ok": [], "post": true}
+{"fn": "parse", "args": ["Hello Worlda😀b😀c"], "ok": [], "post": true}
+{"fn": "parse", "args": ["a..b:"], "ok": [], "post": true}
+{"fn": "parse", "args": ["hello😀"], "ok": [], "post": true}
+{"fn": "parse", "args": ["hello worldtab\tseparated"], "ok": [], "post": true}
+{"fn": "parse", "args": ["a..bsrc/a/b.ts"], "ok": [], "post": true}
+{"fn": "parse", "args": ["a.b.ctrailing."], "ok": [], "post": true}
+{"fn": "parse", "args": ["éline1\nline2"], "ok": [], "post": true}
+{"fn": "parse", "args": ["ΣΊΣΥΦΟΣ😀"], "ok": [], "post": true}
+{"fn": "parse", "args": ["straße﻿bom"], "ok": [], "post": true}
+{"fn": "parse", "args": ["Hello World😀"], "ok": [], "post": true}
+{"fn": "parse", "args": ["./x/**/*.jsonline1\nline2"], "ok": [], "post": true}
+{"fn": "parse", "args": ["ns:key.pathé"], "ok": [], "post": true}
+{"fn": "parse", "args": ["HELLOa:b:c"], "ok": [], "post": true}
+{"fn": "parse", "args": ["helloünïcödé"], "ok": [], "post": true}
+{"fn": "parse", "args": ["tab\tseparatedİstanbul"], "ok": [], "post": true}
+{"fn": "parse", "args": ["a:b:cstraße"], "ok": [], "post": true}
+{"fn": "parse", "args": ["key_name-1ab"], "ok": [], "post": true}
+{"fn": "parse", "args": ["trailing.HELLO"], "ok": [], "post": true}
+{"fn": "parse", "args": ["hello﻿bom"], "ok": [], "post": true}
+{"fn": "parse", "args": ["tab\tseparatedtrailing."], "ok": [], "post": true}
+{"fn": "parse", "args": ["ünïcödéemoji 👍🏽 mix"], "ok": [], "post": true}
+{"fn": "parse", "args": ["﻿bomHELLO"], "ok": [], "post": true}
+{"fn": "parse", "args": ["line1\nline2emoji 👍🏽 mix"], "ok": [], "post": true}
+{"fn": "parse", "args": [".leadinga😀b😀c"], "ok": [], "post": true}
+{"fn": "parse", "args": ["ns:key.pathab"], "ok": [], "post": true}
+{"fn": "parse", "args": ["  padded  ns:key.path"], "ok": [], "post": true}
+{"fn": "parse", "args": ["  padded    padded  "], "ok": [], "post": true}
+{"fn": "parse", "args": ["hellosrc/a/b.ts"], "ok": [], "post": true}
+{"fn": "parse", "args": ["😀a..b"], "ok": [], "post": true}
+{"fn": "parse", "args": ["straße./x/**/*.json"], "ok": [], "post": true}
+{"fn": "parse", "args": ["a:"], "ok": [], "post": true}
+{"fn": "parse", "args": ["a..bab"], "ok": [], "post": true}
+{"fn": "parse", "args": ["tab\tseparatedsrc/a/b.ts"], "ok": [], "post": true}
+{"fn": "parse", "args": ["a..bstraße"], "ok": [], "post": true}
+{"fn": "parse", "args": ["éa.b.c"], "ok": [], "post": true}
+{"fn": "parse", "args": ["a.b.ca..b"], "ok": [], "post": true}
+{"fn": "parse", "args": ["straßens:key.path"], "ok": [], "post": true}
+{"fn": "parse", "args": ["tab\tseparateda"], "ok": [], "post": true}
+{"fn": "parse", "args": [":hello world"], "ok": [], "post": true}
+{"fn": "parse", "args": ["abchello"], "ok": [], "post": true}
+{"fn": "parse", "args": ["a.b.ctab\tseparated"], "ok": [], "post": true}
+{"fn": "parse", "args": ["é﻿bom"], "ok": [], "post": true}
+{"fn": "parse", "args": ["ns:key.path{name} has {count} items"], "ok": [], "post": true}
+{"fn": "parse", "args": [".leadingabc"], "ok": [], "post": true}
+{"fn": "parse", "args": ["İstanbulhello"], "ok": [], "post": true}
+{"fn": "parse", "args": ["tab\tseparateda.b.c"], "ok": [], "post": true}
+{"fn": "parse", "args": ["ünïcödé./x/**/*.json"], "ok": [], "post": true}
+{"fn": "parse", "args": ["abtrailing."], "ok": [], "post": true}
+{"fn": "parse", "args": ["ab./x/**/*.json"], "ok": [], "post": true}
+{"fn": "parse", "args": ["src/a/b.ts.leading"], "ok": [], "post": true}
+{"fn": "parse", "args": ["abΣΊΣΥΦΟΣ"], "ok": [], "post": true}
+{"fn": "parse", "args": ["Hello Worldns:key.path"], "ok": [], "post": true}
+{"fn": "parse", "args": ["aab"], "ok": [], "post": true}
+{"fn": "parse", "args": ["a:b:cΣΊΣΥΦΟΣ"], "ok": [], "post": true}
+{"fn": "parse", "args": ["key_name-1key_name-1"], "ok": [], "post": true}
+{"fn": "parse", "args": ["src/a/b.ts日本語のテキスト"], "ok": [], "post": true}
+{"fn": "parse", "args": [":tab\tseparated"], "ok": [], "post": true}
+{"fn": "parse", "args": ["étab\tseparated"], "ok": [], "post": true}
+{"fn": "parse", "args": ["helloİstanbul"], "ok": [], "post": true}
+{"fn": "parse", "args": ["éab"], "ok": [], "post": true}
+{"fn": "parse", "args": ["{name} has {count} itemsns:key.path"], "ok": [], "post": true}
+{"fn": "parse", "args": ["ünïcödéa😀b😀c"], "ok": [], "post": true}
+{"fn": "parse", "args": ["İstanbul./x/**/*.json"], "ok": [], "post": true}
+{"fn": "parse", "args": ["a😀b😀cemoji 👍🏽 mix"], "ok": [], "post": true}
+{"fn": "parse", "args": ["a..bHello World"], "ok": [], "post": true}
+{"fn": "parse", "args": ["  padded  .leading"], "ok": [], "post": true}
+{"fn": "parse", "args": ["Hello WorldHELLO"], "ok": [], "post": true}
+{"fn": "parse", "args": ["line1\nline2a..b"], "ok": [], "post": true}
+{"fn": "parse", "args": ["abstraße"], "ok": [], "post": true}
+{"fn": "parse", "args": ["tab\tseparatedline1\nline2"], "ok": [], "post": true}
+{"fn": "parse", "args": [":a.b.c"], "ok": [], "post": true}
+{"fn": "parse", "args": ["abünïcödé"], "ok": [], "post": true}
+{"fn": "parse", "args": ["a:b:c./x/**/*.json"], "ok": [], "post": true}
+{"fn": "parse", "args": ["aa😀b😀c"], "ok": [], "post": true}
+{"fn": "parse", "args": ["hello worldsrc/a/b.ts"], "ok": [], "post": true}
+{"fn": "parse", "args": ["hello worldHELLO"], "ok": [], "post": true}
+{"fn": "parse", "args": ["ns:key.pathns:key.path"], "ok": [], "post": true}
+{"fn": "parse", "args": ["trailing.:"], "ok": [], "post": true}
+{"fn": "parse", "args": ["key_name-1Hello World"], "ok": [], "post": true}
+{"fn": "parse", "args": ["a..bé"], "ok": [], "post": true}
+{"fn": "parse", "args": [".leadingstraße"], "ok": [], "post": true}
+{"fn": "parse", "args": ["abcİstanbul"], "ok": [], "post": true}
+{"fn": "parse", "args": ["HELLO.leading"], "ok": [], "post": true}
+{"fn": "parse", "args": ["hello world./x/**/*.json"], "ok": [], "post": true}
+{"fn": "parse", "args": ["a:b:ca:b:c"], "ok": [], "post": true}
+{"fn": "parse", "args": ["😀.leading"], "ok": [], "post": true}
+{"fn": "parse", "args": ["İstanbula😀b😀c"], "ok": [], "post": true}
+{"fn": "parse", "args": ["ns:key.path./x/**/*.json"], "ok": [], "post": true}
+{"fn": "parse", "args": ["{name} has {count} items./x/**/*.json"], "ok": [], "post": true}
+{"fn": "parse", "args": ["é日本語のテキスト"], "ok": [], "post": true}
+{"fn": "parse", "args": ["hello日本語のテキスト"], "ok": [], "post": true}
+{"fn": "parse", "args": ["a..b{name} has {count} items"], "ok": [], "post": true}
+{"fn": "parse", "args": ["aabc"], "ok": [], "post": true}
+{"fn": "parse", "args": ["éa:b:c"], "ok": [], "post": true}
+{"fn": "parse", "args": ["a..b  padded  "], "ok": [], "post": true}
+{"fn": "parse", "args": ["./x/**/*.jsontab\tseparated"], "ok": [], "post": true}
+{"fn": "parse", "args": ["a.b.c日本語のテキスト"], "ok": [], "post": true}
+{"fn": "parse", "args": ["abcHELLO"], "ok": [], "post": true}
+{"fn": "parse", "args": ["tab\tseparatedhello"], "ok": [], "post": true}
+{"fn": "parse", "args": [":abc"], "ok": [], "post": true}
+{"fn": "parse", "args": ["{name} has {count} items﻿bom"], "ok": [], "post": true}
+{"fn": "parse", "args": ["./x/**/*.json😀"], "ok": [], "post": true}
+{"fn": "parse", "args": ["helloΣΊΣΥΦΟΣ"], "ok": [], "post": true}
+{"fn": "parse", "args": ["Hello Worldab"], "ok": [], "post": true}
+{"fn": "parse", "args": ["ünïcödéline1\nline2"], "ok": [], "post": true}
+{"fn": "parse", "args": ["emoji 👍🏽 mixa.b.c"], "ok": [], "post": true}
+{"fn": "parse", "args": ["emoji 👍🏽 mixİstanbul"], "ok": [], "post": true}
+{"fn": "parse", "args": ["src/a/b.ts./x/**/*.json"], "ok": [], "post": true}
+{"fn": "parse", "args": ["line1\nline2a😀b😀c"], "ok": [], "post": true}
+{"fn": "parse", "args": ["src/a/b.tsns:key.path"], "ok": [], "post": true}
+{"fn": "parse", "args": [".leadinga..b"], "ok": [], "post": true}
+{"fn": "parse", "args": ["日本語のテキスト😀"], "ok": [], "post": true}
+{"fn": "parse", "args": ["日本語のテキストa.b.c"], "ok": [], "post": true}
+{"fn": "parse", "args": ["./x/**/*.jsonkey_name-1"], "ok": [], "post": true}
+{"fn": "parse", "args": ["trailing.Hello World"], "ok": [], "post": true}
+{"fn": "parse", "args": ["éİstanbul"], "ok": [], "post": true}
+{"fn": "parse", "args": ["ans:key.path"], "ok": [], "post": true}
+{"fn": "parse", "args": ["aΣΊΣΥΦΟΣ"], "ok": [], "post": true}
+{"fn": "parse", "args": ["İstanbul😀"], "ok": [], "post": true}
+{"fn": "parse", "args": ["hello worlda"], "ok": [], "post": true}
+{"fn": "parse", "args": ["tab\tseparatedabc"], "ok": [], "post": true}
+{"fn": "parse", "args": [":a"], "ok": [], "post": true}
+{"fn": "parse", "args": ["ahello"], "ok": [], "post": true}
+{"fn": "parse", "args": ["a﻿bom"], "ok": [], "post": true}
+{"fn": "parse", "args": [".leadingHello World"], "ok": [], "post": true}
+{"fn": "parse", "args": ["emoji 👍🏽 mixhello world"], "ok": [], "post": true}
+{"fn": "parse", "args": ["😀é"], "ok": [], "post": true}
+{"fn": "parse", "args": ["aHELLO"], "ok": [], "post": true}
+{"fn": "parse", "args": ["abc:"], "ok": [], "post": true}
+{"fn": "parse", "args": ["ab{name} has {count} items"], "ok": [], "post": true}
+{"fn": "parse", "args": ["a.b.ckey_name-1"], "ok": [], "post": true}
+{"fn": "parse", "args": ["日本語のテキストa..b"], "ok": [], "post": true}
+{"fn": "parse", "args": ["日本語のテキストsrc/a/b.ts"], "ok": [], "post": true}
+{"fn": "parse", "args": ["a.b.cΣΊΣΥΦΟΣ"], "ok": [], "post": true}
+{"fn": "parse", "args": ["héllo wörld"], "ok": [], "post": true}
+{"fn": "parse", "args": ["👍🏽 thumbs"], "ok": [], "post": true}
+{"fn": "parse", "args": ["日本語"], "ok": [], "post": true}
+{"fn": "parse", "args": ["ılık ırmak"], "ok": [], "post": true}
+{"fn": "parse", "args": ["👨‍👩‍👧 family"], "ok": [], "post": true}
+{"fn": "parse", "args": ["a b"], "ok": [], "post": true}
+{"fn": "parse", "args": ["a😀b"], "ok": [], "post": true}
+{"fn": "parse", "args": ["a²b x½ y①"], "ok": [], "post": true}
+{"fn": "parse", "args": ["aⅠb Ⅻ"], "ok": [], "post": true}
+{"fn": "parse", "args": ["a𐐀b 𝐀bc"], "ok": [], "post": true}
+{"fn": "parse", "args": ["कि ٣٤"], "ok": [], "post": true}
+{"fn": "parse", "args": ["Iı İi"], "ok": [], "post": true}
+{"fn": "parse", "args": ["K K k"], "ok": [], "post": true}
+{"fn": "parse", "args": ["ſ s S"], "ok": [], "post": true}
+{"fn": "parse", "args": ["x‍y 👨‍👩‍👧"], "ok": [], "post": true}
+{"fn": "parse", "args": ["a b c　d"], "ok": [], "post": true}
+{"fn": "parse", "args": ["١٢٣ ٤٥"], "ok": [], "post": true}
+{"fn": "parse", "args": ["𝟘𝟙 ²³"], "ok": [], "post": true}
+{"fn": "parse", "args": ["snake_case foo-bar o'neil"], "ok": [], "post": true}
+{"fn": "parse", "args": ["ǅungla Ǆ"], "ok": [], "post": true}
+{"fn": "parse", "args": ["one\r\ntwo threefour"], "ok": [], "post": true}
+{"fn": "parse", "args": ["café café"], "ok": [], "post": true}
+{"fn": "parse", "args": ["ΣΑΣ σας ς"], "ok": [], "post": true}
+{"fn": "parse", "args": ["1H NMR (400 MHz, CDCl3) δ 7.21 (d, J = 8.1 Hz, 2H), 3.45–3.40 (m, 1H), 1.25 (t, J = 7.1 Hz, 3H)"], "ok": [{"$object": "LitSignal", "attrs": {"lo": 7.21, "hi": 7.21, "kind": "d", "js": [8.1], "n": {"$float": "2.0"}, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 3.4, "hi": 3.45, "kind": "m", "js": [], "n": {"$float": "1.0"}, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 1.25, "hi": 1.25, "kind": "t", "js": [7.1], "n": {"$float": "3.0"}, "found": false, "found_ppm": null, "measured_n": null}}], "post": true}
+{"fn": "parse", "args": ["13C NMR (101 MHz, CDCl3) δ 181.2, 140.9, 129.4 (2C), 45.1"], "ok": [{"$object": "LitSignal", "attrs": {"lo": 181.2, "hi": 181.2, "kind": "", "js": [], "n": null, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 140.9, "hi": 140.9, "kind": "", "js": [], "n": null, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 129.4, "hi": 129.4, "kind": "", "js": [], "n": {"$float": "2.0"}, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 45.1, "hi": 45.1, "kind": "", "js": [], "n": null, "found": false, "found_ppm": null, "measured_n": null}}], "post": true}
+{"fn": "parse", "args": ["δ 3.45 – 3.40 (m, 1H), 7.0 (dd, J = 8.2, 2.1 Hz, 1H)"], "ok": [{"$object": "LitSignal", "attrs": {"lo": 3.4, "hi": 3.45, "kind": "m", "js": [], "n": {"$float": "1.0"}, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": {"$float": "7.0"}, "hi": {"$float": "7.0"}, "kind": "dd", "js": [8.2, 2.1], "n": {"$float": "1.0"}, "found": false, "found_ppm": null, "measured_n": null}}], "post": true}
+{"fn": "parse", "args": ["1H NMR (500 MHz, DMSO-d6) delta 12.1 (br s, 1H), 7,82 (dt, J = 7.9, 1.2 Hz, 1H), 2.50—2.40 (m, 2.5H)"], "ok": [{"$object": "LitSignal", "attrs": {"lo": 12.1, "hi": 12.1, "kind": "br s", "js": [], "n": {"$float": "1.0"}, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 7.82, "hi": 7.82, "kind": "dt", "js": [7.9, 1.2], "n": {"$float": "1.0"}, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 2.4, "hi": 2.5, "kind": "m", "js": [], "n": 2.5, "found": false, "found_ppm": null, "measured_n": null}}], "post": true}
+{"fn": "parse", "args": ["ppm: 4.12 (q, 2H, J=7.1Hz), 2.05 (s, 3H), 1.26 (t, J 7.1, 3H)"], "ok": [{"$object": "LitSignal", "attrs": {"lo": 4.12, "hi": 4.12, "kind": "q", "js": [7.1], "n": {"$float": "2.0"}, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 2.05, "hi": 2.05, "kind": "s", "js": [], "n": {"$float": "3.0"}, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 1.26, "hi": 1.26, "kind": "t", "js": [7.1], "n": {"$float": "3.0"}, "found": false, "found_ppm": null, "measured_n": null}}], "post": true}
+{"fn": "parse", "args": ["δ 7.26 (br. s, 1H), 6.9 (dddd, J = 10, 8, 4, 2 Hz, 1H)"], "ok": [{"$object": "LitSignal", "attrs": {"lo": 7.26, "hi": 7.26, "kind": "br. s", "js": [], "n": {"$float": "1.0"}, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 6.9, "hi": 6.9, "kind": "dddd", "js": [{"$float": "10.0"}, {"$float": "8.0"}, {"$float": "4.0"}, {"$float": "2.0"}], "n": {"$float": "1.0"}, "found": false, "found_ppm": null, "measured_n": null}}], "post": true}
+{"fn": "parse", "args": ["δ 1.0 (sept, J = 6.8 Hz, 1H), 0.9 (d, J = 6.8 Hz, 6 H), 5.5 (quint, 1H), 3.3 (sext, 2H), 2.2 (hept, 1H)"], "ok": [{"$object": "LitSignal", "attrs": {"lo": {"$float": "1.0"}, "hi": {"$float": "1.0"}, "kind": "sept", "js": [6.8], "n": {"$float": "1.0"}, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 0.9, "hi": 0.9, "kind": "d", "js": [6.8], "n": {"$float": "6.0"}, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 5.5, "hi": 5.5, "kind": "quint", "js": [], "n": {"$float": "1.0"}, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 3.3, "hi": 3.3, "kind": "sext", "js": [], "n": {"$float": "2.0"}, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 2.2, "hi": 2.2, "kind": "hept", "js": [], "n": {"$float": "1.0"}, "found": false, "found_ppm": null, "measured_n": null}}], "post": true}
+{"fn": "parse", "args": ["δ 7.2 (m), 7.1 (S, 1H), 3.0−2.9 (Q, 2H), 128.5 (CH), 77.0 (C)"], "ok": [{"$object": "LitSignal", "attrs": {"lo": 7.2, "hi": 7.2, "kind": "m", "js": [], "n": null, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 7.1, "hi": 7.1, "kind": "S", "js": [], "n": {"$float": "1.0"}, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 2.9, "hi": {"$float": "3.0"}, "kind": "Q", "js": [], "n": {"$float": "2.0"}, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 128.5, "hi": 128.5, "kind": "", "js": [], "n": null, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": {"$float": "77.0"}, "hi": {"$float": "77.0"}, "kind": "", "js": [], "n": null, "found": false, "found_ppm": null, "measured_n": null}}], "post": true}
+{"fn": "parse", "args": ["δ ٧.٢١ (d, 2H), 7.0 (d, J = ٨.١ Hz, 1H)"], "ok": [{"$object": "LitSignal", "attrs": {"lo": 7.21, "hi": 7.21, "kind": "d", "js": [], "n": {"$float": "2.0"}, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": {"$float": "7.0"}, "hi": {"$float": "7.0"}, "kind": "d", "js": [8.1], "n": {"$float": "1.0"}, "found": false, "found_ppm": null, "measured_n": null}}], "post": true}
+{"fn": "parse", "args": ["δ 7.21 (d (J = 8 Hz), 2H), 7.5 ((m)), 3.0 (dd, J = 8.0 and 2.0 Hz, 2H, ArH)"], "ok": [{"$object": "LitSignal", "attrs": {"lo": 7.21, "hi": 7.21, "kind": "", "js": [], "n": null, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 7.5, "hi": 7.5, "kind": "", "js": [], "n": null, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": {"$float": "3.0"}, "hi": {"$float": "3.0"}, "kind": "dd", "js": [{"$float": "8.0"}, {"$float": "2.0"}], "n": {"$float": "2.0"}, "found": false, "found_ppm": null, "measured_n": null}}], "post": true}
+{"fn": "parse", "args": ["δ 99.99-100.01, 1000.5, 12.3456789 (s, 1.5H)"], "ok": [{"$object": "LitSignal", "attrs": {"lo": 99.99, "hi": 100.01, "kind": "", "js": [], "n": null, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 0.5, "hi": 0.5, "kind": "", "js": [], "n": null, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 12.3456789, "hi": 12.3456789, "kind": "s", "js": [], "n": 1.5, "found": false, "found_ppm": null, "measured_n": null}}], "post": true}
+{"fn": "parse", "args": ["δ 7.3 (td, J = 7.5, 1.0 Hz, 2C), 2.1 (s, 3H, 2 x CH3)"], "ok": [{"$object": "LitSignal", "attrs": {"lo": 7.3, "hi": 7.3, "kind": "td", "js": [7.5, {"$float": "1.0"}], "n": {"$float": "2.0"}, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 2.1, "hi": 2.1, "kind": "s", "js": [], "n": {"$float": "3.0"}, "found": false, "found_ppm": null, "measured_n": null}}], "post": true}
+{"fn": "parse", "args": ["kein Signal"], "ok": [], "post": true}
+{"fn": "parse", "args": [""], "ok": [], "post": true}
+{"fn": "parse", "args": ["δ"], "ok": [], "post": true}
+{"fn": "parse", "args": ["δ 7.26 (400 MHz)"], "ok": [], "post": true}
+{"fn": "parse", "args": ["δ 1.2 (t, J = 7 Hz, 3H) δ 2.2"], "ok": [{"$object": "LitSignal", "attrs": {"lo": 1.2, "hi": 1.2, "kind": "t", "js": [{"$float": "7.0"}], "n": {"$float": "3.0"}, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 2.2, "hi": 2.2, "kind": "", "js": [], "n": null, "found": false, "found_ppm": null, "measured_n": null}}], "post": true}
+{"fn": "parse", "args": ["1H NMR (500 MHz, CDCl3) δ 7.21 (d, J = 8.1 Hz, 2H), 7.10 (d, J = 8.1 Hz, 2H), 3.70 (q, J = 7.2 Hz, 1H), 2.44 (d, J = 7.2 Hz, 2H), 1.84 (m, 1H), 1.49 (d, J = 7.2 Hz, 3H), 0.89 (d, J = 6.6 Hz, 6H)."], "ok": [{"$object": "LitSignal", "attrs": {"lo": 7.21, "hi": 7.21, "kind": "d", "js": [8.1], "n": {"$float": "2.0"}, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 7.1, "hi": 7.1, "kind": "d", "js": [8.1], "n": {"$float": "2.0"}, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 3.7, "hi": 3.7, "kind": "q", "js": [7.2], "n": {"$float": "1.0"}, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 2.44, "hi": 2.44, "kind": "d", "js": [7.2], "n": {"$float": "2.0"}, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 1.84, "hi": 1.84, "kind": "m", "js": [], "n": {"$float": "1.0"}, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 1.49, "hi": 1.49, "kind": "d", "js": [7.2], "n": {"$float": "3.0"}, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 0.89, "hi": 0.89, "kind": "d", "js": [6.6], "n": {"$float": "6.0"}, "found": false, "found_ppm": null, "measured_n": null}}], "post": true}
+{"fn": "parse", "args": ["δ 7.80 (d, J = 8.0 Hz, 2H), 4.10 (q, J = 7.1 Hz, 2H), 1.25 (t, J = 7.1 Hz, 3H)"], "ok": [{"$object": "LitSignal", "attrs": {"lo": 7.8, "hi": 7.8, "kind": "d", "js": [{"$float": "8.0"}], "n": {"$float": "2.0"}, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 4.1, "hi": 4.1, "kind": "q", "js": [7.1], "n": {"$float": "2.0"}, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 1.25, "hi": 1.25, "kind": "t", "js": [7.1], "n": {"$float": "3.0"}, "found": false, "found_ppm": null, "measured_n": null}}], "post": true}
+{"fn": "parse", "args": ["13C NMR (101 MHz, CDCl3) δ 181.2, 129,4 (2C), 45.1"], "ok": [{"$object": "LitSignal", "attrs": {"lo": 181.2, "hi": 181.2, "kind": "", "js": [], "n": null, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 129.4, "hi": 129.4, "kind": "", "js": [], "n": {"$float": "2.0"}, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 45.1, "hi": 45.1, "kind": "", "js": [], "n": null, "found": false, "found_ppm": null, "measured_n": null}}], "post": true}
+{"fn": "parse", "args": ["δ 3.45 – 3.40 (m, 1H), 7.0 (dd, J = 8.2, 2.1 Hz, 1H)"], "ok": [{"$object": "LitSignal", "attrs": {"lo": 3.4, "hi": 3.45, "kind": "m", "js": [], "n": {"$float": "1.0"}, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": {"$float": "7.0"}, "hi": {"$float": "7.0"}, "kind": "dd", "js": [8.2, 2.1], "n": {"$float": "1.0"}, "found": false, "found_ppm": null, "measured_n": null}}], "post": true}
+{"fn": "parse", "args": ["δ 180.6, 140.9, 137.0, 129.4, 127.3, 45.0, 44.9, 30.1, 22.4, 18.1"], "ok": [{"$object": "LitSignal", "attrs": {"lo": 180.6, "hi": 180.6, "kind": "", "js": [], "n": null, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 140.9, "hi": 140.9, "kind": "", "js": [], "n": null, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": {"$float": "137.0"}, "hi": {"$float": "137.0"}, "kind": "", "js": [], "n": null, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 129.4, "hi": 129.4, "kind": "", "js": [], "n": null, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 127.3, "hi": 127.3, "kind": "", "js": [], "n": null, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": {"$float": "45.0"}, "hi": {"$float": "45.0"}, "kind": "", "js": [], "n": null, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 44.9, "hi": 44.9, "kind": "", "js": [], "n": null, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 30.1, "hi": 30.1, "kind": "", "js": [], "n": null, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 22.4, "hi": 22.4, "kind": "", "js": [], "n": null, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 18.1, "hi": 18.1, "kind": "", "js": [], "n": null, "found": false, "found_ppm": null, "measured_n": null}}], "post": true}
+{"fn": "parse", "args": ["1H NMR (400 MHz, CDCl3) δ 3.72 (q, J = 7.0 Hz, 2H), 1.25 (t, J = 7.0 Hz, 3H)."], "ok": [{"$object": "LitSignal", "attrs": {"lo": 3.72, "hi": 3.72, "kind": "q", "js": [{"$float": "7.0"}], "n": {"$float": "2.0"}, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 1.25, "hi": 1.25, "kind": "t", "js": [{"$float": "7.0"}], "n": {"$float": "3.0"}, "found": false, "found_ppm": null, "measured_n": null}}], "post": true}
+{"fn": "parse", "args": ["nur Text"], "ok": [], "post": true}
+{"fn": "parse", "args": ["¹H NMR (500 MHz, CDCl3) δ 7.22 (d, J = 8.1 Hz, 2H), 7.10 (d, J = 8.1 Hz, 2H), 3.71 (q, J = 7.2 Hz, 1H), 2.45 (d, J = 7.2 Hz, 2H), 1.89 – 1.80 (m, 1H), 1.50 (d, J = 7.2 Hz, 3H), 0.90 (d, J = 6.6 Hz, 6H)."], "ok": [{"$object": "LitSignal", "attrs": {"lo": 7.22, "hi": 7.22, "kind": "d", "js": [8.1], "n": {"$float": "2.0"}, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 7.1, "hi": 7.1, "kind": "d", "js": [8.1], "n": {"$float": "2.0"}, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 3.71, "hi": 3.71, "kind": "q", "js": [7.2], "n": {"$float": "1.0"}, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 2.45, "hi": 2.45, "kind": "d", "js": [7.2], "n": {"$float": "2.0"}, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 1.8, "hi": 1.89, "kind": "m", "js": [], "n": {"$float": "1.0"}, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 1.5, "hi": 1.5, "kind": "d", "js": [7.2], "n": {"$float": "3.0"}, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 0.9, "hi": 0.9, "kind": "d", "js": [6.6], "n": {"$float": "6.0"}, "found": false, "found_ppm": null, "measured_n": null}}], "post": true}
+{"fn": "parse", "args": ["¹³C NMR (126 MHz, CDCl3) δ 180.6, 140.8, 137.0, 129.4, 127.3, 45.0, 44.9, 30.1, 22.4, 18.1."], "ok": [{"$object": "LitSignal", "attrs": {"lo": 180.6, "hi": 180.6, "kind": "", "js": [], "n": null, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 140.8, "hi": 140.8, "kind": "", "js": [], "n": null, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": {"$float": "137.0"}, "hi": {"$float": "137.0"}, "kind": "", "js": [], "n": null, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 129.4, "hi": 129.4, "kind": "", "js": [], "n": null, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 127.3, "hi": 127.3, "kind": "", "js": [], "n": null, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": {"$float": "45.0"}, "hi": {"$float": "45.0"}, "kind": "", "js": [], "n": null, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 44.9, "hi": 44.9, "kind": "", "js": [], "n": null, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 30.1, "hi": 30.1, "kind": "", "js": [], "n": null, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 22.4, "hi": 22.4, "kind": "", "js": [], "n": null, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 18.1, "hi": 18.1, "kind": "", "js": [], "n": null, "found": false, "found_ppm": null, "measured_n": null}}], "post": true}
+{"fn": "parse", "args": ["13C NMR (101 MHz, CDCl3) δ 58.0, 18.2."], "ok": [{"$object": "LitSignal", "attrs": {"lo": {"$float": "58.0"}, "hi": {"$float": "58.0"}, "kind": "", "js": [], "n": null, "found": false, "found_ppm": null, "measured_n": null}}, {"$object": "LitSignal", "attrs": {"lo": 18.2, "hi": 18.2, "kind": "", "js": [], "n": null, "found": false, "found_ppm": null, "measured_n": null}}], "post": true}
