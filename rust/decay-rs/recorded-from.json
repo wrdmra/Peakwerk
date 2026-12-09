@@ -1,0 +1,27 @@
+{
+  "unit": "aprogram/decay/",
+  "files": 22,
+  "fingerprint": "f30c601cd0b9d87d",
+  "loosened": {
+    "float_tolerance": 1e-9,
+    "ignore_key_order": false,
+    "messages": false
+  },
+  "cases": 868,
+  "cases_hash": "bfb6a39289459fc9",
+  "coverage": {
+    "lines": 153,
+    "reached": 72,
+    "files": [
+      {
+        "file": "aprogram/decay/core.py",
+        "lines": 153,
+        "reached": 72,
+        "missed": "20-23, 53, 57, 64-91, 93-98, 100-121, 168-176, 193-194, 199-200, 202, 204-205, 207, 209-210"
+      }
+    ]
+  },
+  "generated": 868,
+  "dropped": 0,
+  "inapplicable": 0
+}
