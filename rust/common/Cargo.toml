@@ -8,3 +8,4 @@ description = "Gemeinsame Bausteine der Rust-Ports von aprogram"
 
 [dependencies]
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip", "unbounded_depth"] }
+regex = "1"

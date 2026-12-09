@@ -8,10 +8,11 @@ Ziel: alle Rechenkerne in Rust, Oberfläche bleibt PySide6 (ADR-001). Entscheidu
 | aprogram/nmr/phase/ | done: rust/phase-rs, gate bestanden, 212/212 exakt |
 | aprogram/chrom/ | done: rust/chrom-rs, gate bestanden, 955/955 (ohne Toleranz nötig); `load` bleibt Python; eingebunden in chrom/core.py, im Windows-Build |
 | aprogram/cd/ | done: rust/cd-rs, gate bestanden, 723/723 exakt; to_delta_eps, molar_ellipticity, g_factor bleiben Python; eingebunden |
-| aprogram/ir/, raman/, epr/, pl/, uv/ | offen |
+| aprogram/ir/ | done: rust/ir-rs (structure.py), gate bestanden, 603/603 exakt; library.py bleibt Python (Dateien des Nutzers, vendor/irlib); eingebunden |
+| aprogram/raman/, epr/, pl/, uv/ | offen |
 | aprogram/cv/, decay/, ms/, thermal/, xrd/, cif/ | offen (Vorsicht) |
 | aprogram/nmr/ (core, core2d, relax, literature, …) | offen (Vorsicht, nmrglue) |
-| aprogram/ (app.py, session.py, chem.py, …) | GUI bleibt; chem.py offen |
+| aprogram/ (app.py, session.py, chem.py, …) | GUI bleibt; chem.py offen (parse_smiles ohne Klassen schon in rust/common/src/smiles.rs) |
 
 ## Hinweise für den nächsten Teil
 - Gemeinsame Bausteine (numpy/scipy, Python-Verhalten) in `rust/common`, als Pfad-Abhängigkeit
