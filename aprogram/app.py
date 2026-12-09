@@ -49,6 +49,20 @@ IR_SUFFIXES = {".csv", ".txt", ".dpt", ".jdx", ".dx", ".jcamp"}
 SESSION = ".aprog"
 
 
+def _panel_icon(right: bool) -> QtGui.QIcon:
+    """Kleines Fenster mit ausgefüllter Seitenleiste links oder rechts (Schriftzeichen dafür fehlen in Segoe UI)."""
+    pm = QtGui.QPixmap(36, 28)
+    pm.fill(QtCore.Qt.GlobalColor.transparent)
+    p = QtGui.QPainter(pm)
+    p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+    p.setPen(QtGui.QPen(QtGui.QColor(style.TEXT), 2.4))
+    p.drawRoundedRect(QtCore.QRectF(2, 3, 32, 22), 4, 4)
+    p.fillRect(QtCore.QRectF(23 if right else 4, 5, 9, 18), QtGui.QColor(style.TEXT))
+    p.end()
+    pm.setDevicePixelRatio(2)
+    return QtGui.QIcon(pm)
+
+
 def settings() -> QtCore.QSettings:
     return QtCore.QSettings("aprogram", "aprogram")
 
@@ -68,6 +82,7 @@ class MainWindow(QtWidgets.QMainWindow):
         for v in self.views:
             self.tabs.addTab(v, v.title)
         self.setCentralWidget(self._frame())
+        self._uniform_plots()
         uv = self.views[3]
         self.views[7].absorption = lambda: (uv.x, uv.y) if len(uv.x) else None
         self.views[12].absorption = self.views[7].absorption
@@ -110,6 +125,31 @@ class MainWindow(QtWidgets.QMainWindow):
         m.addAction("NMR-Datenordner stapelweise auswerten …", self.batch)
         m.addAction("Charakterisierung für den Experimentalteil …", self.characterisation, QtGui.QKeySequence("Ctrl+K"))
         m.addSeparator()
+        self.left_action = m.addAction("Seitenleiste links", lambda: self._show_left(self.left_action.isChecked()), QtGui.QKeySequence("Ctrl+B"))
+        self.right_action = m.addAction("Seitenleiste rechts", lambda: self._show_right(self.right_action.isChecked()),
+                                        QtGui.QKeySequence("Ctrl+Shift+B"))
+        for a, key in ((self.left_action, "ui/left"), (self.right_action, "ui/right")):
+            a.setCheckable(True)
+            a.setChecked(settings().value(key, True, bool))
+        for btn, a in ((self.left_button, self.left_action), (self.left_open, self.left_action),
+                       (self.right_button, self.right_action)):
+            btn.setIcon(_panel_icon(a is self.right_action))
+            btn.setCheckable(True)
+            btn.setChecked(a.isChecked())
+            btn.clicked.connect(a.trigger)
+            a.toggled.connect(btn.setChecked)
+        for v in self.views:  # Schalter der rechten Leiste oben in jedem Inspektor, wie links
+            for area in v.findChildren(QtWidgets.QScrollArea, "inspectorArea"):
+                b = QtWidgets.QToolButton(objectName="sideToggle", toolTip="Seitenleiste rechts ausblenden (Strg+Umschalt+B)")
+                b.setIcon(_panel_icon(True))
+                b.clicked.connect(self.right_action.trigger)
+                top = QtWidgets.QHBoxLayout()
+                top.addStretch(1)
+                top.addWidget(b)
+                area.widget().layout().insertLayout(0, top)
+        self._show_left(self.left_action.isChecked())
+        self._show_right(self.right_action.isChecked())
+        m.addSeparator()
         m.addAction("Bedienung", self._help, QtGui.QKeySequence("F1"))
         m.addAction("Beenden", self.close, QtGui.QKeySequence.StandardKey.Quit)
         self.addActions([a for a in m.actions() + o.actions() if not a.menu()])  # Kürzel ohne Menüleiste
@@ -149,8 +189,20 @@ class MainWindow(QtWidgets.QMainWindow):
         side.setObjectName("sidebar")
         sl = QtWidgets.QVBoxLayout(side)
         sl.setContentsMargins(10, 14, 10, 10)
-        sl.addWidget(brand)
+        # Schalter der linken Leiste sitzt in ihr; ist sie zu, holt ihn derselbe Schalter in der Kopfzeile zurück
+        self.left_button, self.left_open, self.right_button = (QtWidgets.QToolButton() for _ in range(3))
+        top = QtWidgets.QHBoxLayout()
+        top.addWidget(brand, 1)
+        top.addWidget(self.left_button, 0, QtCore.Qt.AlignmentFlag.AlignTop)
+        sl.addLayout(top)
         sl.addWidget(self.nav, 1)
+        self.side = side
+        for b, tip in ((self.left_button, "Seitenleiste links ausblenden (Strg+B)"),
+                       (self.left_open, "Seitenleiste links einblenden (Strg+B)"),
+                       (self.right_button, "Seitenleiste rechts einblenden (Strg+Umschalt+B)")):
+            b.setObjectName("menuButton")
+            b.setToolTip(tip)
+        self.left_button.setObjectName("sideToggle")  # in der Leiste rahmenlos wie deren Einträge
         self.page_title = QtWidgets.QLabel()
         self.page_title.setObjectName("pageTitle")
         self.page_sub = ui.muted("")
@@ -167,6 +219,8 @@ class MainWindow(QtWidgets.QMainWindow):
         titles.setSpacing(0)
         titles.addWidget(self.page_title)
         titles.addWidget(self.page_sub)
+        hl.addWidget(self.left_open)
+        hl.addSpacing(6)
         hl.addLayout(titles, 1)
         hl.addWidget(ui.button("Charakterisierung", lambda: self.characterisation(), "Text für den Experimentalteil (Strg+K)"))
         hl.addWidget(ui.button("PDF", lambda: self.export_pdf(), "Bericht der aktiven Methode als PDF (Strg+P)"))
@@ -174,6 +228,7 @@ class MainWindow(QtWidgets.QMainWindow):
         hl.addWidget(ui.button("Öffnen …", lambda: self.tabs.currentWidget().open_dialog(),
                                "Datei für die aktive Methode öffnen – oder einfach ins Fenster ziehen"))
         hl.addWidget(self.menu_button)
+        hl.addWidget(self.right_button)
         main = QtWidgets.QWidget()
         main.setObjectName("main")
         ml = QtWidgets.QVBoxLayout(main)
@@ -193,6 +248,34 @@ class MainWindow(QtWidgets.QMainWindow):
         self.tabs.currentChanged.connect(self._sync_nav)
         self._sync_nav(0)
         return w
+
+    def _uniform_plots(self) -> None:
+        """Spektrum überall gleich hoch (außer NMR und Kristall, die eigene Aufteilungen haben)."""
+        import pyqtgraph as pg
+
+        for v in self.views:
+            if isinstance(v, (NmrView, CifView)):
+                continue
+            for s in v.findChildren(QtWidgets.QSplitter):
+                if s.orientation() == QtCore.Qt.Orientation.Vertical and isinstance(s.widget(0), pg.PlotWidget):
+                    ui.share_plot(s)
+                    break
+
+    def _show_left(self, on: bool) -> None:
+        self.side.setVisible(on)
+        self.left_open.setVisible(not on)
+        settings().setValue("ui/left", on)
+
+    def _show_right(self, on: bool) -> None:
+        """Rechte Spalte (Inspektor) aller Reiter ein- oder ausblenden; das Spektrum nimmt den Platz."""
+        for v in self.views:
+            for area in v.findChildren(QtWidgets.QScrollArea, "inspectorArea"):
+                w = area  # bis zum Kind der Teilung hochgehen (NMR: Stapel aus 1D- und 2D-Inspektor)
+                while w.parentWidget() is not v and not isinstance(w.parentWidget(), QtWidgets.QSplitter):
+                    w = w.parentWidget()
+                w.setVisible(on)
+        self.right_button.setVisible(not on)  # Kopfzeile: nur zum Zurückholen
+        settings().setValue("ui/right", on)
 
     def _sync_nav(self, i: int) -> None:
         for r in range(self.nav.count()):

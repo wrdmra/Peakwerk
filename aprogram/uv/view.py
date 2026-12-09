@@ -95,7 +95,7 @@ class UvView(QtWidgets.QWidget):
         bottom = ui.column(self.metrics, self.table, self.gap, ui.exp_card(self.line_edit, self.exp_line),
             margins=(0, 6, 0, 0))
 
-        vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
+        self.vsplit = vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
         vsplit.addWidget(self.plot)
         vsplit.addWidget(self.tauc_plot)
         vsplit.addWidget(bottom)
@@ -168,7 +168,9 @@ class UvView(QtWidgets.QWidget):
         if self.gap_mode.currentIndex():
             self._tauc()
         else:
-            self.tauc_plot.hide()
+            if not self.tauc_plot.isHidden():
+                self.tauc_plot.hide()
+                ui.share_plot(self.vsplit)  # Spektrum so hoch wie in den anderen Reitern
             g = core.band_gap(self.x, self.y, self.bands[-1].nm) if self.bands else None  # langwelligste Bande
             self.gap.setText("")
             self._tiles(g and ("Kante (Wendetangente)", f"{1239.84 / g:.0f} nm", g))
@@ -188,7 +190,9 @@ class UvView(QtWidgets.QWidget):
         self.tauc_res = t = core.tauc(self.x, self.y, direct, self.km.isChecked(), lo, hi)
         f = "F(R)" if self.km.isChecked() else "A"
         self.tauc_plot.setLabel("left", f"({f}·hν)" + ("²" if direct else "^½"))
-        self.tauc_plot.show()
+        if self.tauc_plot.isHidden():
+            self.tauc_plot.show()
+            ui.share_plot(self.vsplit)
         if t is None:
             self.tauc_curve.setData([], [])
             self.tauc_fit.setData([], [])

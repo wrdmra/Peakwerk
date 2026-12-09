@@ -29,6 +29,8 @@ QListWidget#nav {{ background: transparent; border: none; outline: none; }}
 QListWidget#nav::item {{ padding: 0 8px; border-radius: 6px; color: {TEXT}; }}
 QListWidget#nav::item:hover {{ background: #efeee9; }}
 QListWidget#nav::item:selected {{ background: #e8e7e2; color: #111111; font-weight: 600; }}
+QToolButton#sideToggle {{ border: none; border-radius: 6px; padding: 4px; background: transparent; }}
+QToolButton#sideToggle:hover {{ background: #efeee9; }}
 QWidget#main {{ background: {SURFACE}; }}
 QWidget#header {{ background: {SURFACE}; border-bottom: 1px solid {LINE}; }}
 QLabel#pageTitle {{ font-size: 15pt; font-weight: 600; color: #111111; }}

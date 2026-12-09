@@ -896,19 +896,51 @@ def atom_info(s: Structure, i: int) -> list[str]:
     return out
 
 
-def measure(s: Structure, sel: list[int]) -> str:
+_GEOM = (("_geom_bond_atom_site_label_", 2, "_geom_bond_distance"),
+         ("_geom_angle_atom_site_label_", 3, "_geom_angle"),
+         ("_geom_torsion_atom_site_label_", 4, "_geom_torsion"))
+
+
+def geom_esd(lps: list[dict[str, list[str]]]) -> dict[tuple[str, ...], str]:
+    """Abstände, Winkel und Torsionen mit Standardabweichung aus den _geom-Schleifen der CIF, z. B.
+    ('C1', 'O1') → '1.234(2)'; jede Atomfolge auch rückwärts. Ohne Schleifen leer (z. B. SHELX .res)."""
+    out: dict[tuple[str, ...], str] = {}
+    for prefix, n, value in _GEOM:
+        lp = _loop(lps, prefix + "1")
+        cols = [lp.get(f"{prefix}{k}", []) for k in range(1, n + 1)]
+        for k, v in enumerate(lp.get(value, [])):
+            try:
+                labs = tuple(c[k] for c in cols)
+            except IndexError:
+                break
+            out[labs] = out[labs[::-1]] = v
+    return out
+
+
+def with_esd(esd: dict[tuple[str, ...], str], labels: list[str], value: float, tol: float) -> str | None:
+    """CIF-Wert mit Standardabweichung für diese Atome (Symmetrie-Kopien ' wie ihr Original), wenn er zum
+    berechneten Wert passt (|Δ| ≤ ``tol``: dieselbe Atomfolge kann über eine andere Symmetrie anders sein)."""
+    v = esd.get(tuple(lab.rstrip("'") for lab in labels))
+    return v if v is not None and (x := number(v)) is not None and abs(x - value) <= tol else None
+
+
+def measure(s: Structure, sel: list[int], esd: dict[tuple[str, ...], str] | None = None) -> str:
     """Messung der ausgewählten Atome wie in Olex2: 2 → Abstand, 3 → Winkel am mittleren Atom, 4 → Torsion,
-    ab 5 → mittlere Ebene (RMS- und größte Abweichung). Ohne Standardabweichungen (dafür die CIF-Tabellen)."""
+    ab 5 → mittlere Ebene (RMS- und größte Abweichung). Mit ``esd`` (aus :func:`geom_esd`) stehen Werte, die die
+    CIF mit Standardabweichung angibt, in dieser Form da, z. B. „2.634(1) Å“."""
     lab = [_name(s, i) for i in sel]
     x = s.xyz[sel]
+    raw = [s.labels[i] for i in sel]
     if len(sel) == 2:
-        return f"{lab[0]}–{lab[1]}  {np.linalg.norm(x[0] - x[1]):.3f} Å"
+        d = float(np.linalg.norm(x[0] - x[1]))
+        return f"{lab[0]}–{lab[1]}  {with_esd(esd or {}, raw, d, 0.01) or f'{d:.3f}'} Å"
     if len(sel) == 3:
         u, v = x[0] - x[1], x[2] - x[1]
-        ang = np.degrees(np.arccos(np.clip(u @ v / np.linalg.norm(u) / np.linalg.norm(v), -1, 1)))
-        return f"{lab[0]}–{lab[1]}–{lab[2]}  {ang:.2f}°"
+        ang = float(np.degrees(np.arccos(np.clip(u @ v / np.linalg.norm(u) / np.linalg.norm(v), -1, 1))))
+        return f"{lab[0]}–{lab[1]}–{lab[2]}  {with_esd(esd or {}, raw, ang, 0.2) or f'{ang:.2f}'}°"
     if len(sel) == 4:
-        return f"{'–'.join(lab)}  {torsion(*x):.2f}° (Torsion)"
+        tor = torsion(*x)
+        return f"{'–'.join(lab)}  {with_esd(esd or {}, raw, tor, 0.5) or f'{tor:.2f}'}° (Torsion)"
     if len(sel) >= 5:
         c = x - x.mean(axis=0)
         n = np.linalg.svd(c)[2][2]  # Normale = Richtung kleinster Streuung
