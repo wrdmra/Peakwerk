@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import shlex
 from dataclasses import dataclass
@@ -989,3 +990,14 @@ def measure(s: Structure, sel: list[int], esd: dict[tuple[str, ...], str] | None
         return (f"Ebene durch {len(sel)} Atome: RMS {np.sqrt(np.mean(d ** 2)):.3f} Å, "
                 f"größte Abweichung {lab[int(np.argmax(abs(d)))]} {np.max(abs(d)):.3f} Å")
     return ""
+
+
+# Rust-Port aus rust/cif-rs (alle aufgezeichneten Fälle gleich, ADR-006); ohne Build gelten die Fassungen oben.
+# Auch die Python-Funktionen oben rufen dann die Rust-Fassungen (gleiche Namen im Modul).
+try:  # APROGRAM_PYTHON_ONLY=1: nur Python, z. B. zum Aufzeichnen des Originals für rust-anything
+    import cif_rs as _rs
+except ImportError:
+    _rs = None
+if _rs is not None and not os.environ.get("APROGRAM_PYTHON_ONLY"):
+    parse, get, number, formula, paragraph = _rs.parse, _rs.get, _rs.number, _rs.formula, _rs.paragraph  # noqa: F811
+    loops, cell, powder, shelx, major, pretty = _rs.loops, _rs.cell, _rs.powder, _rs.shelx, _rs.major, _rs.pretty  # noqa: F811
