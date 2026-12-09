@@ -3,6 +3,7 @@ kathodische Peaks, Redoxpaare mit E1/2 und ΔEp, Bezug auf Fc/Fc⁺, HOMO/LUMO a
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -39,6 +40,7 @@ def load(path: Path) -> tuple[np.ndarray, np.ndarray]:
 
 def sweeps(e: np.ndarray) -> list[slice]:
     """Abschnitte gleicher Laufrichtung (Umkehrpunkte), Rauschen der Potentialrampe geglättet."""
+    e = np.asarray(e, dtype=float)  # auch Listen (rust/cv-rs, ADR-011)
     d = np.sign(np.convolve(np.diff(e), np.ones(5) / 5, mode="same"))
     d[d == 0] = 1
     cut = [0] + [k + 1 for k in np.nonzero(np.diff(d))[0]] + [len(e) - 1]
@@ -57,6 +59,7 @@ def peaks(e: np.ndarray, i: np.ndarray, rel: float = 0.1, cycle: int = 1) -> lis
     """Peaks im Zyklus ``cycle`` (1 = erster vollständiger: ein Hin- und ein Rücklauf). Anodisch: Strommaxima auf
     steigendem Potential; kathodisch: Minima auf fallendem. Grundlinie: Gerade vom Beginn des Abschnitts
     (kapazitiver Strom) – shortcut: lineare Grundlinie, bei stark geneigtem Untergrund Werte nur näherungsweise."""
+    e, i = np.asarray(e, dtype=float), np.asarray(i, dtype=float)  # auch Listen (rust/cv-rs, ADR-011)
     sw = sweeps(e)
     k = 2 * (cycle - 1)
     sel = sw[k:k + 2] or sw[:2]
@@ -64,7 +67,7 @@ def peaks(e: np.ndarray, i: np.ndarray, rel: float = 0.1, cycle: int = 1) -> lis
     out = []
     for s in sel:
         es, cur = e[s], i[s]
-        up = es[-1] > es[0]
+        up = bool(es[-1] > es[0])  # Python-bool statt np.bool_ (rust/cv-rs)
         z = cur if up else -cur
         base = z[: max(3, len(z) // 20)].mean()
         n = len(z)
@@ -152,3 +155,36 @@ def exp_line(cs: list[Couple], ref: float = 0.0, ref_name: str = "Fc/Fc⁺", con
             parts.append(f"Epc = {round(c.epc - ref, 2) + 0.0:.2f} V (irrev.)")
     cond = ", ".join(p for p in (conditions.strip(), f"{rate_mv_s:g} mV s⁻¹") if p)
     return f"CV ({cond}; vs {ref_name}): " + ", ".join(parts)
+
+
+# Rust-Port aus rust/cv-rs (alle aufgezeichneten Fälle gleich, ADR-006); ohne Build gelten die Fassungen oben.
+try:  # APROGRAM_PYTHON_ONLY=1: nur Python, z. B. zum Aufzeichnen des Originals für rust-anything
+    import cv_rs as _rs
+except ImportError:
+    _rs = None
+if os.environ.get("APROGRAM_PYTHON_ONLY"):
+    _rs = None
+
+if _rs is not None:
+    def _peak(p) -> Peak:
+        return p if isinstance(p, Peak) else Peak(**p["attrs"])
+
+    def _peak_dict(p) -> dict:
+        return {"$object": "Peak", "attrs": vars(p)} if isinstance(p, Peak) else p
+
+    def _couple_dict(c) -> dict:
+        return {"$object": "Couple", "attrs": vars(c)} if isinstance(c, Couple) else c
+
+    def peaks(e, i, rel: float = 0.1, cycle: int = 1) -> list[Peak]:  # noqa: F811
+        e, i = np.asarray(e, dtype=float).tolist(), np.asarray(i, dtype=float).tolist()
+        return [_peak(p) for p in _rs.peaks(e, i, rel, cycle)]
+
+    def couples(pk: list[Peak], max_sep: float = 0.3) -> list[Couple]:  # noqa: F811
+        return [Couple(**c["attrs"]) for c in _rs.couples([_peak_dict(p) for p in pk], max_sep)]
+
+    def frontier(pk: list[Peak], offset: float = 4.8, ref: float = 0.0) -> tuple[float | None, float | None]:  # noqa: F811
+        return tuple(_rs.frontier([_peak_dict(p) for p in pk], offset, ref))
+
+    def exp_line(cs: list[Couple], ref: float = 0.0, ref_name: str = "Fc/Fc⁺", conditions: str = "",  # noqa: F811
+                 rate_mv_s: float = 100.0) -> str:
+        return _rs.exp_line([_couple_dict(c) for c in cs], ref, ref_name, conditions, rate_mv_s)
