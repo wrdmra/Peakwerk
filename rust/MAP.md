@@ -1,15 +1,24 @@
 # Rust-Portierung von aprogram – Karte
 
-Ziel: alle Rechenkerne in Rust, Oberfläche bleibt PySide6 (ADR-001). Entscheidungen: `DECISIONS.md` (ADR-001 bis 010).
+Ziel: alle Rechenkerne in Rust, Oberfläche bleibt PySide6 (ADR-001). Entscheidungen: `DECISIONS.md` (ADR-001 bis 011).
 
 ## Teile
 | Teil | Zustand |
 |---|---|
-| aprogram/nmr/phase/ | vorhanden (rust/phase-rs), gate prüfen |
-| aprogram/chrom/, cd/, ir/, raman/, epr/, pl/, uv/ | offen |
+| aprogram/nmr/phase/ | done: rust/phase-rs, gate bestanden, 212/212 exakt |
+| aprogram/chrom/ | done: rust/chrom-rs, gate bestanden, 955/955 (ohne Toleranz nötig); `load` bleibt Python; noch nicht eingebunden |
+| aprogram/cd/, ir/, raman/, epr/, pl/, uv/ | offen |
 | aprogram/cv/, decay/, ms/, thermal/, xrd/, cif/ | offen (Vorsicht) |
 | aprogram/nmr/ (core, core2d, relax, literature, …) | offen (Vorsicht, nmrglue) |
 | aprogram/ (app.py, session.py, chem.py, …) | GUI bleibt; chem.py offen |
+
+## Hinweise für den nächsten Teil
+- `record` mit `.venv/Scripts` vorn im PATH (sonst fehlt scipy).
+- Parameter mit Zahl-/Text-Vorgabe, die auch None oder Fremdes bekommen: im Port `Option<Value>` mit Vorgabe;
+  rust-anything 5.1.1 erzeugt dafür eine nicht baubare Signatur, daher in `src/lib.rs` die Vorgaben auf `None`
+  setzen (nach jedem `refresh` wiederholen).
+- Rückgaben von Datenklassen kommen als dict `{"$object", "attrs"}` zurück; beim Einbinden in Python
+  zurück in die Klasse wandeln.
 
 ## Offene Fragen
 Keine. Entscheidungen bis ADR-010.

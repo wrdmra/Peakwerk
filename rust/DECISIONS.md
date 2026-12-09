@@ -54,3 +54,11 @@ Decision: Alle Teile werden zu einem Modul `aprogram_rs` zusammengefasst und wie
 ## ADR-010: Zahlenfelder
 Status: angenommen (2026-12-09)
 Decision: `ndarray` in Rust, Austausch mit Python über das PyO3-Paket `numpy`.
+
+## ADR-011: Array-Funktionen über Listen prüfbar machen
+Status: angenommen (2026-12-09)
+Context: rust-anything zeichnet keine numpy-Arrays als Argumente auf und die Bindings geben keine Arrays zurück.
+Decision: Kernfunktionen, die Arrays nehmen, beginnen mit `np.asarray(..., dtype=float)` und nehmen so auch Listen.
+Aufgezeichnet wird mit echten Messdaten als Listen (`record --inputs`). Funktionen, die Arrays an die Oberfläche
+zurückgeben (z. B. Dateileser `load`), bleiben vorerst in Python (`bridge --keep`).
+Consequences: Kleine Änderung am Python-Original; die Rust-Seite nimmt `Vec<f64>`.

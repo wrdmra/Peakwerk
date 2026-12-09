@@ -1,0 +1,27 @@
+{
+  "unit": "aprogram/chrom/",
+  "files": 22,
+  "fingerprint": "1ac0e7a26de939ef",
+  "loosened": {
+    "float_tolerance": 1e-9,
+    "ignore_key_order": false,
+    "messages": false
+  },
+  "cases": 955,
+  "cases_hash": "b966d59b7c1f29e2",
+  "coverage": {
+    "lines": 76,
+    "reached": 74,
+    "files": [
+      {
+        "file": "aprogram/chrom/core.py",
+        "lines": 76,
+        "reached": 74,
+        "missed": "17, 19"
+      }
+    ]
+  },
+  "generated": 955,
+  "dropped": 0,
+  "inapplicable": 0
+}

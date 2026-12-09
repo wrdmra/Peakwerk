@@ -21,6 +21,7 @@ def load(path: Path) -> tuple[np.ndarray, np.ndarray]:
 
 def noise(y: np.ndarray) -> float:
     """Rauschen aus Punktdifferenzen (robust, Peaks stören kaum): 1,4826 · median|Δy| / √2."""
+    y = np.asarray(y, dtype=float)  # auch Listen (Rust-Port: rust/chrom-rs zeichnet mit Listen auf)
     return float(1.4826 * np.median(np.abs(np.diff(y))) / np.sqrt(2)) or 1e-12
 
 
@@ -40,6 +41,7 @@ def find(t: np.ndarray, y: np.ndarray, t_from: float = 0.0, t_to: float | None =
     Grundlinie oder bis zum Tal zum Nachbarn (Lotfällung). Fläche über der Geraden zwischen den Grenzpunkten.
     Peaks unter ``min_pct`` Flächen-% werden verworfen (danach neu normiert). Zeitfenster ``t_from``–``t_to``
     (z. B. Totzeit/Lösungsmittelpeak auslassen)."""
+    t, y = np.asarray(t, dtype=float), np.asarray(y, dtype=float)  # auch Listen (rust/chrom-rs)
     m = (t >= t_from) & (t <= (t_to if t_to is not None else t.max()))
     t, y = t[m], y[m]
     if len(t) < 5:
