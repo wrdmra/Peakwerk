@@ -1,0 +1,1179 @@
+{"fn": "solvent_key", "args": [{"$undefined": true}], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["key_name-1"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["a.b.c"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["hello world"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["日本語のテキストa😀b😀c"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["İstanbul"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["line1\nline2ΣΊΣΥΦΟΣ"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["ΣΊΣΥΦΟΣΣΊΣΥΦΟΣ"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["😀ünïcödé"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["😀"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["éstraße"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": [":"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["ns:key.path"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": [""], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["HELLO:"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["日本語のテキスト"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["Hello World"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["HELLO"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["﻿bom"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["a"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["abc"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["a..b日本語のテキスト"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": [".leadingline1\nline2"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["{name} has {count} items"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["tab\tseparated  padded  "], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["a:b:c"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["ünïcödé"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["ab"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["./x/**/*.jsona..b"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["hello"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["emoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["straße"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["a..b"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["trailing.ab"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["tab\tseparated"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["src/a/b.ts:"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["./x/**/*.json"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["abcab"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["a:b:ckey_name-1"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["src/a/b.ts"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["trailing."], "ok": null, "post": true}
+{"fn": "solvent_key", "args": [".leading"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["line1\nline2"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["  padded  "], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["a😀b😀c"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["é"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["a..b  padded  "], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["HELLOns:key.path"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["HELLOtab\tseparated"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["é﻿bom"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["key_name-1ünïcödé"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["a:b:ca"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["atab\tseparated"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["éa"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["src/a/b.tsstraße"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["﻿bomhello"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["src/a/b.tsa.b.c"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["ΣΊΣΥΦΟΣ"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["tab\tseparatedhello world"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["hello worldstraße"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["key_name-1./x/**/*.json"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["straßehello"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": [".leadingtab\tseparated"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["﻿bomtrailing."], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["abca:b:c"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["{name} has {count} itemsa:b:c"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["./x/**/*.jsonkey_name-1"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["a.b.cemoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": [":日本語のテキスト"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["ns:key.pathkey_name-1"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["ΣΊΣΥΦΟΣHello World"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["straßetrailing."], "ok": null, "post": true}
+{"fn": "solvent_key", "args": [".leadingsrc/a/b.ts"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["ab日本語のテキスト"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["日本語のテキストHELLO"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["İstanbula😀b😀c"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["﻿bomHello World"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["İstanbulab"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["﻿bomemoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["ΣΊΣΥΦΟΣünïcödé"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["ésrc/a/b.ts"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["éa..b"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["﻿bomline1\nline2"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["trailing.日本語のテキスト"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["line1\nline2trailing."], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["straße😀"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["straßeabc"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["ns:key.patha.b.c"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["trailing.{name} has {count} items"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["😀hello world"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["tab\tseparated😀"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["a😀b😀c﻿bom"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["ab﻿bom"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["﻿bom日本語のテキスト"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["{name} has {count} itemsé"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["Hello Worldab"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["a😀b😀cünïcödé"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["aba.b.c"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["😀ns:key.path"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["ns:key.path😀"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["hello😀"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": [":./x/**/*.json"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["key_name-1a"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["trailing.Hello World"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["line1\nline2ünïcödé"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["hello日本語のテキスト"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["hellostraße"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["aHELLO"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["ΣΊΣΥΦΟΣsrc/a/b.ts"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["hello world日本語のテキスト"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["a:"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["ΣΊΣΥΦΟΣtrailing."], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["line1\nline2  padded  "], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["HELLOabc"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["a.b.cns:key.path"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["ΣΊΣΥΦΟΣkey_name-1"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["trailing.ΣΊΣΥΦΟΣ"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["key_name-1é"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["a😀b😀ca😀b😀c"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["abcemoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["abemoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["src/a/b.ts{name} has {count} items"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["ünïcödé:"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["./x/**/*.jsonemoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["straße{name} has {count} items"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["İstanbulünïcödé"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": [":straße"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["éhello"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["a.b.cab"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["trailing.İstanbul"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["./x/**/*.jsonabc"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["a😀b😀ca..b"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["İstanbulabc"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["trailing.hello"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["a.b.c{name} has {count} items"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["emoji 👍🏽 mix{name} has {count} items"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["src/a/b.tsΣΊΣΥΦΟΣ"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["ns:key.pathab"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["日本語のテキストsrc/a/b.ts"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["line1\nline2abc"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["😀HELLO"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["./x/**/*.json:"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["a..bns:key.path"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["hello worldhello world"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": [":ünïcödé"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["trailing.  padded  "], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["tab\tseparatedline1\nline2"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["a.b.chello"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["éİstanbul"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["::"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["Hello Worldtab\tseparated"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["straßeİstanbul"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["日本語のテキストemoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["Hello Worldemoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["straße./x/**/*.json"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["a😀b😀cHELLO"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["src/a/b.ts😀"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": [":emoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["tab\tseparatedHello World"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["src/a/b.tsa..b"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["trailing.src/a/b.ts"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["abline1\nline2"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["ΣΊΣΥΦΟΣ﻿bom"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["straßeΣΊΣΥΦΟΣ"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["a😀b😀cabc"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["﻿bom.leading"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["😀a:b:c"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["HELLOa..b"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": [":key_name-1"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["trailing.a:b:c"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["abstraße"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["Hello Worlda..b"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["İstanbulkey_name-1"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["hello worldtab\tseparated"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["astraße"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["{name} has {count} items﻿bom"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["abc{name} has {count} items"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["ünïcödéHELLO"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["emoji 👍🏽 mixİstanbul"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["a😀b😀ctab\tseparated"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["line1\nline2😀"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": [".leadinga😀b😀c"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["a😀b😀ca:b:c"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["aba..b"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["key_name-1hello world"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["trailing.﻿bom"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["a:b:ca.b.c"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["ab.leading"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["abcΣΊΣΥΦΟΣ"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["ΣΊΣΥΦΟΣa:b:c"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": [":a"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["﻿boma"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["straßens:key.path"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["line1\nline2./x/**/*.json"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["a.b.cünïcödé"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": [".leadingemoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["a😀b😀c./x/**/*.json"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["hello worldHello World"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["İstanbul日本語のテキスト"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["ünïcödéab"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["héllo wörld"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["👍🏽 thumbs"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["日本語"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["ılık ırmak"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["👨‍👩‍👧 family"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["a b"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["a😀b"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["a²b x½ y①"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["aⅠb Ⅻ"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["a𐐀b 𝐀bc"], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["कि ٣٤"], "ok": null, "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 1000000.0, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "Infinity"}, 10.0, 1000.0, 1000.0, 100.0, 0.0, 2147483648.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "-Infinity"}, {"$num": "NaN"}, 3.0, 1.0, 0.0, {"$num": "-Infinity"}, 1.0, 0.0, {"$undefined": true}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "-Infinity"}, 100, 100, 3, 100, -2.5, 0.5, 100, {"$undefined": true}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, {"$num": "NaN"}, 2.0, {"$num": "-0"}, -1.0, 2147483648.0, 10.0, 100.0, 1.0], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "NaN"}, 9007199254740992.0, 3.0, 1000.0, {"$num": "NaN"}, 2.0, {"$num": "-0"}, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "-Infinity"}, {"$num": "-0"}, 0.0, {"$num": "NaN"}, 1000000.0, 2.0, 3.0, -1.0, 9007199254740992.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "Infinity"}, {"$num": "Infinity"}, 1000, {"$num": "Infinity"}, 42, {"$num": "NaN"}, 100, 1000000, 1000000], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "-0"}, {"$num": "-Infinity"}, 2.0, 3.0, 1000.0, 42.0, 9007199254740992.0, {"$num": "NaN"}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "-0"}, 9007199254740992.0, {"$num": "Infinity"}, 1000.0, 1000000.0, -1.0, 10.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "-0"}, 100.0, {"$num": "NaN"}, 2147483648.0, 2.0, 2147483648.0, 10.0, 42.0, 0.5], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "qnmr_content", "args": [0, 2, 1000, 1000000, {"$num": "Infinity"}, 42, 1, 1000000, {"$undefined": true}], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "qnmr_content", "args": [0.5, {"$num": "Infinity"}, 0.5, -1.0, 0.5, 10.0, 0.0, 3.0, {"$undefined": true}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "-0"}, 2.0, -1.0, 42.0, -1.0, 0.0, 2147483648.0, 1000000.0, 10.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "Infinity"}, -2.5, -2.5, {"$num": "Infinity"}, 10.0, 1000.0, {"$num": "-Infinity"}, 0.0, {"$num": "Infinity"}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "-0"}, {"$num": "Infinity"}, 0.5, {"$num": "-0"}, 0.5, 42, 3, {"$num": "-0"}, {"$num": "-0"}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "-0"}, 42.0, {"$num": "NaN"}, {"$num": "Infinity"}, 2147483648.0, {"$num": "-0"}, -2.5, 1.0, 1.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "Infinity"}, 1.0, 2.0, {"$num": "-0"}, 1000.0, 2147483648.0, 1000.0, {"$num": "Infinity"}, 0.5], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "Infinity"}, 9007199254740992.0, 100.0, 2147483648.0, {"$num": "-Infinity"}, 0.5, 1000000.0, 2.0, 0.0], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "qnmr_content", "args": [9007199254740992.0, 10, 10, -1, 0, {"$num": "-0"}, 9007199254740992.0, 0.5, 0.5], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [1.0, {"$num": "NaN"}, -2.5, -1.0, 0.5, 2.0, 10.0, {"$num": "Infinity"}, {"$undefined": true}], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "NaN"}, 1.0, 42.0, 2.0, 9007199254740992.0, 42.0, 42.0, -2.5, {"$undefined": true}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [9007199254740992.0, 100.0, 2147483648.0, 9007199254740992.0, 1.0, 0.5, 3.0, -2.5, 9007199254740992.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [100, 100, {"$num": "NaN"}, -2.5, 3, 2, -1, 0, 2], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "Infinity"}, 0.0, {"$num": "-Infinity"}, {"$num": "NaN"}, 3.0, 3.0, {"$num": "NaN"}, 1.0, 3.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "NaN"}, -1.0, 9007199254740992.0, {"$num": "-0"}, 100.0, {"$num": "-0"}, -1.0, 10.0, 10.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [0.0, 42.0, 2147483648.0, 1.0, 0.5, 0.5, 1000.0, 2147483648.0, 42.0], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "qnmr_content", "args": [9007199254740992.0, {"$num": "Infinity"}, -1, 0.5, -1, -1, {"$num": "Infinity"}, 9007199254740992.0, {"$num": "-0"}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [0.5, 0.0, 1.0, 2.0, {"$num": "NaN"}, 0.5, {"$num": "-0"}, 10.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "-Infinity"}, {"$num": "Infinity"}, 9007199254740992.0, -1.0, 0.5, {"$num": "-0"}, -2.5, 0.0, 42.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "-Infinity"}, 10.0, 0.0, 10.0, 1.0, 42.0, {"$num": "NaN"}, 0.5, {"$num": "-0"}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10, 0.5, 100, 0, 0, 2147483648, 2, -2.5, {"$num": "-0"}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [0.0, 3.0, {"$num": "-0"}, 0.5, 1.0, 0.5, 3.0, 0.5, {"$num": "-0"}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "-0"}, 1000.0, {"$num": "-Infinity"}, -1.0, {"$num": "Infinity"}, {"$num": "Infinity"}, 1000.0, 0.0, 42.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [100.0, {"$num": "-0"}, {"$num": "-0"}, 9007199254740992.0, {"$num": "-0"}, {"$num": "Infinity"}, -2.5, 1000.0, {"$undefined": true}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [9007199254740992.0, 1, 0.5, 2, {"$num": "Infinity"}, {"$num": "-Infinity"}, 2147483648, -1, -2.5], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [2.0, {"$num": "NaN"}, 2147483648.0, {"$num": "-Infinity"}, 0.5, {"$num": "NaN"}, 2147483648.0, 1.0, 1.0], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "qnmr_content", "args": [1000.0, 3.0, {"$num": "NaN"}, -1.0, {"$num": "-Infinity"}, 0.0, 10.0, {"$num": "-0"}, {"$undefined": true}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [100.0, 2147483648.0, 3.0, -1.0, 1.0, {"$num": "Infinity"}, 42.0, {"$num": "NaN"}, {"$num": "Infinity"}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [0.5, 1, 2, 3, 1000, 1, {"$num": "Infinity"}, 2, 42], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "qnmr_content", "args": [1000000.0, {"$num": "-Infinity"}, 100.0, 42.0, 100.0, {"$num": "-Infinity"}, {"$num": "NaN"}, 0.5, -2.5], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [-1.0, 2.0, 1.0, {"$num": "-0"}, 1000000.0, 10.0, 2147483648.0, {"$num": "Infinity"}, 9007199254740992.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [1.0, -1.0, 1000.0, {"$num": "Infinity"}, 2147483648.0, 2147483648.0, 0.0, 0.5, -1.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [-1, 10, -2.5, {"$num": "NaN"}, -1, 2147483648, {"$num": "NaN"}, 1000, 1000000], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [42.0, -1.0, 9007199254740992.0, -2.5, -2.5, 1000.0, 42.0, {"$num": "Infinity"}, 10.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [2.0, 1.0, {"$num": "-0"}, 2147483648.0, 0.0, {"$num": "-0"}, {"$num": "NaN"}, 1.0, {"$num": "-0"}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [1.0, {"$num": "-0"}, 1000000.0, {"$num": "-0"}, 3.0, 42.0, 2147483648.0, {"$num": "NaN"}, 10.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [100, 1000, -1, -2.5, 9007199254740992.0, 100, 1000, 0.5, {"$num": "-Infinity"}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [100.0, 2.0, 1000.0, 42.0, 3.0, {"$num": "-0"}, 2147483648.0, -1.0, 1.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [-1.0, 10.0, 1000000.0, 100.0, 0.0, 2.0, 1000000.0, 2147483648.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [2147483648.0, {"$num": "Infinity"}, 9007199254740992.0, 1000000.0, 0.5, -1.0, 1000.0, 9007199254740992.0, 42.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10, {"$num": "-0"}, 0.5, {"$num": "Infinity"}, 3, {"$num": "NaN"}, 1, 0.5, 9007199254740992.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "Infinity"}, {"$num": "NaN"}, 2147483648.0, 2.0, 0.5, {"$num": "Infinity"}, 100.0, 0.5, {"$num": "-0"}], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "Infinity"}, 1.0, 100.0, 0.0, -1.0, {"$num": "Infinity"}, {"$num": "-0"}, 0.5, {"$num": "-0"}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "-Infinity"}, 0.5, 100.0, {"$num": "-0"}, 42.0, {"$num": "-0"}, {"$num": "-Infinity"}, 2147483648.0, 3.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [2, 1000, 3, 0.5, {"$num": "Infinity"}, 42, {"$num": "-0"}, 2147483648, 0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [1.0, 10.0, 9007199254740992.0, -2.5, {"$num": "-Infinity"}, -1.0, 0.5, 10.0, 1000.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-0"}, 100.0, {"$num": "NaN"}, 3.0, 2147483648.0, 1000.0, 10.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [0.5, 1.0, 9007199254740992.0, 9007199254740992.0, -2.5, {"$num": "-Infinity"}, {"$num": "NaN"}, -1.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "Infinity"}, 2147483648, 0, {"$num": "-0"}, {"$num": "-Infinity"}, -1, {"$num": "-Infinity"}, -2.5, -2.5], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [-2.5, {"$num": "-0"}, 10.0, -2.5, 42.0, 100.0, 100.0, 42.0, 9007199254740992.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [1000000.0, 9007199254740992.0, -1.0, 2.0, {"$num": "-Infinity"}, 100.0, {"$num": "-Infinity"}, 3.0, 2.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [42.0, 1.0, 2147483648.0, 1000.0, {"$num": "NaN"}, 0.5, 1.0, 0.0, {"$num": "-Infinity"}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [-1, 42, -1, {"$num": "-0"}, 1, 1000, 100, 10, 3], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "-0"}, -2.5, -1.0, 1.0, 9007199254740992.0, 100.0, 10.0, 100.0, -1.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "Infinity"}, 100.0, 100.0, {"$num": "-Infinity"}, -2.5, 1000000.0, 2147483648.0, 10.0, {"$undefined": true}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [0.5, 0.0, 3.0, 1.0, -2.5, -2.5, -2.5, -2.5, {"$num": "Infinity"}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "NaN"}, 2, {"$num": "-Infinity"}, 100, 42, 100, 9007199254740992.0, 1000], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "-Infinity"}, {"$num": "-0"}, 9007199254740992.0, 1.0, 2.0, {"$num": "-0"}, 100.0, {"$num": "-Infinity"}, {"$undefined": true}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [100.0, 9007199254740992.0, -2.5, {"$num": "Infinity"}, 1000.0, 10.0, -1.0, {"$num": "-0"}, {"$num": "-0"}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [2147483648.0, {"$num": "Infinity"}, {"$num": "NaN"}, {"$num": "NaN"}, 100.0, -1.0, 3.0, -2.5, {"$num": "-0"}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [1000, 9007199254740992.0, 2147483648, 1000000, 1000000, {"$num": "NaN"}, 3, {"$num": "-Infinity"}, 100], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [-2.5, 1000.0, {"$num": "Infinity"}, 10.0, 9007199254740992.0, {"$num": "-Infinity"}, 3.0, 2147483648.0, 1.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [2147483648.0, 42.0, 2.0, 42.0, -1.0, 2147483648.0, 3.0, 1000000.0, 0.5], "ok": {"$float": "-8.714448258555154e+20"}, "post": true}
+{"fn": "qnmr_content", "args": [0.5, 0.5, 1000000.0, 3.0, 2.0, 0.0, 3.0, -1.0, {"$undefined": true}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [1000000, 3, 42, -2.5, 0.5, {"$num": "-0"}, 0.5, 100, 2147483648], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "NaN"}, -1.0, 100.0, 2.0, 10.0, -1.0, {"$num": "Infinity"}, 1000000.0, {"$undefined": true}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [42.0, {"$num": "-Infinity"}, -2.5, {"$num": "-Infinity"}, 0.5, 2.0, 1.0, 2.0, 3.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 0.5, 1.0, 0.0, 10.0, 9007199254740992.0, 1000000.0, 0.5], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "Infinity"}, 1, 1000, -2.5, 3, 3, -2.5, {"$num": "NaN"}, {"$undefined": true}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "-Infinity"}, 9007199254740992.0, 1.0, {"$num": "-0"}, 2147483648.0, 100.0, {"$num": "NaN"}, {"$num": "-0"}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [1000.0, {"$num": "-0"}, {"$num": "-0"}, 2147483648.0, -1.0, {"$num": "-0"}, 9007199254740992.0, 9007199254740992.0, {"$undefined": true}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [1000.0, -1.0, {"$num": "Infinity"}, 9007199254740992.0, {"$num": "-Infinity"}, 0.5, 0.0, 1.0, {"$undefined": true}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [9007199254740992.0, 3, 3, 2, 10, 0.5, -1, 1000, 1000000], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [100.0, 2147483648.0, {"$num": "Infinity"}, {"$num": "NaN"}, 1.0, 42.0, -2.5, 1.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [0.0, 2147483648.0, {"$num": "-0"}, 2147483648.0, 1000000.0, {"$num": "-Infinity"}, -1.0, 0.5, {"$undefined": true}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [2.0, 100.0, 1000000.0, {"$num": "-Infinity"}, {"$num": "-0"}, 42.0, 9007199254740992.0, 42.0, 2.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10, 1000000, 1, 2147483648, {"$num": "-Infinity"}, -2.5, -2.5, 0.5, 2147483648], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [100.0, {"$num": "-Infinity"}, 9007199254740992.0, 9007199254740992.0, 10.0, 42.0, {"$num": "Infinity"}, {"$num": "NaN"}, {"$undefined": true}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 2147483648.0, 2147483648.0, {"$num": "Infinity"}, 2147483648.0, 0.5, 2147483648.0, 1000.0, {"$num": "Infinity"}], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "NaN"}, {"$num": "Infinity"}, 9007199254740992.0, {"$num": "Infinity"}, 0.0, -1.0, 3.0, 9007199254740992.0, {"$num": "NaN"}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "-0"}, 1000, 2, {"$num": "-0"}, 9007199254740992.0, 1000000, -1, {"$num": "-0"}, -1], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [0.5, 100.0, -2.5, 0.0, 2147483648.0, 0.5, 42.0, 10.0, {"$num": "Infinity"}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [0.0, -1.0, 42.0, 3.0, 0.5, 1000.0, 9007199254740992.0, 2147483648.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 3.0, 1000.0, 2.0, {"$num": "NaN"}, 1.0, {"$num": "Infinity"}, 3.0, 1.0], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "qnmr_content", "args": [0.5, 2147483648, 42, 2, -1, 10, 10, 100, {"$num": "Infinity"}], "ok": {"$num": "-Infinity"}, "post": true}
+{"fn": "qnmr_content", "args": [0.0, 2147483648.0, -1.0, -2.5, {"$num": "-Infinity"}, 1.0, 9007199254740992.0, 1000000.0, 1000000.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "-0"}, 1.0, -1.0, 1.0, 0.0, 100.0, 0.0, 100.0, 2147483648.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "-0"}, {"$num": "NaN"}, {"$num": "NaN"}, -2.5, 1.0, 3.0, 0.0, 0.0, 2.0], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "qnmr_content", "args": [42, -2.5, 2147483648, 2147483648, 2147483648, 1, -1, 1, -1], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "NaN"}, 0.5, 100.0, 9007199254740992.0, 2.0, -1.0, 100.0, 9007199254740992.0, 2.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [3.0, 10.0, {"$num": "Infinity"}, 42.0, 1.0, 2147483648.0, {"$num": "-0"}, 1.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "-Infinity"}, 1.0, 2.0, 3.0, 1000.0, 2.0, 9007199254740992.0, 42.0, 1000.0], "ok": {"$num": "-Infinity"}, "post": true}
+{"fn": "qnmr_content", "args": [0.5, 100, {"$num": "NaN"}, 3, {"$num": "Infinity"}, 9007199254740992.0, {"$num": "-0"}, 42, 2147483648], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [1.0, {"$num": "-Infinity"}, 2147483648.0, 100.0, 9007199254740992.0, {"$num": "Infinity"}, {"$num": "-0"}, 0.5, 1.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "NaN"}, 10.0, 1000.0, {"$num": "Infinity"}, 2.0, 100.0, 0.0, {"$num": "NaN"}, {"$num": "Infinity"}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 10.0, 0.0, 2.0, 0.0, -2.5, 9007199254740992.0, 1000000.0, {"$num": "-0"}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [2147483648, 1000, 0, 100, 1, 100, {"$num": "-0"}, {"$num": "-0"}, {"$undefined": true}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "Infinity"}, 1000000.0, 0.5, 0.0, 42.0, 10.0, {"$num": "Infinity"}, {"$num": "-Infinity"}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [1000.0, 9007199254740992.0, -2.5, {"$num": "-Infinity"}, 100.0, 2147483648.0, 0.5, {"$num": "NaN"}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [2.0, 9007199254740992.0, 9007199254740992.0, 0.0, -1.0, 0.0, 2.0, 42.0, {"$num": "-0"}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [-1, 2147483648, 1, 10, {"$num": "NaN"}, 100, -1, 1], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "-Infinity"}, 3.0, 0.5, 3.0, {"$num": "Infinity"}, -2.5, -1.0, 3.0, 0.5], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "-Infinity"}, 0.0, 3.0, 42.0, {"$num": "-0"}, {"$num": "-Infinity"}, 10.0, 2.0, 42.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "-0"}, 0.0, 0.5, {"$num": "Infinity"}, {"$num": "-Infinity"}, 1000.0, 100.0, 3.0, 9007199254740992.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [9007199254740992.0, 1000, 2147483648, 0, 10, 0.5, 3, 2, {"$num": "NaN"}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [1000.0, 2147483648.0, 10.0, 0.5, 3.0, {"$num": "-Infinity"}, 42.0, -1.0, 1000.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, 1000.0, 0.5, 0.5, 0.0, 100.0, {"$num": "-Infinity"}, -1.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [1000000.0, 2.0, {"$num": "NaN"}, 42.0, -2.5, {"$num": "-Infinity"}, -2.5, {"$num": "Infinity"}, 1000000.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [9007199254740992.0, 1000, 10, 9007199254740992.0, 9007199254740992.0, -1, 1, 42, 2], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [1.0, 42.0, 100.0, 1000.0, 1000.0, 1.0, 9007199254740992.0, {"$num": "Infinity"}, -2.5], "ok": {"$num": "-Infinity"}, "post": true}
+{"fn": "qnmr_content", "args": [-1.0, 10.0, {"$num": "-Infinity"}, {"$num": "-Infinity"}, -2.5, {"$num": "-Infinity"}, 100.0, 3.0, {"$num": "-0"}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [2147483648.0, 2.0, {"$num": "Infinity"}, {"$num": "Infinity"}, {"$num": "Infinity"}, -2.5, 9007199254740992.0, 1000.0, 9007199254740992.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "NaN"}, 1000000, -1, 0.5, 0, 42, 1, {"$num": "Infinity"}, 2147483648], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [0.5, 42.0, {"$num": "-0"}, 9007199254740992.0, 1.0, -1.0, 9007199254740992.0, {"$num": "-Infinity"}, 1000000.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [0.5, 0.0, {"$num": "Infinity"}, 10.0, 1000000.0, 1000.0, 9007199254740992.0, 0.5, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "NaN"}, 3.0, 2147483648.0, {"$num": "Infinity"}, {"$num": "-0"}, 1000.0, {"$num": "-0"}, 1000.0, 1000.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [-1, {"$num": "-0"}, 1000000, 2, 0.5, 2147483648, 10, {"$num": "Infinity"}, 3], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [0.5, -2.5, 3.0, -2.5, 2.0, 1000000.0, 3.0, 3.0, 2147483648.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "-0"}, 100.0, 100.0, {"$num": "Infinity"}, 9007199254740992.0, 42.0, 9007199254740992.0, {"$num": "-Infinity"}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [2147483648.0, 0.0, 2147483648.0, 9007199254740992.0, {"$num": "NaN"}, -2.5, 2147483648.0, 2147483648.0, {"$undefined": true}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "Infinity"}, 1000, {"$num": "NaN"}, 1000, -1, 0, 0.5, 1], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [-1.0, -1.0, {"$num": "Infinity"}, {"$num": "NaN"}, 1000.0, 2.0, {"$num": "Infinity"}, 1.0, 0.5], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "NaN"}, -2.5, -1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 100.0, 2147483648.0, 1000.0, -2.5], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "-Infinity"}, 9007199254740992.0, 1.0, 0.0, {"$num": "-0"}, 1000.0, 100.0, 3.0, {"$num": "-0"}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [3, -2.5, 1000, 0, {"$num": "NaN"}, 1, -2.5, 9007199254740992.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, {"$num": "NaN"}, {"$num": "-0"}, 1000000.0, 0.0, 0.5, 0.5, 100.0, {"$undefined": true}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 2147483648.0, 0.0, 0.5, 1000000.0, 1000.0, 10.0, 1000.0, 2147483648.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [1000000.0, {"$num": "Infinity"}, {"$num": "-0"}, 2.0, {"$num": "-Infinity"}, 10.0, {"$num": "NaN"}, 1000.0, -1.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [9007199254740992.0, {"$num": "-0"}, 9007199254740992.0, {"$num": "Infinity"}, 1, 10, 2147483648, 42, {"$num": "-0"}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [9007199254740992.0, 0.0, 1000.0, 42.0, 42.0, {"$num": "-0"}, 10.0, 2147483648.0, 9007199254740992.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [1000.0, 2.0, 1000.0, -1.0, 10.0, 1000.0, 2.0, 2.0, 0.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [1.0, 9007199254740992.0, 42.0, 100.0, 0.5, {"$num": "NaN"}, -1.0, 0.5, 42.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "NaN"}, 1, 42, 2147483648, 1, {"$num": "NaN"}, 42, 3, 2147483648], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "qnmr_content", "args": [-2.5, 9007199254740992.0, 0.5, {"$num": "NaN"}, 3.0, {"$num": "Infinity"}, 1000.0, {"$num": "-0"}, -2.5], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [2147483648.0, 2147483648.0, {"$num": "-Infinity"}, 2.0, {"$num": "Infinity"}, 42.0, {"$num": "NaN"}, 9007199254740992.0, 9007199254740992.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [0.0, {"$num": "-Infinity"}, 1000000.0, 42.0, 0.5, {"$num": "Infinity"}, 0.5, 1.0, -1.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [2147483648, {"$num": "-Infinity"}, 1, 100, 10, 10, -2.5, -2.5, -1], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [-2.5, 100.0, 2.0, 1000000.0, 0.0, 9007199254740992.0, 1.0, 1000.0, 2147483648.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "-Infinity"}, 9007199254740992.0, -2.5, 3.0, 0.5, {"$num": "NaN"}, 2147483648.0, 3.0, 0.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [42.0, {"$num": "-0"}, 1000.0, -1.0, 0.0, 2147483648.0, {"$num": "-Infinity"}, 10.0, 1000.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "-Infinity"}, {"$num": "-Infinity"}, -2.5, {"$num": "Infinity"}, 1000, 1000000, 0.5, {"$num": "NaN"}, 42], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [2147483648.0, 42.0, 1.0, 0.0, {"$num": "-0"}, 100.0, 3.0, 2147483648.0, {"$num": "Infinity"}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "Infinity"}, 0.5, -1.0, -2.5, {"$num": "-0"}, -2.5, {"$num": "-0"}, {"$num": "-Infinity"}, 42.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [2147483648.0, 0.0, 1000.0, 3.0, -1.0, 1000.0, 100.0, -1.0, {"$undefined": true}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "-0"}, 1000000, 0, 100, 0, 2, -1, -1, 42], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [-2.5, 100.0, 2.0, 2147483648.0, -2.5, {"$num": "-Infinity"}, 1000000.0, 3.0, 3.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [-2.5, {"$num": "NaN"}, 1000.0, {"$num": "-0"}, 1000000.0, 1000.0, -1.0, 10.0, {"$undefined": true}], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "qnmr_content", "args": [0.0, -1.0, 9007199254740992.0, {"$num": "Infinity"}, 1000000.0, 1.0, 100.0, 2147483648.0, 42.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [0.5, 100, -1, 0, {"$num": "-Infinity"}, 100, 10, {"$num": "-Infinity"}, 10], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [100.0, -2.5, 1000000.0, {"$num": "Infinity"}, {"$num": "NaN"}, 10.0, 0.5, 10.0, 42.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [42.0, 3.0, 1000000.0, 10.0, 1000.0, 10.0, 2.0, {"$num": "-Infinity"}, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "-Infinity"}, 42.0, 0.0, 2.0, -2.5, -2.5, 3.0, 10.0, 42.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [2147483648, 2, 9007199254740992.0, 2147483648, 42, {"$num": "NaN"}, -1, {"$num": "-Infinity"}, {"$num": "-Infinity"}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [-2.5, 2147483648.0, 2147483648.0, 9007199254740992.0, 1000000.0, 9007199254740992.0, -1.0, {"$num": "NaN"}, 1000.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [42.0, 2147483648.0, 9007199254740992.0, 10.0, 0.0, 0.0, 0.5, 2.0, 2147483648.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [1000000.0, {"$num": "Infinity"}, 100.0, 9007199254740992.0, {"$num": "Infinity"}, {"$num": "-Infinity"}, 10.0, 9007199254740992.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [3, 100, 42, 0, 2, 2147483648, 1, {"$num": "NaN"}, {"$undefined": true}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "Infinity"}, 9007199254740992.0, 9007199254740992.0, 1000.0, 3.0, -2.5, 2.0, 2.0, {"$undefined": true}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [9007199254740992.0, {"$num": "Infinity"}, 2147483648.0, {"$num": "-Infinity"}, {"$num": "-0"}, 100.0, {"$num": "NaN"}, 9007199254740992.0, 3.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [1000000.0, {"$num": "NaN"}, 2.0, -1.0, 2147483648.0, 9007199254740992.0, 0.5, 0.0, 10.0], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "qnmr_content", "args": [1, 0.5, 10, {"$num": "NaN"}, 2147483648, 9007199254740992.0, {"$num": "-0"}, 0, 1000], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [1000000.0, {"$num": "Infinity"}, 10.0, 10.0, 1.0, -2.5, 2147483648.0, 2.0, 9007199254740992.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "-Infinity"}, -1.0, {"$num": "Infinity"}, -1.0, 1000000.0, 2147483648.0, 9007199254740992.0, 42.0, 3.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [42.0, {"$num": "NaN"}, -2.5, {"$num": "-Infinity"}, {"$num": "NaN"}, {"$num": "Infinity"}, 10.0, 0.5], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "qnmr_content", "args": [100, 1, 2147483648, 42, 1000, 42, -1, {"$num": "-Infinity"}, 1000], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 10.0, 0.5, {"$num": "NaN"}, -1.0, 100.0, -1.0, 100.0, 9007199254740992.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "-Infinity"}, 1000.0, -2.5, -1.0, {"$num": "-Infinity"}, {"$num": "-Infinity"}, 9007199254740992.0, -1.0, -1.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 3.0, {"$num": "-Infinity"}, 3.0, 0.0, 10.0, 42.0, -2.5, 0.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "Infinity"}, -1, 2147483648, 9007199254740992.0, 0.5, {"$num": "-0"}, 1000, 10, 10], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [1000000.0, 3.0, 2.0, 2147483648.0, 0.0, -1.0, 2.0, {"$num": "Infinity"}, 42.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [-1.0, {"$num": "Infinity"}, -2.5, 2.0, 100.0, 1.0, 3.0, -1.0, {"$num": "-0"}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "-Infinity"}, 3.0, 2147483648.0, 1.0, 42.0, 1.0, -1.0, 100.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [2147483648, 0.5, 1, 3, 0.5, {"$num": "NaN"}, 1000000, 3, {"$num": "-Infinity"}], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "qnmr_content", "args": [0.5, 10.0, -1.0, 1000.0, {"$num": "Infinity"}, 0.5, {"$num": "-0"}, 10.0, {"$num": "NaN"}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 9007199254740992.0, 0.0, 0.5, 0.0, 9007199254740992.0, 10.0, 2147483648.0, {"$undefined": true}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [100.0, 0.0, 1.0, 2147483648.0, 1.0, {"$num": "-0"}, {"$num": "-0"}, {"$num": "-0"}, 0.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [-1, -2.5, 1, 100, 0.5, 0, 0.5, 42], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [0.0, 0.0, 1000000.0, 0.5, 100.0, {"$num": "-Infinity"}, 0.0, 42.0, {"$num": "Infinity"}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [0.5, 3.0, {"$num": "-0"}, -2.5, 3.0, 10.0, 1.0, 2147483648.0, 2.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [9007199254740992.0, -1.0, {"$num": "-0"}, 10.0, 2.0, {"$num": "-0"}, 1000000.0, {"$num": "-0"}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10, 1000000, 1000000, 1, {"$num": "NaN"}, 2, 3, -1, 0.5], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [-1.0, -1.0, 42.0, 0.0, 0.0, 2.0, 1000.0, 2147483648.0, 2.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [42.0, 1.0, 1.0, 9007199254740992.0, 10.0, {"$num": "NaN"}, {"$num": "Infinity"}, 100.0, {"$undefined": true}], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "qnmr_content", "args": [3.0, {"$num": "Infinity"}, 1000000.0, 100.0, {"$num": "-Infinity"}, {"$num": "-0"}, 10.0, -1.0, -2.5], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [-1, {"$num": "NaN"}, 1, 2147483648, -2.5, 42, {"$num": "NaN"}, 10, {"$undefined": true}], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "qnmr_content", "args": [-2.5, 10.0, -2.5, 100.0, 1000.0, -2.5, {"$num": "Infinity"}, 0.5, {"$num": "-0"}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [100.0, 0.0, -2.5, 9007199254740992.0, 1000000.0, {"$num": "-Infinity"}, {"$num": "-Infinity"}, 1000.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [0.0, 1000000.0, 10.0, 42.0, 1000000.0, {"$num": "NaN"}, 42.0, 2.0, 10.0], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "qnmr_content", "args": [100, 10, 0, 1000, {"$num": "NaN"}, {"$num": "NaN"}, 2, -2.5, 2147483648], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [-7.5, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 1000000.0, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [0.1, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 1000000.0, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [0.30000000000000004, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 1000000.0, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [1e+21, 1, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0, 1000000, 3, 1000, 100], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [1e-07, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 1000000.0, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [5e-324, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 1000000.0, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [1.7976931348623157e+308, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 1000000.0, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [9007199254740992.0, 1, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0, 1000000, 3, 1000, 100], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [{"$num": "-0"}, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 1000000.0, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, -7.5, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 1000000.0, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 0.1, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 1000000.0, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10, 0.30000000000000004, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0, 1000000, 3, 1000, 100], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1e+21, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 1000000.0, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1e-07, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 1000000.0, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 5e-324, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 1000000.0, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10, 1.7976931348623157e+308, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0, 1000000, 3, 1000, 100], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 9007199254740992.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 1000000.0, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, {"$num": "-0"}, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 1000000.0, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, -7.5, {"$num": "Infinity"}, 0.0, 1000000.0, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10, 1, 0.1, {"$num": "Infinity"}, 0, 1000000, 3, 1000, 100], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, 0.30000000000000004, {"$num": "Infinity"}, 0.0, 1000000.0, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, 1e+21, {"$num": "Infinity"}, 0.0, 1000000.0, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, 1e-07, {"$num": "Infinity"}, 0.0, 1000000.0, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10, 1, 5e-324, {"$num": "Infinity"}, 0, 1000000, 3, 1000, 100], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, 1.7976931348623157e+308, {"$num": "Infinity"}, 0.0, 1000000.0, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, 9007199254740992.0, {"$num": "Infinity"}, 0.0, 1000000.0, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-0"}, {"$num": "Infinity"}, 0.0, 1000000.0, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10, 1, {"$num": "-Infinity"}, -7.5, 0, 1000000, 3, 1000, 100], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, 0.1, 0.0, 1000000.0, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, 0.30000000000000004, 0.0, 1000000.0, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, 1e+21, 0.0, 1000000.0, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10, 1, {"$num": "-Infinity"}, 1e-07, 0, 1000000, 3, 1000, 100], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, 5e-324, 0.0, 1000000.0, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, 1.7976931348623157e+308, 0.0, 1000000.0, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, 9007199254740992.0, 0.0, 1000000.0, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10, 1, {"$num": "-Infinity"}, {"$num": "-0"}, 0, 1000000, 3, 1000, 100], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, -7.5, 1000000.0, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.1, 1000000.0, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.30000000000000004, 1000000.0, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10, 1, {"$num": "-Infinity"}, {"$num": "Infinity"}, 1e+21, 1000000, 3, 1000, 100], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 1e-07, 1000000.0, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 5e-324, 1000000.0, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 1.7976931348623157e+308, 1000000.0, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10, 1, {"$num": "-Infinity"}, {"$num": "Infinity"}, 9007199254740992.0, 1000000, 3, 1000, 100], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, {"$num": "-0"}, 1000000.0, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, -7.5, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 0.1, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10, 1, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0, 0.30000000000000004, 3, 1000, 100], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 1e+21, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 1e-07, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 5e-324, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10, 1, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0, 1.7976931348623157e+308, 3, 1000, 100], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 9007199254740992.0, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, {"$num": "-0"}, 3.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 1000000.0, -7.5, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10, 1, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0, 1000000, 0.1, 1000, 100], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 1000000.0, 0.30000000000000004, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 1000000.0, 1e+21, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 1000000.0, 1e-07, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10, 1, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0, 1000000, 5e-324, 1000, 100], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 1000000.0, 1.7976931348623157e+308, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 1000000.0, 9007199254740992.0, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 1000000.0, {"$num": "-0"}, 1000.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10, 1, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0, 1000000, 3, -7.5, 100], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 1000000.0, 3.0, 0.1, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 1000000.0, 3.0, 0.30000000000000004, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 1000000.0, 3.0, 1e+21, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10, 1, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0, 1000000, 3, 1e-07, 100], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 1000000.0, 3.0, 5e-324, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 1000000.0, 3.0, 1.7976931348623157e+308, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 1000000.0, 3.0, 9007199254740992.0, 100.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10, 1, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0, 1000000, 3, {"$num": "-0"}, 100], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 1000000.0, 3.0, 1000.0, {"$undefined": true}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 1000000.0, 3.0, 1000.0, -7.5], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 1000000.0, 3.0, 1000.0, 0.1], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10, 1, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0, 1000000, 3, 1000, 0.30000000000000004], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 1000000.0, 3.0, 1000.0, 1e+21], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 1000000.0, 3.0, 1000.0, 1e-07], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 1000000.0, 3.0, 1000.0, 5e-324], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10, 1, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0, 1000000, 3, 1000, 1.7976931348623157e+308], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 1000000.0, 3.0, 1000.0, 9007199254740992.0], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [10.0, 1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}, 0.0, 1000000.0, 3.0, 1000.0, {"$num": "-0"}], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "stick_lines", "args": [true], "error": "AttributeError: 'bool' object has no attribute 'kind'", "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 2147483648.0, "hi": 2.0, "center": 42.0, "kind": "hello", "js": [], "integral": 9007199254740992.0, "nh": -1.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "-0"}, "hi": 100.0, "center": 100.0, "kind": "a:b:c", "js": [10.0, 10.0], "integral": 9007199254740992.0, "nh": 100.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 42.0, "hi": {"$num": "-0"}, "center": 100.0, "kind": "tab\tseparated", "js": [{"$num": "NaN"}, 2147483648.0, {"$num": "Infinity"}], "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 100.0, "hi": 0.0, "center": 100.0, "kind": "a..b", "js": [], "integral": 1000000.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 10.0, "hi": 10.0, "center": -2.5, "kind": "ab.leading", "js": [1000.0, 100.0, 0.0], "integral": -2.5, "nh": 1.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0.5, "hi": 100.0, "center": 9007199254740992.0, "kind": "key_name-1", "js": [3.0, 10.0]}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "-Infinity"}, "hi": 3.0, "center": {"$num": "NaN"}, "kind": "ΣΊΣΥΦΟΣ", "js": [3.0], "integral": 2.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1000000.0, "hi": {"$num": "Infinity"}, "center": 1000.0, "kind": "a", "js": [{"$num": "-Infinity"}, {"$num": "Infinity"}, 1000000.0], "integral": 1000000.0, "nh": {"$num": "-0"}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 9007199254740992.0, "hi": {"$num": "-0"}, "center": {"$num": "Infinity"}, "kind": "key_name-1", "js": [-1.0, 2.0, {"$num": "-Infinity"}], "integral": 100.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "-0"}, "hi": 1.0, "center": -2.5, "kind": "a😀b😀c", "js": [0.5, 1.0], "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [["a", 1]], "error": "AttributeError: 'list' object has no attribute 'kind'", "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1000000.0, "hi": 0.5, "center": 100.0, "kind": "HELLO", "js": [3.0], "integral": 1.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 10.0, "hi": 42.0, "center": {"$num": "-Infinity"}, "kind": "a😀b😀c", "js": [10.0, 2147483648.0], "integral": {"$num": "Infinity"}, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [null], "error": "AttributeError: 'NoneType' object has no attribute 'kind'", "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 2.0, "hi": 1000.0, "center": 2147483648.0, "kind": "ΣΊΣΥΦΟΣkey_name-1", "js": [-2.5, 0.0, 0.5], "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "-Infinity"}, "hi": {"$num": "-Infinity"}, "center": 2.0, "kind": ".leading", "js": [], "integral": 0.5, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 10.0, "hi": 1.0, "center": {"$num": "NaN"}, "kind": "😀", "js": [42.0, 1000000.0, {"$num": "Infinity"}], "integral": -2.5, "nh": {"$num": "-0"}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "Infinity"}, "hi": {"$num": "-Infinity"}, "center": 0.5, "kind": ":", "js": [-1.0, -1.0], "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 2147483648.0, "hi": 2.0, "center": 1000000.0, "kind": "straße", "js": [{"$num": "NaN"}, 3.0, 1000000.0], "integral": 42.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 10.0, "hi": {"$num": "-Infinity"}, "center": 2147483648.0, "kind": "ns:key.path", "js": [{"$num": "-0"}], "integral": {"$num": "NaN"}, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 100.0, "hi": 9007199254740992.0, "center": 100.0, "kind": "Hello World", "js": [], "integral": 10.0, "nh": {"$num": "NaN"}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1.0, "hi": {"$num": "-Infinity"}, "center": {"$num": "NaN"}, "kind": "a..bns:key.path", "js": [{"$num": "NaN"}, 2.0, -2.5], "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0.0, "hi": {"$num": "Infinity"}, "center": -2.5, "kind": "é", "js": [0.0]}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1.0, "hi": 1000000.0, "center": 42.0, "kind": "日本語のテキスト", "js": [{"$num": "Infinity"}], "integral": {"$num": "-0"}, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"a": "b"}], "error": "AttributeError: 'dict' object has no attribute 'kind'", "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "Infinity"}, "hi": 1000000.0, "center": 0.5, "kind": "a..b", "js": [9007199254740992.0, 2147483648.0, 1000.0], "integral": 0.0, "nh": {"$num": "-Infinity"}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "-Infinity"}, "hi": 10.0, "center": -2.5, "kind": "a.b.c:", "js": [1000000.0, 1000.0, 1.0], "integral": {"$num": "-0"}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{}], "error": "AttributeError: 'dict' object has no attribute 'kind'", "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1000000.0, "hi": {"$num": "-0"}, "center": {"$num": "Infinity"}, "kind": ".leading", "js": [9007199254740992.0, {"$num": "-Infinity"}]}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": -2.5, "hi": 42.0, "center": 0.5, "kind": "line1\nline2", "js": [1000000.0, {"$num": "Infinity"}], "integral": 2147483648.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 2147483648.0, "hi": -2.5, "center": 10.0, "kind": "emoji 👍🏽 mix", "js": [{"$num": "NaN"}, {"$num": "NaN"}], "integral": 100.0, "nh": {"$num": "Infinity"}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0.0, "hi": 1000000.0, "center": 1.0, "kind": "emoji 👍🏽 mix", "js": [3.0], "integral": 42.0, "nh": -2.5}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1.0, "hi": 1.0, "center": -1.0, "kind": "é", "js": [], "integral": 1.0, "nh": 3.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "-Infinity"}, "hi": {"$num": "-Infinity"}, "center": 3.0, "kind": ".leading", "js": [42.0, 100.0, 2.0], "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1000.0, "hi": 2147483648.0, "center": 2.0, "kind": "é", "js": [1.0, 1.0, {"$num": "NaN"}], "integral": {"$num": "NaN"}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0.0, "hi": 3.0, "center": 42.0, "kind": "İstanbul", "js": [9007199254740992.0, 0.5], "integral": {"$num": "-0"}, "nh": 3.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 2147483648.0, "hi": 3.0, "center": 0.0, "kind": "a😀b😀c", "js": [10.0, 0.5], "integral": 42.0, "nh": 1000000.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "-Infinity"}, "hi": 100.0, "center": 0.0, "kind": "ns:key.path", "js": [], "integral": 2.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1000.0, "hi": 3.0, "center": 3.0, "kind": "ans:key.path", "js": [100.0, {"$num": "NaN"}, -1.0], "integral": 2147483648.0, "nh": {"$num": "Infinity"}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1000.0, "hi": {"$num": "Infinity"}, "center": 9007199254740992.0, "kind": "hello world", "js": [2.0], "nh": 2147483648.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 2.0, "hi": {"$num": "-Infinity"}, "center": 1000000.0, "kind": "ünïcödé", "js": [-2.5, 100.0, -1.0], "nh": 0.5}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 9007199254740992.0, "hi": -2.5, "center": 100.0, "kind": ".leading", "js": [1.0, 1000.0, {"$num": "-0"}], "integral": 2.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [0], "error": "AttributeError: 'int' object has no attribute 'kind'", "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "NaN"}, "hi": {"$num": "NaN"}, "center": {"$num": "NaN"}, "kind": "src/a/b.ts", "js": []}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1.0, "hi": 100.0, "center": -2.5, "kind": "  padded  日本語のテキスト", "js": [], "nh": -1.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "-Infinity"}, "hi": 1.0, "center": {"$num": "Infinity"}, "kind": "hello", "js": [3.0], "integral": 100.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0.0, "hi": -1.0, "center": 42.0, "kind": "a.b.c", "js": [9007199254740992.0, 2.0], "integral": 100.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "NaN"}, "hi": {"$num": "Infinity"}, "center": 1000.0, "kind": "a.b.c", "js": [], "integral": {"$num": "-0"}, "nh": -2.5}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 100.0, "hi": 2.0, "center": {"$num": "-0"}, "kind": "😀", "js": [], "integral": {"$num": "NaN"}, "nh": 0.5}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0.0, "hi": {"$num": "NaN"}, "center": 1000000.0, "kind": "tab\tseparated", "js": [{"$num": "-0"}, 3.0], "integral": 100.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 2147483648.0, "hi": -2.5, "center": -1.0, "kind": "a😀b😀c", "js": [], "integral": 9007199254740992.0, "nh": 3.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1.0, "hi": 2147483648.0, "center": 0.5, "kind": "./x/**/*.json", "js": [], "integral": 2.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0.5, "hi": -1.0, "center": 3.0, "kind": "a.b.c", "js": []}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1000000.0, "hi": 1000000.0, "center": {"$num": "NaN"}, "kind": "a:b:c", "js": [{"$num": "-0"}], "integral": 1.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 42.0, "hi": 0.5, "center": 2.0, "kind": "abc😀", "js": [], "integral": -1.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": -2.5, "hi": {"$num": "NaN"}, "center": -2.5, "kind": ".leading", "js": [{"$num": "NaN"}, -1.0], "nh": 0.5}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 2.0, "hi": 1000000.0, "center": 2.0, "kind": ":hello world", "js": [2147483648.0, 3.0], "integral": {"$num": "-0"}, "nh": -1.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 2.0, "hi": 0.5, "center": {"$num": "-Infinity"}, "kind": ".leading", "js": [9007199254740992.0], "integral": {"$num": "-0"}, "nh": -2.5}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "NaN"}, "hi": {"$num": "NaN"}, "center": -2.5, "kind": "", "js": [-1.0], "integral": 1000000.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0.5, "hi": 42.0, "center": 100.0, "kind": "日本語のテキスト", "js": [{"$num": "-0"}], "integral": {"$num": "-Infinity"}, "nh": 1000.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0.5, "hi": -1.0, "center": -1.0, "kind": "ΣΊΣΥΦΟΣ", "js": [100.0], "integral": 2147483648.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1.0, "hi": 1000.0, "center": 10.0, "kind": ":", "js": [3.0, 42.0, 42.0], "integral": 2147483648.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "NaN"}, "hi": 1.0, "center": 10.0, "kind": ":", "js": [{"$num": "NaN"}, 2.0, 10.0]}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": -2.5, "hi": 2147483648.0, "center": 100.0, "kind": "aba", "js": [42.0, {"$num": "-0"}, 100.0], "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "-Infinity"}, "hi": 3.0, "center": 0.5, "kind": "ünïcödé", "js": [{"$num": "-0"}, {"$num": "-0"}, 9007199254740992.0]}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": ["x"], "error": "AttributeError: 'str' object has no attribute 'kind'", "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 2.0, "hi": 1.0, "center": -2.5, "kind": "a", "js": [1000.0, 3.0], "integral": 1.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 10.0, "hi": -1.0, "center": 3.0, "kind": "line1\nline2", "js": [0.0, 0.0], "integral": 1.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 10.0, "hi": 9007199254740992.0, "center": 3.0, "kind": "./x/**/*.json", "js": [{"$num": "Infinity"}], "integral": 3.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 100.0, "hi": {"$num": "Infinity"}, "center": -2.5, "kind": "ünïcödé", "js": [{"$num": "Infinity"}], "integral": 10.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 2147483648.0, "hi": {"$num": "-0"}, "center": 0.0, "kind": "line1\nline2", "js": [], "integral": 2.0, "nh": 0.5}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0.0, "hi": 1000.0, "center": 0.5, "kind": "HELLO", "js": [2147483648.0], "nh": 3.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "-0"}, "hi": 100.0, "center": 3.0, "kind": "src/a/b.ts﻿bom", "js": [42.0]}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "Infinity"}, "hi": 2.0, "center": {"$num": "NaN"}, "kind": "a", "js": [-2.5, 42.0, 1000000.0], "integral": 9007199254740992.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 9007199254740992.0, "hi": 42.0, "center": 42.0, "kind": "./x/**/*.json", "js": [1.0, -2.5], "nh": 3.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "NaN"}, "hi": {"$num": "NaN"}, "center": {"$num": "-0"}, "kind": "a.b.c", "js": [], "integral": 2147483648.0, "nh": 1000.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1000.0, "hi": 3.0, "center": 1000000.0, "kind": "Hello World", "js": [9007199254740992.0, 9007199254740992.0, 0.0], "integral": {"$num": "NaN"}, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1000000.0, "hi": 100.0, "center": 1000.0, "kind": "tab\tseparatedhello world", "js": [0.5, 42.0, 9007199254740992.0], "integral": 1000000.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": -2.5, "hi": 2147483648.0, "center": 10.0, "kind": "ΣΊΣΥΦΟΣhello world", "js": [{"$num": "-Infinity"}], "integral": 2.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 2147483648.0, "hi": {"$num": "NaN"}, "center": 0.5, "kind": ":", "js": [3.0], "integral": 9007199254740992.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1.0, "hi": 9007199254740992.0, "center": 100.0, "kind": "Hello World", "js": [], "integral": 1.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1000.0, "hi": 3.0, "center": {"$num": "-0"}, "kind": ".leading", "js": [], "integral": 1.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 9007199254740992.0, "hi": 0.0, "center": 1000.0, "kind": "straße", "js": [1.0, 0.5, {"$num": "Infinity"}], "integral": -1.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0.5, "hi": -2.5, "center": 3.0, "kind": "trailing.", "js": [1.0], "integral": 1000.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 10.0, "hi": 0.5, "center": 1000.0, "kind": "tab\tseparated", "js": [], "integral": 0.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 42.0, "hi": 42.0, "center": 1000000.0, "kind": "  padded  ", "js": [1000.0], "integral": 100.0, "nh": 1000000.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "-Infinity"}, "hi": 2147483648.0, "center": 100.0, "kind": "a.b.c", "js": [1.0, {"$num": "NaN"}, 10.0], "integral": 2147483648.0, "nh": 2.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 9007199254740992.0, "hi": 3.0, "center": 100.0, "kind": "a..b", "js": [42.0, 2.0], "integral": 3.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 3.0, "hi": -2.5, "center": 10.0, "kind": ":", "js": [{"$num": "NaN"}, 42.0], "integral": 0.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 42.0, "hi": 100.0, "center": 9007199254740992.0, "kind": "İstanbul", "js": [], "integral": 0.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": -1.0, "hi": {"$num": "Infinity"}, "center": 2147483648.0, "kind": "  padded  ", "js": [0.0, {"$num": "NaN"}, 1000000.0], "integral": 0.0, "nh": 2147483648.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0.5, "hi": {"$num": "-Infinity"}, "center": 0.5, "kind": "ünïcödé", "js": [9007199254740992.0, 10.0, {"$num": "Infinity"}], "integral": 2147483648.0, "nh": {"$num": "-0"}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "-Infinity"}, "hi": 1.0, "center": 9007199254740992.0, "kind": "﻿bom", "js": [{"$num": "-0"}, {"$num": "-Infinity"}], "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 100.0, "hi": -2.5, "center": {"$num": "NaN"}, "kind": "ünïcödé", "js": [], "integral": 1000.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": -2.5, "hi": 0.5, "center": 1.0, "kind": "HELLOab", "js": [], "integral": 2147483648.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1000000.0, "hi": 2147483648.0, "center": {"$num": "-Infinity"}, "kind": ".leading", "js": [{"$num": "-Infinity"}], "integral": 1000000.0, "nh": {"$num": "-0"}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1000000.0, "hi": {"$num": "-Infinity"}, "center": 3.0, "kind": "./x/**/*.json", "js": [-1.0, 1.0], "integral": 42.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 42.0, "hi": 42.0, "center": 1000000.0, "kind": "key_name-1", "js": [42.0], "integral": 0.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "Infinity"}, "hi": 2147483648.0, "center": 1000000.0, "kind": "ab", "js": [], "integral": -2.5, "nh": 1000000.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": -2.5, "hi": 1.0, "center": -2.5, "kind": "😀", "js": [1000.0, 1.0]}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1.0, "hi": 100.0, "center": 9007199254740992.0, "kind": ":", "js": [2.0], "integral": {"$num": "Infinity"}, "nh": 42.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0.0, "hi": 42.0, "center": 0.5, "kind": "hello", "js": [1.0, {"$num": "NaN"}], "integral": {"$num": "Infinity"}, "nh": -2.5}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 100.0, "hi": -1.0, "center": 0.0, "kind": "straße", "js": [], "nh": {"$num": "-Infinity"}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "Infinity"}, "hi": 1000000.0, "center": 0.5, "kind": "hello", "js": [{"$num": "-0"}], "integral": 1000000.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "NaN"}, "hi": 1000.0, "center": {"$num": "Infinity"}, "kind": "trailing.", "js": [{"$num": "Infinity"}, -2.5], "nh": 9007199254740992.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "-0"}, "hi": 10.0, "center": 10.0, "kind": "src/a/b.ts:", "js": [], "integral": 42.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1000000.0, "hi": 0.0, "center": -1.0, "kind": "tab\tseparated", "js": [{"$num": "-Infinity"}], "integral": 10.0, "nh": {"$num": "-Infinity"}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1000.0, "hi": 2147483648.0, "center": 2147483648.0, "kind": "a.b.c", "js": [42.0, 10.0, 0.0], "integral": 100.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 9007199254740992.0, "hi": 42.0, "center": 3.0, "kind": "", "js": [1000.0], "integral": 9007199254740992.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1.0, "hi": 1000000.0, "center": 2.0, "kind": "a..b", "js": [{"$num": "-0"}, 0.5], "integral": 3.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": -2.5, "hi": -1.0, "center": {"$num": "-Infinity"}, "kind": "tab\tseparated", "js": [{"$num": "NaN"}, 2.0], "integral": {"$num": "NaN"}, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "NaN"}, "hi": {"$num": "Infinity"}, "center": 2.0, "kind": "aé", "js": [0.0], "integral": -2.5, "nh": 0.5}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0.5, "hi": 1000000.0, "center": 10.0, "kind": "", "js": [{"$num": "-0"}, 2.0, 10.0], "integral": 0.5}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1000.0, "hi": 0.5, "center": {"$num": "Infinity"}, "kind": "emoji 👍🏽 mix", "js": [9007199254740992.0], "integral": 1000.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 2147483648.0, "hi": 0.0, "center": 1000000.0, "kind": "a.b.ckey_name-1", "js": [9007199254740992.0, 42.0, -2.5], "integral": 1000000.0, "nh": 10.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 10.0, "hi": {"$num": "Infinity"}, "center": 1000.0, "kind": "src/a/b.tshello world", "js": [{"$num": "-Infinity"}], "integral": 0.5}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0.5, "hi": 42.0, "center": {"$num": "Infinity"}, "kind": "", "js": [], "integral": 1000.0, "nh": 0.0}}], "ok": [{"$tuple": [{"$float": "0.0"}, {"$float": "1.0"}]}], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0.0, "hi": 0.5, "center": -2.5, "kind": "hello", "js": [], "nh": {"$num": "Infinity"}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 3.0, "hi": 3.0, "center": 1.0, "kind": "src/a/b.ts", "js": [{"$num": "Infinity"}], "integral": 0.5, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 2147483648.0, "hi": 42.0, "center": 42.0, "kind": "ns:key.path", "js": [], "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 42.0, "hi": 2147483648.0, "center": 1000.0, "kind": "hello", "js": [{"$num": "-0"}, {"$num": "-0"}, -2.5], "integral": 10.0, "nh": 100.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "-Infinity"}, "hi": {"$num": "-0"}, "center": 0.5, "kind": "﻿bomemoji 👍🏽 mix", "js": [-1.0, 3.0, 3.0], "integral": 100.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 9007199254740992.0, "hi": -1.0, "center": -2.5, "kind": "hello", "js": [-1.0], "nh": 100.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1000.0, "hi": 1000.0, "center": 1000.0, "kind": "  padded  ﻿bom", "js": [{"$num": "-0"}], "integral": 1000000.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "NaN"}, "hi": 1000.0, "center": 42.0, "kind": "key_name-1", "js": [-1.0, 2147483648.0, {"$num": "NaN"}], "integral": 100.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 2147483648.0, "hi": {"$num": "Infinity"}, "center": 0.0, "kind": "﻿boma😀b😀c", "js": [], "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0.0, "hi": 100.0, "center": 2.0, "kind": "key_name-1", "js": [1000.0], "integral": -1.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1000.0, "hi": 9007199254740992.0, "center": 1000.0, "kind": "a..b", "js": [-2.5, 0.0, {"$num": "-Infinity"}], "integral": {"$num": "-0"}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1.0, "hi": 2.0, "center": {"$num": "Infinity"}, "kind": "  padded  ", "js": [0.0], "integral": 9007199254740992.0, "nh": -1.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 2147483648.0, "hi": 2.0, "center": 2.0, "kind": "a.b.c", "js": [], "integral": 100.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0.5, "hi": {"$num": "-0"}, "center": {"$num": "-0"}, "kind": ":./x/**/*.json", "js": [3.0], "integral": {"$num": "Infinity"}, "nh": 10.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0.5, "hi": 1000.0, "center": 0.5, "kind": "ünïcödé", "js": [10.0, {"$num": "NaN"}, 2.0], "integral": -1.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 2147483648.0, "hi": 100.0, "center": {"$num": "NaN"}, "kind": ":😀", "js": [2.0, 2.0], "integral": 3.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "-Infinity"}, "hi": {"$num": "NaN"}, "center": -1.0, "kind": "ΣΊΣΥΦΟΣ", "js": [1.0], "integral": 42.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "-0"}, "hi": 1000.0, "center": 2.0, "kind": "{name} has {count} items", "js": [{"$num": "Infinity"}, -2.5]}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1000.0, "hi": -1.0, "center": 1.0, "kind": ".leadingünïcödé", "js": [42.0], "integral": {"$num": "Infinity"}, "nh": 3.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "Infinity"}, "hi": 100.0, "center": 1000000.0, "kind": "ΣΊΣΥΦΟΣ", "js": [1000.0]}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "Infinity"}, "hi": 42.0, "center": 1000000.0, "kind": "é", "js": [42.0], "integral": {"$num": "Infinity"}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "-Infinity"}, "hi": 1.0, "center": 2147483648.0, "kind": "hello world", "js": [{"$num": "NaN"}, 1000.0], "integral": 9007199254740992.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": -1.0, "hi": -2.5, "center": 1.0, "kind": "key_name-1", "js": [-2.5], "integral": 3.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0.5, "hi": 42.0, "center": 2147483648.0, "kind": "a😀b😀c", "js": [2147483648.0], "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "-0"}, "hi": 1.0, "center": 1000000.0, "kind": "a..b", "js": [], "integral": 1.0, "nh": 42.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 9007199254740992.0, "hi": 10.0, "center": 2.0, "kind": "😀", "js": [], "integral": 1000.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "-0"}, "hi": {"$num": "-0"}, "center": {"$num": "Infinity"}, "kind": "./x/**/*.json", "js": [42.0, 10.0, 1000.0], "integral": 9007199254740992.0, "nh": {"$num": "NaN"}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 42.0, "hi": -2.5, "center": 1000.0, "kind": "Hello Worldünïcödé", "js": [{"$num": "NaN"}, 2.0], "integral": 2147483648.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 3.0, "hi": 0.0, "center": 1000000.0, "kind": "hello world", "js": [42.0, 1000.0], "integral": 0.0, "nh": 1.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 2147483648.0, "hi": {"$num": "-Infinity"}, "center": 2147483648.0, "kind": "ΣΊΣΥΦΟΣHello World", "js": [2147483648.0], "integral": 9007199254740992.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0.5, "hi": 3.0, "center": 1.0, "kind": "ns:key.path", "js": [], "nh": 1000.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 100.0, "hi": 3.0, "center": 1000000.0, "kind": "HELLO  padded  ", "js": [100.0, 42.0, 42.0], "integral": {"$num": "NaN"}, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "NaN"}, "hi": -1.0, "center": {"$num": "NaN"}, "kind": "İstanbul", "js": [100.0, {"$num": "Infinity"}], "integral": {"$num": "-0"}, "nh": 42.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0.0, "hi": 1000000.0, "center": {"$num": "-Infinity"}, "kind": "tab\tseparated", "js": [2147483648.0], "integral": {"$num": "-0"}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1000.0, "hi": 0.0, "center": {"$num": "-Infinity"}, "kind": "﻿bomHello World", "js": [2147483648.0, 0.0], "integral": {"$num": "-Infinity"}, "nh": 2.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 9007199254740992.0, "hi": {"$num": "Infinity"}, "center": -2.5, "kind": "日本語のテキスト./x/**/*.json", "js": [], "integral": {"$num": "NaN"}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1000000.0, "hi": 2147483648.0, "center": 1.0, "kind": "é", "js": [], "integral": {"$num": "Infinity"}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1.0, "hi": 1000.0, "center": {"$num": "NaN"}, "kind": "key_name-1", "js": [{"$num": "-Infinity"}, -2.5, 100.0], "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "Infinity"}, "hi": 3.0, "center": 0.5, "kind": "a..b", "js": [1000.0, 10.0, 2147483648.0], "integral": {"$num": "Infinity"}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 42.0, "hi": 0.0, "center": 0.5, "kind": "./x/**/*.json", "js": [2.0], "integral": 1000000.0, "nh": 2147483648.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "-0"}, "hi": 10.0, "center": 2.0, "kind": "./x/**/*.json", "js": [100.0, 1000.0, {"$num": "Infinity"}], "integral": {"$num": "-Infinity"}, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "-0"}, "hi": 3.0, "center": -1.0, "kind": "tab\tseparated", "js": [], "nh": 9007199254740992.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 2147483648.0, "hi": -1.0, "center": 42.0, "kind": "key_name-1", "js": [{"$num": "-Infinity"}], "integral": 0.5, "nh": 10.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 3.0, "hi": 9007199254740992.0, "center": {"$num": "-0"}, "kind": "é", "js": [1.0, 1.0, {"$num": "-Infinity"}], "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 10.0, "hi": 3.0, "center": 9007199254740992.0, "kind": "Hello Worlda:b:c", "js": [0.0, {"$num": "Infinity"}, 10.0], "integral": 1000.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "NaN"}, "hi": 2.0, "center": {"$num": "-0"}, "kind": "aİstanbul", "js": [{"$num": "-0"}, -1.0], "integral": 0.5, "nh": 3.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 2147483648.0, "hi": 0.0, "center": {"$num": "NaN"}, "kind": "a", "js": [1000000.0], "integral": {"$num": "-Infinity"}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0.5, "hi": 3.0, "center": 42.0, "kind": "  padded  ", "js": [0.5], "integral": {"$num": "-0"}, "nh": 1.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1000.0, "hi": 1000.0, "center": 2.0, "kind": "a:b:c", "js": [42.0, 10.0, {"$num": "-0"}], "integral": {"$num": "Infinity"}, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "NaN"}, "hi": -2.5, "center": 100.0, "kind": "a.b.c", "js": [1000000.0, {"$num": "-0"}, 100.0], "integral": 9007199254740992.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "Infinity"}, "hi": {"$num": "-Infinity"}, "center": 0.0, "kind": "ab", "js": [42.0], "integral": {"$num": "NaN"}, "nh": -1.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 2147483648.0, "hi": 1000.0, "center": 9007199254740992.0, "kind": "hello worldΣΊΣΥΦΟΣ", "js": [-1.0, 0.5, 1.0], "integral": 0.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 42.0, "hi": 42.0, "center": 1000000.0, "kind": "{name} has {count} items", "js": [9007199254740992.0, 2147483648.0, 1.0], "integral": 9007199254740992.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 3.0, "hi": -1.0, "center": 42.0, "kind": "hello", "js": [10.0], "integral": 1000.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 9007199254740992.0, "hi": -2.5, "center": {"$num": "NaN"}, "kind": ".leading", "js": [], "integral": 9007199254740992.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 2.0, "hi": {"$num": "-0"}, "center": 9007199254740992.0, "kind": "ab", "js": [0.5], "integral": {"$num": "-0"}, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0.5, "hi": 1000.0, "center": 2147483648.0, "kind": "HELLO", "js": [], "integral": {"$num": "Infinity"}, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 3.0, "hi": 0.0, "center": 1000.0, "kind": "trailing.", "js": [0.5, 1000000.0], "integral": 1.0, "nh": 3.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 10.0, "hi": 9007199254740992.0, "center": 3.0, "kind": ":src/a/b.ts", "js": [3.0, 42.0, {"$num": "-Infinity"}], "integral": {"$num": "-Infinity"}, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "-Infinity"}, "hi": {"$num": "NaN"}, "center": 10.0, "kind": "a:b:c", "js": [1000000.0, {"$num": "Infinity"}, 1.0], "integral": {"$num": "-Infinity"}, "nh": {"$num": "NaN"}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 9007199254740992.0, "hi": 2.0, "center": -2.5, "kind": "line1\nline2", "js": [{"$num": "Infinity"}, {"$num": "-Infinity"}, {"$num": "-0"}], "integral": 2.0, "nh": 1.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 100.0, "hi": {"$num": "Infinity"}, "center": -2.5, "kind": ".leading", "js": [10.0, 2147483648.0], "integral": 1.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1000.0, "hi": 3.0, "center": {"$num": "NaN"}, "kind": "a😀b😀c", "js": [1000.0], "integral": -2.5, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "Infinity"}, "hi": -2.5, "center": 1000000.0, "kind": "a..b", "js": [100.0], "integral": 10.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1000.0, "hi": -2.5, "center": 0.5, "kind": "ünïcödé", "js": [], "integral": 10.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "Infinity"}, "hi": 1000.0, "center": 1.0, "kind": "a😀b😀c", "js": [10.0], "integral": 2147483648.0, "nh": {"$num": "NaN"}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": -1.0, "hi": 1.0, "center": 9007199254740992.0, "kind": "İstanbulé", "js": [], "integral": {"$num": "-Infinity"}, "nh": -2.5}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 10.0, "hi": -1.0, "center": -1.0, "kind": "a..b", "js": [1.0, {"$num": "-Infinity"}, 2.0], "integral": 100.0, "nh": 10.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "-Infinity"}, "hi": 10.0, "center": 100.0, "kind": "hello", "js": [100.0], "integral": {"$num": "-0"}, "nh": -1.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"a": {"b": "c"}}], "error": "AttributeError: 'dict' object has no attribute 'kind'", "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 3.0, "hi": -2.5, "center": 1.0, "kind": ".leading", "js": [{"$num": "-Infinity"}, 1000.0], "integral": 0.0, "nh": 0.5}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "Infinity"}, "hi": {"$num": "NaN"}, "center": 10.0, "kind": "straße", "js": [{"$num": "Infinity"}, 1000.0, 10.0], "nh": 2147483648.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0.5, "hi": 42.0, "center": 2147483648.0, "kind": "﻿bomhello", "js": [9007199254740992.0]}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 9007199254740992.0, "hi": 1.0, "center": 100.0, "kind": "  padded  ", "js": [{"$num": "Infinity"}, 1000.0]}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "NaN"}, "hi": 2147483648.0, "center": 100.0, "kind": "a", "js": [], "integral": 100.0, "nh": 100.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0.0, "hi": 1.0, "center": 2.0, "kind": "./x/**/*.json", "js": [-1.0, {"$num": "-0"}], "integral": 10.0}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": -2.5, "hi": 10.0, "center": 1.0, "kind": "emoji 👍🏽 mix", "js": [42.0, 10.0, 9007199254740992.0], "integral": 10.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "-Infinity"}, "hi": 0.0, "center": 1.0, "kind": "ab", "js": [-1.0], "integral": 0.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 100.0, "hi": 1000.0, "center": 1.0, "kind": "{name} has {count} items", "js": [-1.0, {"$num": "-Infinity"}, 0.5], "integral": 2.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": {"$num": "Infinity"}, "hi": 2.0, "center": 1.0, "kind": "hello", "js": [], "integral": 0.5}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 10.0, "hi": 42.0, "center": 1000.0, "kind": "﻿bom", "js": [2.0], "integral": -1.0, "nh": {"$undefined": true}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0.0, "hi": 10.0, "center": {"$num": "Infinity"}, "kind": "é", "js": [10.0, 3.0, 2.0], "integral": 3.0}}], "ok": [], "post": true}
+{"fn": "saturation_loss", "args": [2.0, 2.0, {"$undefined": true}, 1.0], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [9007199254740992.0, 100.0, 0.0, 2147483648.0], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [100.0, 100.0, 100.0, {"$undefined": true}], "ok": 0.40583560984560174, "post": true}
+{"fn": "saturation_loss", "args": [9007199254740992.0, 0.5, {"$undefined": true}, 42], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [2.0, {"$num": "Infinity"}, {"$undefined": true}, 42.0], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [100.0, {"$num": "NaN"}, 100.0, {"$num": "-0"}], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [10.0, 1.0, 0.0, 100.0], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "-0"}, {"$num": "NaN"}, 0, {"$undefined": true}], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "-Infinity"}, 2147483648.0, {"$num": "-Infinity"}, 9007199254740992.0], "error": "ValueError: expected a finite input, got -inf", "post": true}
+{"fn": "saturation_loss", "args": [100.0, 1000.0, -2.5, 9007199254740992.0], "ok": 60877592458736.766, "post": true}
+{"fn": "saturation_loss", "args": [2.0, 9007199254740992.0, {"$num": "Infinity"}, 10.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "saturation_loss", "args": [-2.5, 3, {"$undefined": true}, 3], "error": "TypeError: unsupported operand type(s) for /: 'int' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [2.0, 100.0, 0.5, 10.0], "ok": -2.7657666157310246e-08, "post": true}
+{"fn": "saturation_loss", "args": [42.0, -2.5, 100.0, {"$undefined": true}], "ok": 1.0765885813375942, "post": true}
+{"fn": "saturation_loss", "args": [3.0, {"$num": "Infinity"}, 0.0], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "-0"}, 2, {"$num": "-0"}], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [3.0, 2.0, 42.0, {"$undefined": true}], "ok": 0.027123309356893666, "post": true}
+{"fn": "saturation_loss", "args": [9007199254740992.0, {"$num": "-0"}, 100.0, {"$num": "-Infinity"}], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [10.0, 100.0, {"$num": "Infinity"}, -1.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "-Infinity"}, {"$num": "-0"}, {"$num": "Infinity"}], "error": "ValueError: expected a finite input, got -inf", "post": true}
+{"fn": "saturation_loss", "args": [2.0, 0.5, 0.5], "ok": -0.0005843049095675124, "post": true}
+{"fn": "saturation_loss", "args": [-2.5, 1.0, {"$num": "-0"}, {"$num": "Infinity"}], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [1.0, {"$num": "NaN"}, -1.0, 9007199254740992.0], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "saturation_loss", "args": [-1, 2147483648, {"$undefined": true}, 2], "error": "TypeError: unsupported operand type(s) for /: 'int' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [10.0, 1.0, {"$undefined": true}, -1.0], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [-2.5, 1000000.0, {"$num": "Infinity"}, {"$undefined": true}], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "saturation_loss", "args": [-2.5, {"$num": "NaN"}, -1.0, 2.0], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "saturation_loss", "args": [-2.5, 2147483648, 1000000, 42], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "-0"}, {"$num": "-Infinity"}, 0.5, {"$undefined": true}], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "-Infinity"}, 1000000.0, {"$undefined": true}, 1000.0], "error": "ValueError: expected a finite input, got -inf", "post": true}
+{"fn": "saturation_loss", "args": [9007199254740992.0, {"$num": "-Infinity"}, -2.5, 10.0], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "saturation_loss", "args": [-1, 0, 1, 2], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [2.0, 0.0, 10.0, 3.0], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [-2.5, 9007199254740992.0, 10.0, 2.0], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "saturation_loss", "args": [0.5, -2.5, 100.0, 10.0], "ok": -0.0013721727297895114, "post": true}
+{"fn": "saturation_loss", "args": [1000, {"$num": "Infinity"}, {"$num": "-Infinity"}, {"$num": "-0"}], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "Infinity"}, 2.0, 2147483648.0, -1.0], "error": "ValueError: expected a finite input, got inf", "post": true}
+{"fn": "saturation_loss", "args": [42.0, {"$num": "Infinity"}, {"$num": "-0"}, {"$num": "-0"}], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [0.5, {"$num": "-Infinity"}, {"$undefined": true}, 100.0], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [-2.5, 1000, {"$undefined": true}, 9007199254740992.0], "error": "TypeError: unsupported operand type(s) for /: 'int' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [0.0, 1000000.0, 2.0, {"$undefined": true}], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "saturation_loss", "args": [9007199254740992.0, 42.0, 0.5, -2.5], "ok": 0.15054748631845538, "post": true}
+{"fn": "saturation_loss", "args": [42.0, 42.0, {"$undefined": true}, {"$undefined": true}], "ok": 2.135825862836782e-07, "post": true}
+{"fn": "saturation_loss", "args": [42, 1, 42, -1], "ok": 0.9490856664765385, "post": true}
+{"fn": "saturation_loss", "args": [-2.5, 100.0, {"$undefined": true}, {"$num": "-Infinity"}], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [1.0, 100.0, 9007199254740992.0, {"$num": "Infinity"}], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "NaN"}, 9007199254740992.0, {"$num": "-Infinity"}], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "saturation_loss", "args": [0.5, 2, {"$undefined": true}, 9007199254740992.0], "error": "TypeError: unsupported operand type(s) for /: 'int' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [1000000.0, 1000000.0, 2.0, 2147483648.0], "ok": -1774.1638821146796, "post": true}
+{"fn": "saturation_loss", "args": [-2.5, -1.0, {"$undefined": true}, {"$undefined": true}], "ok": -0.001858161623996324, "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "NaN"}, 42.0, 2.0, {"$undefined": true}], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "saturation_loss", "args": [-1, -1, {"$undefined": true}, {"$undefined": true}], "ok": -0.0002965064237414605, "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "NaN"}, {"$num": "-Infinity"}, 0.0, 1000000.0], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "-0"}, 9007199254740992.0, 1000000.0, 2.0], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "saturation_loss", "args": [2147483648.0, 42.0, 1.0, 42.0], "ok": -0.9402773445352679, "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "Infinity"}, 10, 100, {"$undefined": true}], "error": "ValueError: expected a finite input, got inf", "post": true}
+{"fn": "saturation_loss", "args": [3.0, 1000000.0, 2.0, 0.5], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "-Infinity"}, 0.0, {"$num": "NaN"}, 2.0], "error": "ValueError: expected a finite input, got -inf", "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "-0"}, -2.5, {"$num": "NaN"}, -1.0], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "-0"}, 1000000, 9007199254740992.0], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "-Infinity"}, 2.0], "error": "ValueError: expected a finite input, got -inf", "post": true}
+{"fn": "saturation_loss", "args": [0.0, 3.0, {"$undefined": true}, {"$undefined": true}], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "saturation_loss", "args": [100.0, 1000000.0, 0.5, 2.0], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "saturation_loss", "args": [42, {"$num": "NaN"}, {"$num": "Infinity"}], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "saturation_loss", "args": [1000.0, 42.0, 2147483648.0, 2.0], "ok": 0.9999999763323887, "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "Infinity"}, {"$num": "NaN"}, 1.0, 2.0], "error": "ValueError: expected a finite input, got inf", "post": true}
+{"fn": "saturation_loss", "args": [9007199254740992.0, {"$num": "-Infinity"}, -1.0, {"$num": "-Infinity"}], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "saturation_loss", "args": [2147483648, -2.5, 100, -1], "ok": 1.0177610638861105, "post": true}
+{"fn": "saturation_loss", "args": [1000.0, -2.5, {"$num": "Infinity"}], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "saturation_loss", "args": [-1.0, 2.0, 42.0, 2.0], "ok": 0.0030247698704689574, "post": true}
+{"fn": "saturation_loss", "args": [42.0, 100.0, {"$num": "NaN"}, {"$undefined": true}], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "saturation_loss", "args": [2147483648, {"$num": "NaN"}, {"$undefined": true}, 3], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [0.0, 3.0, {"$undefined": true}, 2147483648.0], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [-2.5, 0.0, {"$num": "-0"}, 1000000.0], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "Infinity"}, {"$num": "-0"}, {"$undefined": true}, {"$num": "-0"}], "error": "ValueError: expected a finite input, got inf", "post": true}
+{"fn": "saturation_loss", "args": [-1, 100, -1, 1000000], "ok": -1.5233566043681415, "post": true}
+{"fn": "saturation_loss", "args": [-2.5, 1000.0, {"$num": "-0"}], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [10.0, 2147483648.0, 10.0, 2.0], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "saturation_loss", "args": [1.0, 9007199254740992.0, 9007199254740992.0, {"$undefined": true}], "ok": 8.863001534775705e-05, "post": true}
+{"fn": "saturation_loss", "args": [0, 0, 2, 1], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [9007199254740992.0, 2.0, {"$num": "Infinity"}, {"$num": "NaN"}], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "saturation_loss", "args": [3.0, {"$num": "Infinity"}, -1.0, -2.5], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "Infinity"}, {"$num": "NaN"}, 9007199254740992.0, 1000000.0], "error": "ValueError: expected a finite input, got inf", "post": true}
+{"fn": "saturation_loss", "args": [0, 2, {"$undefined": true}, 42], "error": "TypeError: unsupported operand type(s) for /: 'int' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [1.0, {"$num": "-0"}, 0.5, {"$undefined": true}], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [-1.0, 3.0, -2.5, {"$num": "NaN"}], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "saturation_loss", "args": [100.0, {"$num": "Infinity"}, {"$undefined": true}, 0.0], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [3, {"$num": "Infinity"}, {"$num": "-0"}, -1], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [1000.0, 1000000.0, {"$undefined": true}, 0.5], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [0.5, -1.0, 2147483648.0, {"$num": "-0"}], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [0.0, 1000.0, 2147483648.0, {"$undefined": true}], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "saturation_loss", "args": [-1, -2.5, {"$num": "NaN"}, {"$undefined": true}], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "saturation_loss", "args": [9007199254740992.0, 1.0, 1000000.0, 2147483648.0], "ok": -2146.47046293672, "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "Infinity"}, {"$num": "Infinity"}, {"$num": "-0"}, 100.0], "error": "ValueError: expected a finite input, got inf", "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "-Infinity"}, 0.0, {"$num": "Infinity"}], "error": "ValueError: expected a finite input, got -inf", "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "-0"}, 9007199254740992.0, 100, -1], "error": "OverflowError: math range error", "post": true}
+{"fn": "saturation_loss", "args": [0.5, 9007199254740992.0, -2.5, {"$undefined": true}], "error": "OverflowError: math range error", "post": true}
+{"fn": "saturation_loss", "args": [100.0, {"$num": "-0"}, {"$undefined": true}, {"$undefined": true}], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [42.0, 100.0, {"$num": "-0"}, 3.0], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [2147483648, 1, {"$num": "-0"}, {"$undefined": true}], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "Infinity"}, 0.0, 0.5, 1000.0], "error": "ValueError: expected a finite input, got inf", "post": true}
+{"fn": "saturation_loss", "args": [1000000.0, {"$num": "-Infinity"}, 0.0, {"$undefined": true}], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [3.0, 1000.0, {"$num": "Infinity"}, 42.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "saturation_loss", "args": [42, 1, {"$undefined": true}, {"$num": "-Infinity"}], "error": "TypeError: unsupported operand type(s) for /: 'int' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "NaN"}, -1.0, {"$undefined": true}, 2.0], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [10.0, 10.0, {"$num": "-Infinity"}, {"$num": "-0"}], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "-Infinity"}, 1.0, 1.0, 10.0], "error": "ValueError: expected a finite input, got -inf", "post": true}
+{"fn": "saturation_loss", "args": [2147483648, 10, 2, -1], "ok": 1.6090594823985982, "post": true}
+{"fn": "saturation_loss", "args": [2147483648.0, {"$num": "-Infinity"}, 2147483648.0, -2.5], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "saturation_loss", "args": [2.0, 2.0, 2.0, 10.0], "ok": -0.002396050590992127, "post": true}
+{"fn": "saturation_loss", "args": [-2.5, {"$num": "Infinity"}, 1.0, 3.0], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "-0"}, 3, 0], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [100.0, 100.0, 1.0, {"$undefined": true}], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "saturation_loss", "args": [10.0, 1000000.0, 1000.0, 42.0], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "-0"}, 1000.0, {"$undefined": true}, 1.0], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [1000000, 100, 1000, -2.5], "ok": 0.9803947477877465, "post": true}
+{"fn": "saturation_loss", "args": [0.0, 2.0, 2.0, {"$num": "-0"}], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [0.5, -1.0, {"$undefined": true}, 1000000.0], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [9007199254740992.0, 9007199254740992.0, {"$undefined": true}, 1.0], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [9007199254740992.0, 9007199254740992.0, 100, {"$undefined": true}], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "saturation_loss", "args": [100.0, 10.0, {"$undefined": true}, {"$num": "NaN"}], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "NaN"}, 0.0, 9007199254740992.0, 1000000.0], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "saturation_loss", "args": [2.0, 100.0], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "saturation_loss", "args": [0.5, 9007199254740992.0, 42, 42], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "saturation_loss", "args": [0.0, -1.0, {"$undefined": true}, {"$num": "-Infinity"}], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [2.0, 1000.0, {"$num": "-0"}, 100.0], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "-Infinity"}, 1000000.0, 2147483648.0, 1000000.0], "error": "ValueError: expected a finite input, got -inf", "post": true}
+{"fn": "saturation_loss", "args": [1000, 3, 9007199254740992.0, 1], "ok": 0.9999999999999996, "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "Infinity"}, {"$num": "-Infinity"}, 0.0, {"$undefined": true}], "error": "ValueError: expected a finite input, got inf", "post": true}
+{"fn": "saturation_loss", "args": [100.0, 2147483648.0, 42.0, 1.0], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "saturation_loss", "args": [1.0, 9007199254740992.0, {"$undefined": true}, 1000.0], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [-2.5, 1, 2147483648, 0.5], "ok": 0.9999995106734715, "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "NaN"}, {"$num": "-0"}, 3.0, {"$num": "-0"}], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [2.0, 100.0, 10.0, 0.0], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "NaN"}, 3.0, {"$undefined": true}, {"$undefined": true}], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "saturation_loss", "args": [2, 1000, {"$undefined": true}, 1000], "error": "TypeError: unsupported operand type(s) for /: 'int' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [100.0, 1.0, 0.0, {"$undefined": true}], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [2147483648.0, -1.0, {"$num": "-Infinity"}, 1.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "saturation_loss", "args": [2147483648.0, 1.0, 0.0], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [2, 3, 100], "ok": 0.019579148524531464, "post": true}
+{"fn": "saturation_loss", "args": [0.5, 3.0, 1000.0, {"$num": "NaN"}], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "saturation_loss", "args": [3.0, {"$num": "Infinity"}, 100.0], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "saturation_loss", "args": [1000.0, {"$num": "-Infinity"}, 3.0, 1.0], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "saturation_loss", "args": [42, 42, {"$undefined": true}], "ok": 2.135825862836782e-07, "post": true}
+{"fn": "saturation_loss", "args": [3.0, {"$num": "NaN"}, {"$num": "Infinity"}, 3.0], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "-Infinity"}, 100.0, {"$num": "Infinity"}, {"$undefined": true}], "error": "ValueError: expected a finite input, got -inf", "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "Infinity"}, {"$num": "Infinity"}, 0.0, 42.0], "error": "ValueError: expected a finite input, got inf", "post": true}
+{"fn": "saturation_loss", "args": [2, {"$num": "-Infinity"}, 1000000, {"$undefined": true}], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "saturation_loss", "args": [0.0, {"$num": "Infinity"}, 2147483648.0, 1.0], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "saturation_loss", "args": [-2.5, 0.0, {"$undefined": true}, 1000.0], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "-Infinity"}, {"$num": "-0"}, 2147483648.0, {"$num": "-0"}], "error": "ValueError: expected a finite input, got -inf", "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "Infinity"}, 10, 2147483648, 0], "error": "ValueError: expected a finite input, got inf", "post": true}
+{"fn": "saturation_loss", "args": [1000.0, -1.0, {"$num": "Infinity"}], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "saturation_loss", "args": [1000.0, {"$num": "-0"}, 2147483648.0], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "NaN"}, 2147483648.0, {"$num": "Infinity"}, {"$num": "-0"}], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [-1, 1000, 0.5, {"$num": "-0"}], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [1.0, {"$num": "NaN"}, {"$num": "-Infinity"}], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "saturation_loss", "args": [3.0, -1.0, 3.0, {"$num": "-Infinity"}], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "-Infinity"}, 10.0, 100.0, 100.0], "error": "ValueError: expected a finite input, got -inf", "post": true}
+{"fn": "saturation_loss", "args": [3, 1000000, 2147483648, {"$num": "-Infinity"}], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [3.0, 42.0, -2.5], "ok": -0.0013723460674093246, "post": true}
+{"fn": "saturation_loss", "args": [-2.5, {"$num": "-Infinity"}, {"$undefined": true}, -1.0], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [3.0, 0.5, 2147483648.0, {"$undefined": true}], "ok": 0.9999998297494413, "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "-Infinity"}, 0, {"$num": "-Infinity"}, -1], "error": "ValueError: expected a finite input, got -inf", "post": true}
+{"fn": "saturation_loss", "args": [10.0, 100.0, -1.0, {"$num": "NaN"}], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "saturation_loss", "args": [-2.5, 1000000.0, {"$undefined": true}, {"$num": "Infinity"}], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [-2.5, -2.5, 100.0, 1000.0], "ok": 0.3563764030599167, "post": true}
+{"fn": "saturation_loss", "args": [2, 42, -2.5, 9007199254740992.0], "ok": -130721117958.28766, "post": true}
+{"fn": "saturation_loss", "args": [2147483648.0, 3.0, 0.0], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [1000000.0, 2147483648.0, 0.5], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "saturation_loss", "args": [-1.0, 1000000.0, 1000000.0], "ok": 8.863001534775705e-05, "post": true}
+{"fn": "saturation_loss", "args": [3, 42, 1000], "ok": 0.030960510094492744, "post": true}
+{"fn": "saturation_loss", "args": [9007199254740992.0, 9007199254740992.0, {"$num": "NaN"}, 2.0], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "saturation_loss", "args": [9007199254740992.0, 9007199254740992.0, 1000000.0, 2147483648.0], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "saturation_loss", "args": [42.0, 0.5, {"$undefined": true}, -1.0], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [-2.5, {"$num": "NaN"}, {"$undefined": true}, {"$undefined": true}], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "saturation_loss", "args": [1.0, 1.0, -1.0], "ok": -0.00032966001543521806, "post": true}
+{"fn": "saturation_loss", "args": [0.0, {"$num": "-Infinity"}, {"$undefined": true}, {"$undefined": true}], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "saturation_loss", "args": [0.5, 1.0, 100.0, 3.0], "ok": 0.0036785020745521146, "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "-Infinity"}, 10, {"$undefined": true}, 0], "error": "ValueError: expected a finite input, got -inf", "post": true}
+{"fn": "saturation_loss", "args": [0.0, 42.0, 0.0, 1000000.0], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [100.0, {"$num": "-0"}, 1.0, 1.0], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [100.0, 1.0, {"$undefined": true}, 2147483648.0], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [100, 10, -2.5, 0], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "-Infinity"}, 1000.0, {"$undefined": true}, {"$num": "NaN"}], "error": "ValueError: expected a finite input, got -inf", "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "-0"}, {"$num": "-0"}, {"$num": "-0"}, 1000.0], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [-2.5, 100.0, 9007199254740992.0, -2.5], "ok": 0.9999999999883464, "post": true}
+{"fn": "saturation_loss", "args": [10, 0, 9007199254740992.0, 100], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "-Infinity"}, 1000.0, 1000000.0, 2147483648.0], "error": "ValueError: expected a finite input, got -inf", "post": true}
+{"fn": "saturation_loss", "args": [10.0, -2.5, 10.0, 3.0], "ok": -0.04489490244612626, "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "Infinity"}, {"$num": "-Infinity"}, {"$num": "Infinity"}, {"$undefined": true}], "error": "ValueError: expected a finite input, got inf", "post": true}
+{"fn": "saturation_loss", "args": [9007199254740992.0, 1, 1000000, 3], "ok": 0.9999908299070871, "post": true}
+{"fn": "saturation_loss", "args": [0.0, {"$num": "-0"}, 2.0, 9007199254740992.0], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [-1.0, 10.0, 2.0, 42.0], "ok": -0.0005655132237432081, "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "Infinity"}, {"$num": "-Infinity"}, {"$num": "Infinity"}, {"$num": "NaN"}], "error": "ValueError: expected a finite input, got inf", "post": true}
+{"fn": "saturation_loss", "args": [2147483648, 0, {"$undefined": true}, {"$undefined": true}], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [2147483648.0, {"$num": "NaN"}, -1.0, {"$num": "-Infinity"}], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "-0"}, 2.0, {"$num": "-Infinity"}], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [0.0, {"$num": "NaN"}, 100.0, 0.5], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "saturation_loss", "args": [42, -2.5, {"$undefined": true}, {"$undefined": true}], "ok": -0.31969839717107074, "post": true}
+{"fn": "saturation_loss", "args": [-7.5, 2.0, {"$undefined": true}, 1.0], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [0.1, 2.0, {"$undefined": true}, 1.0], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [0.30000000000000004, 2.0, {"$undefined": true}, 1.0], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [1e+21, 2, {"$undefined": true}, 1], "error": "TypeError: unsupported operand type(s) for /: 'int' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [1e-07, 2.0, {"$undefined": true}, 1.0], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [5e-324, 2.0, {"$undefined": true}, 1.0], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [1.7976931348623157e+308, 2.0, {"$undefined": true}, 1.0], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [9007199254740992.0, 2, {"$undefined": true}, 1], "error": "TypeError: unsupported operand type(s) for /: 'int' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [{"$num": "-0"}, 2.0, {"$undefined": true}, 1.0], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [2.0, -7.5, {"$undefined": true}, 1.0], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [2.0, 0.1, {"$undefined": true}, 1.0], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [2, 0.30000000000000004, {"$undefined": true}, 1], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [2.0, 1e+21, {"$undefined": true}, 1.0], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [2.0, 1e-07, {"$undefined": true}, 1.0], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [2.0, 5e-324, {"$undefined": true}, 1.0], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [2, 1.7976931348623157e+308, {"$undefined": true}, 1], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [2.0, 9007199254740992.0, {"$undefined": true}, 1.0], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [2.0, {"$num": "-0"}, {"$undefined": true}, 1.0], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [2.0, 2.0, -7.5, 1.0], "ok": -0.0027048921471815035, "post": true}
+{"fn": "saturation_loss", "args": [2, 2, 0.1, 1], "ok": -9.534631774221758e-05, "post": true}
+{"fn": "saturation_loss", "args": [2.0, 2.0, 0.30000000000000004, 1.0], "ok": -9.457000359058831e-05, "post": true}
+{"fn": "saturation_loss", "args": [2.0, 2.0, 1e+21, 1.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "saturation_loss", "args": [2.0, 2.0, 1e-07, 1.0], "ok": -9.534631899787982e-05, "post": true}
+{"fn": "saturation_loss", "args": [2, 2, 5e-324, 1], "ok": -9.534631899787982e-05, "post": true}
+{"fn": "saturation_loss", "args": [2.0, 2.0, 1.7976931348623157e+308, 1.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "saturation_loss", "args": [2.0, 2.0, 9007199254740992.0, 1.0], "ok": 0.9999999999996355, "post": true}
+{"fn": "saturation_loss", "args": [2.0, 2.0, {"$num": "-0"}, 1.0], "error": "ZeroDivisionError: division by zero", "post": true}
+{"fn": "saturation_loss", "args": [2, 2, {"$undefined": true}, {"$undefined": true}], "ok": 0.000547069901510433, "post": true}
+{"fn": "saturation_loss", "args": [2.0, 2.0, {"$undefined": true}, -7.5], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [2.0, 2.0, {"$undefined": true}, 0.1], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [2.0, 2.0, {"$undefined": true}, 0.30000000000000004], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [2, 2, {"$undefined": true}, 1e+21], "error": "TypeError: unsupported operand type(s) for /: 'int' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [2.0, 2.0, {"$undefined": true}, 1e-07], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [2.0, 2.0, {"$undefined": true}, 5e-324], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [2.0, 2.0, {"$undefined": true}, 1.7976931348623157e+308], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [2, 2, {"$undefined": true}, 9007199254740992.0], "error": "TypeError: unsupported operand type(s) for /: 'int' and 'NoneType'", "post": true}
+{"fn": "saturation_loss", "args": [2.0, 2.0, {"$undefined": true}, {"$num": "-0"}], "error": "TypeError: unsupported operand type(s) for /: 'float' and 'NoneType'", "post": true}
+{"fn": "proton_unit", "args": [[1000000.0], 9223372036854775807], "ok": 1.0842021724855044e-13, "post": true}
+{"fn": "proton_unit", "args": [[-2.5, 2147483648.0], 7], "ok": 306783378.28571427, "post": true}
+{"fn": "proton_unit", "args": [[], 0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[1000.0, 0.5], -2147483648], "ok": 166.66666666666666, "post": true}
+{"fn": "proton_unit", "args": [[10.0, 100.0], -2147483648], "ok": 16.666666666666668, "post": true}
+{"fn": "proton_unit", "args": [[9007199254740992.0, {"$num": "Infinity"}], -1], "error": "ValueError: cannot convert float NaN to integer", "post": true}
+{"fn": "proton_unit", "args": [[], -1], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[]], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[2147483648.0, 1000000.0, 1000000.0], 2], "ok": {"$float": "1073741824.0"}, "post": true}
+{"fn": "proton_unit", "args": [[1000000.0, 0.5]], "ok": {"$float": "1000000.0"}, "post": true}
+{"fn": "proton_unit", "args": [[1000000.0], -2147483648], "ok": 166666.66666666666, "post": true}
+{"fn": "proton_unit", "args": [[1.0], 100], "ok": 0.01, "post": true}
+{"fn": "proton_unit", "args": [[10.0, 0.5], -2147483648], "ok": 1.6666666666666667, "post": true}
+{"fn": "proton_unit", "args": [[-2.5, 10.0]], "ok": {"$float": "10.0"}, "post": true}
+{"fn": "proton_unit", "args": [[2.0, 1.0, 1.0], 255], "ok": 0.01568627450980392, "post": true}
+{"fn": "proton_unit", "args": [[1.0, 10.0, {"$num": "-Infinity"}], 100], "ok": 0.1, "post": true}
+{"fn": "proton_unit", "args": [[], 1], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[{"$num": "-0"}, {"$num": "Infinity"}, 2.0], 0], "error": "OverflowError: cannot convert float infinity to integer", "post": true}
+{"fn": "proton_unit", "args": [[10.0, -1.0, {"$num": "Infinity"}], -1], "error": "ValueError: cannot convert float NaN to integer", "post": true}
+{"fn": "proton_unit", "args": [[{"$num": "-0"}, {"$num": "Infinity"}], -1], "error": "ValueError: cannot convert float NaN to integer", "post": true}
+{"fn": "proton_unit", "args": [[{"$num": "-0"}, 100.0], 1], "ok": {"$float": "100.0"}, "post": true}
+{"fn": "proton_unit", "args": [[], 255], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[-1.0, 42.0, {"$num": "-Infinity"}], {"$undefined": true}], "ok": {"$float": "42.0"}, "post": true}
+{"fn": "proton_unit", "args": [[42.0, -1.0, 1000000.0], {"$undefined": true}], "ok": {"$float": "1000000.0"}, "post": true}
+{"fn": "proton_unit", "args": [[42.0, 0.5, 9007199254740992.0], 7], "ok": 1286742750677290.5, "post": true}
+{"fn": "proton_unit", "args": [[10.0], -2147483648], "ok": 1.6666666666666667, "post": true}
+{"fn": "proton_unit", "args": [[1.0], {"$undefined": true}], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[{"$num": "-Infinity"}], 42], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[10.0], 2], "ok": {"$float": "5.0"}, "post": true}
+{"fn": "proton_unit", "args": [[1.0, 42.0], 2147483647], "ok": 1.9557774076032347e-08, "post": true}
+{"fn": "proton_unit", "args": [[0.0, 9007199254740992.0], 0], "ok": {"$float": "9007199254740992.0"}, "post": true}
+{"fn": "proton_unit", "args": [[1000000.0]], "ok": {"$float": "1000000.0"}, "post": true}
+{"fn": "proton_unit", "args": [[], 42], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[2147483648.0, -2.5, {"$num": "-0"}], 100], "ok": 21474836.48, "post": true}
+{"fn": "proton_unit", "args": [[0.0, {"$num": "-Infinity"}], {"$undefined": true}], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[], 7], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[2.0], 1], "ok": {"$float": "2.0"}, "post": true}
+{"fn": "proton_unit", "args": [[1000000.0, -2.5], 2], "ok": {"$float": "500000.0"}, "post": true}
+{"fn": "proton_unit", "args": [[2.0, 42.0, 1.0]], "ok": {"$float": "2.0"}, "post": true}
+{"fn": "proton_unit", "args": [[], 100], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[{"$num": "Infinity"}, 2.0], 7], "error": "ValueError: cannot convert float NaN to integer", "post": true}
+{"fn": "proton_unit", "args": [[{"$num": "-Infinity"}, 0.0, 10.0], 0], "ok": {"$float": "10.0"}, "post": true}
+{"fn": "proton_unit", "args": [[1000.0, {"$num": "Infinity"}], 100], "error": "ValueError: cannot convert float NaN to integer", "post": true}
+{"fn": "proton_unit", "args": [[1000.0, 10.0], 7], "ok": 142.85714285714286, "post": true}
+{"fn": "proton_unit", "args": [[3.0, 9007199254740992.0]], "ok": {"$float": "9007199254740992.0"}, "post": true}
+{"fn": "proton_unit", "args": [[1.0], 42], "ok": 0.023809523809523808, "post": true}
+{"fn": "proton_unit", "args": [[10.0, 1.0]], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[2.0], 2], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[{"$num": "-Infinity"}, 2.0], -2147483648], "ok": 0.3333333333333333, "post": true}
+{"fn": "proton_unit", "args": [[10.0], 42], "ok": 0.23809523809523808, "post": true}
+{"fn": "proton_unit", "args": [[2.0], 100], "ok": 0.02, "post": true}
+{"fn": "proton_unit", "args": [[-1.0, 10.0], 2], "ok": {"$float": "5.0"}, "post": true}
+{"fn": "proton_unit", "args": [[1000.0, 1000.0, 0.5], 2], "ok": {"$float": "1000.0"}, "post": true}
+{"fn": "proton_unit", "args": [[10.0, 1000.0], 9223372036854775807], "ok": 1.0842021724855044e-16, "post": true}
+{"fn": "proton_unit", "args": [[1000000.0, 9007199254740992.0], {"$undefined": true}], "ok": {"$float": "9007199254740992.0"}, "post": true}
+{"fn": "proton_unit", "args": [[0.0], 255], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[9007199254740992.0, 9007199254740992.0], 1], "ok": {"$float": "9007199254740992.0"}, "post": true}
+{"fn": "proton_unit", "args": [[{"$num": "NaN"}, 0.5], {"$undefined": true}], "ok": 0.5, "post": true}
+{"fn": "proton_unit", "args": [[42.0, -1.0], 255], "ok": 0.16470588235294117, "post": true}
+{"fn": "proton_unit", "args": [[-2.5], -1], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[-2.5, -1.0], 7], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[2147483648.0, {"$num": "NaN"}], 0], "ok": {"$float": "2147483648.0"}, "post": true}
+{"fn": "proton_unit", "args": [[-1.0], 7], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[], {"$undefined": true}], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[0.0, 42.0, 1.0], -2147483648], "ok": {"$float": "7.0"}, "post": true}
+{"fn": "proton_unit", "args": [[], 2147483647], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[-1.0, 3.0, 100.0], 2], "ok": {"$float": "50.0"}, "post": true}
+{"fn": "proton_unit", "args": [[1000000.0, 9007199254740992.0, 10.0], -2147483648], "ok": 166666.66666666666, "post": true}
+{"fn": "proton_unit", "args": [[2147483648.0, 2147483648.0, 9007199254740992.0], 9223372036854775807], "ok": 0.0009765629656612873, "post": true}
+{"fn": "proton_unit", "args": [[2.0, 2147483648.0]], "ok": {"$float": "2147483648.0"}, "post": true}
+{"fn": "proton_unit", "args": [[1.0, 1000000.0, -2.5]], "ok": {"$float": "1000000.0"}, "post": true}
+{"fn": "proton_unit", "args": [[-2.5, -2.5], 1], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[1000.0], 1], "ok": {"$float": "1000.0"}, "post": true}
+{"fn": "proton_unit", "args": [[1000000.0], 0], "ok": {"$float": "1000000.0"}, "post": true}
+{"fn": "proton_unit", "args": [[-1.0, 0.5, 1000.0]], "ok": {"$float": "1000.0"}, "post": true}
+{"fn": "proton_unit", "args": [[1.0, -1.0, 1000.0]], "ok": {"$float": "1000.0"}, "post": true}
+{"fn": "proton_unit", "args": [[], -100], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[42.0, 100.0, -1.0], {"$undefined": true}], "ok": {"$float": "50.0"}, "post": true}
+{"fn": "proton_unit", "args": [[{"$num": "-Infinity"}, -2.5], 7], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[-2.5, -2.5, 2147483648.0], 2], "ok": {"$float": "1073741824.0"}, "post": true}
+{"fn": "proton_unit", "args": [[0.5], 42], "ok": 0.011904761904761904, "post": true}
+{"fn": "proton_unit", "args": [[{"$num": "-Infinity"}, {"$num": "Infinity"}, 10.0], -1], "error": "ValueError: cannot convert float NaN to integer", "post": true}
+{"fn": "proton_unit", "args": [[], 2], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[9007199254740992.0, 2147483648.0, {"$num": "-0"}]], "ok": {"$float": "9007199254740992.0"}, "post": true}
+{"fn": "proton_unit", "args": [[3.0], -100], "ok": 0.5, "post": true}
+{"fn": "proton_unit", "args": [[{"$num": "-0"}, 100.0, 100.0], 100], "ok": {"$float": "2.0"}, "post": true}
+{"fn": "proton_unit", "args": [[1.0, {"$num": "-0"}], 0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[{"$num": "-Infinity"}, 0.5, 2.0], 255], "ok": 0.00980392156862745, "post": true}
+{"fn": "proton_unit", "args": [[0.5], 100], "ok": 0.005, "post": true}
+{"fn": "proton_unit", "args": [[{"$num": "-0"}, {"$num": "-0"}, {"$num": "NaN"}], -1], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[-1.0], -2147483648], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[0.5, 3.0], 2], "ok": 1.5, "post": true}
+{"fn": "proton_unit", "args": [[10.0], -100], "ok": 1.6666666666666667, "post": true}
+{"fn": "proton_unit", "args": [[3.0, 100.0, 3.0], 0], "ok": {"$float": "100.0"}, "post": true}
+{"fn": "proton_unit", "args": [[{"$num": "NaN"}, -2.5, {"$num": "-Infinity"}], 42], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[-2.5], -2147483648], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[{"$num": "-0"}], 1], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[1000.0, 100.0]], "ok": {"$float": "100.0"}, "post": true}
+{"fn": "proton_unit", "args": [[0.0, {"$num": "Infinity"}], 2147483647], "error": "ValueError: cannot convert float NaN to integer", "post": true}
+{"fn": "proton_unit", "args": [[{"$num": "Infinity"}, 0.5, {"$num": "-Infinity"}]], "error": "OverflowError: cannot convert float infinity to integer", "post": true}
+{"fn": "proton_unit", "args": [[], -2147483648], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[1.0, 42.0, 42.0], 7], "ok": 10.5, "post": true}
+{"fn": "proton_unit", "args": [[9007199254740992.0, 42.0, {"$num": "-0"}], -2147483648], "ok": 1501199875790165.2, "post": true}
+{"fn": "proton_unit", "args": [[{"$num": "Infinity"}]], "error": "ValueError: cannot convert float NaN to integer", "post": true}
+{"fn": "proton_unit", "args": [[3.0, 0.0], 9223372036854775807], "ok": 3.2526065174565133e-19, "post": true}
+{"fn": "proton_unit", "args": [[1000.0, 100.0, 10.0], {"$undefined": true}], "ok": {"$float": "100.0"}, "post": true}
+{"fn": "proton_unit", "args": [[1.0], 2147483647], "ok": 4.656612875245797e-10, "post": true}
+{"fn": "proton_unit", "args": [[-2.5, 10.0], {"$undefined": true}], "ok": {"$float": "10.0"}, "post": true}
+{"fn": "proton_unit", "args": [[0.5, -1.0], 42], "ok": 0.011904761904761904, "post": true}
+{"fn": "proton_unit", "args": [[9007199254740992.0, 2.0, 2147483648.0], -2147483648], "ok": 357913941.3333333, "post": true}
+{"fn": "proton_unit", "args": [[], 9223372036854775807], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[1.0, 10.0, 9007199254740992.0], 42], "ok": {"$float": "214457125112881.0"}, "post": true}
+{"fn": "proton_unit", "args": [[2.0, 2.0, {"$num": "NaN"}], 255], "ok": 0.01568627450980392, "post": true}
+{"fn": "proton_unit", "args": [[-2.5], 0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[{"$num": "-0"}, 1.0, 100.0], 42], "ok": 2.380952380952381, "post": true}
+{"fn": "proton_unit", "args": [[1000000.0, 1000000.0], -100], "ok": 166666.66666666666, "post": true}
+{"fn": "proton_unit", "args": [[9007199254740992.0, {"$num": "Infinity"}], 7], "error": "ValueError: cannot convert float NaN to integer", "post": true}
+{"fn": "proton_unit", "args": [[9007199254740992.0, 2.0, 1.0], 7], "ok": 1286742750677285.2, "post": true}
+{"fn": "proton_unit", "args": [[0.5, 2.0, 100.0]], "ok": {"$float": "100.0"}, "post": true}
+{"fn": "proton_unit", "args": [[2147483648.0, 100.0, 1000.0]], "ok": {"$float": "2147483648.0"}, "post": true}
+{"fn": "proton_unit", "args": [[{"$num": "-Infinity"}, 9007199254740992.0, -1.0], -2147483648], "ok": 1501199875790165.2, "post": true}
+{"fn": "proton_unit", "args": [[1.0, {"$num": "Infinity"}], {"$undefined": true}], "error": "OverflowError: cannot convert float infinity to integer", "post": true}
+{"fn": "proton_unit", "args": [[9007199254740992.0, {"$num": "-0"}, 2147483648.0], 42], "ok": 214457125112880.75, "post": true}
+{"fn": "proton_unit", "args": [[100.0], 9223372036854775807], "ok": 1.0842021724855044e-17, "post": true}
+{"fn": "proton_unit", "args": [[-2.5], 2], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[100.0], {"$undefined": true}], "ok": {"$float": "100.0"}, "post": true}
+{"fn": "proton_unit", "args": [[9007199254740992.0], -1], "ok": 1501199875790165.2, "post": true}
+{"fn": "proton_unit", "args": [[0.0, {"$num": "NaN"}], 2], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[1000000.0], -100], "ok": 166666.66666666666, "post": true}
+{"fn": "proton_unit", "args": [[1.0], 9223372036854775807], "ok": 1.0842021724855044e-19, "post": true}
+{"fn": "proton_unit", "args": [[1000000.0, 2.0, 0.5], -100], "ok": 0.08333333333333333, "post": true}
+{"fn": "proton_unit", "args": [[{"$num": "-0"}, 2.0, 3.0], 9223372036854775807], "ok": 5.421010862427522e-19, "post": true}
+{"fn": "proton_unit", "args": [[{"$num": "-0"}, 1000000.0], 0], "ok": {"$float": "1000000.0"}, "post": true}
+{"fn": "proton_unit", "args": [[0.0, 100.0, {"$num": "Infinity"}], {"$undefined": true}], "error": "OverflowError: cannot convert float infinity to integer", "post": true}
+{"fn": "proton_unit", "args": [[42.0, 2147483648.0, 2.0], -1], "ok": {"$float": "7.0"}, "post": true}
+{"fn": "proton_unit", "args": [[1000000.0], {"$undefined": true}], "ok": {"$float": "1000000.0"}, "post": true}
+{"fn": "proton_unit", "args": [[{"$num": "-0"}, 100.0]], "ok": {"$float": "100.0"}, "post": true}
+{"fn": "proton_unit", "args": [[3.0]], "ok": {"$float": "3.0"}, "post": true}
+{"fn": "proton_unit", "args": [[1.0, {"$num": "-0"}], {"$undefined": true}], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[1.0, 9007199254740992.0], 255], "ok": 35322350018592.125, "post": true}
+{"fn": "proton_unit", "args": [[{"$num": "-0"}, 1000.0], {"$undefined": true}], "ok": {"$float": "1000.0"}, "post": true}
+{"fn": "proton_unit", "args": [[10.0, 1000.0], 1], "ok": {"$float": "1000.0"}, "post": true}
+{"fn": "proton_unit", "args": [[9007199254740992.0], 255], "ok": 35322350018592.125, "post": true}
+{"fn": "proton_unit", "args": [[0.5, -2.5, 0.0], 2147483647], "ok": 2.3283064376228985e-10, "post": true}
+{"fn": "proton_unit", "args": [[{"$num": "-0"}, 2147483648.0, 1000.0]], "ok": {"$float": "2147483648.0"}, "post": true}
+{"fn": "proton_unit", "args": [[1000000.0, 2147483648.0, 2.0], 9223372036854775807], "ok": 2.329390638711182e-10, "post": true}
+{"fn": "proton_unit", "args": [[-2.5, {"$num": "-Infinity"}, 0.0]], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[1.0, {"$num": "Infinity"}, 9007199254740992.0], 100], "error": "OverflowError: cannot convert float infinity to integer", "post": true}
+{"fn": "proton_unit", "args": [[9007199254740992.0, 1.0, {"$num": "NaN"}], {"$undefined": true}], "ok": {"$float": "9007199254740992.0"}, "post": true}
+{"fn": "proton_unit", "args": [[2147483648.0, 1000000.0, 2.0], 2147483647], "ok": 1.000465661753186, "post": true}
+{"fn": "proton_unit", "args": [[{"$num": "NaN"}]], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[-1.0], -1], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[{"$num": "NaN"}, 2.0], 0], "ok": {"$float": "2.0"}, "post": true}
+{"fn": "proton_unit", "args": [[3.0, 1000000.0, 1000000.0], 0], "ok": {"$float": "1000000.0"}, "post": true}
+{"fn": "proton_unit", "args": [[2147483648.0, 3.0], -100], "ok": 357913941.3333333, "post": true}
+{"fn": "proton_unit", "args": [[{"$num": "NaN"}], -1], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[0.5, 100.0, 3.0], 42], "ok": 2.4523809523809526, "post": true}
+{"fn": "proton_unit", "args": [[2.0, 0.0], {"$undefined": true}], "ok": {"$float": "2.0"}, "post": true}
+{"fn": "proton_unit", "args": [[1000.0], 0], "ok": {"$float": "1000.0"}, "post": true}
+{"fn": "proton_unit", "args": [[2147483648.0, {"$num": "-Infinity"}], 42], "ok": 51130563.047619045, "post": true}
+{"fn": "proton_unit", "args": [[1000.0], 255], "ok": 3.9215686274509802, "post": true}
+{"fn": "proton_unit", "args": [[9007199254740992.0, 2.0]], "ok": {"$float": "9007199254740992.0"}, "post": true}
+{"fn": "proton_unit", "args": [[0.0, 1.0, {"$num": "Infinity"}], -100], "error": "ValueError: cannot convert float NaN to integer", "post": true}
+{"fn": "proton_unit", "args": [[0.5], 7], "ok": 0.07142857142857142, "post": true}
+{"fn": "proton_unit", "args": [[2147483648.0, 42.0, 0.5]], "ok": {"$float": "2147483648.0"}, "post": true}
+{"fn": "proton_unit", "args": [[3.0, 9007199254740992.0], -2147483648], "ok": 1501199875790165.2, "post": true}
+{"fn": "proton_unit", "args": [[9007199254740992.0], 100], "ok": 90071992547409.92, "post": true}
+{"fn": "proton_unit", "args": [[-2.5, 10.0, 10.0], 1], "ok": {"$float": "10.0"}, "post": true}
+{"fn": "proton_unit", "args": [[{"$num": "NaN"}], -2147483648], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[3.0, -2.5, 2147483648.0], -2147483648], "ok": 357913941.3333333, "post": true}
+{"fn": "proton_unit", "args": [[9007199254740992.0, -2.5, 42.0]], "ok": {"$float": "9007199254740992.0"}, "post": true}
+{"fn": "proton_unit", "args": [[{"$num": "-Infinity"}, 9007199254740992.0, {"$num": "-Infinity"}], 2147483647], "ok": 4194304.001953125, "post": true}
+{"fn": "proton_unit", "args": [[3.0], -1], "ok": 0.5, "post": true}
+{"fn": "proton_unit", "args": [[-1.0, 2147483648.0, {"$num": "-Infinity"}], 1], "ok": {"$float": "2147483648.0"}, "post": true}
+{"fn": "proton_unit", "args": [[10.0, 2147483648.0], 255], "ok": 8421504.501960784, "post": true}
+{"fn": "proton_unit", "args": [[-1.0], 42], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[-1.0]], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[{"$num": "-Infinity"}, 2.0], 255], "ok": 0.00784313725490196, "post": true}
+{"fn": "proton_unit", "args": [[{"$num": "-Infinity"}, 0.5, 0.5], 100], "ok": 0.01, "post": true}
+{"fn": "proton_unit", "args": [[42.0], {"$undefined": true}], "ok": {"$float": "42.0"}, "post": true}
+{"fn": "proton_unit", "args": [[2.0], -100], "ok": 0.3333333333333333, "post": true}
+{"fn": "proton_unit", "args": [[42.0, {"$num": "Infinity"}, 0.0], 2147483647], "error": "ValueError: cannot convert float NaN to integer", "post": true}
+{"fn": "proton_unit", "args": [[{"$num": "Infinity"}], 42], "error": "ValueError: cannot convert float NaN to integer", "post": true}
+{"fn": "proton_unit", "args": [[1.0, {"$num": "-Infinity"}, 100.0], 42], "ok": 2.380952380952381, "post": true}
+{"fn": "proton_unit", "args": [[2147483648.0, {"$num": "-0"}], 255], "ok": 8421504.501960784, "post": true}
+{"fn": "proton_unit", "args": [[3.0, {"$num": "-0"}, 0.5], {"$undefined": true}], "ok": 0.5, "post": true}
+{"fn": "proton_unit", "args": [[{"$num": "-0"}, 0.5], 1], "ok": 0.5, "post": true}
+{"fn": "proton_unit", "args": [[1.0, {"$num": "-Infinity"}, {"$num": "Infinity"}], 2], "error": "ValueError: cannot convert float NaN to integer", "post": true}
+{"fn": "proton_unit", "args": [[9007199254740992.0, 10.0], 0], "ok": {"$float": "9007199254740992.0"}, "post": true}
+{"fn": "proton_unit", "args": [[2147483648.0, {"$num": "-Infinity"}]], "ok": {"$float": "2147483648.0"}, "post": true}
+{"fn": "proton_unit", "args": [[{"$num": "Infinity"}, 0.5], 255], "error": "ValueError: cannot convert float NaN to integer", "post": true}
+{"fn": "proton_unit", "args": [[0.0], 1], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[{"$num": "-0"}], 2147483647], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[-2.5, {"$num": "-0"}], 100], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[-1.0, 100.0, 2.0], 7], "ok": 14.285714285714286, "post": true}
+{"fn": "proton_unit", "args": [[2.0, {"$num": "Infinity"}], 9223372036854775807], "error": "ValueError: cannot convert float NaN to integer", "post": true}
+{"fn": "proton_unit", "args": [[-2.5], -100], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[42.0, 0.5], -100], "ok": {"$float": "7.0"}, "post": true}
+{"fn": "proton_unit", "args": [[-1.0, {"$num": "Infinity"}], 1], "error": "ValueError: cannot convert float NaN to integer", "post": true}
+{"fn": "proton_unit", "args": [[1000000.0, 42.0], 1], "ok": {"$float": "1000000.0"}, "post": true}
+{"fn": "proton_unit", "args": [[0.1, 0.2, -0.5, 1e+21], 9223372036854775807], "ok": 108.42021724855044, "post": true}
+{"fn": "proton_unit", "args": [[1000000.0], -7], "ok": 166666.66666666666, "post": true}
+{"fn": "proton_unit", "args": [[1000000.0], -1], "ok": 166666.66666666666, "post": true}
+{"fn": "proton_unit", "args": [[1000000.0], 2147483648], "ok": 0.00046566128730773926, "post": true}
+{"fn": "proton_unit", "args": [[1000000.0], -2147483649], "ok": 166666.66666666666, "post": true}
+{"fn": "proton_unit", "args": [[1000000.0], 9007199254740993], "ok": 1.1102230246251565e-10, "post": true}
+{"fn": "proton_unit", "args": [[1000000.0], -9223372036854775808], "ok": {"$float": "1000000.0"}, "post": true}
+{"fn": "proton_unit", "args": [[2705964356.464961, {"$float": "2621752641.0"}, 1309580062.5, 2607482894.5, 3953590359.5, 7936215849.5], null], "ok": 1317863453.1666667, "post": true}
+{"fn": "proton_unit", "args": [[11397850169.730267, 10139530270.812801, 5242088460.441599, 10412467529.389145, 15818274651.430283, 32115469535.288956], null], "ok": 5272758217.143428, "post": true}
+{"fn": "proton_unit", "args": [[{"$float": "2.0"}, {"$float": "1.0"}, {"$float": "3.0"}, {"$float": "6.0"}, 0.1]], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[{"$float": "2.0"}, {"$float": "2.0"}, {"$float": "4.0"}]], "ok": {"$float": "2.0"}, "post": true}
+{"fn": "proton_unit", "args": [[{"$float": "3.0"}, {"$float": "3.0"}], 6], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[1.75, 0.635, 0.068, 0.434, 0.03, 1.344, 0.05, 1.386], null], "ok": 0.448, "post": true}
+{"fn": "proton_unit", "args": [[309.1551849618413, 540.1998803713315, 541.2707240254074], null], "ok": 270.6353620127037, "post": true}
+{"fn": "proton_unit", "args": [[0.73, {"$float": "3.0"}, 6.17]], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[0.73, {"$float": "3.0"}, 6.17], 10], "ok": 1.0283333333333333, "post": true}
+{"fn": "proton_unit", "args": [[{"$float": "2.0"}, {"$float": "3.0"}], 5], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "proton_unit", "args": [[2705964355.453006, {"$float": "2621752641.0"}, 1309580062.5, 2607482894.5, 3953590359.5, 7936215849.5], null], "ok": 1317863453.1666667, "post": true}
+{"fn": "qnmr_content", "args": [{"$float": "2.0"}, 2, 200, 10, {"$float": "1.0"}, 1, 100, 5, {"$float": "99.0"}], "ok": {"$float": "99.0"}, "post": true}
+{"fn": "qnmr_content", "args": [1, 1, 100, 0, 1, 1, 100, 1], "error": "ValueError: H-Zahlen, Molmassen, Einwaagen und das Standard-Integral müssen größer als 0 sein", "post": true}
+{"fn": "qnmr_content", "args": [7836525354.5, 6, 206.28, 10, {"$float": "2617885994.0"}, 2, 206.28, 10], "ok": 99.78185162201785, "post": true}
+{"fn": "saturation_loss", "args": [{"$float": "30.0"}, 7.1341696000000026], "ok": 0.013402894108211605, "post": true}
+{"fn": "saturation_loss", "args": [90, 3.5], "ok": 0.2899619321348309, "post": true}
+{"fn": "saturation_loss", "args": [30, 4.279999999999999], "ok": 0.03880930527331272, "post": true}
+{"fn": "solvent_key", "args": ["CDCl3"], "ok": "cdcl3", "post": true}
+{"fn": "solvent_key", "args": [null], "ok": null, "post": true}
+{"fn": "solvent_key", "args": ["D2O"], "ok": "d2o", "post": true}
+{"fn": "solvent_key", "args": ["DMSO"], "ok": "dmso", "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0, "hi": 1, "center": 0.5, "kind": "t", "js": [{"$float": "7.0"}], "integral": {"$float": "0.0"}, "nh": null}}], "ok": [{"$tuple": [{"$float": "-7.0"}, 0.25]}, {"$tuple": [{"$float": "0.0"}, 0.5]}, {"$tuple": [{"$float": "7.0"}, 0.25]}], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0, "hi": 1, "center": 0.5, "kind": "dt", "js": [{"$float": "10.0"}, {"$float": "2.0"}], "integral": {"$float": "0.0"}, "nh": null}}], "ok": [{"$tuple": [{"$float": "-7.0"}, 0.125]}, {"$tuple": [{"$float": "-5.0"}, 0.25]}, {"$tuple": [{"$float": "-3.0"}, 0.125]}, {"$tuple": [{"$float": "3.0"}, 0.125]}, {"$tuple": [{"$float": "5.0"}, 0.25]}, {"$tuple": [{"$float": "7.0"}, 0.125]}], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0, "hi": 1, "center": 0.5, "kind": "sept", "js": [6.8], "integral": {"$float": "0.0"}, "nh": null}}], "ok": [{"$tuple": [-20.4, 0.015625]}, {"$tuple": [-13.6, 0.09375]}, {"$tuple": [-6.8, 0.234375]}, {"$tuple": [{"$float": "0.0"}, 0.3125]}, {"$tuple": [6.8, 0.234375]}, {"$tuple": [13.6, 0.09375]}, {"$tuple": [20.4, 0.015625]}], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0, "hi": 1, "center": 0.5, "kind": "s", "js": [], "integral": {"$float": "0.0"}, "nh": null}}], "ok": [{"$tuple": [{"$float": "0.0"}, {"$float": "1.0"}]}], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0, "hi": 1, "center": 0.5, "kind": "m", "js": [], "integral": {"$float": "0.0"}, "nh": null}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0, "hi": 1, "center": 0.5, "kind": "dd", "js": [{"$float": "7.0"}], "integral": {"$float": "0.0"}, "nh": null}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1.4, "hi": 1.6, "center": 1.5, "kind": "t", "js": [{"$float": "7.0"}], "integral": {"$float": "10.0"}, "nh": null}}], "ok": [{"$tuple": [{"$float": "-7.0"}, 0.25]}, {"$tuple": [{"$float": "0.0"}, 0.5]}, {"$tuple": [{"$float": "7.0"}, 0.25]}], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 7.17, "hi": 7.25, "center": 7.22301276153206, "kind": "d", "js": [8.1], "integral": {"$float": "2618434675.0"}, "nh": {"$float": "2.0"}}}], "ok": [{"$tuple": [-4.05, 0.5]}, {"$tuple": [4.05, 0.5]}], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 7.05, "hi": 7.14, "center": 7.104439878682375, "kind": "d", "js": [8.1], "integral": 2619133861.5, "nh": {"$float": "2.0"}}}], "ok": [{"$tuple": [-4.05, 0.5]}, {"$tuple": [4.05, 0.5]}], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 3.62, "hi": 3.78, "center": 3.7106879646480304, "kind": "q", "js": [7.2], "integral": 1317057738.5, "nh": 1.01}}], "ok": [{"$tuple": [-10.8, 0.125]}, {"$tuple": [-3.6, 0.375]}, {"$tuple": [3.6, 0.375]}, {"$tuple": [10.8, 0.125]}], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 2.4, "hi": 2.5, "center": 2.449873486594343, "kind": "d", "js": [7.2], "integral": 2618142159.5, "nh": {"$float": "2.0"}}}], "ok": [{"$tuple": [-3.6, 0.5]}, {"$tuple": [3.6, 0.5]}], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1.76, "hi": 1.92, "center": 1.8482585797841677, "kind": "m", "js": [], "integral": {"$float": "1307686550.0"}, "nh": {"$float": "1.0"}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1.45, "hi": 1.53, "center": 1.5021960745960825, "kind": "d", "js": [7.2], "integral": 3887241936.5, "nh": 2.97}}], "ok": [{"$tuple": [-3.6, 0.5]}, {"$tuple": [3.6, 0.5]}], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0.86, "hi": 0.95, "center": 0.9007076923037474, "kind": "d", "js": [6.6], "integral": {"$float": "7835611944.0"}, "nh": 5.99}}], "ok": [{"$tuple": [-3.3, 0.5]}, {"$tuple": [3.3, 0.5]}], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 7.17, "hi": 7.25, "center": 7.222715203993224, "kind": "d", "js": [8.1], "integral": 10279760877.483355, "nh": 1.99}}], "ok": [{"$tuple": [-4.05, 0.5]}, {"$tuple": [4.05, 0.5]}], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 7.05, "hi": 7.14, "center": 7.1041451034719385, "kind": "d", "js": [8.1], "integral": 9923672593.709745, "nh": 1.92}}], "ok": [{"$tuple": [-4.05, 0.5]}, {"$tuple": [4.05, 0.5]}], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 3.62, "hi": 3.78, "center": 3.7103021428846144, "kind": "q", "js": [7.2], "integral": 5264891477.890923, "nh": 1.02}}], "ok": [{"$tuple": [-10.8, 0.125]}, {"$tuple": [-3.6, 0.375]}, {"$tuple": [3.6, 0.375]}, {"$tuple": [10.8, 0.125]}], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 2.4, "hi": 2.5, "center": 2.4494534172593267, "kind": "d", "js": [7.2], "integral": 10449277873.692928, "nh": 2.03}}], "ok": [{"$tuple": [-3.6, 0.5]}, {"$tuple": [3.6, 0.5]}], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1.76, "hi": 1.92, "center": 1.847601408794261, "kind": "m", "js": [], "integral": 5160057417.238505, "nh": {"$float": "1.0"}}}], "ok": [], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1.45, "hi": 1.53, "center": 1.5017586409832762, "kind": "d", "js": [7.2], "integral": 15674608016.439323, "nh": 3.04}}], "ok": [{"$tuple": [-3.6, 0.5]}, {"$tuple": [3.6, 0.5]}], "post": true}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0.86, "hi": 0.95, "center": 0.9002566558918216, "kind": "d", "js": [6.6], "integral": 31293583285.152103, "nh": 6.06}}], "ok": [{"$tuple": [-3.3, 0.5]}, {"$tuple": [3.3, 0.5]}], "post": true}

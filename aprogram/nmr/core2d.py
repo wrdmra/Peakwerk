@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -221,3 +222,12 @@ def _merge(peaks: list[CrossPeak], tol2: float, tol1: float) -> list[CrossPeak]:
         out.append(CrossPeak(float(np.average([q.f2 for q in g], weights=w)),
                              float(np.average([q.f1 for q in g], weights=w)), g[0].height))
     return out
+
+
+# Rust-Port aus rust/nmr2d-rs (alle aufgezeichneten Fälle gleich, ADR-006); ohne Build gilt die Fassung oben.
+try:  # APROGRAM_PYTHON_ONLY=1: nur Python, z. B. zum Aufzeichnen des Originals für rust-anything
+    import nmr2d_rs as _rs
+except ImportError:
+    _rs = None
+if _rs is not None and not os.environ.get("APROGRAM_PYTHON_ONLY"):
+    experiment_type = _rs.experiment_type  # noqa: F811

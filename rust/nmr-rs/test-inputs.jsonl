@@ -1,0 +1,42 @@
+{"fn": "proton_unit", "args": [[2705964356.464961, {"$float": "2621752641.0"}, 1309580062.5, 2607482894.5, 3953590359.5, 7936215849.5], null]}
+{"fn": "proton_unit", "args": [[11397850169.730267, 10139530270.812801, 5242088460.441599, 10412467529.389145, 15818274651.430283, 32115469535.288956], null]}
+{"fn": "proton_unit", "args": [[{"$float": "2.0"}, {"$float": "1.0"}, {"$float": "3.0"}, {"$float": "6.0"}, 0.1]]}
+{"fn": "proton_unit", "args": [[{"$float": "2.0"}, {"$float": "2.0"}, {"$float": "4.0"}]]}
+{"fn": "proton_unit", "args": [[{"$float": "3.0"}, {"$float": "3.0"}], 6]}
+{"fn": "proton_unit", "args": [[1.75, 0.635, 0.068, 0.434, 0.03, 1.344, 0.05, 1.386], null]}
+{"fn": "proton_unit", "args": [[309.1551849618413, 540.1998803713315, 541.2707240254074], null]}
+{"fn": "proton_unit", "args": [[0.73, {"$float": "3.0"}, 6.17]]}
+{"fn": "proton_unit", "args": [[0.73, {"$float": "3.0"}, 6.17], 10]}
+{"fn": "proton_unit", "args": [[{"$float": "2.0"}, {"$float": "3.0"}], 5]}
+{"fn": "proton_unit", "args": [[2705964355.453006, {"$float": "2621752641.0"}, 1309580062.5, 2607482894.5, 3953590359.5, 7936215849.5], null]}
+{"fn": "qnmr_content", "args": [{"$float": "2.0"}, 2, 200, 10, {"$float": "1.0"}, 1, 100, 5, {"$float": "99.0"}]}
+{"fn": "qnmr_content", "args": [1, 1, 100, 0, 1, 1, 100, 1]}
+{"fn": "qnmr_content", "args": [7836525354.5, 6, 206.28, 10, {"$float": "2617885994.0"}, 2, 206.28, 10]}
+{"fn": "saturation_loss", "args": [{"$float": "30.0"}, 7.1341696000000026]}
+{"fn": "saturation_loss", "args": [90, 3.5]}
+{"fn": "saturation_loss", "args": [30, 4.279999999999999]}
+{"fn": "solvent_key", "args": ["CDCl3"]}
+{"fn": "solvent_key", "args": [null]}
+{"fn": "solvent_key", "args": ["D2O"]}
+{"fn": "solvent_key", "args": ["DMSO"]}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0, "hi": 1, "center": 0.5, "kind": "t", "js": [{"$float": "7.0"}], "integral": {"$float": "0.0"}, "nh": null}}]}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0, "hi": 1, "center": 0.5, "kind": "dt", "js": [{"$float": "10.0"}, {"$float": "2.0"}], "integral": {"$float": "0.0"}, "nh": null}}]}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0, "hi": 1, "center": 0.5, "kind": "sept", "js": [6.8], "integral": {"$float": "0.0"}, "nh": null}}]}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0, "hi": 1, "center": 0.5, "kind": "s", "js": [], "integral": {"$float": "0.0"}, "nh": null}}]}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0, "hi": 1, "center": 0.5, "kind": "m", "js": [], "integral": {"$float": "0.0"}, "nh": null}}]}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0, "hi": 1, "center": 0.5, "kind": "dd", "js": [{"$float": "7.0"}], "integral": {"$float": "0.0"}, "nh": null}}]}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1.4, "hi": 1.6, "center": 1.5, "kind": "t", "js": [{"$float": "7.0"}], "integral": {"$float": "10.0"}, "nh": null}}]}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 7.17, "hi": 7.25, "center": 7.22301276153206, "kind": "d", "js": [8.1], "integral": {"$float": "2618434675.0"}, "nh": {"$float": "2.0"}}}]}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 7.05, "hi": 7.14, "center": 7.104439878682375, "kind": "d", "js": [8.1], "integral": 2619133861.5, "nh": {"$float": "2.0"}}}]}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 3.62, "hi": 3.78, "center": 3.7106879646480304, "kind": "q", "js": [7.2], "integral": 1317057738.5, "nh": 1.01}}]}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 2.4, "hi": 2.5, "center": 2.449873486594343, "kind": "d", "js": [7.2], "integral": 2618142159.5, "nh": {"$float": "2.0"}}}]}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1.76, "hi": 1.92, "center": 1.8482585797841677, "kind": "m", "js": [], "integral": {"$float": "1307686550.0"}, "nh": {"$float": "1.0"}}}]}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1.45, "hi": 1.53, "center": 1.5021960745960825, "kind": "d", "js": [7.2], "integral": 3887241936.5, "nh": 2.97}}]}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0.86, "hi": 0.95, "center": 0.9007076923037474, "kind": "d", "js": [6.6], "integral": {"$float": "7835611944.0"}, "nh": 5.99}}]}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 7.17, "hi": 7.25, "center": 7.222715203993224, "kind": "d", "js": [8.1], "integral": 10279760877.483355, "nh": 1.99}}]}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 7.05, "hi": 7.14, "center": 7.1041451034719385, "kind": "d", "js": [8.1], "integral": 9923672593.709745, "nh": 1.92}}]}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 3.62, "hi": 3.78, "center": 3.7103021428846144, "kind": "q", "js": [7.2], "integral": 5264891477.890923, "nh": 1.02}}]}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 2.4, "hi": 2.5, "center": 2.4494534172593267, "kind": "d", "js": [7.2], "integral": 10449277873.692928, "nh": 2.03}}]}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1.76, "hi": 1.92, "center": 1.847601408794261, "kind": "m", "js": [], "integral": 5160057417.238505, "nh": {"$float": "1.0"}}}]}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 1.45, "hi": 1.53, "center": 1.5017586409832762, "kind": "d", "js": [7.2], "integral": 15674608016.439323, "nh": 3.04}}]}
+{"fn": "stick_lines", "args": [{"$object": "Multiplet", "attrs": {"lo": 0.86, "hi": 0.95, "center": 0.9002566558918216, "kind": "d", "js": [6.6], "integral": 31293583285.152103, "nh": 6.06}}]}

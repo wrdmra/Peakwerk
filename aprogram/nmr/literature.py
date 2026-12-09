@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass, field
 
@@ -202,3 +203,13 @@ def assign(spec: Spectrum, ppms: list[float]) -> list[tuple[float, list[str]]]:
             names.insert(0, "Wasser")
         out.append((x, names))
     return out
+
+
+# Rust-Port aus rust/nmrlit-rs (alle aufgezeichneten Fälle gleich, ADR-006); ohne Build gilt die Fassung oben.
+try:  # APROGRAM_PYTHON_ONLY=1: nur Python, z. B. zum Aufzeichnen des Originals für rust-anything
+    import nmrlit_rs as _rs
+except ImportError:
+    _rs = None
+if _rs is not None and not os.environ.get("APROGRAM_PYTHON_ONLY"):
+    def parse(text: str) -> list[LitSignal]:  # noqa: F811
+        return [LitSignal(**s["attrs"]) for s in _rs.parse(text)]

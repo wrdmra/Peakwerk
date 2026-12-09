@@ -1,0 +1,27 @@
+{
+  "unit": "aprogram/nmr/core2d.py",
+  "files": 3,
+  "fingerprint": "71d649f8a02cf45b",
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false
+  },
+  "cases": 255,
+  "cases_hash": "25055aaee4caed28",
+  "coverage": {
+    "lines": 165,
+    "reached": 57,
+    "files": [
+      {
+        "file": "aprogram/nmr/core2d.py",
+        "lines": 165,
+        "reached": 57,
+        "missed": "51, 55-56, 59-60, 64, 68-76, 78-86, 90-91, 97-106, 108-110, 112-120, 130-137, 144-150, 163, 165-177, 182-184, 193-197, 199-205, 211-216, 218-224, 230-231, 233"
+      }
+    ]
+  },
+  "generated": 255,
+  "dropped": 0,
+  "inapplicable": 0
+}

@@ -1,0 +1,92 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "aprogram/nmr/core2d.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "nmr2d-rs",
+  "exports": [
+    {
+      "name": "experiment_type",
+      "file": "aprogram/nmr/core2d.py",
+      "line": 19,
+      "params": [
+        {
+          "name": "pulprog",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "f1",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "f2",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "load",
+      "file": "aprogram/nmr/core2d.py",
+      "line": 66,
+      "reason": "arbeitet auf Spectrum2D mit numpy-Feldern oder liest Dateien (ADR-006)"
+    },
+    {
+      "name": "projection",
+      "file": "aprogram/nmr/core2d.py",
+      "line": 125,
+      "reason": "arbeitet auf Spectrum2D mit numpy-Feldern oder liest Dateien (ADR-006)"
+    },
+    {
+      "name": "symmetrize",
+      "file": "aprogram/nmr/core2d.py",
+      "line": 139,
+      "reason": "arbeitet auf Spectrum2D mit numpy-Feldern oder liest Dateien (ADR-006)"
+    },
+    {
+      "name": "pick_peaks",
+      "file": "aprogram/nmr/core2d.py",
+      "line": 160,
+      "reason": "arbeitet auf Spectrum2D mit numpy-Feldern oder liest Dateien (ADR-006)"
+    },
+    {
+      "name": "box_integral",
+      "file": "aprogram/nmr/core2d.py",
+      "line": 179,
+      "reason": "arbeitet auf Spectrum2D mit numpy-Feldern oder liest Dateien (ADR-006)"
+    },
+    {
+      "name": "volumes",
+      "file": "aprogram/nmr/core2d.py",
+      "line": 186,
+      "reason": "arbeitet auf Spectrum2D mit numpy-Feldern oder liest Dateien (ADR-006)"
+    },
+    {
+      "name": "Spectrum2D",
+      "file": "aprogram/nmr/core2d.py",
+      "line": 31,
+      "reason": "class: `@property` method `signed`, decorated with `@dataclass`, public class attribute `data`, public class attribute `f1`, public class attribute `f2`, public class attribute `from_ser`, public class attribute `kind`, public class attribute `mhz2`, public class attribute `nuc1`, public class attribute `nuc2`, public class attribute `path`, public class attribute `pulprog`, public class attribute `solvent`, public class attribute `sym`"
+    },
+    {
+      "name": "CrossPeak",
+      "file": "aprogram/nmr/core2d.py",
+      "line": 153,
+      "reason": "class: decorated with `@dataclass`, public class attribute `f1`, public class attribute `f2`, public class attribute `height`, public class attribute `volume`"
+    }
+  ],
+  "end_state": "bindings"
+}
