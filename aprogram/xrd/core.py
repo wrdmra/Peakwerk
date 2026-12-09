@@ -121,16 +121,11 @@ try:  # APROGRAM_PYTHON_ONLY=1: nur Python, z. B. zum Aufzeichnen des Originals 
 except ImportError:
     _rs = None
 if _rs is not None and not os.environ.get("APROGRAM_PYTHON_ONLY"):
+    # nur, was mit Rust messbar schneller ist (rust-anything bench, ≥ 1.2×); compare und exp_line bleiben Python
     d_spacing = _rs.d_spacing  # noqa: F811
     scherrer = _rs.scherrer  # noqa: F811
-    exp_line = _rs.exp_line  # noqa: F811
 
     def reflexes(tt, y, wavelength: float = ANODES["Cu Kα"], min_rel: float = 2.0,  # noqa: F811
                  instrument_deg: float = 0.0, k: float = 0.9) -> list[Reflex]:
         tt, y = np.asarray(tt, dtype=float).tolist(), np.asarray(y, dtype=float).tolist()
         return [Reflex(**d["attrs"]) for d in _rs.reflexes(tt, y, wavelength, min_rel, instrument_deg, k)]
-
-    def compare(found: list[Reflex], ref: list[Reflex], tol: float = 0.2,  # noqa: F811
-                min_rel: float = 10.0) -> tuple[list[Match], list[Reflex]]:
-        m, extra = _rs.compare(found, ref, tol, min_rel)
-        return [Match(**d["attrs"]) for d in m], [Reflex(**d["attrs"]) for d in extra]

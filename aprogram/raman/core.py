@@ -123,13 +123,6 @@ try:  # APROGRAM_PYTHON_ONLY=1: nur Python, z. B. zum Aufzeichnen des Originals 
 except ImportError:
     _rs = None
 if _rs is not None and not os.environ.get("APROGRAM_PYTHON_ONLY"):
+    # nur, was mit Rust messbar schneller ist (rust-anything bench, ≥ 1.2×); bands, carbon, ir_compare, exp_line
+    # bleiben Python
     assign = _rs.assign  # noqa: F811
-    ir_compare = _rs.ir_compare  # noqa: F811
-    exp_line = _rs.exp_line  # noqa: F811
-
-    def bands(x, y, lo: float = 100.0, rel: float = 0.05) -> list[Band]:  # noqa: F811
-        x, y = np.asarray(x, dtype=float).tolist(), np.asarray(y, dtype=float).tolist()
-        return [Band(**d["attrs"]) for d in _rs.bands(x, y, lo, rel)]
-
-    def carbon(x, y) -> dict | None:  # noqa: F811
-        return _rs.carbon(np.asarray(x, dtype=float).tolist(), np.asarray(y, dtype=float).tolist())

@@ -151,11 +151,10 @@ try:  # APROGRAM_PYTHON_ONLY=1: nur Python, z. B. zum Aufzeichnen des Originals 
 except ImportError:
     _rs = None
 if _rs is not None and not os.environ.get("APROGRAM_PYTHON_ONLY"):
-    stokes = _rs.stokes  # noqa: F811
+    # nur, was mit Rust messbar schneller ist (rust-anything bench, ≥ 1.2×); stokes, excitation_match und
+    # exp_line bleiben Python
     quantum_yield = _rs.quantum_yield  # noqa: F811
     srgb = _rs.srgb  # noqa: F811
-    excitation_match = _rs.excitation_match  # noqa: F811
-    exp_line = _rs.exp_line  # noqa: F811
 
     def _lists(x, y):
         return np.asarray(x, dtype=float).tolist(), np.asarray(y, dtype=float).tolist()

@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.97"
 publish = false
-description = "Rechenkerne des NMR-Spektrums für aprogram (ADR-011): Peaksuche, Rauschen, Halbwertsbreite, Signalbereiche"
+description = "Rechenkerne des NMR-Spektrums für aprogram (ADR-011): Rauschen und ruhigstes sino-Fenster"
 
 [lib]
 name = "nmrspec_rs"

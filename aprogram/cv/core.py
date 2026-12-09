@@ -165,26 +165,8 @@ except ImportError:
 if os.environ.get("APROGRAM_PYTHON_ONLY"):
     _rs = None
 
+# nur peaks ist mit Rust messbar schneller (rust-anything bench); couples, frontier, exp_line bleiben Python
 if _rs is not None:
-    def _peak(p) -> Peak:
-        return p if isinstance(p, Peak) else Peak(**p["attrs"])
-
-    def _peak_dict(p) -> dict:
-        return {"$object": "Peak", "attrs": vars(p)} if isinstance(p, Peak) else p
-
-    def _couple_dict(c) -> dict:
-        return {"$object": "Couple", "attrs": vars(c)} if isinstance(c, Couple) else c
-
     def peaks(e, i, rel: float = 0.1, cycle: int = 1) -> list[Peak]:  # noqa: F811
         e, i = np.asarray(e, dtype=float).tolist(), np.asarray(i, dtype=float).tolist()
-        return [_peak(p) for p in _rs.peaks(e, i, rel, cycle)]
-
-    def couples(pk: list[Peak], max_sep: float = 0.3) -> list[Couple]:  # noqa: F811
-        return [Couple(**c["attrs"]) for c in _rs.couples([_peak_dict(p) for p in pk], max_sep)]
-
-    def frontier(pk: list[Peak], offset: float = 4.8, ref: float = 0.0) -> tuple[float | None, float | None]:  # noqa: F811
-        return tuple(_rs.frontier([_peak_dict(p) for p in pk], offset, ref))
-
-    def exp_line(cs: list[Couple], ref: float = 0.0, ref_name: str = "Fc/Fc⁺", conditions: str = "",  # noqa: F811
-                 rate_mv_s: float = 100.0) -> str:
-        return _rs.exp_line([_couple_dict(c) for c in cs], ref, ref_name, conditions, rate_mv_s)
+        return [p if isinstance(p, Peak) else Peak(**p["attrs"]) for p in _rs.peaks(e, i, rel, cycle)]

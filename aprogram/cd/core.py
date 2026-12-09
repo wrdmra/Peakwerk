@@ -114,5 +114,4 @@ if _rs is not None:
 
     def zero_crossings(x, y, lo: float = 190.0, rel: float = 0.05) -> list[float]:  # noqa: F811
         return _rs.zero_crossings(np.asarray(x, dtype=float).tolist(), np.asarray(y, dtype=float).tolist(), lo, rel)
-
-    exp_line = _rs.exp_line  # noqa: F811
+    # exp_line bleibt Python: mit Rust langsamer (rust-anything bench)

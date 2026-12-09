@@ -124,27 +124,9 @@ except ImportError:
 if os.environ.get("APROGRAM_PYTHON_ONLY"):
     _rs = None
 
-
-def _same(peaks, d) -> Peak:
-    """Rust gibt Peaks als {"$object", "attrs"} zurück: das gleiche Objekt aus ``peaks`` (die Ansicht prüft ``is``)."""
-    q = Peak(**d["attrs"])
-    return next((p for p in peaks if p == q), q)
-
-
+# Nur Funktionen, die mit Rust messbar schneller sind (rust-anything bench, ≥ 1.2×); die übrigen kosten mehr
+# beim Übergang, als Rust spart, und bleiben Python.
 if _rs is not None:
-    def noise(y) -> float:  # noqa: F811
-        return _rs.noise(np.asarray(y, dtype=float).tolist())
-
     def find(t, y, t_from=0.0, t_to=None, min_pct=0.05, snr=10.0) -> list[Peak]:  # noqa: F811
         t, y = np.asarray(t, dtype=float).tolist(), np.asarray(y, dtype=float).tolist()
         return [Peak(**d["attrs"]) for d in _rs.find(t, y, t_from, t_to, min_pct, snr)]
-
-    def main_peak(peaks: list[Peak]) -> Peak | None:  # noqa: F811
-        d = _rs.main_peak(peaks)
-        return None if d is None else _same(peaks, d)
-
-    def enantiomers(peaks: list[Peak]) -> tuple[float, Peak, Peak, float] | None:  # noqa: F811
-        e = _rs.enantiomers(peaks)
-        return None if e is None else (e[0], _same(peaks, e[1]), _same(peaks, e[2]), e[3])
-
-    exp_line = _rs.exp_line  # noqa: F811

@@ -1185,22 +1185,17 @@ try:  # APROGRAM_PYTHON_ONLY=1: nur Python, z. B. zum Aufzeichnen des Originals 
 except ImportError:
     _rs = None
 if _rs is not None and not os.environ.get("APROGRAM_PYTHON_ONLY"):
-    solvent_key, qnmr_content, stick_lines = _rs.solvent_key, _rs.qnmr_content, _rs.stick_lines  # noqa: F811
+    # nur, was mit Rust messbar schneller ist (rust-anything bench, ≥ 1.2×); der Rest bleibt Python
     saturation_loss, proton_unit = _rs.saturation_loss, _rs.proton_unit  # noqa: F811
 
-# Rechenkerne des Spektrums aus rust/nmrspec-rs (handgeschrieben wie der Bruker-Leser, ADR-011);
-# gegen die Python-Fassungen oben geprüft in tests/test_nmrspec.py.
+# Rechenkerne des Spektrums aus rust/nmrspec-rs (handgeschrieben, ADR-011): nur Rauschen und sino-Fenster, die
+# mit Rust 10–25× schneller sind; geprüft gegen die Python-Fassungen in tests/test_nmrspec.py.
 try:
     import nmrspec_rs as _spec
 except ImportError:
     _spec = None
 if _spec is not None and not os.environ.get("APROGRAM_PYTHON_ONLY"):
-    _noise_py, _detrended_std_py, _quiet_window_py, _fwhm_py, _runs_py = \
-        _noise, _detrended_std, _quiet_window, _fwhm, _runs
-    _find_peaks_py = find_peaks
-
-    def find_peaks(y, height, prominence):  # noqa: F811
-        return _spec.find_peaks(np.asarray(y, dtype=np.float64), float(height), float(prominence)), {}
+    _noise_py, _detrended_std_py, _quiet_window_py = _noise, _detrended_std, _quiet_window
 
     def _noise(real):  # noqa: F811
         return _spec.noise(np.asarray(real, dtype=np.float64)) if len(real) else _noise_py(real)
@@ -1210,9 +1205,3 @@ if _spec is not None and not os.environ.get("APROGRAM_PYTHON_ONLY"):
 
     def _quiet_window(real, top):  # noqa: F811
         return _spec.quiet_window(np.asarray(real, dtype=np.float64), int(top))
-
-    def _fwhm(y, ppm, i, mhz):  # noqa: F811
-        return _spec.fwhm(np.asarray(y, dtype=np.float64), np.asarray(ppm, dtype=np.float64), int(i), float(mhz))
-
-    def _runs(y, thr, gap):  # noqa: F811
-        return _spec.runs(np.asarray(y, dtype=np.float64), float(thr), int(gap))

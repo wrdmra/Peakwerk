@@ -184,12 +184,7 @@ try:  # APROGRAM_PYTHON_ONLY=1: nur Python, z. B. zum Aufzeichnen des Originals 
 except ImportError:
     _rs = None
 if _rs is not None and not os.environ.get("APROGRAM_PYTHON_ONLY"):
-    tga_line = _rs.tga_line  # noqa: F811
-    dsc_line = _rs.dsc_line  # noqa: F811
-
-    def guess_kind(y) -> str:  # noqa: F811
-        return _rs.guess_kind(np.asarray(y, dtype=float).tolist())
-
+    # nur, was mit Rust messbar schneller ist (rust-anything bench, ≥ 1.2×); guess_kind und die Zeilen bleiben Python
     def tga(t, m, min_loss: float = 0.5) -> Tga:  # noqa: F811
         t, m = np.asarray(t, dtype=float).tolist(), np.asarray(m, dtype=float).tolist()
         r = _rs.tga(t, m, min_loss)["attrs"]

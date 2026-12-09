@@ -192,27 +192,3 @@ def sv_line(sv: SternVolmer | None, tau0: float | None = None, unit: str = "ns",
     if tau0:
         s += f", kq = {_sci(sv.ksv / (tau0 * UNITS[unit]))} M−1 s−1"
     return s + f" (Stern–Volmer, {'τ0/τ' if dynamic else 'I0/I'})"
-
-
-# Rust-Port aus rust/decay-rs (alle aufgezeichneten Fälle gleich, ADR-006); ohne Build gelten die Fassungen oben.
-# fit und stern_volmer bleiben Python (numpy-Felder, ADR-011); den Löser in fit rechnet rust/fit-rs (_fit_rs oben).
-try:  # APROGRAM_PYTHON_ONLY=1: nur Python, z. B. zum Aufzeichnen des Originals für rust-anything
-    import decay_rs as _rs
-except ImportError:
-    _rs = None
-if os.environ.get("APROGRAM_PYTHON_ONLY"):
-    _rs = None
-
-if _rs is not None:
-    def rates(tau: float, phi: float, unit: str = "ns") -> tuple[float, float]:  # noqa: F811
-        return tuple(_rs.rates(tau, phi, unit))
-
-    def exp_line(f: Fit | None, unit: str = "ns", lam_ex: float = 0.0, lam_em: float = 0.0,  # noqa: F811
-                 solvent: str = "", phi: float | None = None) -> str:
-        fd = None if f is None else {"$object": "Fit", "attrs": {"taus": list(f.taus), "amps": list(f.amps)}}
-        return _rs.exp_line(fd, unit, lam_ex, lam_em, solvent, phi)
-
-    def sv_line(sv: SternVolmer | None, tau0: float | None = None, unit: str = "ns",  # noqa: F811
-                dynamic: bool = False) -> str:
-        return _rs.sv_line(None if sv is None else {"$object": "SternVolmer", "attrs": {"ksv": sv.ksv}}, tau0, unit,
-                           dynamic)
