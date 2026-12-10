@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Callable
 
 import pyqtgraph as pg
-from PySide6 import QtCore, QtGui
+from PySide6 import QtCore, QtGui, QtWidgets
 
 pg.setConfigOptions(antialias=True, background="w", foreground="#5f5e5b")
 
@@ -84,6 +84,11 @@ class SpectrumPlot(pg.PlotWidget):
     """Plot, der ohne Daten einen grauen Hinweis in der Mitte zeigt (``hint``, leer = keiner)."""
 
     hint = ""
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        # pyqtgraph speichert den Hintergrund zwischen; sonst bliebe der Hinweis nach dem Laden stehen
+        self.setCacheMode(QtWidgets.QGraphicsView.CacheModeFlag.CacheNone)
 
     def drawBackground(self, p: QtGui.QPainter, rect) -> None:  # noqa: N802
         super().drawBackground(p, rect)

@@ -14,6 +14,25 @@ from aprogram.nmr import core  # noqa: E402
 DATA = Path(__file__).parent / "data"
 
 
+def test_hinweis_verschwindet_mit_daten():
+    """„Noch keine Daten“ darf nach dem Laden nicht stehen bleiben (Hintergrund war zwischengespeichert)."""
+    from aprogram.plot import SpectrumPlot
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    pics = []
+    for hint in ("Noch keine Daten.", ""):
+        p = SpectrumPlot()
+        p.hint = hint
+        p.resize(400, 300)
+        p.show()
+        app.processEvents()
+        p.grab()  # erst leer zeichnen, wie beim Programmstart
+        p.plot([0, 1, 2], [0, 5, 0])
+        app.processEvents()
+        pics.append(p.grab().toImage())
+        p.close()
+    assert pics[0] == pics[1]
+
+
 def test_open_and_analyse(tmp_path):
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()
