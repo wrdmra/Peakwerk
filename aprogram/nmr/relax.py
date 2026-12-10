@@ -6,9 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-import nmrglue as ng
 import numpy as np
-from scipy.optimize import least_squares
 
 from . import bruker, core
 
@@ -30,6 +28,7 @@ def kind(path: Path) -> str | None:
 def read_times(path: Path) -> np.ndarray:
     """Zeiten in s: vdlist direkt, bei vclist Schleifenzahl × Echozeit 2·D20.
     shortcut: Dauer des 180°-Pulses im Echo vernachlässigt (µs gegen ms), wie bei den meisten cpmg-Programmen üblich."""
+    import nmrglue as ng
     path = Path(path)
     if kind(path) == "T1":
         return read_vdlist(path)
@@ -49,6 +48,7 @@ def read_vdlist(path: Path) -> np.ndarray:
 def load(path: Path) -> core.Spectrum:
     """Alle Zeilen wie ein 1D-Spektrum verarbeiten (Fenster und SI aus procs). Angezeigt wird bei T1 die Zeile mit der
     längsten Wartezeit (voll relaxiert), bei T2 die mit der kürzesten; ihre Phase gilt für alle Zeilen."""
+    import nmrglue as ng
     path = Path(path)
     acq = ng.bruker.read_acqus_file(str(path))
     dic, data = ng.bruker.read(str(path))
@@ -91,6 +91,7 @@ class T1Fit:
 
 def fit_t1(t: np.ndarray, y: np.ndarray) -> tuple[float, float, float]:
     """I(t) = I0·(1 − 2A·exp(−t/T1)) wie TopSpins Funktion „invrec“; gibt (T1, I0, A) zurück."""
+    from scipy.optimize import least_squares
     i0 = float(y[np.argmax(t)])
     cross = t[np.argmin(np.abs(y))] if np.any(y < 0) else float(np.median(t))
     q0 = [max(cross / np.log(2), 1e-6), i0, 1.0]
@@ -101,6 +102,7 @@ def fit_t1(t: np.ndarray, y: np.ndarray) -> tuple[float, float, float]:
 
 def fit_t2(t: np.ndarray, y: np.ndarray) -> tuple[float, float]:
     """I(t) = I0·exp(−t/T2), einfacher exponentieller Abfall wie TopSpins „expdec“; gibt (T2, I0) zurück."""
+    from scipy.optimize import least_squares
     i0 = float(y[np.argmin(t)])
     q0 = [max(float(np.median(t)), 1e-6), i0]
     q = least_squares(lambda q: q[1] * np.exp(-t / q[0]) - y, q0, bounds=([1e-6, -np.inf], [np.inf, np.inf])).x

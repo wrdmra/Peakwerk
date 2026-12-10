@@ -8,8 +8,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from scipy.ndimage import uniform_filter1d
-from scipy.signal import find_peaks, peak_widths
 
 from ..ms.core import read_spectrum
 
@@ -26,6 +24,7 @@ def load(path: Path) -> tuple[np.ndarray, np.ndarray]:
 def background(tt: np.ndarray, y: np.ndarray, width_deg: float = 3.0) -> np.ndarray:
     """Untergrund nach SNIP (Ryan 1988): jeder Punkt höchstens der Mittelwert seiner Nachbarn im Abstand p,
     p = 1 … halbe Fensterbreite ``width_deg`` (breiter als jeder Reflex); folgt gekrümmtem Untergrund bis zum Rand."""
+    from scipy.ndimage import uniform_filter1d
     step = float(np.median(np.diff(tt))) or 0.02
     m = min(max(2, int(width_deg / step / 2)), (len(y) - 1) // 2)
     b = uniform_filter1d(y.astype(float), 5, mode="nearest")  # Rauschen glätten, sonst liegt b am Rauschboden
@@ -63,6 +62,7 @@ class Reflex:
 def reflexes(tt: np.ndarray, y: np.ndarray, wavelength: float = ANODES["Cu Kα"], min_rel: float = 2.0,
              instrument_deg: float = 0.0, k: float = 0.9) -> list[Reflex]:
     """Reflexe über ``min_rel`` % des stärksten (nach Untergrundabzug), mit Schwerpunkt der oberen Hälfte als Lage."""
+    from scipy.signal import find_peaks, peak_widths
     tt, y = np.asarray(tt, dtype=float), np.asarray(y, dtype=float)
     net = y - background(tt, y)
     if len(net) < 5 or net.max() <= 0:

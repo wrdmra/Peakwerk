@@ -8,7 +8,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from scipy.signal import find_peaks
 
 from ..ms.core import read_spectrum
 
@@ -43,6 +42,7 @@ class Band:
 def bands(x: np.ndarray, y: np.ndarray, lo: float = 200.0, rel: float = 0.05) -> list[Band]:
     """Maxima oberhalb ``lo`` nm mit Prominenz ≥ ``rel`` × größte Extinktion, aufsteigend nach Wellenlänge.
     Unter 200 nm absorbieren Lösungsmittel und Küvette; die Kante dort ist kein Maximum."""
+    from scipy.signal import find_peaks
     x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
     m = x >= lo
     xs, ys = x[m], y[m]

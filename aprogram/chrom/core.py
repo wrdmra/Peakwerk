@@ -8,7 +8,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from scipy.signal import find_peaks, peak_widths
 
 from ..ms.core import read_spectrum
 
@@ -42,6 +41,7 @@ def find(t: np.ndarray, y: np.ndarray, t_from: float = 0.0, t_to: float | None =
     Grundlinie oder bis zum Tal zum Nachbarn (Lotfällung). Fläche über der Geraden zwischen den Grenzpunkten.
     Peaks unter ``min_pct`` Flächen-% werden verworfen (danach neu normiert). Zeitfenster ``t_from``–``t_to``
     (z. B. Totzeit/Lösungsmittelpeak auslassen)."""
+    from scipy.signal import find_peaks, peak_widths
     t, y = np.asarray(t, dtype=float), np.asarray(y, dtype=float)  # auch Listen (rust/chrom-rs)
     m = (t >= t_from) & (t <= (t_to if t_to is not None else t.max()))
     t, y = t[m], y[m]

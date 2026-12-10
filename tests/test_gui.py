@@ -14,6 +14,16 @@ from aprogram.nmr import core  # noqa: E402
 DATA = Path(__file__).parent / "data"
 
 
+def test_start_ohne_scipy():
+    """scipy und nmrglue erst bei der ersten Auswertung laden: beim Start kosten sie ~1 s."""
+    import subprocess
+    import sys
+    code = ("import sys, aprogram.app; "
+            "print([m for m in sys.modules if m.split('.')[0] in ('scipy', 'nmrglue')])")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout
+    assert out.strip() == "[]"
+
+
 def test_hinweis_verschwindet_mit_daten():
     """„Noch keine Daten“ darf nach dem Laden nicht stehen bleiben (Hintergrund war zwischengespeichert)."""
     from aprogram.plot import SpectrumPlot
