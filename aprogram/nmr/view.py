@@ -170,7 +170,13 @@ class NmrView(QtWidgets.QWidget):
         self.tabs.addTab(self._lit_page(), "Literatur && Bibliothek")
         self.tabs.addTab(self._detail_page(), "Struktur-Details")
         self.tabs.addTab(self._param_page(), "Parameter")
-        self.tabs.setCornerWidget(self.cmd, QtCore.Qt.Corner.TopRightCorner)
+        # in einer Hülle: QTabWidget reserviert für die Ecke nur die Wunschbreite des Feldes (124 statt 150 px) –
+        # das Feld ragte rechts hinaus; der Rand unten hält es über der Trennlinie
+        corner = QtWidgets.QWidget()
+        lay = QtWidgets.QHBoxLayout(corner)
+        lay.setContentsMargins(0, 0, 0, 3)
+        lay.addWidget(self.cmd)
+        self.tabs.setCornerWidget(corner, QtCore.Qt.Corner.TopRightCorner)
         for t, col, editable in ((self.peak_table, 0, ()), (self.int_table, None, (2,)), (self.mult_table, 0, (3,)),
                                  (self.lit_table, 1, ()), (self.assign_table, 0, ())):
             t.cellDoubleClicked.connect(lambda r, c, t=t, col=col, ed=editable: c not in ed and self._zoom_row(t, r, col))
@@ -182,6 +188,7 @@ class NmrView(QtWidgets.QWidget):
         vsplit.setStretchFactor(0, 5)  # Spektrum groß wie in den anderen Reitern; Tabellen darunter ziehbar
         vsplit.setStretchFactor(1, 2)
         vsplit.setSizes([640, 260])
+        vsplit.setChildrenCollapsible(False)  # Spektrum klein ziehen, um die Gruppen zu sehen – nie ganz weg
 
         # rechts: schmaler Inspektor
         self.right_1d = ui.inspector(

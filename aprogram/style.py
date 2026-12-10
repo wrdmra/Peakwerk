@@ -93,9 +93,10 @@ QToolButton:hover {{ background: #f1f0ec; }}
 QToolButton:checked {{ background: #111111; color: #ffffff; }}
 
 QGraphicsView {{ border: 1px solid {LINE}; border-radius: 8px; background: {SURFACE}; }}
-QSplitter::handle {{ background: transparent; }}
-QSplitter::handle:horizontal {{ width: 8px; }}
-QSplitter::handle:vertical {{ height: 8px; }}
+QSplitter::handle {{ background: transparent; border-radius: 3px; }}
+QSplitter::handle:hover {{ background: #ecebe7; }}
+QSplitter::handle:horizontal {{ width: 8px; image: url("{{grip_v}}"); }}
+QSplitter::handle:vertical {{ height: 8px; image: url("{{grip_h}}"); }}
 QScrollBar:vertical {{ background: transparent; width: 10px; margin: 2px; }}
 QScrollBar::handle:vertical {{ background: #dcdad5; border-radius: 3px; min-height: 28px; }}
 QScrollBar::handle:vertical:hover {{ background: #c4c2bc; }}
@@ -128,8 +129,9 @@ QTabWidget#bottomTabs::pane {{ border: none; border-top: 1px solid {LINE}; backg
 """
 
 
-def _arrows() -> tuple[str, str, str]:
-    """Pfeile für Zahlenfelder und Auswahllisten als kleine SVG-Dateien (Qt-Stylesheets brauchen Dateien)."""
+def _arrows() -> tuple[str, ...]:
+    """Pfeile für Zahlenfelder und Auswahllisten, Häkchen und Teilungsgriffe als kleine SVG-Dateien (Qt-Stylesheets
+    brauchen Dateien): up, down, check, grip_h, grip_v."""
     d = Path(tempfile.gettempdir()) / "aprogram_style"
     d.mkdir(exist_ok=True)
     out = []
@@ -143,7 +145,13 @@ def _arrows() -> tuple[str, str, str]:
                  'fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
                  encoding="utf-8")
     out.append(f.as_posix())
-    return out[0], out[1], out[2]
+    # Griffe der Teilungen (Spektrum/Tabellen ziehbar): kurzer Strich in der Mitte, sonst sieht man sie nicht
+    for name, (w, h) in (("grip_h", (32, 4)), ("grip_v", (4, 32))):
+        f = d / f"{name}.svg"
+        f.write_text(f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}"><rect width="{w}" '
+                     f'height="{h}" rx="2" fill="#cfcdc7"/></svg>', encoding="utf-8")
+        out.append(f.as_posix())
+    return tuple(out)
 
 
 def apply(app: QtWidgets.QApplication) -> None:
@@ -164,8 +172,10 @@ def sheet(app: QtWidgets.QApplication, window: QtWidgets.QWidget) -> None:
     """Stylesheet erst nach dem Aufbau des Fensters setzen: davor wendet Qt es bei jedem Einhängen eines Elements
     neu an (~3 s beim Start). Was vorher mit dem ungestylten Fenster gemessen wurde, wird neu gemessen: leere
     Tabellen (fette Überschriften) und die Wunschgröße der Scrollbereiche (rechte Spalte)."""
-    up, down, check = _arrows()
-    app.setStyleSheet(SHEET.replace("{up}", up).replace("{down}", down).replace("{check}", check))
+    sheet_ = SHEET
+    for key, path in zip(("up", "down", "check", "grip_h", "grip_v"), _arrows()):
+        sheet_ = sheet_.replace("{" + key + "}", path)
+    app.setStyleSheet(sheet_)
     for t in window.findChildren(QtWidgets.QTableWidget):
         if not t.rowCount():
             t.resizeColumnsToContents()
