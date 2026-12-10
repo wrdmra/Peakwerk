@@ -77,7 +77,6 @@ class MainWindow(QtWidgets.QMainWindow):
         self.setWindowTitle(f"aprogram {__version__} – Spektrenauswertung")
         self.resize(1500, 900)
         self.setAcceptDrops(True)
-        QtWidgets.QApplication.instance().installEventFilter(self)  # Ablegen über allen Teilfenstern
         self.setWindowIcon(QtGui.QIcon(str(Path(__file__).parent / "icon.png")))
         self.tabs = QtWidgets.QTabWidget()  # Reiterleiste verborgen, gewechselt wird über die Seitenleiste
         self.tabs.setDocumentMode(True)
@@ -173,6 +172,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self.menu_button.setMenu(m)
         self.statusBar().showMessage("Bruker-Ordner oder IR-Datei hierher ziehen oder über Datei öffnen.")
         self._saved = self._state()  # leeres Fenster gilt als unverändert
+        # Ablegen über allen Teilfenstern; erst nach dem Aufbau, sonst laufen ~190 000 Aufbau-Ereignisse durch Python
+        QtWidgets.QApplication.instance().installEventFilter(self)
 
     def _frame(self) -> QtWidgets.QWidget:
         """Seitenleiste mit den Methoden links, rechts Kopfzeile (Titel, Aktionen) über der aktiven Methode."""
@@ -794,6 +795,7 @@ def main() -> None:
     style.apply(app)
     sys.excepthook = show_error
     w = MainWindow()
+    style.sheet(app, w)
     w.show()
     if len(sys.argv) == 1:
         w.show_start()

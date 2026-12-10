@@ -158,5 +158,16 @@ def apply(app: QtWidgets.QApplication) -> None:
                     (QtGui.QPalette.ColorRole.PlaceholderText, "#a5a4a0")):
         pal.setColor(role, QtGui.QColor(c))
     app.setPalette(pal)
+
+
+def sheet(app: QtWidgets.QApplication, window: QtWidgets.QWidget) -> None:
+    """Stylesheet erst nach dem Aufbau des Fensters setzen: davor wendet Qt es bei jedem Einhängen eines Elements
+    neu an (~3 s beim Start). Was vorher mit dem ungestylten Fenster gemessen wurde, wird neu gemessen: leere
+    Tabellen (fette Überschriften) und die Wunschgröße der Scrollbereiche (rechte Spalte)."""
     up, down, check = _arrows()
     app.setStyleSheet(SHEET.replace("{up}", up).replace("{down}", down).replace("{check}", check))
+    for t in window.findChildren(QtWidgets.QTableWidget):
+        if not t.rowCount():
+            t.resizeColumnsToContents()
+    for a in window.findChildren(QtWidgets.QScrollArea, "inspectorArea"):
+        a.setWidget(a.takeWidget())  # QScrollArea merkt sich die Größe des Inhalts beim Einsetzen
