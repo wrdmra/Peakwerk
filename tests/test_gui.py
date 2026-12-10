@@ -24,6 +24,23 @@ def test_start_ohne_scipy():
     assert out.strip() == "[]"
 
 
+def test_nmr_befehlszeile_und_teilung():
+    """Befehlszeile ganz sichtbar (ragte rechts aus den Reitern), Spektrum klein ziehbar, aber nie ganz weg."""
+    from PySide6 import QtCore
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = MainWindow()
+    w.resize(1500, 900)
+    w.show()
+    QtWidgets.QApplication.processEvents()
+    v = w.views[0]
+    right = v.cmd.mapTo(v.tabs, QtCore.QPoint(v.cmd.width(), 0)).x()
+    assert right <= v.tabs.width()
+    s = v.center.widget(0)
+    s.setSizes([0, 2000])
+    assert s.sizes()[0] > 0
+    w.close()
+
+
 def test_hinweis_verschwindet_mit_daten():
     """„Noch keine Daten“ darf nach dem Laden nicht stehen bleiben (Hintergrund war zwischengespeichert)."""
     from aprogram.plot import SpectrumPlot
