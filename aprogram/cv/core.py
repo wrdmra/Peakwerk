@@ -9,7 +9,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from scipy.signal import find_peaks
 
 
 def load(path: Path) -> tuple[np.ndarray, np.ndarray]:
@@ -59,6 +58,7 @@ def peaks(e: np.ndarray, i: np.ndarray, rel: float = 0.1, cycle: int = 1) -> lis
     """Peaks im Zyklus ``cycle`` (1 = erster vollständiger: ein Hin- und ein Rücklauf). Anodisch: Strommaxima auf
     steigendem Potential; kathodisch: Minima auf fallendem. Grundlinie: Gerade vom Beginn des Abschnitts
     (kapazitiver Strom) – shortcut: lineare Grundlinie, bei stark geneigtem Untergrund Werte nur näherungsweise."""
+    from scipy.signal import find_peaks
     e, i = np.asarray(e, dtype=float), np.asarray(i, dtype=float)  # auch Listen (rust/cv-rs, ADR-011)
     sw = sweeps(e)
     k = 2 * (cycle - 1)

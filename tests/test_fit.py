@@ -6,6 +6,7 @@ innerhalb max(1e-5 relativ, 1 % seiner Unsicherheit aus der Kovarianz von scipys
 
 import numpy as np
 import pytest
+import scipy.optimize
 
 from aprogram.decay import core
 from test_decay import T, _decay, _irf
@@ -34,9 +35,9 @@ def test_rust_fit_nach_regel(name, monkeypatch):
         seen["r"] = r = least_squares(*a, **k)
         return r
 
-    least_squares = core.least_squares
+    least_squares = scipy.optimize.least_squares
     monkeypatch.setattr(core, "_fit_rs", None)
-    monkeypatch.setattr(core, "least_squares", capture)
+    monkeypatch.setattr(scipy.optimize, "least_squares", capture)  # fit() importiert es erst beim Aufruf
     ref = core.fit(T, y, n, **kw)
     assert rust.chi2 <= ref.chi2 * (1 + 1e-9)
     if rust.chi2 < ref.chi2 * (1 - 1e-9):
@@ -48,7 +49,7 @@ def test_rust_fit_nach_regel(name, monkeypatch):
             seen["r"] = r = least_squares(fun, start, **{**k, "ftol": 1e-15, "xtol": 1e-15, "gtol": 1e-15})
             return r
 
-        monkeypatch.setattr(core, "least_squares", restart)
+        monkeypatch.setattr(scipy.optimize, "least_squares", restart)
         ref = core.fit(T, y, n, **kw)
         assert ref.chi2 >= rust.chi2 * (1 - 1e-9)
     jac = seen["r"].jac

@@ -5,10 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-import nmrglue as ng
 import numpy as np
-from scipy.ndimage import label, maximum_filter, minimum_filter
-from scipy.ndimage import sum as label_sum
 
 from . import bruker
 from .core import _p
@@ -65,6 +62,7 @@ def _axis(p: dict, n: int) -> np.ndarray:
 
 
 def load(path: Path, from_ser: bool = False) -> Spectrum2D:
+    import nmrglue as ng
     path = Path(path)
     pdata = path / "pdata" / "1"
     acq = ng.bruker.read_acqus_file(str(path))
@@ -87,6 +85,7 @@ def load(path: Path, from_ser: bool = False) -> Spectrum2D:
 
 
 def _f1(x: np.ndarray, size: int) -> np.ndarray:
+    import nmrglue as ng
     x = ng.proc_base.sp(x.T, off=0.5, end=1.0, pow=2)
     return np.asarray(ng.proc_base.fft(ng.proc_base.zf_size(x, size)).T)
 
@@ -94,6 +93,7 @@ def _f1(x: np.ndarray, size: int) -> np.ndarray:
 def _from_ser(path: Path, meta: dict, size: tuple[int, int] = (1024, 2048)) -> Spectrum2D:
     """Betragsspektrum aus der SER (wie ailsa.case.rawproc.process_2d): quadrierter Sinus in beiden
     Dimensionen, Zero-Filling, Echo-Antiecho bzw. States kombiniert. Vorzeichen gehen verloren."""
+    import nmrglue as ng
     dic, data = ng.bruker.read(str(path))
     data = ng.bruker.remove_digital_filter(dic, data)
     fnmode = int(_p(dic, "acqu2s", "FnMODE", 0) or 0)
@@ -159,6 +159,7 @@ class CrossPeak:
 
 def pick_peaks(spec: Spectrum2D, threshold: float, size: int = 5) -> list[CrossPeak]:
     """Lokale Maxima (und bei Vorzeichen auch Minima) über ``threshold`` (Absolutwert)."""
+    from scipy.ndimage import maximum_filter, minimum_filter
     d = spec.data
     # t1-Rauschen: Streifen entlang F1 an starken Signalen; ein Kreuzpeak muss deutlich über seiner Spalte liegen
     streak = 1.4826 * np.median(np.abs(d), axis=0)[None, :]
@@ -189,6 +190,8 @@ def volumes(spec: Spectrum2D, peaks: list[CrossPeak], level: float) -> None:
     bei dieser Schwelle, teilen sie sich ein Gebiet (dann die Konturschwelle erhöhen). Der Rand unter der
     Schwelle fehlt (bei Gaußform der Anteil Schwelle/Höhe): schwache Peaks kommen etwas zu klein heraus.
     Setzt ``p.volume``."""
+    from scipy.ndimage import label
+    from scipy.ndimage import sum as label_sum
     d = spec.data
     lab = {s: label(s * d >= level)[0] for s in (1, -1)}
     for p in peaks:

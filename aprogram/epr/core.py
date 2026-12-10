@@ -8,7 +8,6 @@ import os
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.signal import find_peaks
 
 from ..ms.core import read_spectrum
 
@@ -43,6 +42,7 @@ class Line:
 def lines(b: np.ndarray, y: np.ndarray, nu_ghz: float, rel: float = 0.1) -> list[Line]:
     """Je Linie ein positives Maximum und das nächste Minimum rechts davon (Ableitung einer Absorption);
     Mitte = Nulldurchgang dazwischen (linear interpoliert), sonst die Mitte der beiden."""
+    from scipy.signal import find_peaks
     b, y = np.asarray(b, dtype=float), np.asarray(y, dtype=float)
     y = np.convolve(y - np.median(y), np.ones(5) / 5, mode="same")
     span = float(y.max() - y.min()) or 1.0

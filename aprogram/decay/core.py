@@ -8,7 +8,6 @@ import os
 from dataclasses import dataclass, field
 
 import numpy as np
-from scipy.optimize import least_squares
 
 from ..ms.core import read_spectrum
 
@@ -66,6 +65,7 @@ def fit(t: np.ndarray, y: np.ndarray, n: int = 1, irf: np.ndarray | None = None,
         hi: float | None = None) -> Fit | None:
     """``irf`` auf dasselbe Zeitraster wie ``t`` (sonst Tail-Fit ab dem Maximum). ``lo``/``hi`` begrenzen den Bereich.
     Gewichte 1/√max(y, 1) (Poisson). Startwerte: ein τ aus der Steigung von ln(y) hinter dem Maximum, gespreizt."""
+    from scipy.optimize import least_squares
     t, y = np.asarray(t, float), np.asarray(y, float)
     tail = irf is None
     k0 = int(np.argmax(y))

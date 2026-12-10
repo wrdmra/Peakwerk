@@ -14,9 +14,7 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-import nmrglue as ng
 import numpy as np
-from scipy.optimize import least_squares
 
 from . import bruker
 
@@ -24,7 +22,6 @@ try:  # Rust-Port aus rust/phase-rs: bitgleiche Phasen, etwa 2–3x schneller; o
     from phase_rs import acme
 except ImportError:
     from .phase.acme import acme
-from scipy.signal import find_peaks
 
 # Restsignal des Lösungsmittels (1H, 13C) und Wasser (1H); Werte nach Fulmer et al. 2010
 SOLVENTS: dict[str, dict[str, list[float]]] = {
@@ -175,6 +172,7 @@ class Spectrum:
 
     def phased(self, c: np.ndarray) -> np.ndarray:
         """Realteil von ``c`` mit der Phase dieses Spektrums (Pivot wie in TopSpin), z. B. für Serienzeilen."""
+        import nmrglue as ng
         n = len(self.complex_data)
         return ng.proc_base.ps(c, p0=self.ph0 - self.ph1 * self.pivot / n, p1=self.ph1).real
 
@@ -287,6 +285,7 @@ def is_nmr_jcamp(path: Path) -> bool:
 
 def read_jcamp(path: Path) -> Spectrum:
     """1D-NMR-Spektrum aus JCAMP-DX (XYDATA oder NTUPLES mit Real-/Imaginärteil), x in Hz oder ppm."""
+    import nmrglue as ng
     path = Path(path)
     dic, data = ng.jcampdx.read(str(path))
 
@@ -370,6 +369,7 @@ def dc_correct(fid: np.ndarray, bc_mod: int) -> np.ndarray:
 def parameters(path: Path) -> list[tuple[str, str, str]]:
     """Alle Parameter eines Experiments wie TopSpins Parameteransicht: ``(Datei, Name, Wert)`` aus acqus, acqu2s,
     pdata/1/procs und proc2s. Von Listen (P, D, PLW, …) werden die Werte ≠ 0 als „[i]=v“ gezeigt."""
+    import nmrglue as ng
     path = Path(path)
     rows = []
     for f in ("acqus", "acqu2s", "pdata/1/procs", "pdata/1/proc2s"):
@@ -387,6 +387,7 @@ def parameters(path: Path) -> list[tuple[str, str, str]]:
 
 def read_proc(path: Path) -> dict:
     """Fenster- und Größenparameter aus pdata/1/procs (leer, wenn es keine gibt)."""
+    import nmrglue as ng
     f = Path(path) / "pdata" / "1" / "procs"
     if not f.is_file():
         return {}
@@ -433,6 +434,7 @@ def load(path: Path, from_fid: bool = False, lb: float | None = None, proc: dict
     """Lädt ein Experiment: verarbeitetes Spektrum aus pdata/1, sonst (oder auf Wunsch) aus der FID.
     Die FID wird mit den Fensterparametern aus ``proc`` verarbeitet (Vorgabe: pdata/1/procs wie in TopSpin);
     ``lb`` überschreibt LB."""
+    import nmrglue as ng
     path = Path(path)
     pdata = path / "pdata" / "1"
     acq = ng.bruker.read_acqus_file(str(path))
@@ -526,6 +528,7 @@ def pick_peaks(spec: Spectrum, lo: float | None = None, hi: float | None = None,
                min_rel: float = 0.0, psign: int = 0) -> list[Peak]:
     """Peaks über ``snr``·Rauschen (und über ``min_rel``·größter Peak im Bereich).
     ``psign`` wie TopSpin: 0 positive, 1 negative (Höhe < 0), 2 beide Vorzeichen."""
+    from scipy.signal import find_peaks
     sl = spec.window(lo, hi) if lo is not None and hi is not None else slice(0, len(spec.real))
     y = spec.real[sl]
     signs = {0: (1,), 1: (-1,), 2: (1, -1)}[psign]
@@ -616,6 +619,7 @@ def deconvolve(spec: Spectrum, lo: float, hi: float, max_lines: int = 12) -> tup
     """Linienzerlegung wie TopSpin dcon: Summe von Pseudo-Voigt-Linien (Lorentz/Gauß gemischt) plus konstanter
     Untergrund, an das Spektrum zwischen lo und hi angepasst (kleinste Quadrate). Startwerte: die Peaks im Bereich.
     Gibt die Linien und die angepasste Kurve (auf spec.ppm[window]) zurück."""
+    from scipy.optimize import least_squares
     sl = spec.window(lo, hi)
     hz = spec.ppm[sl] * spec.mhz
     y = spec.real[sl]
@@ -1080,6 +1084,7 @@ def saturation_loss(flip_deg: float, tr: float, t1_slow: float = 3.0, t1_fast: f
 
 def quant_hint(spec: Spectrum) -> str | None:
     """Hinweis, wenn Pulswinkel und Wiederholzeit (D1 + AQ) des 1H-Spektrums keine quantitativen Integrale zulassen."""
+    import nmrglue as ng
     if spec.nucleus != "1H" or not (spec.path / "acqus").is_file():
         return None
     acq = ng.bruker.read_acqus_file(str(spec.path))["acqus"]

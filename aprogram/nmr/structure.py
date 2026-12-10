@@ -9,7 +9,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 import numpy as np
-from scipy.optimize import linear_sum_assignment
 
 from .. import chem
 from .core import _SPINS, Multiplet
@@ -46,6 +45,7 @@ class Result:
 
 def _assign(envs: list[chem.Env], pos: list[float], cost) -> list[tuple[int, int]]:
     """(Umgebung, Signal)-Paare mit minimalen Kosten; Paare mit Kosten ≥ BIG verfallen."""
+    from scipy.optimize import linear_sum_assignment
     if not envs or not pos:
         return []
     c = np.array([[cost(e, k) for k in range(len(pos))] for e in envs])

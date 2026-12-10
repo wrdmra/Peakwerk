@@ -7,7 +7,6 @@ import os
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.signal import find_peaks
 
 from ..ms.core import read_spectrum
 
@@ -40,6 +39,7 @@ class Band:
 
 def cotton(x: np.ndarray, y: np.ndarray, lo: float = 190.0, rel: float = 0.05) -> list[Band]:
     """Positive und negative Extrema ab ``lo`` mit Prominenz über ``rel`` × größtem Betrag, nach Wellenlänge."""
+    from scipy.signal import find_peaks
     x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)  # auch Listen (rust/cd-rs, ADR-011)
     m = x >= lo
     xs, ys = x[m], y[m]

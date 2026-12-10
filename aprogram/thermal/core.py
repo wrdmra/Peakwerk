@@ -9,7 +9,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from scipy.signal import find_peaks
 
 
 def _cells(line: str) -> list[str]:
@@ -82,6 +81,7 @@ class Tga:
 
 def tga(t: np.ndarray, m: np.ndarray, min_loss: float = 0.5) -> Tga:
     """Stufen aus den Maxima der DTG (−dm/dT); Grenzen in den DTG-Minima dazwischen. Masse in % der Anfangsmasse."""
+    from scipy.signal import find_peaks
     t, m = np.asarray(t, dtype=float), np.asarray(m, dtype=float)
     g, y = _grid(t, m)
     y = 100 * y / y[: max(1, len(y) // 200)].mean()  # Anfangsmasse = 100 %
@@ -120,6 +120,7 @@ def dsc(t: np.ndarray, q: np.ndarray, rate: float = 10.0, mass_mg: float = 0.0, 
     """Peaks über ``rel`` × größte Abweichung von der Grundlinie. Grenzen, wo das Signal wieder auf
     Grundlinienniveau ist; lineare Basislinie dazwischen; Onset = Wendetangente ∩ Basislinie.
     Enthalpie = ∫ q dT / Heizrate: mit ``mass_mg`` ist q in mW, ohne in W/g (normiert)."""
+    from scipy.signal import find_peaks
     t, q = np.asarray(t, dtype=float), np.asarray(q, dtype=float)
     g, y = _grid(t, q)
     y = _smooth(y, 15)

@@ -7,7 +7,6 @@ import os
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.signal import find_peaks, peak_widths
 
 from ..ms.core import read_spectrum
 from ..xrd.core import background
@@ -57,6 +56,7 @@ class Band:
 
 def bands(x: np.ndarray, y: np.ndarray, lo: float = 100.0, rel: float = 0.05) -> list[Band]:
     """Maxima ab ``lo`` mit Prominenz über ``rel`` × stärkster Bande (Basislinie vorher abziehen)."""
+    from scipy.signal import find_peaks, peak_widths
     x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
     m = x >= lo
     if m.sum() < 5:
