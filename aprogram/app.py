@@ -931,6 +931,12 @@ def _smoke_deep(w: MainWindow) -> bool:
         dialog = CandidateDialog(w)
         if not dialog.results:
             return False
+        from .assignment_view import AssignmentDialog
+
+        visual = AssignmentDialog(dialog, dialog.results[0].smiles, dialog.data)
+        visual.select_atom(0)
+        if not visual.selected:
+            return False
         dialog.deleteLater()
         with tempfile.TemporaryDirectory() as t:
             ir.write_pdf(Path(t) / "ir.pdf")

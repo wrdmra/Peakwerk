@@ -26,6 +26,7 @@ EXAMPLES = {
 
 @dataclass
 class Measurements:
+    spectra: dict = field(default_factory=dict, kw_only=True)
     h: list = field(default_factory=list)
     c: list = field(default_factory=list)
     groups: list = field(default_factory=list)
@@ -130,12 +131,11 @@ def _nmr(result, match):
     return assigned
 
 
-def _contacts(result, mol, contacts, h, c):
+def assigned_contacts(mol, contacts, h, c):
     def locate(signals, ppm, tol):
         matches = [atoms for x, atoms in signals if abs(x - ppm) <= tol]
         return set(matches[0]) if len(matches) == 1 else set()
 
-    hits = total = 0
     for kind, x, y in contacts:
         if kind == "COSY" and abs(x - y) <= H_TOL:
             continue
@@ -147,7 +147,12 @@ def _contacts(result, mol, contacts, h, c):
         possible = a if kind == "HSQC" else neighbors
         if kind == "HMBC":
             possible = neighbors | ({j for i in neighbors for j, _ in mol.atoms[i].nbrs} - a)
-        fits = bool(possible & b)
+        yield kind, x, y, a, b, bool(possible & b)
+
+
+def _contacts(result, mol, contacts, h, c):
+    hits = total = 0
+    for kind, x, y, _, _, fits in assigned_contacts(mol, contacts, h, c):
         hits += fits
         if total < 20:
             result.details.append(f"{kind}  {x:.3f} / {y:.3f} ppm – " + ("vereinbar" if fits else "Zuordnung prüfen"))
@@ -159,7 +164,7 @@ def _contacts(result, mol, contacts, h, c):
                               f"{len(contacts) - total} nicht bewertet. Kein Einfluss auf die Reihenfolge.")
 
 
-def _parse(smiles):
+def parse_candidate(smiles):
     if len(smiles) > 300 or any(x in smiles for x in ".[+]"):
         raise ValueError("Nur einzelne neutrale organische Strukturen ohne Klammeratome, bis 300 Zeichen.")
     mol = chem.parse_smiles(smiles)
@@ -202,7 +207,7 @@ def rank(entries, data, *, generate_isomers=False):
     seen = set()
     for smiles, name in (entries | {s: generated[s] for s in generated if s not in entries}).items():
         try:
-            mol = _parse(smiles)
+            mol = parse_candidate(smiles)
             if generated:
                 key = _tree_key(mol)
                 if key is not None and key in seen:
