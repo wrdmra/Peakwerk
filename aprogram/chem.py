@@ -42,6 +42,8 @@ def parse_smiles(smiles: str) -> Mol:
     prev, bond = -1, None
 
     def link(a: int, b: int, order: float | None) -> None:
+        if a < 0 or a == b or any(j == b for j, _ in atoms[a].nbrs):
+            raise ValueError("Ungültiger Ringschluss im SMILES.")
         o = order or (1.5 if atoms[a].arom and atoms[b].arom else 1.0)
         atoms[a].nbrs.append((b, o))
         atoms[b].nbrs.append((a, o))
@@ -49,15 +51,23 @@ def parse_smiles(smiles: str) -> Mol:
     for m in _ATOM.finditer(s):
         t = m.group(0)
         if t in "-=#:":
+            if prev < 0 or bond is not None:
+                raise ValueError("Ungültige Bindung im SMILES.")
             bond = {"-": 1.0, "=": 2.0, "#": 3.0, ":": 1.5}[t]
         elif t in "/\\.":
             if t == ".":
                 prev = -1
         elif t == "(":
+            if prev < 0 or bond is not None:
+                raise ValueError("Ungültige Verzweigung im SMILES.")
             stack.append(prev)
         elif t == ")":
+            if not stack or stack[-1] == prev or bond is not None:
+                raise ValueError("Ungültige Klammer im SMILES.")
             prev = stack.pop()
         elif t[0] in "%0123456789":
+            if prev < 0:
+                raise ValueError("Ring ohne Atom im SMILES.")
             if t in rings:
                 j, ob = rings.pop(t)
                 link(prev, j, bond or ob)
@@ -76,7 +86,7 @@ def parse_smiles(smiles: str) -> Mol:
             if prev >= 0:
                 link(prev, len(atoms) - 1, bond)
             prev, bond = len(atoms) - 1, None
-    if rings or stack or not atoms:
+    if rings or stack or not atoms or bond is not None or prev < 0:
         raise ValueError(f"SMILES nicht lesbar (Ring/Klammer offen): {smiles!r}")
     for a in atoms:
         if a.explicit_h is not None:

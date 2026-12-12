@@ -1,0 +1,214 @@
+"""Strukturhypothesen anhand der gemessenen Probe vergleichen. Keine Identitätswahrscheinlichkeit."""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from itertools import combinations_with_replacement
+
+from . import chem
+from .ir import structure as ir
+from .ms import core as ms
+from .nmr import structure
+from .nmr.assign2d import C_TOL_HMBC, C_TOL_HSQC, H_TOL
+
+# Kleine Startauswahl mit Konstitutionsisomeren. Eigene Bibliotheken und Eingaben ergänzen sie.
+EXAMPLES = {
+    "CCO": "Ethanol", "COC": "Dimethylether", "CC(C)=O": "Aceton", "CCC=O": "Propanal",
+    "CCCO": "1-Propanol", "CC(C)O": "2-Propanol", "CCOC": "Methoxyethan",
+    "CC(=O)O": "Essigsäure", "COC=O": "Methylformiat", "CCC(=O)O": "Propionsäure",
+    "CC(=O)OC": "Methylacetat", "CCOC=O": "Ethylformiat", "CCOC(=O)C": "Ethylacetat",
+    "CCCC(=O)O": "Buttersäure", "CCC(=O)OC": "Methylpropionat", "CC(C)C(=O)O": "Isobuttersäure",
+    "c1ccccc1": "Benzol", "Cc1ccccc1": "Toluol", "Oc1ccccc1": "Phenol", "COc1ccccc1": "Anisol",
+    "OCc1ccccc1": "Benzylalkohol", "N#Cc1ccccc1": "Benzonitril", "O=Cc1ccccc1": "Benzaldehyd",
+    "O=C(O)c1ccccc1": "Benzoesäure", "CC(=O)c1ccccc1": "Acetophenon", "CC(C)Cc1ccc(cc1)C(C)C(=O)O": "Ibuprofen",
+}
+
+
+@dataclass
+class Measurements:
+    h: list = field(default_factory=list)
+    c: list = field(default_factory=list)
+    groups: list = field(default_factory=list)
+    contacts: list = field(default_factory=list)  # (Art, F2, F1)
+    formula: str = ""
+    found: float | None = None
+    adduct: str = "[M+H]+"
+    tolerance: float = 5.0
+
+
+def _branches(parts):
+    return "".join(f"({p})" for p in parts[:-1]) + (parts[-1] if parts else "")
+
+
+def generate(data):
+    """Offenkettige gesättigte Alkohole/Ether, Aldehyde/Ketone und Säuren/Ester bis C6."""
+    if not data.formula and data.found is None:
+        return {}
+    alkyl = {0: [""]}
+    out = {}
+    for n in range(1, 7):
+        smaller = [s for k in range(1, n) for s in alkyl[k]]
+        alkyl[n] = ["C" + _branches(parts) for size in range(4)
+                    for parts in combinations_with_replacement(smaller, size)
+                    if sum(s.count("C") for s in parts) == n - 1]
+        for prefix, total, oxygens, extra in (("O", n, 1, 2), ("O=C", n - 1, 1, 0), ("O=C", n - 1, 2, 0)):
+            f = {"C": n, "H": 2*n + extra, "O": oxygens}
+            if data.formula:
+                if ms.hill(f) != data.formula:
+                    continue
+            elif abs(ms.ppm(data.found, ms.mz(f, data.adduct))) > data.tolerance:
+                continue
+            for i in range(total + 1):
+                for a in alkyl[i]:
+                    for b in alkyl[total - i]:
+                        if oxygens == 1 and a > b:
+                            continue
+                        parts = [s for s in (a, ("O" if oxygens == 2 else "") + b) if s]
+                        smi = prefix + _branches(parts)
+                        out[smi] = f"{smi} (berechnet)"
+    return out
+
+
+def _tree_key(mol):
+    """Gleiche offenkettige Struktur trotz verschiedener SMILES nur einmal vorschlagen."""
+    if sum(len(a.nbrs) for a in mol.atoms) != 2 * (len(mol.atoms) - 1):
+        return None
+    oxygen = [i for i, a in enumerate(mol.atoms) if a.el == "O"]
+    if not oxygen:
+        return None
+
+    def branch(i, parent):
+        atom = mol.atoms[i]
+        return (atom.el, atom.h, tuple(sorted((order, branch(j, i)) for j, order in atom.nbrs if j != parent)))
+
+    return min(branch(i, -1) for i in oxygen)
+
+
+@dataclass
+class Comparison:
+    name: str
+    smiles: str
+    formula: str
+    cells: dict = field(default_factory=dict)
+    details: list = field(default_factory=list)
+    ratios: list = field(default_factory=list)
+    conflicts: dict = field(default_factory=dict)
+
+    def evidence(self, key, hits, total):
+        if total:
+            self.cells[key] = f"{hits}/{total}"
+            self.ratios.append(hits / total)
+
+    @property
+    def rank(self):
+        return len(self.conflicts), -sum(self.ratios) / max(1, len(self.ratios))
+
+    def report(self):
+        return "\n".join([f"{self.name}   ·   {self.formula}   ·   {self.smiles}",
+                          *self.conflicts.values(), *self.details])
+
+
+def _nmr(result, match):
+    good = 0
+    expected = 0
+    assigned = []
+    for row in match.rows:
+        e = row.env
+        if row.ppm is None and e.exchangeable:
+            continue
+        expected += 1
+        obs = "offen"
+        if row.ppm is not None:
+            inside = e.lo <= row.ppm <= e.hi
+            good += int(inside and row.ok and not row.note)
+            obs = f"{row.ppm:.2f} ppm" + ("" if inside else " außerhalb")
+            assigned.append((row.ppm, e.atoms))
+        result.details.append(f"{match.nucleus}  {e.label} ({e.lo:g}–{e.hi:g} ppm) → {obs} {row.note}".strip())
+    if match.extra:
+        result.details.append(f"{match.nucleus} nicht zugeordnet: " + ", ".join(f"{x:.2f}" for x in match.extra) + " ppm")
+    result.evidence(match.nucleus, good, expected + len(match.extra))
+    return assigned
+
+
+def _contacts(result, mol, contacts, h, c):
+    def locate(signals, ppm, tol):
+        matches = [atoms for x, atoms in signals if abs(x - ppm) <= tol]
+        return set(matches[0]) if len(matches) == 1 else set()
+
+    hits = total = 0
+    for kind, x, y in contacts:
+        if kind == "COSY" and abs(x - y) <= H_TOL:
+            continue
+        a = locate(h, x, H_TOL)
+        b = locate(h, y, H_TOL) if kind == "COSY" else locate(c, y, C_TOL_HSQC if kind == "HSQC" else C_TOL_HMBC)
+        if not a or not b:
+            continue
+        neighbors = {j for i in a for j, _ in mol.atoms[i].nbrs}
+        possible = a if kind == "HSQC" else neighbors
+        if kind == "HMBC":
+            possible = neighbors | ({j for i in neighbors for j, _ in mol.atoms[i].nbrs} - a)
+        fits = bool(possible & b)
+        hits += fits
+        if total < 20:
+            result.details.append(f"{kind}  {x:.3f} / {y:.3f} ppm – " + ("vereinbar" if fits else "Zuordnung prüfen"))
+        total += 1
+    if contacts:
+        # Nur Zusatzhinweis: Mehrdeutige Zuordnungen und Fernkopplungen können den Vergleich verzerren.
+        result.cells["2D"] = f"{hits}/{total}" if total else "offen"
+        result.details.append(f"2D  {hits} von {total} zuordenbaren Kontakten vereinbar, "
+                              f"{len(contacts) - total} nicht bewertet. Kein Einfluss auf die Reihenfolge.")
+
+
+def _parse(smiles):
+    if len(smiles) > 300 or any(x in smiles for x in ".[+]"):
+        raise ValueError("Nur einzelne neutrale organische Strukturen ohne Klammeratome, bis 300 Zeichen.")
+    mol = chem.parse_smiles(smiles)
+    if any(sum(o for _, o in a.nbrs) > max(chem._VALENCE[a.el]) for a in mol.atoms if not a.arom):
+        raise ValueError("Unzulässige Bindungszahl.")
+    return mol
+
+
+def compare(smiles, name, data, mol):
+    formula = chem.formula(mol)
+    r = Comparison(name or smiles, smiles, formula)
+    if data.formula and formula != data.formula:
+        r.conflicts["Formel"] = f"Abweichung von der vorgegebenen Summenformel {data.formula}."
+    if data.found is not None:
+        calc = ms.mz(ms.parse_formula(formula), data.adduct)
+        delta = ms.ppm(data.found, calc)
+        r.cells["HRMS"] = f"{delta:+.2f} ppm"
+        r.details.append(f"HRMS  {data.adduct} berechnet {calc:.6f}, gemessen {data.found:.6f} ({delta:+.2f} ppm)")
+        if abs(delta) > data.tolerance:
+            r.conflicts["HRMS"] = f"HRMS außerhalb der Toleranz von ±{data.tolerance:g} ppm."
+    h = _nmr(r, structure.match_h(mol, data.h)) if data.h else []
+    c = _nmr(r, structure.match_c(mol, data.c)) if data.c else []
+    _contacts(r, mol, data.contacts, h, c)
+    if data.groups:
+        rows = ir.compare(smiles, data.groups, 0.5)
+        r.evidence("IR", sum(row["status"] == "erwartet + gefunden" for row in rows), len(rows))
+        r.details.extend(f"IR  {row['group']} – {row['status']}" for row in rows)
+    return r
+
+
+def rank(entries, data, *, generate_isomers=False):
+    if data.found is not None and (not math.isfinite(data.found) or data.found <= 0):
+        raise ValueError("Positives, endliches m/z im MS-Reiter eintragen.")
+    if data.formula:
+        data.formula = ms.hill(ms.parse_formula(data.formula))
+    if not (data.h or data.c or data.groups or data.found is not None or data.formula):
+        raise ValueError("Zuerst NMR laden, IR analysieren oder m/z bzw. Summenformel im MS-Reiter eintragen.")
+    results, errors = [], []
+    generated = generate(data) if generate_isomers else {}
+    seen = set()
+    for smiles, name in (entries | {s: generated[s] for s in generated if s not in entries}).items():
+        try:
+            mol = _parse(smiles)
+            if generated:
+                key = _tree_key(mol)
+                if key is not None and key in seen:
+                    continue
+                seen.add(key)
+            results.append(compare(smiles, name, data, mol))
+        except (ValueError, KeyError, IndexError, ZeroDivisionError, OverflowError) as exc:
+            errors.append(f"{smiles} – nicht ausgewertet ({exc})")
+    return sorted(results, key=lambda x: x.rank), errors
