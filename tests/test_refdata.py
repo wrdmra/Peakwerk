@@ -14,8 +14,8 @@ from aprogram.nmr.fragments import find_fragments
 
 ROOT = Path(os.environ.get("APROGRAM_REFDATA", Path(__file__).parents[1].parent / "aprogram_refdata"))
 
-# Ordner (BMRB-Eintrag): erwartete Fragmente. Phenylalanin, p-Kresol (Ar-CH3) und Leucin fehlen bewusst: dort sind
-# die Integrale selbst verzerrt (Aromaten-H ~30 % zu klein) bzw. die zwei CH3-d fallen zu einem „t“ zusammen.
+# Für p-Kresol prüfen wir nur den para-Ring. Die Grenzen bei der Methylgruppe,
+# Phenylalanin und Leucin sind in docs/VALIDIERUNG.md dokumentiert.
 REF = {
     "ethanol": {"Ethyl"},                                          # bmse000297
     "propionsaeure": {"Ethyl"},                                    # bmse000179

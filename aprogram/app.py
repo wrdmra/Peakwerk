@@ -718,6 +718,7 @@ class MainWindow(QtWidgets.QMainWindow):
         return crosscheck.report(crosscheck.check(
             d1[0].mults if d1 else None, [p.ppm for p in core.drop_solvent(d13[0].spec, d13[0].peaks)] if d13 else None,
             groups, smiles, hrms=(ms.formula.text(), ms.adduct.currentText(), ms._found()),
+            hrms_tol=ms.tol.value(),
             ea=(ms.formula.text(), ms._ea_found(), ms.solvate.text()),
             tga=[(st.onset, st.loss) for st in th.result.steps] if th.path and th.kind.currentText() == "TGA" else None,
             dsc_melt=next((e.onset for e in th.result if e.kind == "endo"), None)

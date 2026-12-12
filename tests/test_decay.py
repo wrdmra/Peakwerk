@@ -18,6 +18,17 @@ def _decay(amps, taus, bg=5.0, peak=10000, seed=0):
     return np.random.default_rng(seed).poisson(y).astype(float)
 
 
+@pytest.mark.parametrize("tau", [1.0, 3.0, 6.0])
+def test_lifetime_recovery(tau):
+    errors = []
+    for seed in range(11, 16):
+        y = _decay([1], [tau], seed=seed)
+        r = core.fit(T, y, 1, lo=6.0)
+        errors.append(r.taus[0] / tau - 1)
+    print(f"τ {tau:g} ns max |Δ| = {max(map(abs, errors)):.3%}")
+    assert all(abs(e) <= 0.02 for e in errors)
+
+
 def test_mono_tail_und_laden(tmp_path):
     y = _decay([1], [3.0])
     f = tmp_path / "d.txt"

@@ -19,6 +19,19 @@ def _csv(tmp_path, y, x=X, name="uv.csv"):
     return f
 
 
+@pytest.mark.parametrize("concentration", [2.5e-5, 5e-5, 1e-4])
+def test_epsilon_recovery(concentration):
+    errors = []
+    for seed in range(11, 16):
+        y = 8000 * concentration * np.exp(-((X - 254) / 12) ** 2)
+        y += np.random.default_rng(seed).normal(0, 0.0005, len(X))
+        band, = core.bands(X, y)
+        assert abs(band.nm - 254) <= 1
+        errors.append(core.epsilon(band.a, concentration) / 8000 - 1)
+    print(f"UV {concentration * 1e6:g} µM max |Δε| relativ = {max(map(abs, errors)):.3%}")
+    assert all(abs(e) <= 0.01 for e in errors)
+
+
 def test_bands_epsilon_line(tmp_path):
     x, y = core.load(_csv(tmp_path, Y))
     b = core.bands(x, y)

@@ -21,6 +21,19 @@ def _chrom(seed=0):
     return y + rng.normal(0, 0.05, len(T))
 
 
+@pytest.mark.parametrize("fraction", [50, 90, 98])
+def test_area_recovery(fraction):
+    errors = []
+    for seed in range(11, 16):
+        y = _g(4, fraction) + _g(8, 100 - fraction) + 0.5 * T
+        y += np.random.default_rng(seed).normal(0, 0.05, len(T))
+        peaks = core.find(T, y)
+        assert len(peaks) == 2
+        errors.append(peaks[0].pct - fraction)
+    print(f"Chrom {fraction}% max |Δ| = {max(map(abs, errors)):.4f} Prozentpunkte")
+    assert all(abs(e) <= 0.4 for e in errors)
+
+
 def test_peaks_and_purity():
     y = _chrom()
     peaks = core.find(T, y, t_from=1.5)  # Totzeit/Lösungsmittel auslassen

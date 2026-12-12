@@ -90,6 +90,10 @@ class MsView(QtWidgets.QWidget):
 
         self.cand_t = _table(["Summenformel (M)", "Ion m/z", "Δ ppm", "DBE", "Isotopenmuster"])
         self.cand_t.cellDoubleClicked.connect(self._take_candidate)
+        self.tol.valueChanged.connect(self.calculate)
+        for signal in (self.tol.valueChanged, self.adduct.currentIndexChanged,
+                       self.found.textChanged, self.elements.textChanged):
+            signal.connect(self._clear_candidates)
         self.peak_t = _table(["m/z", "Int. %"])
         self.peak_t.cellDoubleClicked.connect(self._take_peak)
         self.iso_t = _table(["m/z", "rel. %"])
@@ -131,6 +135,7 @@ class MsView(QtWidgets.QWidget):
         except (OSError, ValueError) as e:
             QtWidgets.QMessageBox.warning(self, "MS", str(e))
             return
+        self._clear_candidates()
         self.path = path
         top = float(self.y.max()) or 1.0
         self.peaks = core.pick(self.x, self.y)
@@ -175,7 +180,8 @@ class MsView(QtWidgets.QWidget):
 
     def _found(self) -> float | None:
         try:
-            return float(self.found.text().replace(",", ".")) or None
+            value = float(self.found.text().replace(",", "."))
+            return value if np.isfinite(value) and value > 0 else None
         except ValueError:
             return None
 
@@ -199,9 +205,11 @@ class MsView(QtWidgets.QWidget):
                  (f"{name} ber.", f"{calc:.4f}")]
         if found:
             d = core.ppm(found, calc)
-            ok = "#1e8449" if abs(d) <= 5 else "#c0392b"
+            ok = "#1e8449" if abs(d) <= self.tol.value() else "#c0392b"
             txt += f"<br>gefunden {found:.4f}: <b style='color:{ok}'>{d:+.1f} ppm</b>"
             tiles += [("gefunden", f"{found:.4f}"), ("Abweichung", f"{d:+.1f} ppm", ok)]
+        elif self.found.text().strip():
+            txt += "<br>Ungültiges m/z. Bitte eine positive, endliche Zahl eingeben."
         self.result.setText(txt)
         self.metrics.set(tiles)
         pat = core.isotope_pattern(f, name, min_rel=1e-3)
@@ -288,6 +296,10 @@ class MsView(QtWidgets.QWidget):
                              "" if c.iso is None else f"{100 * c.iso:.1f} % Abw."] for c in self.cands])
         self.results.setCurrentIndex(0)
         return self.cands
+
+    def _clear_candidates(self) -> None:
+        self.cands = []
+        self.cand_t.setRowCount(0)
 
     def _take_candidate(self, row: int, _col: int = 0) -> None:
         self.formula.setText(self.cands[row].text)

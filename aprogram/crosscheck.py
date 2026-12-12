@@ -28,7 +28,7 @@ class Finding:
 def check(mults: list | None = None, c_ppms: list[float] | None = None, ir_groups: list[dict] | None = None,
           smiles: str = "", pmin: float = 0.5, hrms: tuple[str, str, float | None] | None = None,
           ea: tuple[str, dict[str, float], str] | None = None, tga: list[tuple[float, float]] | None = None,
-          dsc_melt: float | None = None, mp: str = "") -> list[Finding]:
+          dsc_melt: float | None = None, mp: str = "", hrms_tol: float = 5.0) -> list[Finding]:
     """Befunde aus den vorhandenen Daten (``None`` = nicht gemessen, die Prüfung entfällt).
     ``hrms``: (Summenformel aus dem MS-Reiter oder "", Ion, gemessenes m/z).
     ``ea``: (Summenformel oder "", gefundene Massenanteile in %, Solvat).
@@ -83,7 +83,7 @@ def check(mults: list | None = None, c_ppms: list[float] | None = None, ir_group
                     add(f"IR {r['group']}", False if bad else None,
                         f"IR {r['group']} {r['status']}" + (f" (p = {p:.2f})" if "fehlt" not in r["status"] else ""))
     if hrms:
-        out += _hrms(*hrms, smiles)
+        out += _hrms(*hrms, smiles, hrms_tol)
     if ea and ea[1]:
         out += _ea(*ea, smiles)
     if tga is not None:
@@ -165,14 +165,17 @@ def _ea(text: str, found: dict[str, float], solvate: str, smiles: str) -> list[F
                                    ", ".join(f"{e} {d:+.2f}" for e, (_c, d, _ok) in chk.items())))]
 
 
-def _hrms(text: str, name: str, found: float | None, smiles: str) -> list[Finding]:
+def _hrms(text: str, name: str, found: float | None, smiles: str, tolerance: float) -> list[Finding]:
     """HRMS: gemessenes m/z gegen die Formel (MS-Reiter, sonst aus dem SMILES); MS-Formel gegen SMILES-Formel."""
     from .ms import core as ms
 
     out = []
     try:
         f_smi = ms.parse_formula(chem.formula(chem.parse_smiles(smiles))) if smiles.strip() else None
-        f_ms = ms.parse_formula(text) if text.strip() else None
+        try:
+            f_ms = ms.parse_formula(text) if text.strip() else None
+        except ValueError:
+            f_ms = ms.parse_formula(chem.formula(chem.parse_smiles(text.strip())))
     except ValueError:
         return out
     if f_ms and f_smi and ms.hill(f_ms) != ms.hill(f_smi):
@@ -183,8 +186,8 @@ def _hrms(text: str, name: str, found: float | None, smiles: str) -> list[Findin
             d = ms.ppm(found, ms.mz(f, name))
         except ValueError:
             return out
-        out.append(Finding("HRMS", OK if abs(d) <= 5 else BAD,
-                           f"{name} {found:.4f} für {ms.hill(f)}: {d:+.1f} ppm" + ("" if abs(d) <= 5 else " (> 5 ppm)")))
+        out.append(Finding("HRMS", OK if abs(d) <= tolerance else BAD,
+                           f"{name} {found:.4f} für {ms.hill(f)}: {d:+.2f} ppm (Toleranz ±{tolerance:g} ppm)"))
     return out
 
 

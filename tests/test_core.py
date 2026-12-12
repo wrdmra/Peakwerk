@@ -42,6 +42,15 @@ def test_jtree_patterns():
     assert core._jtree([(0, 1), (3, 1), (10, 1)], tol=0.3) is None  # kein Muster 1. Ordnung
 
 
+def test_reference_positions(h1):
+    observed = [m.center for m in core.auto_analyse(h1)]
+    expected = [s.center for s in lit.parse(IBU_LIT)]
+    assert len(observed) == len(expected) == 7
+    errors = [abs(a - b) for a, b in zip(sorted(observed), sorted(expected))]
+    print(f"Ibuprofen max |Δδ| = {max(errors):.5f} ppm")
+    assert all(e <= 0.03 for e in errors)
+
+
 def test_literature_match(h1):
     r = lit.match(h1, lit.parse(IBU_LIT))
     assert r.verdict == "Verbindung bestätigt", r.detail
