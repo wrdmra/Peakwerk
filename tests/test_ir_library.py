@@ -45,3 +45,19 @@ def test_view_overlay(tmp_path):
     assert hits[0]["name"] == "Keton"
     v.overlay_entry("Keton")
     assert v.ref is not None and v.ref.stem == "Keton" and len(v.ref_curve.getData()[0]) > 100
+
+
+def test_interrupted_build_is_not_reported_as_complete(monkeypatch):
+    from aprogram.ir import irlib
+
+    def interrupted():
+        raise OSError("Verbindung verloren")
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    v = IrView()
+    monkeypatch.setattr(irlib, "library_build", interrupted)
+    monkeypatch.setattr(irlib, "library_load", lambda: {"partial": {}})
+    v._start_build()
+    v._build.join(timeout=3)
+    v._check_build()
+    assert "Verbindung verloren" in v.compare.text()

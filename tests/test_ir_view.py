@@ -18,6 +18,46 @@ def _app():
     return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
 
 
+def test_new_sample_clears_previous_analysis_and_invalid_input(tmp_path, monkeypatch):
+    _app()
+    v = IrView()
+    data = Path(__file__).parent / "data" / "ir"
+    v.open_path(data / "aceton.jdx")
+    v.analyse()
+    assert "1738" in v.peaks_text() and v.groups.rowCount()
+    v.open_path(data / "ethanol.jdx")
+    assert v.res is None and not v._rows() and not v.groups.rowCount()
+    assert not v.notes.text() and not v.line_edit.text() and not v._labels
+    reports = []
+    monkeypatch.setattr("aprogram.ui.save_pdf", lambda doc, path: reports.append(doc.toPlainText()))
+    v.write_pdf(tmp_path / "ethanol.pdf")
+    assert "ethanol.jdx" in reports[0] and "1738" not in reports[0] and "Keton" not in reports[0]
+    v.analyse()
+    assert "1062" in v.peaks_text() and "1738" not in v.peaks_text()
+    warnings = []
+    monkeypatch.setattr(QtWidgets.QMessageBox, "warning", lambda *args: warnings.append(args[-1]))
+    flat = tmp_path / "flat.csv"
+    flat.write_text("cm-1,Absorbance\n" + "".join(f"{x},0\n" for x, _ in PTS))
+    v.open_path(flat)
+    assert warnings and "kein auswertbares Signal" in warnings[0]
+    assert not v.path and not v.res and not v._rows() and not v.groups.rowCount()
+    assert v.curve.getData()[0] is None
+
+
+def test_analysis_follows_settings():
+    _app()
+    v = IrView()
+    v.open_path(Path(__file__).parent / "data" / "ir" / "aceton.jdx")
+    v.analyse()
+    for update in (lambda: v.atr.setChecked(True), lambda: v.base.setChecked(True),
+                   lambda: v.prom.setValue(0.25)):
+        before = v.res
+        update()
+        assert v.res and v.res is not before and v.line_edit.text() == v.exp_line()
+    v.formula.setText("C3H6O")
+    assert v.res is None and not v._rows() and not v.line_edit.text()
+
+
 def test_bands_toggle():
     _app()
     v = IrView()

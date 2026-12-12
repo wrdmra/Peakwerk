@@ -133,6 +133,10 @@ class IrView(QtWidgets.QWidget):
         lay = QtWidgets.QHBoxLayout(self)
         lay.setContentsMargins(8, 6, 0, 0)
         lay.addWidget(split)
+        self.formula.textChanged.connect(self._clear_analysis)
+        self.atr.toggled.connect(self._settings_changed)
+        self.base.toggled.connect(self._settings_changed)
+        self.prom.valueChanged.connect(self._settings_changed)
 
     def open_dialog(self) -> None:
         start = ui.settings().value("last_dir", "")
@@ -172,12 +176,30 @@ class IrView(QtWidgets.QWidget):
         w = self.window()
         (w.open_path if hasattr(w, "open_path") else self.open_path)(f)
 
-    def open_path(self, path: Path) -> None:
-        self.path, self.res, self.ref = path, None, None
-        self.compare.setText("")
+    def _clear_analysis(self) -> None:
+        self.res = None
+        self.peaks.setRowCount(0)
+        self.groups.setRowCount(0)
+        self.notes.clear()
         self.metrics.set([])
-        self.line_edit.setText("")
+        self.line_edit.clear()
         self._struct()
+        self._annotate()
+
+    def _settings_changed(self) -> None:
+        if not self.path:
+            return
+        self.compare.clear()
+        self.ref = None
+        if self.res is not None:
+            self.analyse()
+        else:
+            self.redraw()
+
+    def open_path(self, path: Path) -> None:
+        self.path, self.ref = path, None
+        self.compare.clear()
+        self._clear_analysis()
         self.name.setText(f"<b>{path.name}</b><br>{path.parent}")
         self.redraw(autorange=True)
 
@@ -185,8 +207,15 @@ class IrView(QtWidgets.QWidget):
         try:
             return irlib.load(str(self.path), baseline=self.base.isChecked(), atr=self.atr.isChecked())
         except (Exception, SystemExit) as e:  # ir.py beendet sich bei zu wenigen Punkten mit sys.exit
-            QtWidgets.QMessageBox.warning(self, "Datei nicht lesbar", f"{self.path.name}: {e}")
+            name = self.path.name
             self.path = None
+            self.ref = None
+            self.curve.clear()
+            self.ref_curve.clear()
+            self.compare.clear()
+            self.name.setText("Kein Spektrum geladen.")
+            self._clear_analysis()
+            QtWidgets.QMessageBox.warning(self, "Datei nicht lesbar", f"{name}: {e}")
             return None
 
     def redraw(self, autorange: bool = False) -> None:
@@ -206,10 +235,11 @@ class IrView(QtWidgets.QWidget):
         self.ref_curve.setData([], [])
         if self.ref:
             try:
-                rx, ry, _ = irlib.load(str(self.ref), baseline=self.base.isChecked())
+                rx, ry, _ = irlib.load(str(self.ref))  # wie die Referenz in irlib.compare
                 self.ref_curve.setData(rx, [100 * (1 - v) for v in ry] if tr else ry)
             except (Exception, SystemExit):
                 self.ref = None
+                self.compare.clear()
         self.vb.y_base = 100.0 if tr else 0.0
         self.plot.getAxis("left").limits = (0.0, 100.0) if tr else (0.0, 1.0)
         if autorange:
@@ -326,10 +356,15 @@ class IrView(QtWidgets.QWidget):
     def library_search(self) -> None:
         if not self.path:
             return
-        if not irlib.library_load():
-            if self._build and self._build.is_alive():
-                QtWidgets.QMessageBox.information(self, "Bibliothek", "Die Bibliothek wird gerade aufgebaut.")
-                return
+        if self._build and self._build.is_alive():
+            QtWidgets.QMessageBox.information(self, "Bibliothek", "Die Bibliothek wird gerade aufgebaut.")
+            return
+        try:
+            lib = irlib.library_load()
+        except (OSError, ValueError) as e:
+            QtWidgets.QMessageBox.warning(self, "Bibliothek nicht lesbar", str(e))
+            return
+        if not lib:
             b = QtWidgets.QMessageBox.question(
                 self, "NIST-Bibliothek fehlt",
                 "Die Referenzbibliothek (~500 IR-Spektren von NIST) ist noch nicht auf diesem Rechner.\n"
@@ -339,7 +374,7 @@ class IrView(QtWidgets.QWidget):
             return
         QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.CursorShape.WaitCursor)
         try:
-            r = irlib.search(str(self.path), 10, self.formula.text().strip() or None,
+            r = irlib.search(str(self.path), 10, self.formula.text().strip() or None, lib=lib,
                              baseline=self.base.isChecked(), atr=self.atr.isChecked())
         except (Exception, SystemExit) as e:
             QtWidgets.QMessageBox.warning(self, "Suche fehlgeschlagen", str(e))
@@ -350,7 +385,7 @@ class IrView(QtWidgets.QWidget):
         d.setWindowTitle("Bibliothekssuche")
         d.resize(800, 420)
         lay = QtWidgets.QVBoxLayout(d)
-        lay.addWidget(QtWidgets.QLabel(f"<b>{r['verdict']}</b> · {r['library_size']} Referenzen durchsucht"))
+        lay.addWidget(QtWidgets.QLabel(f"<b>{r['verdict']}</b> · Bibliothek mit {r['library_size']} Referenzen"))
         t = _table(["Name", "CAS", "Formel", "Score", "r", "Peaks"])
         _fill(t, [[h["name"], h["cas"], h["formula"], f"{h['score']:.2f}", f"{h['similarity']:.2f}",
                    f"{h['peak_jaccard']:.2f}"] for h in r["hits"]])
@@ -395,15 +430,16 @@ class IrView(QtWidgets.QWidget):
         """Bibliothekseintrag als temporäre CSV (System-Temp) schreiben und als Referenz überlagern."""
         xs, ys = library.entry_xy(self.lib_path, name)
         f = Path(tempfile.mkdtemp(prefix="aprogram_ir_")) / (re.sub(r'[\\/:*?"<>|]', "_", name) + ".csv")
-        f.write_text("x,y\n" + "\n".join(f"{a},{b}" for a, b in zip(xs, ys)), encoding="utf-8")
+        f.write_text("cm-1,Absorbance\n" + "\n".join(f"{a},{b}" for a, b in zip(xs, ys)), encoding="utf-8")
         self.set_reference(f)
 
     def _start_build(self) -> None:
         def run() -> None:
             try:
-                irlib.library_build()
-            except BaseException:  # noqa: BLE001 – Netzfehler: beim nächsten Mal fortsetzen
-                pass
+                lib, bad = irlib.library_build()
+                self._build_result = f"NIST-Bibliothek: {len(lib)} Spektren, {len(bad)} nicht verfügbar."
+            except (Exception, SystemExit) as e:
+                self._build_result = f"Aufbau abgebrochen: {e}"
 
         self._build = threading.Thread(target=run, daemon=True)
         self._build.start()
@@ -415,9 +451,7 @@ class IrView(QtWidgets.QWidget):
     def _check_build(self) -> None:
         if self._build and not self._build.is_alive():
             self._timer.stop()
-            n = len(irlib.library_load())
-            self.compare.setText(f"NIST-Bibliothek fertig: {n} Spektren." if n else
-                                 "Aufbau abgebrochen (Internet?). Erneut versuchen setzt fort.")
+            self.compare.setText(self._build_result)
 
     def _struct(self) -> None:
         """SMILES gegen die gefundenen Gruppen (p ≥ 0,5) abgleichen; ohne SMILES oder Analyse bleibt die Tabelle leer."""
@@ -492,12 +526,7 @@ class IrView(QtWidgets.QWidget):
             "<h3>Peaks</h3>" + table(["cm⁻¹", "Int.", "Form", "Zuordnung"], self._rows()) if self.peaks.rowCount() else "",
             "<h3>Hinweise</h3><ul>" + "".join(f"<li>{n}</li>" for n in notes) + "</ul>" if notes else "",
         ]))
-        w = QtGui.QPdfWriter(str(path))
-        w.setPageSize(QtGui.QPageSize(QtGui.QPageSize.PageSizeId.A4))
-        w.setResolution(150)
-        w.setPageMargins(QtCore.QMarginsF(15, 15, 15, 15), QtGui.QPageLayout.Unit.Millimeter)
-        doc.setPageSize(QtCore.QSizeF(w.width(), w.height()))
-        doc.print_(w)
+        ui.save_pdf(doc, path)
 
     def analyse(self) -> None:
         if not self.path:
@@ -508,6 +537,7 @@ class IrView(QtWidgets.QWidget):
             self.res = irlib.analyze(str(self.path), self.prom.value(), formula,
                                      baseline=self.base.isChecked(), atr=self.atr.isChecked())
         except (Exception, SystemExit) as e:
+            self._clear_analysis()
             QtWidgets.QMessageBox.warning(self, "Analyse fehlgeschlagen", str(e))
             return
         finally:

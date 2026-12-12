@@ -4,14 +4,17 @@
 from __future__ import annotations
 
 import os
+import tempfile
 from pathlib import Path
 
 
 def write_text(path: Path, text: str, encoding: str = "utf-8") -> None:
     path = Path(path)
-    tmp = path.with_name(path.name + ".tmp")
+    f = tempfile.NamedTemporaryFile(mode="w", dir=path.parent, encoding=encoding, delete=False)
+    tmp = Path(f.name)
     try:
-        tmp.write_text(text, encoding=encoding)
+        with f:
+            f.write(text)
         os.replace(tmp, path)  # unter Windows und Linux ein einziger Schritt
     finally:
         tmp.unlink(missing_ok=True)

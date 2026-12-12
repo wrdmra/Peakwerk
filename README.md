@@ -5,7 +5,8 @@ Desktop-Programm (Windows) für NMR-, IR-, UV/Vis-, Fluoreszenz- und Massenspekt
 
 ## Herunterladen
 
-Unter **Actions → Windows-Build → letzter Lauf → Artifacts** (bei Versionen `v…` auch unter **Releases**) liegen:
+Für Windows stehen [Installer und portable ZIP-Datei im neuesten Release](https://github.com/wrdmra/aprogram/releases/latest) bereit.
+
 - `aprogram-setup.exe` – Installer (ohne Administratorrechte, Startmenü, optional Desktop-Symbol, öffnet `.aprog`-Dateien per Doppelklick),
 - `aprogram-windows.zip` – portable Version: entpacken, `aprogram\aprogram.exe` starten.
 
@@ -422,6 +423,10 @@ eine DSC-Messung prüft den ersten Schmelzonset gegen den Smp. aus der Charakter
 „Widerspruch“.
 
 ## Entwicklung
+
+Für den lokalen Windows-Build PyInstaller in einer Umgebung ohne fremde DLL-Verzeichnisse im `PATH` starten.
+Insbesondere kann PyInstaller aus Anaconda eine inkompatible `icuuc.dll` einpacken. Dann scheitert der
+Start beim Import von `QtCore`. Nach dem Build die gepackte EXE wie im [Windows-Workflow](.github/workflows/windows.yml) testen.
 
 ```bash
 pip install -e .[dev]

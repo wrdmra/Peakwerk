@@ -76,9 +76,17 @@ def load(window, path: Path) -> list[str]:
     """Lädt die Auswertung in ``window``; gibt Fehlermeldungen für nicht gefundene Experimente zurück."""
     path = Path(path)
     data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not isinstance(data.get("nmr"), list):
+        raise ValueError("Keine gültige aprogram-Auswertung.")
+    if data.get("version", VERSION) != VERSION:
+        raise ValueError("Nicht unterstützte Version der Auswertung.")
+    with window.session_views(int(data.get("tab", 0))):
+        return _restore(window, data, path)
+
+
+def _restore(window, data: dict, path: Path) -> list[str]:
     old_base = data.get("base", str(path.parent))
     v = window.views[0]
-    v.clear()
     errors = []
     for e in data["nmr"]:
         p = _find(e["path"], old_base, path.parent)
@@ -141,13 +149,19 @@ def load(window, path: Path) -> list[str]:
 
     if p := found(ir):
         iv.open_path(p)
-        if ir.get("analysed"):
+        if not iv.path:
+            errors.append(f"{p}: IR-Spektrum nicht lesbar")
+        elif ir.get("analysed"):
             iv.analyse()
+            if iv.res is None:
+                errors.append(f"{p}: IR-Auswertung fehlgeschlagen")
     for i, key, extra in ((2, "ms", ()), (3, "uv", ()), (4, "chrom", ()), (5, "thermal", ()), (6, "xrd", ("ref",)),
                           (7, "pl", ("ref", "ex")), (8, "cv", ()), (9, "decay", ("irf",)), (10, "epr", ()),
                           (11, "raman", ()), (12, "cd", ()), (13, "cif", ()), (14, "dls", ())):
         st = data.get(key) or {}
-        window.views[i].restore(st, found(st), *(found(st, k) for k in extra))
+        p = found(st)
+        window.views[i].restore(st, p, *(found(st, k) for k in extra))
+        if p and not window.views[i].path:
+            errors.append(f"{p}: Messung nicht lesbar")
     window.sample = data.get("sample") or {}
-    window.tabs.setCurrentIndex(data.get("tab", 0))
     return errors

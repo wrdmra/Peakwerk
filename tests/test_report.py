@@ -2,8 +2,25 @@ import os
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 DATA = Path(__file__).parent / "data"
+
+
+def test_pdf_reports_failed_write_and_preserves_existing_file(tmp_path):
+    from PySide6 import QtGui, QtWidgets
+    from aprogram import ui
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    doc = QtGui.QTextDocument("Probe")
+    with pytest.raises(OSError):
+        ui.save_pdf(doc, tmp_path / "missing" / "report.pdf")
+    path = tmp_path / "report.pdf"
+    path.write_bytes(b"old")
+    doc.print_ = lambda writer: None
+    with pytest.raises(OSError):
+        ui.save_pdf(doc, path)
+    assert path.read_bytes() == b"old"
 
 
 def test_probenbericht_alle_methoden(tmp_path):

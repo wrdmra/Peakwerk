@@ -343,7 +343,6 @@ def test_startseite(tmp_path):
 
     from PySide6 import QtWidgets
 
-    from aprogram import session
     from aprogram.app import MainWindow, settings
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
@@ -362,10 +361,43 @@ def test_startseite(tmp_path):
     w.start_list.itemClicked.emit(w.start_list.item(0))
     assert w.pages.currentIndex() == 1 and w.page_title.text() == "NMR"
     f = tmp_path / "a.aprog"
-    session.save(w, f)
+    w.session_path = f
+    assert w.save()
     w.show_start()
     w.load(f)
     assert w.pages.currentIndex() == 1
+
+
+def test_session_change_isolated_and_failed_load_keeps_original(tmp_path, monkeypatch):
+    from aprogram import session
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = MainWindow()
+    empty = tmp_path / "leer.aprog"
+    session.save(w, empty)
+    w.open_path(DATA / "ir" / "aceton.jdx")
+    w.views[1].analyse()
+    w.views[2].formula.setText("C3H6O")
+    w.session_path = tmp_path / "probe.aprog"
+    assert w.save()
+    previous = w.session_path
+    messages = []
+    monkeypatch.setattr(QtWidgets.QMessageBox, "warning", lambda *args: messages.append(args[-1]))
+    broken = tmp_path / "kaputt.aprog"
+    broken.write_text('{"nmr": [], "uv": 123}')
+    w.load(broken)
+    assert messages and w.session_path == previous and w.views[1].res
+    w.sample["name"] = "ungespeichert"
+    monkeypatch.setattr(QtWidgets.QMessageBox, "question", lambda *args: QtWidgets.QMessageBox.StandardButton.Cancel)
+    w.load(empty)
+    assert w.changed() and w.views[1].res and w.session_path == previous
+    monkeypatch.setattr(QtWidgets.QMessageBox, "question", lambda *args: QtWidgets.QMessageBox.StandardButton.Discard)
+    w.load(empty)
+    assert not w.views[1].path and not w.views[1].res and not w.views[2].formula.text()
+    assert not w.changed() and w.session_path == empty
+    monkeypatch.setattr(QtWidgets.QFileDialog, "getSaveFileName", lambda *args: (str(tmp_path / "new.aprog"), ""))
+    monkeypatch.setattr(session, "save", lambda *args: (_ for _ in ()).throw(OSError("gesperrt")))
+    assert not w.save_as() and w.session_path == empty and "gesperrt" in messages[-1]
 
 
 def test_aenderung_in_jedem_reiter_und_fehlermeldung(tmp_path, monkeypatch):
