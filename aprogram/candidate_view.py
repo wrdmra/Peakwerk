@@ -1,9 +1,10 @@
 """Gemeinsamer Strukturvergleich für die aktuell ausgewählte Probe."""
 from dataclasses import replace
+import sqlite3
 
 from PySide6 import QtCore, QtWidgets as W
 
-from . import candidates
+from . import candidates, substances
 from .ir import library as ir_library
 from .nmr import core, library as nmr_library
 
@@ -138,6 +139,13 @@ class CandidateDialog(W.QDialog):
                             entries.setdefault(smi, str(row.get("name") or smi))
                 except (OSError, ValueError, TypeError, AttributeError) as exc:
                     notes.append(f"{label}-Bibliothek nicht vollständig lesbar ({exc})")
+        if self.library.isChecked():
+            try:
+                for entry in substances.load(self.window.substance_path):
+                    if entry.smiles:
+                        entries.setdefault(entry.smiles, entry.name)
+            except (OSError, sqlite3.Error, TypeError, ValueError) as exc:
+                notes.append(f"Substanzdatenbank nicht lesbar ({exc})")
         if self.examples.isChecked():
             for smi, name in candidates.EXAMPLES.items():
                 entries.setdefault(smi, name)
