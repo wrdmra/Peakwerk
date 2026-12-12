@@ -13,7 +13,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from .. import ui
 from ..ms import core as ms
 from ..nmr.view import _fill, _table
-from . import core
+from . import core, rings
 
 
 _BRUSHES: dict[str, QtGui.QBrush] = {}
@@ -162,9 +162,20 @@ class StructurePlot(pg.PlotWidget):
             it.setZValue(z)
             self.addItem(it)
         self.measure_label = QtWidgets.QLabel(self)
+        self.measure_label.setTextFormat(QtCore.Qt.TextFormat.PlainText)
+        self.measure_label.setWordWrap(True)
         self.measure_label.setStyleSheet("background: rgba(255,255,255,225); color: #11151a; font-size: 13px;"
                                          "border: 1px solid #e67e22; border-radius: 4px; padding: 3px 6px;")
         self.measure_label.hide()
+        self.focus = []
+        self.detail = ""
+        self.atom_filter = None
+        self.outline = pg.PlotDataItem(pen=pg.mkPen("#007e83", width=2), connect="finite")
+        self.centers = pg.ScatterPlotItem(symbol="d", size=12, brush="#007e83", pen="w")
+        self.caption = pg.TextItem(color="#103c45", fill="#ffffffdf", anchor=(0.5, 1.15))
+        for item in (self.outline, self.centers, self.caption):
+            item.setZValue(5)
+            self.addItem(item, ignoreBounds=True)
         self._p = np.zeros((0, 3))
         self._pick_r = np.zeros(0)
         self.scene().sigMouseMoved.connect(self._hover)
@@ -179,6 +190,8 @@ class StructurePlot(pg.PlotWidget):
     def set_structure(self, s: core.Structure | None) -> None:
         self.s = s
         self.selection = []
+        self.focus, self.detail = [], ""
+        self._draw_selection()
         if s is not None and len(s.xyz) > 2:  # Anfangsblick: größte Ausdehnung in der Bildebene
             x = s.xyz - s.xyz.mean(axis=0)
             w, v = np.linalg.eigh(x.T @ x)
@@ -191,6 +204,13 @@ class StructurePlot(pg.PlotWidget):
     def _visible(self) -> np.ndarray:
         s = self.s
         vis = np.array([self.show_h or e != "H" for e in s.elements], bool)
+        if self.atom_filter:
+            element, occ, u = self.atom_filter
+            if element:
+                vis &= np.array(s.elements) == element
+            if s.occ is not None:
+                vis &= s.occ <= occ
+            vis &= np.trace(s.u, axis1=1, axis2=2) / 3 >= u
         if self.fragment is not None:
             only = np.zeros(len(vis), bool)
             only[[i for i in self.fragment if i < len(vis)]] = True
@@ -355,7 +375,8 @@ class StructurePlot(pg.PlotWidget):
         for it, i, j in self._bond_items:  # vom Atom bis zur Bindungsmitte
             seg = np.stack([p[i, :2], (p[i, :2] + p[j, :2]) / 2], 1).reshape(-1, 2)
             it.setData(seg[:, 0], seg[:, 1])
-        hb = [x for h in self.hb if self.show_h for x in (p[h.h_i, :2], ((h.a_xyz - centre) @ self.rot.T)[:2])]
+        hb = [x for h in self.hb if self._vis[h.h_i] and not self.atom_filter
+              for x in (p[h.h_i, :2], ((h.a_xyz - centre) @ self.rot.T)[:2])]
         self.hb_item.setData(*np.array(hb).T) if hb else self.hb_item.setData([], [])
         if self.show_cell:
             corners = np.array(list(np.ndindex(2, 2, 2)), float)
@@ -516,6 +537,7 @@ class StructurePlot(pg.PlotWidget):
 
     def _clicked(self, pos: QtCore.QPointF) -> None:
         """Klick auf ein Atom wählt es (nochmal: abwählen), Klick ins Leere leert die Auswahl."""
+        self.focus, self.detail = [], ""
         i = self.atom_at(pos)
         if i is None:
             self.selection = []
@@ -527,16 +549,34 @@ class StructurePlot(pg.PlotWidget):
 
     def _draw_selection(self) -> None:
         sel = self.selection
-        if self.s is None or not sel or not len(self._p):
+        self.caption.hide()
+        self.centers.setData([], [])
+        self.outline.setData([], [])
+        if self.s is None or not (sel or self.focus) or not len(self._p):
             self.sel_item.setData([], [])
             self.sel_line.setData([], [])
             self.measure_label.hide()
             return
         p = self._p
         self.sel_item.setData(x=p[sel, 0], y=p[sel, 1], size=[2.6 * self._pick_r[i] for i in sel])
-        self.sel_line.setData(p[sel, 0], p[sel, 1]) if 2 <= len(sel) <= 4 else self.sel_line.setData([], [])
-        text = core.measure(self.s, sel, self.esd) or ", ".join(_pretty(self.s.labels[i], self.s.elements[i]) for i in sel)
+        self.sel_line.setData(p[sel, 0], p[sel, 1]) if 2 <= len(sel) <= 4 and not self.focus else self.sel_line.setData([], [])
+        text = self.detail or core.measure(self.s, sel, self.esd) or ", ".join(_pretty(self.s.labels[i], self.s.elements[i]) for i in sel)
+        if self.focus:
+            center = self.s.xyz[self._vis].mean(axis=0)
+            paths = [((xyz - center) @ self.rot.T)[:, :2] for xyz in self.focus]
+            points = np.array([q.mean(axis=0) for q in paths])
+            self.centers.setData(pos=points)
+            lines = np.vstack([np.vstack((q, q[0], [np.nan, np.nan])) for q in paths] + [points])
+            self.outline.setData(lines[:, 0], lines[:, 1])
+            self.caption.setText(text.split(" · ")[0])
+            self.caption.setPos(*points.mean(axis=0))
+            self.caption.show()
+        elif 2 <= len(sel) <= 4:
+            self.caption.setText(text.split("  ")[-1])
+            self.caption.setPos(*p[sel, :2].mean(axis=0))
+            self.caption.show()
         self.measure_label.setText(text)
+        self.measure_label.setMaximumWidth(max(140, self.width() - 24))
         self.measure_label.adjustSize()
         self.measure_label.move(10, self.height() - self.measure_label.height() - 10)
         self.measure_label.show()
@@ -614,6 +654,8 @@ class StructurePlot(pg.PlotWidget):
             return
         p, _c = self._project()
         q = p[self._vis, :2]
+        for xyz in self.focus:
+            q = np.vstack((q, ((xyz - _c) @ self.rot.T)[:, :2]))
         lo, hi = q.min(axis=0) - 1.2, q.max(axis=0) + 1.2
         self.box.setRange(xRange=(lo[0], hi[0]), yRange=(lo[1], hi[1]), padding=0.02)
 
@@ -695,6 +737,15 @@ class CifView(QtWidgets.QWidget):
             along.addWidget(ui.button(ax, lambda k=k: self.plot.view_along(k), f"Struktur entlang der Achse {ax} "
                                       "ausrichten (für Packungsbilder)"), 1)
         g.addLayout(along)
+        g.addWidget(ui.button("Ringe und π–π-Kontakte", lambda: self.tabs.setCurrentWidget(self.ring_page)))
+        self.filter_button = ui.button("Atomfilter …", self._filter_atoms)
+        g.addWidget(self.filter_button)
+        row = QtWidgets.QHBoxLayout()
+        row.addWidget(ui.button("Ebene A setzen", lambda: self._plane(False), "Mindestens drei Atome anklicken"))
+        row.addWidget(ui.button("Mit B vergleichen", lambda: self._plane(True), "Zweite Gruppe anklicken und Ebenenwinkel messen"))
+        g.addLayout(row)
+        self.plane_hint = ui.muted("")
+        g.addWidget(self.plane_hint)
         g.addWidget(ui.button("Messung merken", self.keep_measure,
                               "Die angezeigte Messung (Abstand, Winkel, Torsion, Ebene) in die Liste „Messungen“ "
                               "übernehmen; die Liste kommt in den PDF-Bericht"))
@@ -731,6 +782,18 @@ class CifView(QtWidgets.QWidget):
         self.tabs.addTab(self.tors_table, "Torsionen")
         self.tabs.addTab(self.hb_table, "Wasserstoffbrücken")
         self.tabs.addTab(self.measure_table, "Messungen")
+        self.ring_table = _table(["Ring", "Atome", "RMS / Å", "Max. / Å", "Zentrum x, y, z / Å"])
+        self.contact_table = _table(["Ringe", "Zentren / Å", "Höhe / Å", "Versatz / Å", "Winkel / °", "Symmetrie B"])
+        self.ring_table.cellDoubleClicked.connect(self._show_ring)
+        self.contact_table.cellDoubleClicked.connect(self._show_contact)
+        self.ring_page = ui.column(
+            "Doppelklick zeigt die Geometrie im Bild. Bei geteilten Ringen „Moleküle vervollständigen“ aktivieren.",
+            self.ring_table,
+            "Mögliche π–π-Kontakte einschließlich Nachbarzellen. Höhe und Versatz beziehen sich auf den ersten Ring. "
+            "Die Geometrie allein belegt weder Aromatizität noch eine Wechselwirkung.",
+            self.contact_table)
+        self.tabs.addTab(self.ring_page, "Ringe und π–π")
+        self.ring_list, self.contacts, self.plane_a = [], [], []
         main = ui.column(self.tabs, self.info, ui.exp_card(self.text, self.exp_line))
         split = QtWidgets.QSplitter()
         split.addWidget(main)
@@ -762,6 +825,8 @@ class CifView(QtWidgets.QWidget):
             self.show_poly.blockSignals(False)
             self.plot.show_poly = self.show_poly.isChecked()  # _build zeichnet gleich neu
         self.path = path
+        self.plot.atom_filter = None
+        self.filter_button.setText("Atomfilter …")
         _fill(self.measure_table, [])  # Messungen gehören zur alten Struktur
         self.name.setText(f"<b>{path.name}</b><br>{core.formula(self.d) or 'ohne Summenformel'}")
         self._build()
@@ -769,14 +834,24 @@ class CifView(QtWidgets.QWidget):
 
     def _build(self) -> None:
         """Strukturmodell, Bild und Geometrietabellen neu aufbauen."""
-        self.struct = core.structure(self.d, self.lps, self.grow.isChecked(), self.minor.isChecked())             if self.d else None
+        self.struct = core.structure(self.d, self.lps, self.grow.isChecked(), self.minor.isChecked()) if self.d else None
         self.hb = core.hbonds(self.struct, self.lps) if self.struct else []
         self.plot.esd = core.geom_esd(self.lps)
         self.plot.hb = self.hb if self.show_hb.isChecked() else []
         shown = core.pack(self.struct, self.lps) if self.struct and self.packing.isChecked() else self.struct
         self._fill_fragments(shown)
-        self.plot.fragment = self._frags[self.fragment.currentIndex() - 1] if self.fragment.currentIndex() > 0             else None
+        self.plot.fragment = self._frags[self.fragment.currentIndex() - 1] if self.fragment.currentIndex() > 0 else None
         self.plot.set_structure(shown)  # Tabellen bleiben bei der asymmetrischen Einheit
+        self.plane_a = []
+        self.plane_hint.clear()
+        self.ring_list = list(rings.find(self.struct)) if self.struct else []
+        self.contacts = sorted(rings.contacts(self.struct, self.ring_list, self.lps),
+                               key=lambda c: c.distance) if self.ring_list else []
+        _fill(self.ring_table, [[f"R{i}", self._names(ids), f"{p.rms:.3f}", f"{max(abs(p.deviations)):.3f}",
+                                 ", ".join(f"{x:.3f}" for x in p.center)]
+                                for i, (ids, p) in enumerate(self.ring_list, 1)])
+        _fill(self.contact_table, [[f"R{c.first+1} · R{c.second+1}", f"{c.distance:.3f}", f"{c.height:.3f}",
+                                    f"{c.offset:.3f}", f"{c.tilt:.2f}", c.symmetry] for c in self.contacts])
         _fill(self.tors_table, [[a, b, c, e, f"{x:.1f}"] for a, b, c, e, x in
                                 (core.torsions(self.struct) if self.struct else [])])
         _fill(self.hb_table, [[f"{b.d}–{b.h}···{b.a}", f"{b.d_dh:.2f}", f"{b.d_ha:.2f}", f"{b.d_da:.3f}",
@@ -785,6 +860,101 @@ class CifView(QtWidgets.QWidget):
         _fill(self.bond_table, [[a, b, core.with_esd(self.plot.esd, [a, b], x, 0.01) or f"{x:.3f}"] for a, b, x in bonds])
         _fill(self.angle_table, [[a, b, c, core.with_esd(self.plot.esd, [a, b, c], x, 0.2) or f"{x:.1f}"]
                                  for a, b, c, x in angles])
+
+    def _names(self, ids):
+        return "–".join(core.pretty(self.plot.s.labels[i], self.plot.s.elements[i]) for i in ids)
+
+    def _focus(self, ids, paths, text):
+        self.tabs.setCurrentWidget(self.plot)
+        self.plot.selection = list(ids)
+        self.plot.focus, self.plot.detail = paths, text
+        self.plot._draw_selection()
+        self.plot.fit()
+
+    def _show_ring(self, row, column):
+        ids, p = self.ring_list[row]
+        self._reset_visibility()
+        self._focus(ids, [self.struct.xyz[ids]], f"R{row+1} · {self._names(ids)} · RMS {p.rms:.3f} Å")
+
+    def _show_contact(self, row, column):
+        c = self.contacts[row]
+        ids = self.ring_list[c.first][0]
+        self._reset_visibility()
+        delta = (c.partner.mean(axis=0) - self.ring_list[c.first][1].center) @ self.plot.rot.T
+        if np.linalg.norm(delta[:2]) < c.distance * 0.5:
+            self.plot._rotate(0, 100)
+        self._focus(ids, [self.struct.xyz[ids], c.partner],
+                    f"R{c.first+1}–R{c.second+1}  {c.distance:.3f} Å · Höhe {c.height:.3f} Å · "
+                    f"Versatz {c.offset:.3f} Å · {c.tilt:.2f}° · {c.symmetry}")
+
+    def _plane(self, compare):
+        ids = self.plot.selection.copy()
+        if compare and not self.plane_a:
+            self.plane_hint.setText("Zuerst Ebene A setzen.")
+            return
+        if len(ids) < 3:
+            self.plane_hint.setText("Mindestens drei Atome auswählen.")
+            return
+        x = self.plot.s.xyz
+        try:
+            fit = rings.plane(x[ids])
+        except ValueError as exc:
+            self.plane_hint.setText(str(exc))
+            return
+        if not compare:
+            self.plane_a = ids
+            self.plane_hint.setText(f"A = {self._names(ids)}. Jetzt Ebene B auswählen.")
+            self.plot.selection, self.plot.focus, self.plot.detail = [], [], ""
+            self.plot._draw_selection()
+            return
+        a = x[self.plane_a]
+        angle = rings.angle(rings.plane(a), fit)
+        self._focus(ids, [a, x[ids]], f"{angle:.2f}° · A {self._names(self.plane_a)} · B {self._names(ids)}")
+        self.plane_hint.setText(f"Ebenenwinkel {angle:.2f}°")
+
+    def _reset_visibility(self):
+        self.fragment.setCurrentIndex(0)
+        self.plane_hint.setText(f"A = {self._names(self.plane_a)}" if self.plane_a else "")
+        self.plot.atom_filter = None
+        self.filter_button.setText("Atomfilter …")
+        self._options()
+
+    def _filter_atoms(self):
+        if self.plot.s is None:
+            return
+        dialog = QtWidgets.QDialog(self)
+        dialog.setWindowTitle("Atomfilter")
+        form = QtWidgets.QFormLayout(dialog)
+        el = QtWidgets.QComboBox()
+        el.addItems(["Alle"] + sorted(set(self.plot.s.elements)))
+        occ = QtWidgets.QDoubleSpinBox(maximum=1, decimals=3, singleStep=0.05)
+        u = QtWidgets.QDoubleSpinBox(maximum=100, decimals=4, singleStep=0.01)
+        element, maximum, minimum = self.plot.atom_filter or ("", 1., 0.)
+        el.setCurrentText(element or "Alle")
+        occ.setValue(maximum)
+        u.setValue(minimum)
+        form.addRow("Element", el)
+        form.addRow("Besetzung höchstens", occ)
+        form.addRow("Ueq / Å² mindestens", u)
+        form.addRow(ui.muted("Nur die Ansicht wird gefiltert. Wasserstoffbrücken sind bei aktivem Filter ausgeblendet."))
+        form.addRow(ui.button("Zurücksetzen", lambda: dialog.done(2)), ui.button("Anwenden", dialog.accept, primary=True))
+        result = dialog.exec()
+        if not result:
+            return
+        self.plane_hint.clear()
+        self.plane_a = []
+        if result == 2 or (not el.currentIndex() and occ.value() == 1 and u.value() == 0):
+            self._reset_visibility()
+        else:
+            self.plot.atom_filter = (el.currentText() if el.currentIndex() else "", occ.value(), u.value())
+            if el.currentText() == "H":
+                self.show_h.setChecked(True)
+            self.filter_button.setText("Atomfilter aktiv …")
+            self._options()
+        self.tabs.setCurrentWidget(self.plot)
+        self.plot.fit()
+        if not self.plot._vis.any():
+            self.plane_hint.setText("Keine sichtbaren Treffer. Atomfilter oder Ansicht ändern.")
 
     def _fill_fragments(self, s: core.Structure | None) -> None:
         """Auswahl „Molekül“: zusammenhängende Teile mit Summenformel, größte zuerst."""
@@ -802,6 +972,9 @@ class CifView(QtWidgets.QWidget):
         self.fragment.blockSignals(False)
 
     def _options(self) -> None:
+        if self.plot.focus:
+            self.plot.focus, self.plot.detail = [], ""
+            self.plot.selection = []
         self.plot.show_h, self.plot.show_cell, self.plot.show_poly = (
             w.isChecked() for w in (self.show_h, self.show_cell, self.show_poly))
         self.plot.label_mode = self.label_mode.currentText()
@@ -869,6 +1042,8 @@ class CifView(QtWidgets.QWidget):
             "<h3>Prüfung</h3>" + ui.html_table(self.quality_table) if self.quality_table.rowCount() else "",
             "<h3>Bindungslängen (ohne H)</h3>" + ui.html_table(self.bond_table) if self.bond_table.rowCount() else "",
             "<h3>Wasserstoffbrücken</h3>" + ui.html_table(self.hb_table) if self.hb_table.rowCount() else "",
+            "<h3>Ringe</h3>" + ui.html_table(self.ring_table) if self.ring_table.rowCount() else "",
+            "<h3>Mögliche π–π-Kontakte (Geometrie)</h3>" + ui.html_table(self.contact_table) if self.contact_table.rowCount() else "",
             "<h3>Messungen</h3>" + ui.html_table(self.measure_table) if self.measure_table.rowCount() else "",
         ]), self.path.name if self.path else "Kristallstruktur")
 
@@ -876,6 +1051,7 @@ class CifView(QtWidgets.QWidget):
         return {"path": str(self.path) if self.path else None, "label": self.label.text(),
                 "grow": self.grow.isChecked(), "h": self.show_h.isChecked(), "labels": self.label_mode.currentText(),
                 "minor": self.minor.isChecked(),
+                "atom_filter": self.plot.atom_filter,
                 "cell": self.show_cell.isChecked(), "hb": self.show_hb.isChecked(), "poly": self.show_poly.isChecked(),
                 "style": self.style.currentText(), "packing": self.packing.isChecked(), "measures": self.measures()}
 
@@ -897,6 +1073,13 @@ class CifView(QtWidgets.QWidget):
         self._options()
         if path:
             self.open_path(path, auto=False)
+            filt = s.get("atom_filter")
+            if (isinstance(filt, (list, tuple)) and len(filt) == 3 and isinstance(filt[0], str)
+                    and all(isinstance(v, (int, float)) and 0 <= v <= limit for v, limit in zip(filt[1:], (1, 100)))):
+                self.plot.atom_filter = tuple(filt)
+                self.filter_button.setText("Atomfilter aktiv …")
+                self._options()
+                self.plot.fit()
         _fill(self.measure_table, [[m] for m in s.get("measures", [])])
         self.analyse()
 

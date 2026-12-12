@@ -486,6 +486,23 @@ ablegen (`.cif`, `.res` und `.ins` landen immer hier).
   Fehlen sämtliche Angaben, zeigt aprogram einen Hinweis und verwendet nur die Identität.
 - **Besetzung** · Plätze mit Besetzung null bleiben beim Einlesen erhalten und werden in Struktur,
   Kontakten und PXRD ausgelassen. Bei fehlender Besetzung gilt weiterhin 1. Ein explizites Uiso von null bleibt null.
+- **Ringe und π–π** · Ab Version 1.1.0 listet der Reiter Ringe mit drei bis acht Atomen ohne innere
+  Querbindung aus B, C, N, O, Si, P, S und Se. Er zeigt das kartesische Zentrum sowie die mittlere
+  quadratische Abweichung (RMS) und die größte Abweichung von der Ausgleichsebene. Bei Ringen auf
+  Symmetrieelementen zuerst „Moleküle vervollständigen“ aktivieren. Doppelklick markiert Ring oder Kontakt.
+- **Kontaktvorschläge** · Für kohlenstoffhaltige Ringe ab fünf Atomen mit RMS ≤ 0,10 Å prüft aprogram
+  Symmetriebilder einschließlich benachbarter Zellen (bis zwei Zellen je Richtung um das nächste Bild).
+  Die geometrischen Suchgrenzen sind 2,8–4,2 Å Höhe, maximal 2,5 Å seitlicher Versatz, 5 Å Zentrumsabstand,
+  30° Ebenenwinkel und mindestens 2 Å zwischen den Ringatomen beider Ringe. Höhe und Versatz beziehen
+  sich auf die erste Ringebene. Auch nichtaromatische Ringe können diese Kriterien erfüllen.
+  Die Markierung des zweiten Rings zeigt dessen transformierte Lage als Umriss.
+- **Ebenenvergleich** · Mindestens drei nicht kollineare Atome anklicken, „Ebene A setzen“, zweite
+  Gruppe auswählen und „Mit B vergleichen“. Der kleinere Ebenenwinkel liegt zwischen 0° und 90°.
+  Die aktive Messung erscheint im Bild und im Bildexport. „Messung merken“ übernimmt sie in die
+  Sitzung und den Kristallbericht. Dieser enthält auch die Ring- und Kontakttabellen.
+- **Atomfilter** · Element, maximale Besetzung und minimales Ueq bzw. Uiso schränken die Ansicht ein.
+  Die Tabellen bleiben vollständig. Der Filter wird mit der Sitzung gespeichert. Doppelklick auf einen
+  Ring oder Kontakt hebt den Filter auf, damit alle beteiligten Atome sichtbar sind.
 - **SHELX `.res`/`.ins`:** CELL, ZERR (Z), LATT (Inversion und Zentrierung), SYMM, SFAC/UNIT (Formel), FVAR und die
   Kodierung 10·m + p (feste Werte, freie Variablen), Fortsetzungszeilen mit `=`; Q-Peaks werden übersprungen, R1, wR2
   und GooF aus den REM-Zeilen nach HKLF gelesen. Ueq anisotroper Atome als Mittel von U11/U22/U33 (genähert).
