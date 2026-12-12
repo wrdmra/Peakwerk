@@ -3,6 +3,9 @@
 Desktop-Programm (Windows) für NMR-, IR-, UV/Vis-, Fluoreszenz- und Massenspektren, Chromatogramme (HPLC/GC), Thermoanalyse (TGA/DSC), Pulverdiffraktogramme (PXRD), Cyclovoltammogramme (CV) Lumineszenz-Abklingkurven (Lebensdauer), EPR-, Raman- und CD-Spektren, DLS-Messungen (Partikelgröße) sowie Einkristallstrukturen (CIF). Baut auf [wrdmra/nmr](https://github.com/wrdmra/nmr)
 (Bruker-Verarbeitung) und [wrdmra/ir](https://github.com/wrdmra/ir) (IR-Analyse) auf.
 
+Der [Prüfbericht für Version 1.0.0](docs/VALIDIERUNG.md) beschreibt Referenzdaten, Sollwerte,
+Fehlergrenzen und die Grenzen der Aussagekraft für alle 15 Methodenbereiche.
+
 ## Herunterladen
 
 Für Windows stehen [Installer und portable ZIP-Datei im neuesten Release](https://github.com/wrdmra/aprogram/releases/latest) bereit.
@@ -298,7 +301,7 @@ C–O, NO2) bestimmt und mit den gefundenen (p ≥ 0,5) verglichen: „erwartet 
 Reiter **MS** (`aprogram/ms/`), auch ohne Spektrum nutzbar:
 - **Exakte Masse & HRMS:** Summenformel oder SMILES, Ion ([M+H]+, [M+Na]+, [M+K]+, [M+NH4]+, [M]+, [M+2H]2+, [M−H]−,
   [M+Cl]−, [M]−), Methode und gemessenes m/z → berechnetes m/z (Elektronenmasse berücksichtigt), Abweichung in ppm
-  (grün bis 5 ppm) und die Zeile für den Experimentalteil:
+  (grün innerhalb der eingestellten Toleranz, standardmäßig ±5 ppm) und die Zeile für den Experimentalteil:
   `HRMS (ESI): m/z [M+Na]+ calcd for C13H18NaO2 229.1199, found 229.1201 (Δ +0.9 ppm).`
 - **Isotopenmuster** des Ions (Tabelle und orange Striche im Spektrum, auf den gemessenen Peak skaliert).
 - **Summenformel aus m/z:** erlaubte Elemente (z. B. `CHNOSClBr`) und Toleranz → Kandidaten für das neutrale M nach
@@ -522,7 +525,7 @@ Dateiname-Vorschlag ist der Probenname.
 **Menü → Probe gesamt prüfen …** (`aprogram/crosscheck.py`) prüft die offenen NMR-Daten gegen die IR-Gruppen:
 C=O ↔ 13C 160–220 ppm, C≡N ↔ 115–125 ppm, breite O–H/N–H ↔ austauschbares 1H, Aromat ↔ 1H 6,5–8,5 ppm. Mit SMILES
 kommen Summenformel/DBE, H-Bilanz und IR-Strukturabgleich dazu; ist im MS-Reiter ein m/z eingetragen, wird die
-HRMS-Abweichung (≤ 5 ppm) geprüft und eine dort eingetragene Formel mit der aus dem SMILES verglichen; eingetragene
+HRMS-Abweichung gegen die Toleranz des MS-Reiters geprüft und eine dort eingetragene Formel mit der aus dem SMILES verglichen. Eingegebene
 Elementaranalyse-Werte müssen innerhalb ± 0,4 % liegen. Ist im TGA/DSC-Reiter eine TGA offen, wird die erste
 Stufe unter 250 °C mit dem Solvat der Elementaranalyse verglichen (± 1,5 Gew.-%; ohne Solvat: „entspricht n H2O“);
 eine DSC-Messung prüft den ersten Schmelzonset gegen den Smp. aus der Charakterisierung (± 3 °C). Ausgabe: Befunde mit „stimmt überein“, „Hinweis“ oder

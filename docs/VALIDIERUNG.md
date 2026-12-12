@@ -1,0 +1,70 @@
+# Prüfbericht für aprogram 1.0.0
+
+Stand 12. Dezember 2026 · Windows · Python 3.14.7 · NumPy 2.5.5 · SciPy 1.18.1 · nmrglue 0.12 · PySide6 6.12.1
+
+## Aussagebereich
+
+Die Prüfungen betreffen die Software zur Auswertung von Forschungsdaten. Für jeden der 15 Bereiche ist mindestens eine überprüfbare Größe mit Sollwert und Prüfgrenze festgelegt. Alle Einzelwerte müssen die jeweilige Grenze einhalten. Fehlende externe Dateien zählen als ungeprüft. Die Grenzen sind Testvorgaben für diese Beispiele und keine Spezifikationen für Laborgeräte oder Proben.
+
+Die Referenzfälle waren bei der Entwicklung bekannt. Sie erlauben eine Regressionsprüfung. Aus ihnen lässt sich keine Trefferquote für unbekannte Proben ableiten. Es fehlen insbesondere unabhängige Blindproben, Wiederholmessungen an verschiedenen Geräten und eine Untersuchung von Matrixeffekten und Messunsicherheit.
+
+## Referenzdateien und Gegenproben
+
+- **NMR** · [Ibuprofen](../tests/test_core.py) in CDCl₃. Die sieben automatisch gefundenen ¹H-Multiplettzentren werden nach Verschiebung sortiert mit der im Test hinterlegten Liste verglichen. Größte absolute Abweichung bei verarbeiteten Daten 0,01301 ppm, aus dem FID 0,01272 ppm. Grenze jeweils 0,03 ppm. Beide Wege verarbeiten dieselbe Messung. Der Test prüft auch einen unpassenden ¹H-Datensatz und den Abgleich von zehn ¹³C-Verschiebungen.
+- **IR** · Fünf [NIST-Gasphasenspektren](../tests/data/ir/QUELLE.md). Abstand des nächsten erkannten Peaks zur vorgegebenen Bande höchstens 15 cm⁻¹. Der [Strukturtest](../tests/test_ir_real.py) verlangt je Spektrum Übereinstimmung der erwarteten Gruppen und mindestens eine Abweichung bei einer gezielt unpassenden Struktur. Die Prüfung deckt keine ATR-Messungen an Feststoffen ab.
+- **CIF** · [Saccharose](../tests/test_cif.py). Für alle 23 anisotropen Atome muss ein Drittel der Spur des kartesischen Verschiebungstensors mit dem in der Datei angegebenen Ueq auf 0,0006 Å² übereinstimmen. Das prüft die Koordinatentransformation. Die Qualität der Kristallverfeinerung ist damit nicht bewertet.
+
+| IR-Verbindung | Soll in cm⁻¹ | Gefunden in cm⁻¹ | Differenz in cm⁻¹ |
+|---|---:|---:|---:|
+| Essigsäure | 1802 | 1802 | 0 |
+| Ethanol | 1062 | 1062 | 0 |
+| Aceton | 1738 | 1738 | 0 |
+| Toluol | 726 | 726 | 0 |
+| Benzonitril | 2230 | 2234 | +4 |
+
+### Grenzen der NMR-Fragmenterkennung
+
+Die [acht ausgewählten BMRB-Fälle](../tests/test_refdata.py) prüfen jeweils die genaue Menge der im Test definierten Fragmente. Die Bruker-Daten in D₂O liegen lokal vor. Bei p-Kresol erkennt die Software den para-disubstituierten Ring. Das Singulett bei 2,23 ppm wird mit 2 H integriert und die Methylgruppe fehlt in der Fragmentliste.
+
+Zwei zusätzliche Fälle außerhalb dieser Auswahl zeigen weitere Grenzen. Bei Leucin fasst die Automatik den Bereich um 0,95 ppm als Triplett mit 6 H zusammen. Bei Phenylalanin ergeben sich für den aromatischen Bereich 3,7 H. In beiden Fällen bleibt die Fragmentliste leer. Ein fehlender Vorschlag schließt das Fragment daher nicht aus. Bei Überlagerungen die Linien und die Normierung der Integrale manuell prüfen.
+
+## Simulationen mit Rauschen
+
+Pro Stufe wurden fünf Signale mit den Zufallsstarts 11 bis 15 erzeugt. Die Tabelle zeigt den größten absoluten Fehler je Stufe in derselben Reihenfolge wie die Vorgaben. Die Streuung entsteht allein durch simuliertes Rauschen.
+
+| Bereich und Prüfgröße | Vorgaben | Grenze je Signal | Beobachtete Maxima |
+|---|---|---|---|
+| [UV/Vis](../tests/test_uv.py) · ε bei 254 nm, Soll 8000 L mol⁻¹ cm⁻¹ | 25 / 50 / 100 µmol/L | 1 % relativ, Peak ±1 nm | 0,084 / 0,066 / 0,033 % |
+| [HPLC/GC](../tests/test_chrom.py) · Anteil der ersten von zwei getrennten Peakflächen | 50 / 90 / 98 % | 0,4 Prozentpunkte | 0,0128 / 0,0116 / 0,0117 Prozentpunkte |
+| [Lebensdauer](../tests/test_decay.py) · monoexponentieller Abfall, Anpassung ab 6 ns | 1 / 3 / 6 ns | 2 % relativ | 0,183 / 0,156 / 0,083 % |
+
+UV/Vis nutzt eine Gauß-Bande, die Chromatographie zwei Gauß-Peaks auf linearer Drift. Die Abklingkurven enthalten eine gefaltete Instrumentenantwort, Untergrund und Poisson-Rauschen. Flächenanteile sind ohne substanzspezifische Responsefaktoren keine Massenanteile.
+
+## Weitere Rechen- und Simulationstests
+
+| Bereich | Geprüftes Beispiel und Grenze |
+|---|---|
+| [MS](../tests/test_ms.py) | C₁₃H₁₈O₂, Natriumaddukt bei m/z 229,11990 ±0,00001. [Gegenprobe](../tests/test_crosscheck.py) mit 229,1215 muss bei ±10 ppm passen und bei ±3 ppm außerhalb liegen. |
+| [TGA/DSC](../tests/test_thermal.py) | TGA-Rückstand 30 ±0,2 Prozentpunkte. DSC-Peak 150 ±0,3 °C und Enthalpie 6 J/g ±5 %. |
+| [PXRD](../tests/test_xrd.py) | Netzebenenabstand bei 2θ = 28,443° mit Cu Kα auf 3,1355 ±0,001 Å. |
+| [PL](../tests/test_pl.py) | Halbwertsbreite 60 ±0,5 nm und Stokes-Verschiebung 6349 ±1 cm⁻¹. |
+| [CV](../tests/test_cv.py) | Halbstufenpotential 0,450 ±0,005 V und Peakabstand 70 ±6 mV. |
+| [EPR](../tests/test_epr.py) | Ableitung einer Lorentz-Linie, g = 2,0034 ±0,0002. |
+| [Raman](../tests/test_raman.py) | Banden nach Basislinienkorrektur bei 1350, 1582 und 2690 cm⁻¹, jeweils ±3 cm⁻¹. |
+| [CD](../tests/test_cd.py) | Extremstellen bei 260, 290 und 360 nm, jeweils ±1 nm. Die mittlere Bande muss negativ sein. |
+| [DLS](../tests/test_dls.py) | Lognormalverteilung mit Median 100 nm. D10, D50 und D90 jeweils innerhalb 1 % relativ. |
+
+## Ergebnis und Wiederholung
+
+Im vollständigen Lauf bestanden 311 Tests, keiner wurde übersprungen. Sechs Warnungen betrafen ein veraltetes Qt-Testereignis und das Lesen des Pulsprogramms bei synthetischen Relaxationsdaten. Die [45 ausgewählten Prüfungen](../tests/validation.txt) bestanden auch mit den Python-Funktionen. Die acht BMRB-Fälle sind in diesen Zahlen enthalten.
+
+Im ausgecheckten Tag v1.0.0 mit installierten Entwicklungsabhängigkeiten ausführen. Für die acht externen Fälle enthält `APROGRAM_REFDATA` die Verzeichnisse aus `REF` mit jeweils einer Datei `acqus`. Standard ist `../aprogram_refdata`. Die Rohdaten werden nicht mitgeliefert.
+
+```powershell
+$env:QT_QPA_PLATFORM = 'offscreen'
+$env:PYTHONUTF8 = '1'
+python -m pytest -ra
+python -m pytest -s -ra (Get-Content tests/validation.txt)
+```
+
+Für den Vergleich mit den Python-Funktionen vor dem zweiten Aufruf `$env:APROGRAM_PYTHON_ONLY = '1'` setzen. Die zwölf Testfälle mit numerischer Protokollausgabe lieferten in beiden Betriebsarten dieselben Werte bei der gezeigten Rundung.

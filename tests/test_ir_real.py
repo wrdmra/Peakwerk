@@ -52,7 +52,9 @@ def test_wrong_structure_is_flagged(results, name, wrong):
 
 def test_main_bands(results):
     for n, c in MAIN.items():
-        assert any(abs(p["cm-1"] - c) <= 15 for p in results[n]["peaks"]), n
+        closest = min((p["cm-1"] for p in results[n]["peaks"]), key=lambda x: abs(x - c))
+        print(f"{n} {closest:.2f} cm⁻¹ (Δ {closest - c:+.2f})")
+        assert abs(closest - c) <= 15, n
 
 
 def test_own_library_finds_real_spectra(tmp_path):

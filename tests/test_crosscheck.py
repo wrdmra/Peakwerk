@@ -60,6 +60,26 @@ def test_kern_saeure_ok_und_ohne_co_widerspruch():
     assert crosscheck.check(h, None, None, "CCO")[-1].status == crosscheck.BAD  # H-Bilanz Ethanol vs. Ibuprofen
 
 
+def test_hrms_tolerance(win):
+    ms = win.views[2]
+    ms.formula.setText(IBU)
+    ms.adduct.setCurrentText("[M+Na]+")
+    ms.found.setText("229,1215")  # etwa +7 ppm
+    ms.tol.setValue(10)
+    assert "#1e8449" in ms.result.text()
+    assert f"[{crosscheck.OK}] HRMS:" in win.crosscheck_text()
+    assert any(c.text == "C13H18O2" for c in ms.search())
+    ms.tol.setValue(3)
+    assert not ms.cands and not ms.cand_t.rowCount()
+    assert "#c0392b" in ms.result.text()
+    assert "[Widerspruch] HRMS:" in win.crosscheck_text()
+    assert all(c.text != "C13H18O2" for c in ms.search())
+    for invalid in ("nan", "inf", "-1", "0"):
+        ms.found.setText(invalid)
+        ms.calculate()
+        assert ms._found() is None and "Ungültiges" in ms.result.text()
+
+
 def test_gui_gesamt(win):
     ir = win.views[1]
     ir.paste_clipboard(_ir(True))
