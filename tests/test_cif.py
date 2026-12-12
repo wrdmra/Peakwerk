@@ -90,6 +90,81 @@ Cl4 Cl 0.5 0.5 0.5
 """
 
 
+def test_zero_occupancy():
+    d = core.parse(NACL)
+    lps = core.loops(NACL)
+    sites = lps[-1]
+    sites["_atom_site_occupancy"] = ["?", ".", "1", "1", "0", "0.0", "0.00(1)", "0"]
+    sites["_atom_site_u_iso_or_equiv"] = ["0", "?", ".", "0.02"] * 2
+    atoms = core.atoms(lps)
+    assert [a[2] for a in atoms] == [1] * 4 + [0] * 4
+    assert [a[3] for a in atoms[:4]] == [0, 0.02, 0.02, 0.02]
+    assert core.structure(d, lps, minor=True).labels == ["Na1", "Na2", "Na3", "Na4"]
+    ref = [{k: v[:4] for k, v in sites.items()}]
+    assert core.powder(d, lps, 1.54) == core.powder(d, ref, 1.54)
+    sites["_atom_site_occupancy"] = ["0"] * 8
+    assert core.structure(d, lps) is None and core.powder(d, lps, 1.54) == []
+
+
+@pytest.mark.parametrize("tag", ["_space_group_IT_number 14", "_symmetry_Int_Tables_number 14",
+                                 "_space_group_name_H-M_alt 'P 21/c'", "_symmetry_space_group_name_H-M 'P 21/c'",
+                                 "_space_group_name_Hall '-P 2ybc'"])
+def test_missing_symmetry_loop(tmp_path, tag):
+    text = CIF.read_text()
+    path = tmp_path / "short.cif"
+    path.write_text(text[:text.index("_space_group_IT_number")] + tag + "\n" + text[text.index("_cell_length_a"):])
+    d, lps = core.read(path)
+    assert len(core.symops(lps)) == 4 and "abgeleitet" in d["symmetry_note"]
+    assert len(core.pack(core.structure(d, lps), lps).labels) == 8
+    expected = core.powder(*core.read(CIF), 1.540598, 40)
+    actual = core.powder(d, lps, 1.540598, 40)
+    assert np.array([r[:3] for r in actual]) == pytest.approx(np.array([r[:3] for r in expected]), abs=1e-7)
+
+
+def test_reference_settings_roundtrip():
+    import gemmi
+
+    for i in range(1, 231):
+        lps = core.loops(f"data_t\n_cell_length_a 10\n_space_group_IT_number {i}")
+        ops = core.symops(lps)
+        ref = gemmi.get_spacegroup_reference_setting(i).operations()
+        assert len(ops) == len(ref)
+        for (rotation, shift), op in zip(ops, ref):
+            assert np.allclose(rotation, np.array(op.rot) / op.DEN), i
+            assert np.allclose(shift, np.array(op.tran) / op.DEN), i
+
+
+def test_symmetry_precedence_and_errors():
+    header = "data_test\n_cell_length_a 10\n"
+    assert len(core.symops(core.loops(NACL.replace("loop_", "_space_group_IT_number 225\nloop_", 1)))) == 1
+    assert len(core.symops(core.loops(header + "_space_group_IT_number 225"))) == 192
+    for setting, count in (("R 3:H", 9), ("R 3:R", 3)):
+        assert len(core.symops(core.loops(header + f"_space_group_name_H-M_alt '{setting}'"))) == count
+    d = core.parse(header)
+    assert not core.loops(header, d) and "Identität" in d["symmetry_note"]
+    missing = header + "_space_group_IT_number 14\nloop_\n_space_group_symop_operation_xyz\n?\n"
+    assert len(core.symops(core.loops(missing))) == 4
+    with pytest.raises(ValueError, match="Unvollständige"):
+        core.loops(missing + "'x,y,z'\n")
+    with pytest.raises(ValueError, match="unbekannt"):
+        core.loops(header + "_space_group_name_H-M_alt 'unbekannt'")
+    with pytest.raises(ValueError, match="widersprechen"):
+        core.loops(header + "_space_group_IT_number 14\n_space_group_name_H-M_alt 'P 1'")
+
+
+def test_periodic_salt_growth_stops_at_one_cell():
+    text = NACL.split("loop_")[0] + "_space_group_IT_number 225\nloop_" + NACL.split("loop_")[-1].split("Na2")[0]
+    text += "Cl1 Cl 0.5 0.5 0.5\n"
+    d, lps = core.parse(text), core.loops(text)
+    s = core.structure(d, lps)
+    assert s.periodic and len(s.labels) == 8
+    assert s.elements.count("Na") == s.elements.count("Cl") == 4
+    assert len(s.bonds) == 12 and core.pack(s, lps) is s
+    assert len(core.structure(d, lps, grow=False).labels) == 2
+    assert [round(t, 2) for t, *_ in core.powder(d, lps, 1.540598, 50)][:3] == pytest.approx(
+        [27.37, 31.71, 45.45], abs=0.02)
+
+
 def test_pulverdiagramm_nacl_ausloeschungen():
     d = core.parse(NACL)
     r = core.powder(d, core.loops(NACL), 1.540598, 50)
@@ -133,6 +208,12 @@ def test_cif_als_pxrd_referenz(tmp_path):
     assert all(m.found is not None for m in v.matches)  # alle starken Referenzreflexe gefunden
     v.anode.setCurrentText("Mo Kα")  # λ ändert sich: Referenz wird neu berechnet
     assert v.ref[0].two_theta == pytest.approx(np.degrees(2 * np.arcsin(xrd.ANODES["Mo Kα"] * np.sqrt(3) / 2 / 5.6402)), abs=0.01)
+    short = tmp_path / "short.cif"
+    short.write_text(NACL.replace("loop_\n_symmetry_equiv_pos_as_xyz\n'x, y, z'", "_space_group_IT_number 1"))
+    w.open_path(short)
+    assert "abgeleitet" in w.views[13].info.text()
+    v.set_reference(short)
+    assert "abgeleitet" in v.ref_name.text()
 
 
 RES = Path(__file__).parent / "data" / "cif" / "benzol.res"
