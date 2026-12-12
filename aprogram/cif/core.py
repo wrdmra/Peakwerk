@@ -1045,10 +1045,13 @@ def measure(s: Structure, sel: list[int], esd: dict[tuple[str, ...], str] | None
         tor = torsion(*x)
         return f"{'–'.join(lab)}  {with_esd(esd or {}, raw, tor, 0.5) or f'{tor:.2f}'}° (Torsion)"
     if len(sel) >= 5:
-        c = x - x.mean(axis=0)
-        n = np.linalg.svd(c)[2][2]  # Normale = Richtung kleinster Streuung
-        d = c @ n
-        return (f"Ebene durch {len(sel)} Atome: RMS {np.sqrt(np.mean(d ** 2)):.3f} Å, "
+        from .rings import plane
+        try:
+            fit = plane(x)
+        except ValueError as exc:
+            return str(exc)
+        d = fit.deviations
+        return (f"Ebene durch {len(sel)} Atome: RMS {fit.rms:.3f} Å, "
                 f"größte Abweichung {lab[int(np.argmax(abs(d)))]} {np.max(abs(d)):.3f} Å")
     return ""
 
