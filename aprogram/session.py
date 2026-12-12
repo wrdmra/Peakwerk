@@ -46,6 +46,7 @@ def to_dict(window, base: Path) -> dict:
     return {"version": VERSION, "nmr": nmr, "current": window.views[0].list.currentRow(), "qnmr": qnmr,
             "smiles": v.smiles.text(),
             "candidates": window.candidate_text,
+            "publication": window.publication,
             "ir": {"path": str(ir.path) if ir.path else None, "formula": ir.formula.text(), "smiles": ir.smiles.text(), "atr": ir.atr.isChecked(),
                    "baseline": ir.base.isChecked(), "trans": ir.trans.isChecked(), "prom": ir.prom.value(),
                    "analysed": ir.res is not None},
@@ -235,4 +236,5 @@ def _restore(window, data: dict, path: Path) -> list[str]:
             errors.append(f"{p}: Messung nicht lesbar")
     window.sample = data.get("sample") or {}
     window.candidate_text = str(data.get("candidates") or "")
+    window.publication = data.get("publication") if isinstance(data.get("publication"), dict) else {}
     return errors
