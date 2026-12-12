@@ -10,6 +10,32 @@ Für Windows stehen [Installer und portable ZIP-Datei im neuesten Release](https
 - `aprogram-setup.exe` – Installer (ohne Administratorrechte, Startmenü, optional Desktop-Symbol, öffnet `.aprog`-Dateien per Doppelklick),
 - `aprogram-windows.zip` – portable Version: entpacken, `aprogram\aprogram.exe` starten.
 
+## Strukturaufklärung (Strg+Umschalt+K)
+
+1. Im NMR-Reiter ein Experiment der gewünschten Probe auswählen. Die Zuordnung läuft über den gemeinsamen
+   Elternordner. Bei mehreren Spektren desselben Kerns wird das aktive verwendet oder der Kern ausgelassen.
+   Ohne vorhandene Multipletts oder Peaks wertet der Vergleich die 1D-Spektren vorübergehend aus.
+2. IR-Spektrum analysieren. Im MS-Reiter bei Bedarf die neutrale Summenformel oder das gemessene m/z mit
+   passendem Ion und Toleranz eintragen. Im **Menü → Strukturaufklärung** prüfen, ob alle aktivierten
+   Messungen zur selben Probe gehören. Fremde Messungen abwählen.
+3. Kandidaten ergänzen, etwa `CCO Ethanol` und `COC Dimethylether`, jeweils eine Zeile. **Strukturen vergleichen**
+   aktualisiert die Tabelle. Eine Zeile auswählen, um Messwerte, offene Zuordnungen und Abweichungen zu sehen.
+   Eigene Eingabezeilen bleiben in der Auswertung gespeichert. **Vergleich kopieren** übernimmt alle Befunde.
+
+Zur Auswahl stehen 26 Beispiele und SMILES aus den lokalen NMR- und IR-Bibliotheken. Aus Formel oder
+HRMS erzeugt das Programm zusätzlich offenkettige gesättigte Alkohole, Ether, Aldehyde, Ketone,
+Carbonsäuren und Ester mit bis zu sechs C-Atomen. Andere Strukturen als SMILES eingeben.
+Der Vergleich unterstützt einzelne neutrale organische Moleküle ohne Klammeratome und unterscheidet
+keine Stereoisomere. Eine vollständige Isomerensuche findet nicht statt.
+
+Zuerst zählt die Zahl der Abweichungen von Formel und HRMS-Toleranz. Danach zählt der Mittelwert
+der Trefferanteile von ¹H, ¹³C und IR, soweit auswertbar. Bei NMR zählen passende Umgebungen im groben
+Verschiebungsbereich, bei ¹H auch einfache Aufspaltungen und manuell kalibrierte H-Zahlen. Zusätzliche
+Signale und fehlende Umgebungen senken den Anteil. IR vergleicht grobe Gruppen ab p = 0,5.
+Bereits markierte HSQC-, HMBC- und COSY-Kreuzpeaks liefern zusätzliche Hinweise zur Verknüpfung.
+Sie ändern die Reihenfolge nicht. Gleichstände bleiben sichtbar. Die Reihenfolge ist eine Arbeitshilfe,
+eine Strukturidentität lässt sich daraus allein nicht ableiten.
+
 ## Sicherungen und Projektkopien
 
 Bei Änderungen sichert aprogram die Auswertung einmal pro Minute lokal. Nach einem Absturz das Programm

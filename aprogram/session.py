@@ -45,6 +45,7 @@ def to_dict(window, base: Path) -> dict:
     qnmr = {k: sb.value() for k, sb in v.q.items()} | {"purity": v.q_purity.value()}
     return {"version": VERSION, "nmr": nmr, "current": window.views[0].list.currentRow(), "qnmr": qnmr,
             "smiles": v.smiles.text(),
+            "candidates": window.candidate_text,
             "ir": {"path": str(ir.path) if ir.path else None, "formula": ir.formula.text(), "smiles": ir.smiles.text(), "atr": ir.atr.isChecked(),
                    "baseline": ir.base.isChecked(), "trans": ir.trans.isChecked(), "prom": ir.prom.value(),
                    "analysed": ir.res is not None},
@@ -233,4 +234,5 @@ def _restore(window, data: dict, path: Path) -> list[str]:
         if p and not window.views[i].path:
             errors.append(f"{p}: Messung nicht lesbar")
     window.sample = data.get("sample") or {}
+    window.candidate_text = str(data.get("candidates") or "")
     return errors

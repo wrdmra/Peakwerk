@@ -88,6 +88,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.setCentralWidget(self._frame())
         self._connect_views()
         self.session_path: Path | None = None
+        self.candidate_text = ""
         self.sample: dict = {}  # Ausbeute, Aussehen, Smp., Rf für die Charakterisierung
         m = self.menu = QtWidgets.QMenu("Datei", self)
         o = m.addMenu("Spektrum öffnen")
@@ -119,6 +120,7 @@ class MainWindow(QtWidgets.QMainWindow):
         m.addAction("Bericht als PDF …", self.export_pdf, QtGui.QKeySequence("Ctrl+P"))
         m.addAction("Probenbericht (alle Methoden) als PDF …", self.sample_report, QtGui.QKeySequence("Ctrl+Shift+P"))
         m.addAction("Probe gesamt prüfen …", self.crosscheck)
+        m.addAction("Strukturaufklärung …", self.compare_candidates, QtGui.QKeySequence("Ctrl+Shift+K"))
         m.addAction("NMR-Datenordner stapelweise auswerten …", self.batch)
         m.addAction("Charakterisierung für den Experimentalteil …", self.characterisation, QtGui.QKeySequence("Ctrl+K"))
         m.addSeparator()
@@ -701,11 +703,11 @@ class MainWindow(QtWidgets.QMainWindow):
     def crosscheck_text(self) -> str:
         """Befunde aus den offenen NMR-Datensätzen (1H mit Multipletts, 13C mit Peaks), IR, MS/EA und TGA/DSC."""
         nmr, ir, ms, _uv, _ch, th, *_ = self.views
-        ones = [d for d in nmr.sets if hasattr(d, "mults")]  # ohne 2D-Datensätze
+        ones = [d for d in nmr._sample_sets()[1] if hasattr(d, "mults")]
         d1 = [d for d in ones if d.spec.nucleus == "1H" and d.mults]
         d13 = [d for d in ones if d.spec.nucleus == "13C" and d.peaks]
-        d1 = [nmr.ds] if nmr.ds in d1 else d1  # gewählter Datensatz hat Vorrang
-        d13 = [nmr.ds] if nmr.ds in d13 else d13
+        d1 = [nmr.ds] if any(d is nmr.ds for d in d1) else d1
+        d13 = [nmr.ds] if any(d is nmr.ds for d in d13) else d13
         groups = ir.res["groups"] if ir.res else None
         smiles = nmr.smiles.text().strip() or ir.smiles.text().strip()
         return crosscheck.report(crosscheck.check(
@@ -810,6 +812,13 @@ class MainWindow(QtWidgets.QMainWindow):
         lay.addWidget(b)
         d.show()
         self._char_dialog = d
+
+    def compare_candidates(self) -> None:
+        from .candidate_view import CandidateDialog
+
+        dialog = CandidateDialog(self)
+        dialog.exec()
+        dialog.deleteLater()
 
     def crosscheck(self) -> None:
         QtWidgets.QMessageBox.information(self, "Probe gesamt prüfen", self.crosscheck_text())
@@ -917,6 +926,12 @@ def _smoke_deep(w: MainWindow) -> bool:
         ir.smiles.setText("CC(C)=O")
         ir.analyse()
         w.crosscheck_text()
+        from .candidate_view import CandidateDialog
+
+        dialog = CandidateDialog(w)
+        if not dialog.results:
+            return False
+        dialog.deleteLater()
         with tempfile.TemporaryDirectory() as t:
             ir.write_pdf(Path(t) / "ir.pdf")
             ok = bool(ir.res and ir.res["groups"]) and (Path(t) / "ir.pdf").stat().st_size > 0
