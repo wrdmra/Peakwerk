@@ -112,6 +112,7 @@ class MainWindow(QtWidgets.QMainWindow):
         m.addAction("Auswertung öffnen …", self.load_dialog, QtGui.QKeySequence("Ctrl+Shift+O"))
         m.addAction("Auswertung speichern", self.save, QtGui.QKeySequence.StandardKey.Save)
         m.addAction("Auswertung speichern unter …", self.save_as, QtGui.QKeySequence("Ctrl+Shift+S"))
+        m.addAction("Projekt mit Messdaten kopieren …", self.export_project)
         m.addSeparator()
         m.addAction("Spektrum als Bild exportieren …", self.export_image, QtGui.QKeySequence("Ctrl+E"))
         m.addAction("1D-Spektrum als JCAMP-DX exportieren …", self.export_jcamp)
@@ -151,6 +152,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self.menu_button.setMenu(m)
         self.statusBar().showMessage("Bruker-Ordner oder IR-Datei hierher ziehen oder über Datei öffnen.")
         self._saved = self._state()  # leeres Fenster gilt als unverändert
+        self._backup: Path | None = None
+        self._backup_lock = None
+        self._backup_state = None
         # Ablegen über allen Teilfenstern; erst nach dem Aufbau, sonst laufen ~190 000 Aufbau-Ereignisse durch Python
         QtWidgets.QApplication.instance().installEventFilter(self)
 
@@ -443,24 +447,28 @@ class MainWindow(QtWidgets.QMainWindow):
         if f:
             self.load(Path(f))
 
-    def load(self, p: Path) -> None:
+    def load(self, p: Path, *, recovery=False) -> bool:
         if not self._confirm_changes("Vor dem Öffnen speichern?"):
-            return
+            return False
         self._leave_start()
         QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.CursorShape.WaitCursor)
         try:
             errors = session.load(self, p)
         except Exception as e:
             QtWidgets.QMessageBox.warning(self, "Auswertung nicht geöffnet", str(e))
-            return
+            return False
         finally:
             QtWidgets.QApplication.restoreOverrideCursor()
-        self.session_path = None if errors else p
-        self._saved = self._state()
-        self._remember(p)
-        self.setWindowTitle(f"aprogram {__version__} – {p.name}")
+        self._clear_backup()
+        self.session_path = None if errors or recovery else p
+        self._saved = None if recovery else self._state()
+        if not recovery:
+            self._remember(p)
+        title = "Wiederhergestellt – bitte speichern" if recovery else p.name
+        self.setWindowTitle(f"aprogram {__version__} – {title}")
         if errors:
             QtWidgets.QMessageBox.warning(self, "Nicht alles geladen", "\n".join(errors))
+        return not errors
 
     def save(self) -> bool:
         if not self.session_path:
@@ -468,6 +476,9 @@ class MainWindow(QtWidgets.QMainWindow):
         return self._save_to(self.session_path)
 
     def _save_to(self, path: Path) -> bool:
+        if self._backup is not None and path.resolve() == self._backup.resolve():
+            QtWidgets.QMessageBox.warning(self, "Speichern", "Bitte außerhalb der automatischen Sicherung speichern.")
+            return False
         try:
             session.save(self, path)
         except (OSError, ValueError, TypeError) as e:
@@ -476,6 +487,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.session_path = path
         self.setWindowTitle(f"aprogram {__version__} – {path.name}")
         self._saved = self._state()
+        self._clear_backup()
         self.statusBar().showMessage(f"Gespeichert: {self.session_path}", 5000)
         return True
 
@@ -485,6 +497,21 @@ class MainWindow(QtWidgets.QMainWindow):
         if not f:
             return False
         return self._save_to(Path(f).with_suffix(SESSION))
+
+    def export_project(self) -> None:
+        name, _ = QtWidgets.QFileDialog.getSaveFileName(
+            self, "Neuer Projektordner – kopiert vollständige Bruker-Experimente", "Projekt")
+        if not name:
+            return
+        QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.CursorShape.WaitCursor)
+        try:
+            target = session.export_project(self, Path(name))
+        except (OSError, ValueError, TypeError) as exc:
+            QtWidgets.QMessageBox.warning(self, "Projekt konnte nicht kopiert werden", str(exc))
+        else:
+            self.statusBar().showMessage(f"Projektkopie gespeichert: {target}", 10000)
+        finally:
+            QtWidgets.QApplication.restoreOverrideCursor()
 
     def _state(self) -> dict:
         """Inhalt aller Reiter wie in der .aprog-Datei, ohne Ablageort und gewählten Reiter (die ändern nichts)."""
@@ -506,8 +533,86 @@ class MainWindow(QtWidgets.QMainWindow):
                                           buttons.Save | buttons.Discard | buttons.Cancel)
         return b == buttons.Discard or (b == buttons.Save and self.save())
 
+    def start_recovery(self, folder: Path, *, offer: bool) -> None:
+        """Nur im echten Programm starten. Jedes Fenster besitzt seine eigene Sicherung."""
+        self._backup_dir = folder
+        self._timer = QtCore.QTimer(self)
+        self._timer.timeout.connect(self._autosave)
+        if not offer:
+            self._timer.start(60_000)
+            return
+        buttons = QtWidgets.QMessageBox.StandardButton
+        for path in sorted(folder.glob("*.aprog"), reverse=True):
+            lock = QtCore.QLockFile(str(path) + ".lock")
+            lock.setStaleLockTime(0)
+            if not lock.tryLock(0):
+                continue
+            try:
+                if not path.exists():
+                    continue
+                stamp = QtCore.QFileInfo(str(path)).lastModified().toString("dd.MM.yyyy HH:mm")
+                answer = QtWidgets.QMessageBox.question(
+                    self, "Auswertung wiederherstellen",
+                    f"Ungespeicherte Auswertung vom {stamp} wiederherstellen?\n"
+                    "Verwerfen löscht diese Sicherung. Abbrechen behält sie für den nächsten Start.",
+                    buttons.Yes | buttons.Discard | buttons.Cancel, buttons.Yes)
+                if answer == buttons.Cancel:
+                    break
+                if answer == buttons.Discard:
+                    path.unlink(missing_ok=True)
+                    continue
+                if self.load(path, recovery=True):
+                    self._backup, self._backup_lock = path, lock
+                    self._backup_state = self._state()
+                break
+            except OSError as exc:
+                QtWidgets.QMessageBox.warning(self, "Sicherung", str(exc))
+            finally:
+                if self._backup_lock is not lock:
+                    lock.unlock()
+        self._timer.start(60_000)
+
+    def _autosave(self) -> None:
+        if QtWidgets.QApplication.activeModalWidget() or QtWidgets.QApplication.overrideCursor():
+            return
+        try:
+            state = self._state()
+            if state == self._saved:
+                self._clear_backup()
+                return
+            if state == self._backup_state and self._backup.is_file():
+                return
+            if self._backup is None:
+                self._backup_dir.mkdir(parents=True, exist_ok=True)
+                stamp = QtCore.QDateTime.currentDateTimeUtc().toString("yyyyMMdd-HHmmss")
+                path = self._backup_dir / f"{stamp}-{QtCore.QUuid.createUuid().toString()}.aprog"
+                lock = QtCore.QLockFile(str(path) + ".lock")
+                lock.setStaleLockTime(0)
+                if not lock.tryLock(0):
+                    raise OSError(f"Sicherung gesperrt: {path}")
+                self._backup, self._backup_lock = path, lock
+            session.save(self, self._backup)
+            self._backup_state = state
+            self.statusBar().showMessage("Lokale Sicherung aktualisiert", 3000)
+        except (OSError, ValueError, TypeError) as exc:
+            self.statusBar().showMessage(f"Automatische Sicherung fehlgeschlagen: {exc}")
+
+    def _clear_backup(self) -> None:
+        if self._backup is None:
+            return
+        try:
+            self._backup.unlink(missing_ok=True)
+        except OSError as exc:
+            self.statusBar().showMessage(f"Sicherung konnte nicht entfernt werden: {exc}")
+        finally:
+            self._backup_lock.unlock()
+            self._backup = self._backup_lock = self._backup_state = None
+
     def closeEvent(self, e):  # noqa: N802
         if os.environ.get("APROGRAM_SMOKE") or self._confirm_changes("Vor dem Beenden speichern?"):
+            if hasattr(self, "_timer"):
+                self._timer.stop()
+            self._clear_backup()
             e.accept()
         else:
             e.ignore()
@@ -856,6 +961,9 @@ def main() -> None:
     w.show()
     if len(sys.argv) == 1:
         w.show_start()
+    if not os.environ.get("APROGRAM_SMOKE"):
+        local = QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.StandardLocation.AppLocalDataLocation)
+        w.start_recovery(Path(local) / "Sicherungen", offer=len(sys.argv) == 1)
     for arg in sys.argv[1:]:
         w.open_path(Path(arg))
     if os.environ.get("APROGRAM_SMOKE"):  # Build-Prüfung: Fenster öffnen, Daten laden, beenden
