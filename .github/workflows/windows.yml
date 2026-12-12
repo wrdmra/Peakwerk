@@ -36,7 +36,7 @@ jobs:
         run: pytest -q
       - name: Programm bauen
         run: >
-          pyinstaller --noconfirm --windowed --name aprogram --paths .
+          pyinstaller --noconfirm --windowed --name aprogram --paths . --copy-metadata gemmi
           --paths rust/phase-rs/python --paths rust/chrom-rs/python --paths rust/cd-rs/python --paths rust/ir-rs/python --paths rust/raman-rs/python
           --paths rust/epr-rs/python --paths rust/pl-rs/python --paths rust/uv-rs/python --paths rust/xrd-rs/python --paths rust/cv-rs/python
           --paths rust/thermal-rs/python --paths rust/ms-rs/python --paths rust/cif-rs/python --paths rust/nmr-rs/python --paths rust/nmrlit-rs/python --paths rust/nmrspec-rs/python --paths rust/fit-rs/python

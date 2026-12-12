@@ -644,7 +644,7 @@ class CifView(QtWidgets.QWidget):
         self.plot = StructurePlot()
         self.grow = QtWidgets.QCheckBox("Moleküle vervollständigen")
         self.grow.setToolTip("Über die Symmetrie fortgesetzte Molekülteile ergänzen (z. B. Molekül auf einem "
-                             "Inversionszentrum); ergänzte Atome sind heller umrandet und mit ' benannt")
+                             "Inversionszentrum). Bei periodischen Bindungsnetzen wird eine Zelle angezeigt.")
         self.grow.setChecked(False)  # wie Olex2: zuerst die asymmetrische Einheit
         self.grow.toggled.connect(lambda _: self._build())
         self.show_h = QtWidgets.QCheckBox("Wasserstoff")
@@ -758,7 +758,7 @@ class CifView(QtWidgets.QWidget):
             return
         if auto:
             self.show_poly.blockSignals(True)
-            self.show_poly.setChecked(any(x[1] not in NONMETALS for x in core._sites(self.lps)))
+            self.show_poly.setChecked(any(x[3] and x[1] not in NONMETALS for x in core._sites(self.lps)))
             self.show_poly.blockSignals(False)
             self.plot.show_poly = self.show_poly.isChecked()  # _build zeichnet gleich neu
         self.path = path
@@ -840,7 +840,7 @@ class CifView(QtWidgets.QWidget):
         if not self.d:
             return
         _fill(self.table, [list(r) for r in core.table(self.d)])
-        info = [x for x in (self.formula_check(), *core.checks(self.d)) if x]
+        info = [x for x in (self.d.get("symmetry_note"), self.formula_check(), *core.checks(self.d)) if x]
         self.info.setText("; ".join(info) + ("." if info else ""))
         self.text.setText(self.exp_line())
         q = core.quality(self.d, self.struct)

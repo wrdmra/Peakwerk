@@ -479,13 +479,22 @@ Malvern Zetasizer (`Size Classes (d.nm)`, `Intensity (Percent)`, `Volume (Percen
 
 Reiter **Kristall (CIF)** (`aprogram/cif/`): CIF aus SHELXL/Olex2 oder SHELX-Datei `.res`/`.ins` öffnen oder
 ablegen (`.cif`, `.res` und `.ins` landen immer hier).
+- **Symmetrie ab 1.0.1** · Operationen aus der CIF haben Vorrang. Fehlen sie, verwendet aprogram
+  [Gemmi](https://github.com/project-gemmi/gemmi) für das Hall-Symbol, den Hermann-Mauguin-Namen
+  oder die IT-Nummer. Bei alleiniger Nummer gilt die Referenzaufstellung. Die Kristall- und PXRD-Ansicht
+  nennen die abgeleitete Aufstellung. Prüfe sie bei alternativer Achsenwahl oder verschobenem Ursprung.
+  Fehlen sämtliche Angaben, zeigt aprogram einen Hinweis und verwendet nur die Identität.
+- **Besetzung** · Plätze mit Besetzung null bleiben beim Einlesen erhalten und werden in Struktur,
+  Kontakten und PXRD ausgelassen. Bei fehlender Besetzung gilt weiterhin 1. Ein explizites Uiso von null bleibt null.
 - **SHELX `.res`/`.ins`:** CELL, ZERR (Z), LATT (Inversion und Zentrierung), SYMM, SFAC/UNIT (Formel), FVAR und die
   Kodierung 10·m + p (feste Werte, freie Variablen), Fortsetzungszeilen mit `=`; Q-Peaks werden übersprungen, R1, wR2
   und GooF aus den REM-Zeilen nach HKLF gelesen. Ueq anisotroper Atome als Mittel von U11/U22/U33 (genähert).
 - **Strukturbild** (Reiter „Struktur“): Kugel-Stab-Modell in Elementfarben, Bindungen aus den Kovalenzradien
   (Cordero 2008, + 0,45 Å), Elementarzelle mit a, b, c; Ziehen dreht, Mausrad zoomt, Doppelklick zeigt alles.
   „Moleküle vervollständigen“ ergänzt über die Symmetrie fortgesetzte Molekülteile (z. B. Molekül auf einem
-  Inversionszentrum; ergänzte Atome heller umrandet und mit ' benannt). Wasserstoff, Beschriftung und Zelle
+  Inversionszentrum, ergänzte Atome heller umrandet und mit ' benannt). Erreicht ein Bindungsweg dasselbe
+  Atom in einer Nachbarzelle, begrenzt aprogram das periodische Netz auf eine Zelle. Bindungen über den
+  Rand dieser Ansicht hinaus sind darin nicht dargestellt. Wasserstoff, Beschriftung und Zelle
   abschaltbar. Das Bild steht im PDF und im Probenbericht.
 - **Bindungen & Winkel** ohne H (mit mindestens einem Atom der asymmetrischen Einheit), ohne Standardabweichungen –
   für die Publikation die `_geom`-Tabellen aus SHELXL verwenden.

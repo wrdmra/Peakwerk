@@ -128,12 +128,15 @@ class XrdView(QtWidgets.QWidget):
 
     def set_reference(self, path: Path | None) -> None:
         self.ref_path, self.ref = path, []
+        note = ""
         lam = core.ANODES[self.anode.currentText()]
         if path and path.suffix.lower() in (".cif", ".res", ".ins"):
             from ..cif import core as cif
 
             try:
-                calc = cif.powder(*cif.read(path), lam, float(self.tt.max()) if len(self.tt) else 80.0)
+                data, lps = cif.read(path)
+                note = data.get("symmetry_note", "")
+                calc = cif.powder(data, lps, lam, float(self.tt.max()) if len(self.tt) else 80.0)
             except (OSError, ValueError, np.linalg.LinAlgError) as e:
                 calc, err = [], str(e)
             else:
@@ -151,7 +154,7 @@ class XrdView(QtWidgets.QWidget):
             else:
                 self.ref = core.reflexes(tt, y, lam, 1.0)
         self.ref_name.setText(f"{path.name}: {len(self.ref)} Reflexe" + (" (aus der Struktur berechnet)" if self._ref_is_cif() else "")
-                              if self.ref_path else "Keine Referenz.")
+                              + (f"\n{note}" if note else "") if self.ref_path else "Keine Referenz.")
         self.analyse()
 
     # ------------------------------------------------------------ Auswertung

@@ -276,7 +276,7 @@ def _tokens(line: str) -> list[str]:
         return line.split()
 
 
-def loops(text: str) -> list[dict[str, list[str]]]:
+def _raw_loops(text: str) -> list[dict[str, list[str]]]:
     """Alle Schleifen des Datenblocks mit Zellparametern: Spaltenname (klein) → Werte."""
     blocks = re.split(r"(?im)^\s*data_", text)
     lines = next((b for b in blocks if "_cell_length_a" in b.lower()), blocks[-1]).splitlines()
@@ -306,6 +306,48 @@ def loops(text: str) -> list[dict[str, list[str]]]:
 
 def _loop(lps: list[dict[str, list[str]]], key: str) -> dict[str, list[str]]:
     return next((lp for lp in lps if key in lp), {})
+
+
+def loops(text: str, d: dict[str, str] | None = None) -> list[dict[str, list[str]]]:
+    """CIF-Schleifen mit gemeinsamer Symmetrie für Struktur, Kontakte und beide PXRD-Kerne."""
+    lps = _raw_loops(text)
+    key = "_space_group_symop_operation_xyz"
+    for tag in (key, "_symmetry_equiv_pos_as_xyz"):
+        lp = _loop(lps, tag)
+        if tag in lp:
+            if any(op.strip() not in ("", ".", "?") for op in lp[tag]):
+                if any(op.strip() in ("", ".", "?") for op in lp[tag]):
+                    raise ValueError("Unvollständige Symmetrieoperationen in der CIF.")
+                return lps
+            del lp[tag]
+    if d is None:
+        d = parse(text)
+    hall = get(d, ["_space_group_name_hall", "_symmetry_space_group_name_hall"])
+    hm = get(d, ["_space_group_name_h-m_alt", "_symmetry_space_group_name_h-m", "_space_group_name_h-m_ref"])
+    it = get(d, ["_space_group_it_number", "_symmetry_int_tables_number"])
+    if not (hall or hm or it):
+        d["symmetry_note"] = "Keine Symmetrieangaben, nur Identität angenommen"
+        return lps
+
+    import gemmi
+
+    if hall:
+        group = next((g for g in gemmi.spacegroup_table() if g.hall.split() == hall.split()), None)
+    elif hm:
+        alpha, _, gamma = cell(d)[3:]
+        group = gemmi.find_spacegroup_by_name(hm, alpha, gamma)
+    elif it.isdecimal() and 1 <= int(it) <= 230:
+        group = gemmi.get_spacegroup_reference_setting(int(it))
+    else:
+        group = None
+    if group is None:
+        raise ValueError(f"Raumgruppe {hall or hm or it} unbekannt. CIF mit Symmetrieoperationen verwenden.")
+    if it and (not it.isdecimal() or int(it) != group.number):
+        raise ValueError(f"Raumgruppe {group.xhm()} und IT-Nummer {it} widersprechen sich.")
+    ops = [op.triplet() for op in group.operations()]
+    lps.append({key: ops})
+    d["symmetry_note"] = f"{len(ops)} Operationen aus {group.xhm()} abgeleitet, Aufstellung prüfen"
+    return lps
 
 
 def symops(lps: list[dict[str, list[str]]]) -> list[tuple[np.ndarray, np.ndarray]]:
@@ -349,10 +391,11 @@ def _sites(lps: list[dict[str, list[str]]]) -> list[tuple[str, str, np.ndarray, 
             xyz = np.array([number(lp[f"_atom_site_fract_{c}"][k]) for c in "xyz"], float)
         except (KeyError, TypeError):
             continue
-        occ = number(lp.get("_atom_site_occupancy", ["1"] * (k + 1))[k]) or 1.0
-        u = number(lp.get("_atom_site_u_iso_or_equiv", ["0.02"] * (k + 1))[k]) or 0.02
+        occ = number(lp.get("_atom_site_occupancy", ["1"] * (k + 1))[k])
+        u = number(lp.get("_atom_site_u_iso_or_equiv", ["0.02"] * (k + 1))[k])
         part = number(lp.get("_atom_site_disorder_group", ["."] * (k + 1))[k])
-        out.append((label, el, xyz, occ, u, abs(int(part)) if part is not None else 0))
+        out.append((label, el, xyz, 1.0 if occ is None else occ, 0.02 if u is None else u,
+                    abs(int(part)) if part is not None else 0))
     return out
 
 
@@ -393,6 +436,8 @@ def powder(d: dict[str, str], lps: list[dict[str, list[str]]], wavelength: float
     ops = symops(lps)
     pos, zs, occ, us = [], [], [], []
     for z, xyz, o, u in atoms(lps):
+        if o == 0:
+            continue
         seen: list[np.ndarray] = []
         for m, t in ops:  # alle äquivalenten Lagen, doppelte (spezielle Lagen) nur einmal
             p = (m @ xyz + t) % 1.0
@@ -576,7 +621,7 @@ def read(path) -> tuple[dict[str, str], list[dict[str, list[str]]]]:
     d = parse(text)
     if not d:
         raise ValueError(f"{Path(path).name}: kein Datenblock mit Zellparametern gefunden")
-    return d, loops(text)
+    return d, loops(text, d)
 
 
 # ------------------------------------------------------------------ Geometrie und Bild
@@ -624,6 +669,7 @@ class Structure:
     aniso: np.ndarray  # True = anisotrop verfeinert
     part: np.ndarray  # Fehlordnungslage (SHELX PART, CIF _atom_site_disorder_group), 0 = geordnet
     occ: np.ndarray | None = None  # Besetzung
+    periodic: bool = False  # bereits auf eine Zelle begrenztes Bindungsnetz
 
 
 # Halbachsen-Faktor des 50-%-Ellipsoids: √χ²(0,5; 3 Freiheitsgrade)
@@ -683,7 +729,7 @@ def structure(d: dict[str, str], lps: list[dict[str, list[str]]], grow: bool = T
     if not all(c[:3]):
         return None
     m = to_cartesian(tuple(x or 90.0 for x in c))
-    base = [x for x in _sites(lps) if minor or major(x[3], x[5])]
+    base = [x for x in _sites(lps) if x[3] != 0 and (minor or major(x[3], x[5]))]
     if not base:
         return None
     labels, els = [b[0] for b in base], [b[1] for b in base]
@@ -708,6 +754,7 @@ def structure(d: dict[str, str], lps: list[dict[str, list[str]]], grow: bool = T
         cq = cf @ m.T
         cut = 2 * max(COV.get(e, 1.5) for e in els) + 0.45
         cart = frac @ m.T
+        sources = list(range(len(base)))
         for _ in range(10):
             dist, idx = cKDTree(cart).query(cq, k=min(12, len(cart)), distance_upper_bound=cut)
             dist, idx = dist.reshape(len(cq), -1), idx.reshape(len(cq), -1)
@@ -739,6 +786,13 @@ def structure(d: dict[str, str], lps: list[dict[str, list[str]]], grow: bool = T
             part = np.concatenate([part, part[src[keep]]])
             cart = np.vstack([cart, cq[keep]])
             frac = np.vstack([frac, cf[keep]])
+            # Erreicht ein Bindungsweg dasselbe Atom in einer anderen Zelle, wächst das Netz unbegrenzt.
+            sources.extend(src[keep])
+            sites = [(i, *f) for i, f in zip(sources, np.round(frac, 6) % 1)]
+            for group in _components(len(cart), _bond_list(els, cart, part)):
+                if len({sites[i] for i in group}) < len(group):
+                    unit = structure(d, lps, grow=False, minor=minor)
+                    return pack(unit, lps, network=True)
     xyz = frac @ m.T
     return Structure(labels, els, xyz, np.array(asym), _bond_list(els, xyz, part), m, np.array(us), np.array(aniso),
                      part, np.array(occ))
@@ -871,21 +925,25 @@ def _components(n: int, bonds: list[tuple[int, int]]) -> list[list[int]]:
     return list(groups.values())
 
 
-def pack(s: Structure, lps: list[dict[str, list[str]]]) -> Structure:
+def pack(s: Structure, lps: list[dict[str, list[str]]], *, network: bool = False) -> Structure:
     """Packung wie „pack“ in Olex2: jedes Molekül mit allen Symmetrieoperationen, so verschoben, dass sein
     Schwerpunkt in der Elementarzelle liegt (0 ≤ f < 1). Die Ausgangsatome bleiben unverändert vorne (gleiche
     Indizes, H-Brücken passen weiter); Kopien sind symmetrieerzeugt (asym = False)."""
+    if s.periodic:
+        return s
     minv = np.linalg.inv(s.cell_m)
     frac = s.xyz @ minv.T
     labels, els, pos, us, ani, asym = list(s.labels), list(s.elements), list(frac), list(s.u), list(s.aniso), list(s.asym)
     parts = list(s.part)
     occs = list(s.occ) if s.occ is not None else [1.0] * len(labels)
-    bonds = list(s.bonds)
-    cents = [frac[g].mean(axis=0) for g in _components(len(frac), s.bonds)]
-    for g in _components(len(frac), s.bonds):
+    bonds = [] if network else list(s.bonds)
+    groups = _components(len(frac), bonds)
+    cents = [frac[g].mean(axis=0) for g in groups]
+    ops = symops(lps)
+    for g in groups:
         local = {i: k for k, i in enumerate(g)}
-        gb = [(local[i], local[j]) for i, j in s.bonds if i in local]
-        for mm, t in symops(lps):
+        gb = [] if network else [(local[i], local[j]) for i, j in s.bonds if i in local]
+        for mm, t in ops:
             f = frac[g] @ mm.T + t
             f -= np.floor(f.mean(axis=0) + 1e-6)
             c = f.mean(axis=0)
@@ -904,8 +962,11 @@ def pack(s: Structure, lps: list[dict[str, list[str]]]) -> Structure:
                 occs.append(occs[i])
                 asym.append(False)
             bonds += [(off + i, off + j) for i, j in gb]
-    return Structure(labels, els, np.array(pos) @ s.cell_m.T, np.array(asym), bonds, s.cell_m, np.array(us),
-                     np.array(ani), np.array(parts), np.array(occs))
+    xyz = np.array(pos) @ s.cell_m.T
+    if network:
+        bonds = _bond_list(els, xyz, np.array(parts))
+    return Structure(labels, els, xyz, np.array(asym), bonds, s.cell_m, np.array(us),
+                     np.array(ani), np.array(parts), np.array(occs), periodic=network)
 
 
 def pretty(label: str, el: str) -> str:
@@ -1001,4 +1062,4 @@ except ImportError:
 if _rs is not None and not os.environ.get("APROGRAM_PYTHON_ONLY"):
     # nur, was mit Rust messbar schneller ist (rust-anything bench, ≥ 1.2×); get, formula, paragraph, cell, pretty
     # bleiben Python
-    parse, number, loops, powder, shelx, major = _rs.parse, _rs.number, _rs.loops, _rs.powder, _rs.shelx, _rs.major  # noqa: F811
+    parse, number, _raw_loops, powder, shelx, major = _rs.parse, _rs.number, _rs.loops, _rs.powder, _rs.shelx, _rs.major  # noqa: F811

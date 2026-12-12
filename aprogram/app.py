@@ -945,6 +945,10 @@ def _smoke_deep(w: MainWindow) -> bool:
     if not ir.path:
         return True
     try:
+        from .cif import core as cif
+
+        if len(cif.symops(cif.loops("data_test\n_cell_length_a 10\n_space_group_IT_number 14\n"))) != 4:
+            return False
         ir.smiles.setText("CC(C)=O")
         ir.analyse()
         w.crosscheck_text()

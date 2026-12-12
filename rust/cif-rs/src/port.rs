@@ -904,12 +904,11 @@ fn atoms_of(lps: &[Value]) -> Result<Vec<Site>, String> {
         if skip {
             continue;
         }
-        let occ = number_val(&col("_atom_site_occupancy", json!("1"))?)?
-            .filter(|v| *v != 0.0)
-            .unwrap_or(1.0);
-        let u = number_val(&col("_atom_site_u_iso_or_equiv", json!("0.02"))?)?
-            .filter(|v| *v != 0.0)
-            .unwrap_or(0.02);
+        let occ = number_val(&col("_atom_site_occupancy", json!("1"))?)?.unwrap_or(1.0);
+        if occ == 0.0 {
+            continue;
+        }
+        let u = number_val(&col("_atom_site_u_iso_or_equiv", json!("0.02"))?)?.unwrap_or(0.02);
         if let Some(p) = number_val(&col("_atom_site_disorder_group", json!("."))?)? {
             int_of(p)?;
         }
