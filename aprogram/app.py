@@ -89,6 +89,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self._connect_views()
         self.session_path: Path | None = None
         self.candidate_text = ""
+        local = QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.StandardLocation.AppLocalDataLocation)
+        self.substance_path = Path(local) / "substanzen.sqlite3"
         self.sample: dict = {}  # Ausbeute, Aussehen, Smp., Rf für die Charakterisierung
         m = self.menu = QtWidgets.QMenu("Datei", self)
         o = m.addMenu("Spektrum öffnen")
@@ -121,6 +123,7 @@ class MainWindow(QtWidgets.QMainWindow):
         m.addAction("Probenbericht (alle Methoden) als PDF …", self.sample_report, QtGui.QKeySequence("Ctrl+Shift+P"))
         m.addAction("Probe gesamt prüfen …", self.crosscheck)
         m.addAction("Strukturaufklärung …", self.compare_candidates, QtGui.QKeySequence("Ctrl+Shift+K"))
+        m.addAction("Substanzdatenbank und Fremdsignale …", self.substances, QtGui.QKeySequence("Ctrl+Shift+D"))
         m.addAction("NMR-Datenordner stapelweise auswerten …", self.batch)
         m.addAction("Charakterisierung für den Experimentalteil …", self.characterisation, QtGui.QKeySequence("Ctrl+K"))
         m.addSeparator()
@@ -813,6 +816,13 @@ class MainWindow(QtWidgets.QMainWindow):
         d.show()
         self._char_dialog = d
 
+    def substances(self) -> None:
+        from .substance_view import SubstanceDialog
+
+        dialog = SubstanceDialog(self)
+        dialog.exec()
+        dialog.deleteLater()
+
     def compare_candidates(self) -> None:
         from .candidate_view import CandidateDialog
 
@@ -939,6 +949,16 @@ def _smoke_deep(w: MainWindow) -> bool:
             return False
         dialog.deleteLater()
         with tempfile.TemporaryDirectory() as t:
+            from . import substances
+            from .substance_view import SubstanceDialog
+
+            w.substance_path = Path(t) / "smoke.sqlite3"
+            library = SubstanceDialog(w)
+            substances.save(w.substance_path, library.active())
+            library.reload()
+            if not library.rows:
+                return False
+            library.deleteLater()
             ir.write_pdf(Path(t) / "ir.pdf")
             ok = bool(ir.res and ir.res["groups"]) and (Path(t) / "ir.pdf").stat().st_size > 0
         print("Smoke IR:", "ok" if ok else "keine Gruppen/PDF")

@@ -52,6 +52,33 @@ Blau markiert den ersten, Violett den zweiten Partner. Bei mehreren gleichwertig
 gesamte Gruppe markiert. Die gestrichelte violette Linie zeigt einen Kontakt. Die Zeichnung ist
 schematisch und stellt keine Stereochemie dar.
 
+## Substanzdatenbank und Fremdsignale (Strg+Umschalt+D)
+
+**Aktuelle Probe speichern …** legt eine lokale Referenz unter Name und Charge an. Vorher prüfen,
+ob NMR und IR zur selben Probe gehören, und andere Messungen abwählen. Die Datenbank speichert
+Signalpositionen, Lösungsmittel, das IR-Vergleichsraster und die eingegebenen Angaben. Für Rohdaten
+weiterhin eine Projektkopie erstellen. Vorhandene Chargen werden nicht überschrieben.
+Unter **Datenquellen** steht der Speicherort von `substanzen.sqlite3`. Für eine Sicherung das Programm
+schließen und die Datei kopieren. Die bestehenden NMR- und IR-Bibliotheken bleiben separat erhalten.
+
+Nach Name, Charge, Summenformel oder Notiz filtern. Die Formel wird aus dem SMILES berechnet.
+Der Strukturfilter vergleicht Elemente, Aromatizität und Bindungen. **Ganze Struktur** verlangt
+denselben Schweratomgraphen. Stereochemie und alternative Aromatendarstellungen werden nicht aufgelöst.
+Gespeicherte SMILES stehen auch in der Strukturaufklärung unter **Eigene Bibliotheken** zur Verfügung.
+
+Im Feld **Probe** eine Charge oder die aktuelle Messung wählen, darunter die Referenz anklicken.
+Jedes NMR-Signal zählt höchstens einmal. Angezeigt wird die doppelte Zahl der Signalpaare geteilt
+durch die Gesamtzahl der Signale beider Spektren (¹H ±0,03 ppm, ¹³C ±0,5 ppm). Verschiedene bekannte
+Lösungsmittel schließen den jeweiligen NMR-Vergleich aus. IR verwendet die Pearson-Korrelation
+im gemeinsamen Messbereich. Die Reihenfolge ist eine Suchhilfe. Auch ein einzelnes Signal kann 100 % ergeben.
+
+**Mögliche Fremdsignale** prüft die aktuelle ¹H-Messung auf Lösungsmittelreste und Wasser.
+Für weitere Komponenten eine passende Produktreferenz im gleichen Lösungsmittel wählen.
+Zusätzliche Signale können auch von Überlagerungen oder Verschiebungen stammen. Erst wenn die
+Produktreferenz vollständig wiedergefunden wird, prüft das Programm weitere Einträge mit mindestens
+zwei unterschiedlichen Signalen. Eine Schätzung aus kalibrierten Integralen erfasst nur erkannte
+Lösungsmittelreste. Sie ersetzt keine quantitative Reinheitsbestimmung.
+
 ## Sicherungen und Projektkopien
 
 Bei Änderungen sichert aprogram die Auswertung einmal pro Minute lokal. Nach einem Absturz das Programm
