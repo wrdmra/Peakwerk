@@ -5,6 +5,9 @@ beim Laden wieder aus den Bruker-Ordnern gelesen."""
 from __future__ import annotations
 
 import json
+import shutil
+import stat
+import tempfile
 from dataclasses import asdict
 from pathlib import Path
 
@@ -15,6 +18,9 @@ from .nmr.view import Dataset
 from .nmr.view2d import Dataset2D
 
 VERSION = 1
+METHODS = ((2, "ms", ()), (3, "uv", ()), (4, "chrom", ()), (5, "thermal", ()), (6, "xrd", ("ref",)),
+           (7, "pl", ("ref", "ex")), (8, "cv", ()), (9, "decay", ("irf",)), (10, "epr", ()),
+           (11, "raman", ()), (12, "cd", ()), (13, "cif", ()), (14, "dls", ()))
 
 
 def to_dict(window, base: Path) -> dict:
@@ -58,7 +64,64 @@ def to_dict(window, base: Path) -> dict:
 
 def save(window, path: Path) -> None:
     path = Path(path)
-    fileio.write_text(path, json.dumps(to_dict(window, path.parent), indent=1, ensure_ascii=False))
+    data = to_dict(window, path.parent)
+    root = path.parent.resolve()
+    if (root / "Messdaten").is_dir():
+        sources = list(_sources(data))
+        if all(Path(st[k]).resolve().is_relative_to(root / "Messdaten") for st, k in sources):
+            data.update(portable=True, base=".")
+            for st, k in sources:
+                st[k] = Path(st[k]).resolve().relative_to(root).as_posix()
+    fileio.write_text(path, json.dumps(data, indent=1, ensure_ascii=False))
+
+
+def _sources(data):
+    for experiment in data["nmr"]:
+        yield experiment, "path"
+    if data["ir"]["path"]:
+        yield data["ir"], "path"
+    for _, method, extras in METHODS:
+        for key in ("path", *extras):
+            if data[method].get(key):
+                yield data[method], key
+
+
+def _reject_links(directory, names):
+    for name in names:
+        entry = Path(directory) / name
+        info = entry.lstat()
+        if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+            raise ValueError(f"Verknüpfung im Messordner: {entry}")
+    return []
+
+
+def export_project(window, folder: Path) -> Path:
+    """Unabhängige Kopie. Gleicher Elternordner bedeutet bei NMR dieselbe Probe."""
+    folder = folder.resolve()
+    if folder.exists():
+        raise FileExistsError(f"Bitte einen neuen Ordnernamen wählen. {folder} existiert bereits.")
+    data = to_dict(window, Path("."))
+    data["portable"] = True
+    parents = {}
+    with tempfile.TemporaryDirectory(dir=folder.parent) as tmp:
+        root = Path(tmp)
+        for state, key in _sources(data):
+            src = Path(state[key]).resolve(strict=True)
+            group = parents.setdefault(src.parent, len(parents) + 1)
+            rel = Path("Messdaten") / str(group) / (src.parent.name or "Probe") / src.name
+            dest = root / rel
+            if not dest.exists():
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                if src.is_dir():
+                    if folder.is_relative_to(src) or not (src / "acqus").is_file():
+                        raise ValueError(f"Ungeeigneter Messordner oder Ziel im Experiment: {src}")
+                    shutil.copytree(src, dest, ignore=_reject_links)
+                else:
+                    shutil.copy2(src, dest)
+            state[key] = rel.as_posix()
+        (root / "Auswertung.aprog").write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
+        root.rename(folder)
+    return folder / "Auswertung.aprog"
 
 
 def _find(p: str, old_base: str, new_base: Path) -> Path:
@@ -80,6 +143,14 @@ def load(window, path: Path) -> list[str]:
         raise ValueError("Keine gültige aprogram-Auswertung.")
     if data.get("version", VERSION) != VERSION:
         raise ValueError("Nicht unterstützte Version der Auswertung.")
+    if data.get("portable"):
+        root = path.parent.resolve()
+        for state, key in _sources(data):
+            source = (root / state[key]).resolve()
+            if not source.is_relative_to(root / "Messdaten"):
+                raise ValueError("Messdaten liegen außerhalb des Projektordners.")
+            state[key] = str(source)
+        data["base"] = str(root)
     with window.session_views(int(data.get("tab", 0))):
         return _restore(window, data, path)
 
@@ -155,9 +226,7 @@ def _restore(window, data: dict, path: Path) -> list[str]:
             iv.analyse()
             if iv.res is None:
                 errors.append(f"{p}: IR-Auswertung fehlgeschlagen")
-    for i, key, extra in ((2, "ms", ()), (3, "uv", ()), (4, "chrom", ()), (5, "thermal", ()), (6, "xrd", ("ref",)),
-                          (7, "pl", ("ref", "ex")), (8, "cv", ()), (9, "decay", ("irf",)), (10, "epr", ()),
-                          (11, "raman", ()), (12, "cd", ()), (13, "cif", ()), (14, "dls", ())):
+    for i, key, extra in METHODS:
         st = data.get(key) or {}
         p = found(st)
         window.views[i].restore(st, p, *(found(st, k) for k in extra))

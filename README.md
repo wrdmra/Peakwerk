@@ -10,6 +10,19 @@ Für Windows stehen [Installer und portable ZIP-Datei im neuesten Release](https
 - `aprogram-setup.exe` – Installer (ohne Administratorrechte, Startmenü, optional Desktop-Symbol, öffnet `.aprog`-Dateien per Doppelklick),
 - `aprogram-windows.zip` – portable Version: entpacken, `aprogram\aprogram.exe` starten.
 
+## Sicherungen und Projektkopien
+
+Bei Änderungen sichert aprogram die Auswertung einmal pro Minute lokal. Nach einem Absturz das Programm
+ohne Datei starten, die Sicherung wiederherstellen und unter einem eigenen Namen speichern. **Abbrechen**
+behält die Sicherung für später. **Verwerfen** löscht sie. Die Sicherung verweist auf die ursprünglichen
+Messdaten. Änderungen seit der letzten Sicherung können verloren gehen.
+
+Mit **Menü → Projekt mit Messdaten kopieren …** einen neuen Ordner anlegen. Er enthält
+`Auswertung.aprog` und den Unterordner `Messdaten`. Beide zusammen verschieben oder weitergeben.
+Die Kopie enthält vollständige Bruker-Experimentordner samt Metadaten und weiteren Dateien darin.
+Vor der Weitergabe den Inhalt prüfen. Die aktive Auswertung bleibt beim Kopieren geöffnet.
+Nach dem Hinzufügen externer Messungen für die Weitergabe eine neue Projektkopie erstellen.
+
 ## Aufbau des Fensters
 
 - **Seitenleiste:** die Methoden, nach Gruppen geordnet (Struktur, Optik, Trennung & Thermik, Festkörper,

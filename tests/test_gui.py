@@ -368,6 +368,80 @@ def test_startseite(tmp_path):
     assert w.pages.currentIndex() == 1
 
 
+def test_recovery_isolated_and_safe(tmp_path, monkeypatch):
+    from aprogram import session
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = MainWindow()
+    folder = tmp_path / "Sicherungen"
+    w.start_recovery(folder, offer=False)
+    w._autosave()
+    assert not folder.exists()
+    original = tmp_path / "Original.aprog"
+    assert w._save_to(original)
+    old = original.read_bytes()
+    w.sample["name"] = "Entwurf"
+    w._autosave()
+    backup = w._backup
+    before = backup.read_bytes()
+    with monkeypatch.context() as m:
+        m.setattr(session, "save", lambda *args: pytest.fail("unverändert"))
+        w._autosave()
+        w.sample["name"] = "neu"
+        m.setattr(session, "save", lambda *args: (_ for _ in ()).throw(OSError("voll")))
+        w._autosave()
+        assert "voll" in w.statusBar().currentMessage() and backup.read_bytes() == before
+    other = MainWindow()
+    monkeypatch.setattr(QtWidgets.QMessageBox, "question", lambda *args: pytest.fail("aktive Sicherung"))
+    other.start_recovery(folder, offer=True)
+    w._timer.stop()
+    w._backup_lock.unlock()  # Zurückgebliebene Datei wie nach einem Abbruch
+    restored = MainWindow()
+    buttons = QtWidgets.QMessageBox.StandardButton
+    monkeypatch.setattr(QtWidgets.QMessageBox, "question", lambda *args: buttons.Yes)
+    restored.start_recovery(folder, offer=True)
+    assert restored.sample["name"] == "Entwurf" and restored.changed()
+    assert restored.session_path is None and backup.exists()
+    monkeypatch.setattr(QtWidgets.QMessageBox, "question", lambda *args: buttons.Cancel)
+    assert not restored.close() and backup.exists()
+    assert restored._save_to(tmp_path / "Kopie.aprog")
+    assert not backup.exists() and original.read_bytes() == old
+    restored.sample["name"] = "neuer Entwurf"
+    restored._autosave()
+    monkeypatch.setattr(QtWidgets.QMessageBox, "question", lambda *args: buttons.Discard)
+    assert restored.close() and not list(folder.glob("*.aprog"))
+
+
+def test_portable_project(tmp_path):
+    from aprogram import session
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = MainWindow()
+    w.open_path(DATA / "ibuprofen_1h")
+    w.open_path(DATA / "ibuprofen_13c")
+    w.open_path(DATA / "ir" / "aceton.jdx")
+    w.views[1].analyse()
+    project = tmp_path / "Projekt"
+    saved = session.export_project(w, project)
+    assert str(DATA) not in saved.read_text(encoding="utf-8")
+    with pytest.raises(FileExistsError):
+        session.export_project(w, project)
+    assert session.load(w, saved) == []
+    assert len(w.views[0]._sample_sets()[1]) == 2
+    assert w.views[1].res and w.views[1].path.is_relative_to(project)
+    session.save(w, saved)
+    import shutil
+    copy = tmp_path / "Kopie"
+    shutil.copytree(project, copy)
+    assert session.load(w, copy / saved.name) == []
+    assert all(d.spec.path.is_relative_to(copy) for d in w.views[0].sets)
+    assert w.views[1].path.is_relative_to(copy)
+    w.views[1].path = tmp_path / "fehlt.jdx"
+    with pytest.raises(FileNotFoundError):
+        session.export_project(w, tmp_path / "unvollständig")
+    assert not (tmp_path / "unvollständig").exists()
+
+
 def test_session_change_isolated_and_failed_load_keeps_original(tmp_path, monkeypatch):
     from aprogram import session
 
