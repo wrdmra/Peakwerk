@@ -263,7 +263,8 @@ class NmrView(QtWidgets.QWidget):
                              "Integrale, Fragmente, Strukturabgleich und Bibliothekssuche für 1H und 13C der Probe "
                              "in einem Schritt"),
                    self.smiles, stretch_last=True),
-            ui.row(self.total_h, self.cal_btn, self.struct_sum, stretch_last=True),
+            ui.row(self.total_h, self.cal_btn, ui.button("Molekül und Signale …", self.show_assignment,
+                   "SMILES als nummerierte Struktur mit NMR-Zuordnungen öffnen"), self.struct_sum, stretch_last=True),
             self.sig_table,
             ui.row(ui.button("Ausgewählte entfernen", lambda: self._remove(
                 self.sig_table, (self.ds.mults or self.ds.peaks) if self.ds else [])), self.sim,
@@ -1034,6 +1035,19 @@ class NmrView(QtWidgets.QWidget):
             self._pick()
         self._assign()
         self.tabs.setCurrentIndex(0)
+
+    def show_assignment(self) -> None:
+        from ..assignment_view import AssignmentDialog
+        from ..candidate_view import spectra
+
+        try:
+            data, notes = spectra(self)
+            dialog = AssignmentDialog(self, self.smiles.text().strip(), data, "\n".join(notes))
+        except ValueError as exc:
+            QtWidgets.QMessageBox.warning(self, "Struktur prüfen", f"Bitte ein gültiges SMILES eingeben.\n{exc}")
+            return
+        dialog.exec()
+        dialog.deleteLater()
 
     def _struct(self) -> None:
         """Strukturabgleich des aktuellen 1H- bzw. 13C-Spektrums mit dem SMILES-Feld."""

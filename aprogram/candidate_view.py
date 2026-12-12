@@ -30,11 +30,12 @@ def spectra(nmr):
             notes.append(f"{nucleus} ausgelassen – mehrere Spektren. Gewünschtes Spektrum im NMR-Reiter auswählen.")
             continue
         ds = ds or options[0]
+        data.spectra[nucleus] = ds.spec
         if nucleus == "1H":
             data.h = ds.mults or core.auto_analyse(ds.spec)
             if not ds.h_user:
                 data.h = [replace(m, nh=None) for m in data.h]
-                notes.append("¹H ohne absolute Kalibrierung – Protonenzahlen nicht gewertet.")
+                notes.append("¹H ohne absolute Kalibrierung – bei passender Signalzahl helfen relative Integrale.")
             count = len(data.h)
         else:
             data.c = [p.ppm for p in core.drop_solvent(ds.spec, ds.peaks or core.pick_peaks(ds.spec))]
@@ -98,6 +99,9 @@ class CandidateDialog(W.QDialog):
         footer = W.QDialogButtonBox(W.QDialogButtonBox.StandardButton.Close)
         footer.button(W.QDialogButtonBox.StandardButton.Close).setText("Schließen")
         footer.rejected.connect(self.reject)
+        self.visual = footer.addButton("Molekül und Signale …", W.QDialogButtonBox.ButtonRole.ActionRole)
+        self.visual.clicked.connect(self.open_assignment)
+        self.table.cellDoubleClicked.connect(self.open_assignment)
         self.copy = footer.addButton("Vergleich kopieren", W.QDialogButtonBox.ButtonRole.ActionRole)
         self.copy.clicked.connect(self.copy_report)
         layout.addWidget(footer)
@@ -112,6 +116,7 @@ class CandidateDialog(W.QDialog):
         self.results = []
         self.table.setRowCount(0)
         self.copy.setEnabled(False)
+        self.visual.setEnabled(False)
         self.summary.setText("Eingaben geändert. Bitte erneut vergleichen.")
         self.details.clear()
 
@@ -158,6 +163,7 @@ class CandidateDialog(W.QDialog):
                 data.adduct, data.tolerance = self.ms.adduct.currentText(), self.ms.tol.value()
             entries = self.entries(notes)
             self.results, errors = candidates.rank(entries, data, generate_isomers=self.generate.isChecked())
+            self.data = data
         except (ValueError, OSError, KeyError) as exc:
             self.summary.setText(str(exc))
             return
@@ -194,6 +200,16 @@ class CandidateDialog(W.QDialog):
         self.table.selectRow(0)
         self.show_row(0)
         self.copy.setEnabled(True)
+        self.visual.setEnabled(True)
+
+    def open_assignment(self):
+        from .assignment_view import AssignmentDialog
+
+        row = self.table.currentRow()
+        if 0 <= row < len(self.results):
+            dialog = AssignmentDialog(self, self.results[row].smiles, self.data, self.notes)
+            dialog.exec()
+            dialog.deleteLater()
 
     def show_row(self, row):
         if 0 <= row < len(self.results):

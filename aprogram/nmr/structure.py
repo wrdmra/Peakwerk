@@ -58,6 +58,12 @@ def _dist(e: chem.Env, x: float) -> float:
 
 def match_h(mol: chem.Mol, mults: list[Multiplet]) -> Result:
     envs = chem.environments(mol, "1H")
+    # Ohne Kalibrierung nur Verhältnisse zur Zuordnung nutzen, keine H-Zahlen als Messung ausgeben.
+    visible = [e for e in envs if not e.exchangeable]
+    scale = None
+    if (len(mults) == len(visible) and mults and
+            all(m.nh is None and np.isfinite(m.integral) and m.integral > 0 for m in mults)):
+        scale = sum(e.n for e in visible) / sum(m.integral for m in mults)
 
     def cost(e: chem.Env, k: int) -> float:
         m = mults[k]
@@ -67,6 +73,8 @@ def match_h(mol: chem.Mol, mults: list[Multiplet]) -> Result:
         c = d + 0.1 * abs(m.center - (e.lo + e.hi) / 2)
         if m.nh is not None:
             c += 0.6 * abs(m.nh - e.n)
+        elif scale is not None and not e.exchangeable:
+            c += 0.6 * abs(m.integral * scale - e.n)
         return c + (0.3 if _split_note(e, m) else 0)
 
     rows = [Row(e) for e in envs]

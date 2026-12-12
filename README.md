@@ -36,6 +36,22 @@ Bereits markierte HSQC-, HMBC- und COSY-Kreuzpeaks liefern zusätzliche Hinweise
 Sie ändern die Reihenfolge nicht. Gleichstände bleiben sichtbar. Die Reihenfolge ist eine Arbeitshilfe,
 eine Strukturidentität lässt sich daraus allein nicht ableiten.
 
+## Molekül und Signale
+
+Im Kandidatenvergleich eine Zeile doppelt anklicken oder im NMR-Reiter ein SMILES eintragen und
+**Molekül und Signale …** wählen. Die Nummern entsprechen der Reihenfolge der Schweratome im SMILES.
+Über **¹H** und **¹³C** zwischen den Spektren wechseln. Ein Klick auf ein Atom, eine Tabellenzeile
+oder ein Signal markiert die zugehörige Umgebung. Das Mausrad vergrößert die Struktur, Ziehen verschiebt sie.
+
+Grün bedeutet, dass die Zuordnung zu den groben Erwartungsbereichen und den ausgewerteten
+Signalmerkmalen passt. Orange weist auf Abweichungen hin. Grau kennzeichnet offene Zuordnungen.
+Die Farben geben keine statistische Sicherheit an. Die Ansicht ändert weder Messdaten noch Zuordnungen.
+
+Unter **2D-Kontakte** stehen zuordenbare markierte COSY-, HSQC- und HMBC-Kreuzpeaks derselben Probe.
+Blau markiert den ersten, Violett den zweiten Partner. Bei mehreren gleichwertigen Atomen wird die
+gesamte Gruppe markiert. Die gestrichelte violette Linie zeigt einen Kontakt. Die Zeichnung ist
+schematisch und stellt keine Stereochemie dar.
+
 ## Sicherungen und Projektkopien
 
 Bei Änderungen sichert aprogram die Auswertung einmal pro Minute lokal. Nach einem Absturz das Programm
