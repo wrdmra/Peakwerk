@@ -163,6 +163,8 @@ def _asdf(line):
 def _prep(xs, ys, transmittance, baseline=False, atr=False):
     if len(xs) < 20:
         sys.exit("Zu wenige Datenpunkte")
+    if min(ys) == max(ys):
+        sys.exit("Konstantes Spektrum: kein auswertbares Signal")
     pts = sorted(zip(xs, ys))
     xs, ys = [p[0] for p in pts], [p[1] for p in pts]
     if transmittance:
@@ -174,7 +176,9 @@ def _prep(xs, ys, transmittance, baseline=False, atr=False):
     if baseline:
         ys = [y - b for y, b in zip(ys, _rubberband(xs, ys))]
     lo, hi = min(ys), max(ys)
-    return xs, [(y - lo) / ((hi - lo) or 1) for y in ys]
+    if hi == lo:
+        sys.exit("Nach der Korrektur kein auswertbares Signal")
+    return xs, [(y - lo) / (hi - lo) for y in ys]
 
 
 def _rubberband(xs, ys):
@@ -338,7 +342,8 @@ def notes(state, counts, groups=None):
                                              ("S", "S-H/C-S")) if counts.get(el)]
         if weak:
             out.append(f"Summenformel enthält {', '.join(weak)}: diese Banden liegen meist unter 800 cm-1 bzw. sind "
-                       "schwach; das Gruppenmodell erkennt sie schlecht – Lage aus Fingerprint-Details, MS oder NMR")
+                       "schwach; C-Cl/C-Br/C-I werden daher aus der Summenformel abgeleitet (außer Gegenion eines Aminsalzes "
+                       "oder Sulfonylchlorid), ihre Lage im Molekül nur aus Fingerprint-Details, MS oder NMR")
     return out
 
 
@@ -506,6 +511,25 @@ def _fg_net(net, f):
     return z, contrib
 
 
+def fg_formula_rule(ps, counts):
+    """C-Cl/C-Br/C-I aus der Summenformel: In 7100 NIST-Verbindungen mit Cl/Br/I hatten ~99 % eine C-X-Bindung,
+    außer das Halogen ist Gegenion eines Aminsalzes oder (Cl) Teil eines Sulfonylchlorids. Das IR allein erkennt
+    C-Br kaum (Banden < 700 cm-1). C-F ist ausgenommen: die Gruppe meint aliphatisches C-F, Aryl-F ist häufig."""
+    out = {}
+    for x in ("Cl", "Br", "I"):
+        g = "C-" + x
+        if not counts or not counts.get(x) or g not in ps:
+            continue
+        p = 0.97
+        if counts.get("N"):
+            p *= 1 - ps.get("Ammoniumsalz (Amin·HX)", 0) * (1 if counts[x] == 1 else 0.5)
+        if x == "Cl" and counts.get("S") and counts[x] == 1 and not counts.get("N"):
+            # Sulfonylchlorid oder Sulfon/Sulfonat mit C-Cl: aus dem IR nicht sicher zu trennen → nur halb abschwächen
+            p *= 1 - 0.5 * ps.get("Sulfonyl (SO2)", 0)
+        out[g] = p
+    return out
+
+
 def fg_predict(xs, ys, gas, pk, counts=None):
     """Wahrscheinlichkeit je funktioneller Gruppe (gelerntes Modell aus NIST-Spektren bekannter Struktur)
     mit den Peaks, die am stärksten dafür sprechen. pk: Peaks mit Zuordnung (ohne Summenformel);
@@ -519,11 +543,19 @@ def fg_predict(xs, ys, gas, pk, counts=None):
     if len(f) != model["features"][-1]:
         return []  # Modell passt nicht zur Bandentabelle: neu trainieren (tools/fg_train.py)
     runs = [_fg_net(net, f) for net in model["nets"]]
+    ps = {g: sum(1 / (1 + math.exp(-max(-30, min(30, z[j])))) for z, _ in runs) / len(runs)
+          for j, g in enumerate(model["groups"])}
+    rule = fg_formula_rule(ps, counts)
     out = []
     for j, g in enumerate(model["groups"]):
+        if g in rule:
+            hit = sorted({q["cm-1"] for q in pk if any(g in band_fg(c["group"]) for c in q["candidates"])})
+            out.append({"group": g, "p": round(max(ps[g], rule[g]), 2), "hits": hit, "source": "Summenformel",
+                        "test_precision": model["metrics"][g]["precision"], "test_recall": model["metrics"][g]["recall"]})
+            continue
         if not _allowed({"req": model["req"][g]}, counts) or model["metrics"][g]["recall"] < 0.2:
             continue  # fehlende Elemente / im Test praktisch nicht erkannt (z. B. Thiol, C-F): nur Bandentabelle
-        p = sum(1 / (1 + math.exp(-max(-30, min(30, z[j])))) for z, _ in runs) / len(runs)
+        p = ps[g]
         if p < 0.3:  # Belege nur für mögliche Gruppen berechnen (spart Zeit)
             out.append({"group": g, "p": round(p, 2), "hits": [], "test_precision": model["metrics"][g]["precision"],
                         "test_recall": model["metrics"][g]["recall"]})
@@ -687,7 +719,11 @@ def _add(lib, bad, name, cas, f, txt, path):
     if m["MOLFORM"] and formula(m["MOLFORM"]) != formula(f):
         bad.append(f"{name} ({cas}): Formel passt nicht – NIST {m['MOLFORM']} ({m['TITLE']}) statt {f}")
         return
-    xs, ys, _ = parse(txt)
+    try:
+        xs, ys, _ = parse(txt)
+    except SystemExit as exc:
+        bad.append(f"{name} ({cas}): {exc}")
+        return
     lib[cas] = {"name": name, "formula": f, "nist_title": m["TITLE"], "state": m["STATE"],
                 "y": [None if v is None else round(v, 3) for v in to_grid(xs, ys)],
                 "peaks": [p["cm-1"] for p in peaks(xs, ys)]}
@@ -724,11 +760,16 @@ def search(path, top=10, formula_=None, lib=None, **pre):
         hits.append({"name": e["name"], "cas": cas, "formula": e["formula"], "state": e["state"],
                      "score": round(r + 0.5 * j, 3), "similarity": round(r, 3), "peak_jaccard": round(j, 2)})
     hits.sort(key=lambda h: -h["score"])
-    margin = hits[0]["score"] - hits[1]["score"] if len(hits) > 1 else (hits[0]["score"] if hits else 0)
+    margin = round(hits[0]["score"] - hits[1]["score"], 3) if len(hits) > 1 else None
     # Schwellen aus dem NIST-Blindtest (gleiche Phase, 188 Proben, 487 Referenzen):
     # eindeutig: 81/81 richtig, bei fehlender Substanz 1 % Fehlalarm; wahrscheinlich: 98 % richtig, 9 % Fehlalarm
     top_score = hits[0]["score"] if hits else 0
-    if top_score >= 1.0 and margin >= 0.2:
+    if not hits:
+        verdict = "keine Referenz mit dieser Summenformel"
+    elif margin is None:
+        verdict = "nur eine Referenz – " + ("kein überzeugender Treffer" if top_score < 0.8
+                                            else "Eindeutigkeit nicht beurteilbar")
+    elif top_score >= 1.0 and margin >= 0.2:
         verdict = "eindeutig"
     elif top_score >= 1.0 and margin >= 0.1:
         verdict = "wahrscheinlich (falls die Substanz überhaupt in der Bibliothek ist)"
@@ -737,7 +778,7 @@ def search(path, top=10, formula_=None, lib=None, **pre):
     else:
         verdict = "unsicher – vordere Kandidaten mit compare/Summenformel prüfen"
     return {"query": m["TITLE"] or path, "state": m["STATE"], "library_size": len(lib),
-            "margin": round(margin, 3), "verdict": verdict, "hits": hits[:top]}
+            "margin": margin, "verdict": verdict, "hits": hits[:top]}
 
 
 # ---------------------------------------------------------------- NIST
@@ -892,11 +933,56 @@ def _print_analysis(res):
         print("Funktionelle Gruppen (Gesamtspektrum, Modell; Wahrscheinlichkeit – Belegbanden):")
         for g in res["groups"]:
             if g["p"] >= 0.3:
-                ev = ", ".join(f"{e['cm-1']} ({e['band']})" for e in g["evidence"]) or "– (Gesamtmuster)"
+                ev = ", ".join(f"{e['cm-1']} ({e['band']})" for e in g["evidence"]) or ("– (aus Summenformel)" if g.get("source") else "– (Gesamtmuster)")
                 print(f"  {'ja  ' if g['p'] >= 0.7 else 'evtl'} {g['p']:.2f}  {g['group']:<32} {ev}")
         no = [g["group"] for g in res["groups"] if g["p"] < 0.1 and g["group"] != "CH3"]
         if no:
             print("  unwahrscheinlich (<0.10): " + ", ".join(no))
+
+
+def case_prompt(formula=None):
+    """Befehl, mit dem Claude Code im Probenordner startet (läuft dort, daher ".")."""
+    return "/ir:case ." + (f" {formula}" if formula else "")
+
+
+CASE_MODEL = "sonnet"  # Modell der Terminal-Sitzung (Alias für die aktuelle Sonnet-Version); Agenten erben es
+
+
+def terminal_argv(folder, prompt, platform=sys.platform, has_wt=False):
+    """argv, das ein neues Terminal im Probenordner öffnet und Claude Code direkt mit /ir:case startet.
+    shortcut: nur Windows und macOS; unter Linux gibt es kein einheitliches Terminal → Schritte ausgeben."""
+    if platform == "win32":
+        inner = ["cmd", "/k", "claude", "--model", CASE_MODEL, prompt]
+        # ohne wt: Startordner nur über Popen(cwd=…); ein Pfad im cmd-Befehl würde bei "&" (z. B. "R&D") zerbrechen
+        return ["wt", "-d", folder, *inner] if has_wt else ["cmd", "/c", "start", "", *inner]
+    if platform == "darwin":
+        import shlex
+        sh = f"cd {shlex.quote(folder)} && claude --model {CASE_MODEL} {shlex.quote(prompt)}"
+        return ["osascript", "-e", 'tell application "Terminal" to do script "%s"' % sh.replace("\\", "\\\\").replace('"', '\\"'),
+                "-e", 'tell application "Terminal" to activate']
+    return None
+
+
+def open_terminal(folder, formula=None):
+    """Terminal mit Claude Code + /ir:case öffnen; sonst die Schritte zum Abtippen ausgeben."""
+    import shutil, subprocess
+    if formula and not re.fullmatch(r"(?:[A-Z][a-z]?\d*)+", formula):  # geht in eine cmd-Zeile: nur Formelzeichen
+        sys.exit(f"Ungültige Summenformel: {formula}")
+    folder, prompt = os.path.abspath(folder), case_prompt(formula)
+    if not os.path.isdir(folder):
+        sys.exit(f"Ordner nicht gefunden: {folder}")
+    argv = terminal_argv(folder, prompt, has_wt=bool(shutil.which("wt")))
+    if argv:
+        try:
+            subprocess.Popen(argv, cwd=folder)
+            print(f"GEÖFFNET: Claude Code in einem neuen Terminal in {folder}, startet mit: {prompt}")
+            return True
+        except OSError as e:
+            print(f"Terminal ließ sich nicht öffnen ({e}).")
+    print("Bitte in einem Terminal ausführen:")
+    print(f'  cd "{folder}"')
+    print(f'  claude --model {CASE_MODEL} "{prompt}"')
+    return False
 
 
 def _pre(args):
@@ -927,7 +1013,12 @@ def main(argv=None):
     i = sub.add_parser("isomers", help="NIST-Verbindungen mit IR-Spektrum zu einer Summenformel"); i.add_argument("formula")
     n = sub.add_parser("cas", help="CAS-Nummer per Name bei NIST suchen"); n.add_argument("name")
     p = sub.add_parser("plot", parents=[pre], help="Spektrum als SVG"); p.add_argument("file"); p.add_argument("-o", default=None)
+    t = sub.add_parser("terminal", help="Claude Code in einem neuen Terminal im Probenordner mit /ir:case starten")
+    t.add_argument("folder"); t.add_argument("--formula")
     args = ap.parse_args(argv)
+
+    if args.cmd == "terminal":
+        return open_terminal(args.folder, args.formula)
 
     if args.cmd == "fetch":
         return fetch(args.cas, args.o or f"{args.cas}.jdx", args.index)
@@ -986,7 +1077,8 @@ def main(argv=None):
         print(f"nur in A: {res['only_a']}\nnur in B: {res['only_b']}")
     else:
         print(f"{res['query']} | {res['state'] or 'Zustand unbekannt'} | Bibliothek: {res['library_size']} Spektren")
-        print(f"Einschätzung: {res['verdict']} (Abstand Platz 1–2: {res['margin']:.2f})")
+        gap = f" (Abstand Platz 1–2: {res['margin']:.2f})" if res["margin"] is not None else ""
+        print(f"Einschätzung: {res['verdict']}{gap}")
         for h in res["hits"]:
             print(f"  Score {h['score']:.2f}  (r={h['similarity']:.2f}, Peaks {h['peak_jaccard']:.2f})  {h['name']} ({h['cas']}, {h['formula']})"
                   + ("  [Gas]" if is_gas(h["state"]) else ""))

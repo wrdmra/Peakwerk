@@ -1378,12 +1378,7 @@ class NmrView(QtWidgets.QWidget):
         ]
         self.report_html = "".join(parts)  # auch für Tests
         doc.setHtml(self.report_html)
-        w = QtGui.QPdfWriter(str(path))
-        w.setPageSize(QtGui.QPageSize(QtGui.QPageSize.PageSizeId.A4))
-        w.setResolution(150)
-        w.setPageMargins(QtCore.QMarginsF(15, 15, 15, 15), QtGui.QPageLayout.Unit.Millimeter)
-        doc.setPageSize(QtCore.QSizeF(w.width(), w.height()))  # sonst wird die Seite winzig skaliert
-        doc.print_(w)
+        ui.save_pdf(doc, path)
 
     def residuals_text(self) -> str:
         """Restlösungsmittel des gewählten 1H-Spektrums (nach „Automatisch auswerten“)."""

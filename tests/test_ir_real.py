@@ -21,6 +21,15 @@ CASES = {"essigsaeure": "CC(=O)O", "ethanol": "CCO", "aceton": "CC(C)=O", "toluo
 MAIN = {"essigsaeure": 1802, "ethanol": 1062, "aceton": 1738, "toluol": 726, "benzonitril": 2230}
 
 
+def test_single_reference_has_no_margin():
+    path = str(IR / "aceton.jdx")
+    xs, ys, meta = irlib.load(path)
+    entry = dict(name="Aceton", state=meta["STATE"], formula="C3H6O", y=irlib.to_grid(xs, ys),
+                 peaks=[p["cm-1"] for p in irlib.peaks(xs, ys)])
+    result = irlib.search(path, lib={"67-64-1": entry})
+    assert result["margin"] is None and "eindeutig" not in result["verdict"]
+
+
 @pytest.fixture(scope="module")
 def results():
     return {n: irlib.analyze(str(IR / f"{n}.jdx"), 0.05, None) for n in CASES}

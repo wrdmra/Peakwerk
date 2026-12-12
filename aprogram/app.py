@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 
 from PySide6 import QtCore, QtGui, QtWidgets
@@ -85,21 +86,7 @@ class MainWindow(QtWidgets.QMainWindow):
         for v in self.views:
             self.tabs.addTab(v, v.title)
         self.setCentralWidget(self._frame())
-        self._uniform_plots()
-        for v in self.views:  # leerer Hauptplot: wie man Daten hineinbekommt
-            if isinstance(getattr(v, "plot", None), SpectrumPlot):
-                v.plot.hint = ("Noch keine Daten.\nBruker-Ordner hierher ziehen oder „Öffnen …“ oben rechts."
-                               if isinstance(v, NmrView) else
-                               "Noch keine Daten.\nDatei hierher ziehen oder „Öffnen …“ oben rechts.")
-        uv = self.views[3]
-        self.views[7].absorption = lambda: (uv.x, uv.y) if len(uv.x) else None
-        self.views[12].absorption = self.views[7].absorption
-        self.views[13].expected = self._formula
-        ir = self.views[1]
-        self.views[11].ir_bands = lambda: [float(p["cm-1"]) for p in ir.res["peaks"]] if ir.res else []
-        self.views[13].to_pxrd = lambda p: self._show(XrdView).set_reference(p)
-        pl = self.views[7]
-        self.views[9].from_pl = lambda: (pl.phi, pl.em[0].nm if pl.em else 0.0, pl.lam_ex.value(), pl.solvent.currentText())
+        self._connect_views()
         self.session_path: Path | None = None
         self.sample: dict = {}  # Ausbeute, Aussehen, Smp., Rf für die Charakterisierung
         m = self.menu = QtWidgets.QMenu("Datei", self)
@@ -147,15 +134,7 @@ class MainWindow(QtWidgets.QMainWindow):
             btn.setChecked(a.isChecked())
             btn.clicked.connect(a.trigger)
             a.toggled.connect(btn.setChecked)
-        for v in self.views:  # Schalter der rechten Leiste oben in jedem Inspektor, wie links
-            for area in v.findChildren(QtWidgets.QScrollArea, "inspectorArea"):
-                b = QtWidgets.QToolButton(objectName="sideToggle", toolTip="Seitenleiste rechts ausblenden (Strg+Umschalt+B)")
-                b.setIcon(_panel_icon(True))
-                b.clicked.connect(self.right_action.trigger)
-                top = QtWidgets.QHBoxLayout()
-                top.addStretch(1)
-                top.addWidget(b)
-                area.widget().layout().insertLayout(0, top)
+        self._inspector_buttons()
         self._show_left(self.left_action.isChecked())
         self._show_right(self.right_action.isChecked())
         m.addSeparator()
@@ -174,6 +153,63 @@ class MainWindow(QtWidgets.QMainWindow):
         self._saved = self._state()  # leeres Fenster gilt als unverändert
         # Ablegen über allen Teilfenstern; erst nach dem Aufbau, sonst laufen ~190 000 Aufbau-Ereignisse durch Python
         QtWidgets.QApplication.instance().installEventFilter(self)
+
+    def _connect_views(self) -> None:
+        self._uniform_plots()
+        for v in self.views:  # leerer Hauptplot: wie man Daten hineinbekommt
+            if isinstance(getattr(v, "plot", None), SpectrumPlot):
+                v.plot.hint = ("Noch keine Daten.\nBruker-Ordner hierher ziehen oder „Öffnen …“ oben rechts."
+                               if isinstance(v, NmrView) else
+                               "Noch keine Daten.\nDatei hierher ziehen oder „Öffnen …“ oben rechts.")
+        uv = self.views[3]
+        self.views[7].absorption = lambda: (uv.x, uv.y) if len(uv.x) else None
+        self.views[12].absorption = self.views[7].absorption
+        self.views[13].expected = self._formula
+        ir = self.views[1]
+        self.views[11].ir_bands = lambda: [float(p["cm-1"]) for p in ir.res["peaks"]] if ir.res else []
+        self.views[13].to_pxrd = lambda p: self._show(XrdView).set_reference(p)
+        pl = self.views[7]
+        self.views[9].from_pl = lambda: (pl.phi, pl.em[0].nm if pl.em else 0.0, pl.lam_ex.value(), pl.solvent.currentText())
+
+    def _inspector_buttons(self) -> None:
+        for v in self.views:  # Schalter der rechten Leiste oben in jedem Inspektor, wie links
+            for area in v.findChildren(QtWidgets.QScrollArea, "inspectorArea"):
+                b = QtWidgets.QToolButton(objectName="sideToggle", toolTip="Seitenleiste rechts ausblenden (Strg+Umschalt+B)")
+                b.setIcon(_panel_icon(True))
+                b.clicked.connect(self.right_action.trigger)
+                top = QtWidgets.QHBoxLayout()
+                top.addStretch(1)
+                top.addWidget(b)
+                area.widget().layout().insertLayout(0, top)
+
+    @contextmanager
+    def session_views(self, index: int):
+        """Alle Methoden zunächst getrennt laden, damit sich zwei Proben nicht vermischen."""
+        old = self.views
+        app = QtWidgets.QApplication.instance()
+        app.removeEventFilter(self)
+        try:
+            self.views = [cls() for cls in MODULES]
+            self._connect_views()
+            self._inspector_buttons()
+            self._show_right(self.right_action.isChecked())
+            yield
+        except Exception:
+            if self.views is not old:
+                for v in self.views:
+                    v.deleteLater()
+            self.views = old
+            raise
+        finally:
+            app.installEventFilter(self)
+        with QtCore.QSignalBlocker(self.tabs):
+            self.tabs.clear()
+            for v in old:
+                v.deleteLater()
+            for v in self.views:
+                self.tabs.addTab(v, v.title)
+            self.tabs.setCurrentIndex(index)
+        self._sync_nav(self.tabs.currentIndex())
 
     def _frame(self) -> QtWidgets.QWidget:
         """Seitenleiste mit den Methoden links, rechts Kopfzeile (Titel, Aktionen) über der aktiven Methode."""
@@ -408,15 +444,18 @@ class MainWindow(QtWidgets.QMainWindow):
             self.load(Path(f))
 
     def load(self, p: Path) -> None:
+        if not self._confirm_changes("Vor dem Öffnen speichern?"):
+            return
         self._leave_start()
         QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.CursorShape.WaitCursor)
         try:
             errors = session.load(self, p)
         except Exception as e:
-            errors = [f"Datei nicht lesbar: {e}"]
+            QtWidgets.QMessageBox.warning(self, "Auswertung nicht geöffnet", str(e))
+            return
         finally:
             QtWidgets.QApplication.restoreOverrideCursor()
-        self.session_path = p
+        self.session_path = None if errors else p
         self._saved = self._state()
         self._remember(p)
         self.setWindowTitle(f"aprogram {__version__} – {p.name}")
@@ -426,7 +465,16 @@ class MainWindow(QtWidgets.QMainWindow):
     def save(self) -> bool:
         if not self.session_path:
             return self.save_as()
-        session.save(self, self.session_path)
+        return self._save_to(self.session_path)
+
+    def _save_to(self, path: Path) -> bool:
+        try:
+            session.save(self, path)
+        except (OSError, ValueError, TypeError) as e:
+            QtWidgets.QMessageBox.warning(self, "Speichern fehlgeschlagen", str(e))
+            return False
+        self.session_path = path
+        self.setWindowTitle(f"aprogram {__version__} – {path.name}")
         self._saved = self._state()
         self.statusBar().showMessage(f"Gespeichert: {self.session_path}", 5000)
         return True
@@ -436,9 +484,7 @@ class MainWindow(QtWidgets.QMainWindow):
         f, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Auswertung speichern", start, f"Auswertung (*{SESSION})")
         if not f:
             return False
-        self.session_path = Path(f).with_suffix(SESSION)
-        self.setWindowTitle(f"aprogram {__version__} – {self.session_path.name}")
-        return self.save()
+        return self._save_to(Path(f).with_suffix(SESSION))
 
     def _state(self) -> dict:
         """Inhalt aller Reiter wie in der .aprog-Datei, ohne Ablageort und gewählten Reiter (die ändern nichts)."""
@@ -451,17 +497,20 @@ class MainWindow(QtWidgets.QMainWindow):
         """Seit dem letzten Laden oder Speichern etwas geändert, in irgendeinem Reiter?"""
         return self._state() != self._saved
 
+    def _confirm_changes(self, question: str) -> bool:
+        if not self.changed():
+            return True
+        buttons = QtWidgets.QMessageBox.StandardButton
+        b = QtWidgets.QMessageBox.question(self, "Auswertung speichern?",
+                                          f"Die Auswertung wurde geändert. {question}",
+                                          buttons.Save | buttons.Discard | buttons.Cancel)
+        return b == buttons.Discard or (b == buttons.Save and self.save())
+
     def closeEvent(self, e):  # noqa: N802
-        if not os.environ.get("APROGRAM_SMOKE") and self.changed():
-            b = QtWidgets.QMessageBox.question(
-                self, "Auswertung speichern?", "Die Auswertung wurde geändert. Vor dem Beenden speichern?",
-                QtWidgets.QMessageBox.StandardButton.Save | QtWidgets.QMessageBox.StandardButton.Discard
-                | QtWidgets.QMessageBox.StandardButton.Cancel)
-            if b == QtWidgets.QMessageBox.StandardButton.Cancel or (
-                    b == QtWidgets.QMessageBox.StandardButton.Save and not self.save()):
-                e.ignore()
-                return
-        e.accept()
+        if os.environ.get("APROGRAM_SMOKE") or self._confirm_changes("Vor dem Beenden speichern?"):
+            e.accept()
+        else:
+            e.ignore()
 
     # ------------------------------------------------------------ Bild
 
@@ -792,6 +841,14 @@ def main() -> None:
     QtCore.QCoreApplication.setOrganizationName("aprogram")
     QtCore.QCoreApplication.setApplicationName("aprogram")
     app = QtWidgets.QApplication(sys.argv)
+    if os.environ.get("APROGRAM_SMOKE"):
+        # Der Installationstest darf die zuletzt geöffneten Proben nicht verändern.
+        sandbox = QtCore.QTemporaryDir()
+        if not sandbox.isValid():
+            sys.exit(1)
+        QtCore.QSettings.setDefaultFormat(QtCore.QSettings.Format.IniFormat)
+        QtCore.QSettings.setPath(QtCore.QSettings.Format.IniFormat, QtCore.QSettings.Scope.UserScope, sandbox.path())
+        QtCore.QStandardPaths.setTestModeEnabled(True)
     style.apply(app)
     sys.excepthook = show_error
     w = MainWindow()

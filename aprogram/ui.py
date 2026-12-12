@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6 import QtCore, QtWidgets
+from PySide6 import QtCore, QtGui, QtWidgets
 
 
 def settings() -> QtCore.QSettings:
@@ -171,7 +171,6 @@ def write_report(path, title: str, intro: str, sections: list[tuple[str, object,
     import html
 
     import pyqtgraph.exporters as ex
-    from PySide6 import QtGui
 
     doc = QtGui.QTextDocument()
     parts = [f"<h2>{html.escape(title)}</h2><p>Erstellt {datetime.datetime.now():%d.%m.%Y %H:%M} mit aprogram</p>",
@@ -188,12 +187,23 @@ def write_report(path, title: str, intro: str, sections: list[tuple[str, object,
         brk = " style='page-break-before: always'" if k else ""
         parts.append((f"<h3{brk}>{html.escape(head)}</h3>" if head else "") + img + body)
     doc.setHtml("".join(parts))
-    w = QtGui.QPdfWriter(str(path))
+    save_pdf(doc, path)
+
+
+def save_pdf(doc: QtGui.QTextDocument, path) -> None:
+    """Erst nach erfolgreichem PDF-Export die bisherige Datei ersetzen."""
+    out = QtCore.QSaveFile(str(path))
+    if not out.open(QtCore.QIODevice.OpenModeFlag.WriteOnly):
+        raise OSError(f"{path}: {out.errorString()}")
+    w = QtGui.QPdfWriter(out)
     w.setPageSize(QtGui.QPageSize(QtGui.QPageSize.PageSizeId.A4))
     w.setResolution(150)
     w.setPageMargins(QtCore.QMarginsF(15, 15, 15, 15), QtGui.QPageLayout.Unit.Millimeter)
     doc.setPageSize(QtCore.QSizeF(w.width(), w.height()))
     doc.print_(w)
+    del w
+    if not out.pos() or not out.commit():
+        raise OSError(f"{path}: {out.errorString()}")
 
 
 def html_table(t: QtWidgets.QTableWidget, n: int = 1000) -> str:
@@ -208,7 +218,6 @@ def html_table(t: QtWidgets.QTableWidget, n: int = 1000) -> str:
 
 def badge_icon(text: str, bg: str, fg: str, size: int = 22) -> "QtGui.QIcon":
     """Kleines Kürzel-Symbol (abgerundetes Quadrat in Pastellfarbe) für die Seitenleiste; doppelte Auflösung für HiDPI."""
-    from PySide6 import QtGui
 
     pm = QtGui.QPixmap(2 * size, 2 * size)
     pm.fill(QtCore.Qt.GlobalColor.transparent)
