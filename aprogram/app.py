@@ -89,6 +89,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self._connect_views()
         self.session_path: Path | None = None
         self.candidate_text = ""
+        self.publication = {}
         local = QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.StandardLocation.AppLocalDataLocation)
         self.substance_path = Path(local) / "substanzen.sqlite3"
         self.sample: dict = {}  # Ausbeute, Aussehen, Smp., Rf für die Charakterisierung
@@ -121,6 +122,7 @@ class MainWindow(QtWidgets.QMainWindow):
         m.addAction("1D-Spektrum als JCAMP-DX exportieren …", self.export_jcamp)
         m.addAction("Bericht als PDF …", self.export_pdf, QtGui.QKeySequence("Ctrl+P"))
         m.addAction("Probenbericht (alle Methoden) als PDF …", self.sample_report, QtGui.QKeySequence("Ctrl+Shift+P"))
+        m.addAction("Publikation und Supporting Information …", self.publish_dialog, QtGui.QKeySequence("Ctrl+Shift+E"))
         m.addAction("Probe gesamt prüfen …", self.crosscheck)
         m.addAction("Strukturaufklärung …", self.compare_candidates, QtGui.QKeySequence("Ctrl+Shift+K"))
         m.addAction("Substanzdatenbank und Fremdsignale …", self.substances, QtGui.QKeySequence("Ctrl+Shift+D"))
@@ -672,7 +674,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         nmr, ir, ms, *rest = self.views
         sections = []
-        lines = characterisation.nmr_lines(nmr.sets, nmr.ds)
+        lines = characterisation.nmr_lines(nmr._sample_sets()[1], nmr.ds)
         if nmr.ds is not None and lines:
             sections.append(("NMR", nmr.plot, "".join(f"<p>{html.escape(x)}</p>" for x in lines)))
         if ir.path:
@@ -743,14 +745,23 @@ class MainWindow(QtWidgets.QMainWindow):
         f = self._formula()
         return msc.average_mass(f) if f else None
 
-    def characterisation_text(self) -> str:
-        nmr, ir, ms, uv, ch, th, xrd, pl, cv, dec, epr, ram, cd, _cif, dls = self.views
+    def publish_dialog(self) -> None:
+        from .publication_view import PublicationDialog
+
+        dialog = PublicationDialog(self)
+        dialog.exec()
+        dialog.deleteLater()
+
+    def sample_head(self) -> str:
         s = self.sample
-        head = characterisation.sample_line(s.get("mass", 0.0), self._molar_mass(), s.get("theo", 0.0),
+        return characterisation.sample_line(s.get("mass", 0.0), self._molar_mass(), s.get("theo", 0.0),
                                             s.get("appearance", ""), s.get("mp", ""), s.get("rf", ""), s.get("eluent", ""),
                                             characterisation.rotation_line(s.get("alpha", ""), s.get("conc", ""), s.get("path_dm", "1"),
                                                                            s.get("rot_solvent", ""), s.get("rot_temp", "20")))
-        return characterisation.paragraph([head] + characterisation.nmr_lines(nmr.sets, nmr.ds),
+
+    def characterisation_text(self) -> str:
+        nmr, ir, ms, uv, ch, th, xrd, pl, cv, dec, epr, ram, cd, _cif, dls = self.views
+        return characterisation.paragraph([self.sample_head()] + characterisation.nmr_lines(nmr._sample_sets()[1], nmr.ds),
                                           "; ".join(x for x in (ir.exp_line() if ir.res else "", ram.exp_line()) if x), ms.line(), "; ".join(x for x in (uv.exp_line(), cd.exp_line(), pl.exp_line(), dec.exp_line()) if x),
                                           ms.ea_line() if ms._ea_found() else "", ch.exp_line(),
                                           th.exp_line() if th.path else "", "; ".join(x for x in (xrd.exp_line(), dls.exp_line()) if x),
@@ -959,6 +970,14 @@ def _smoke_deep(w: MainWindow) -> bool:
             if not library.rows:
                 return False
             library.deleteLater()
+            from . import publication_export
+            from .publication_view import PublicationDialog
+
+            publication = PublicationDialog(w)
+            package = publication_export.export(Path(t) / "SI", publication.content, publication.language.currentText())
+            if not all((package / f"Supporting-Information.{ext}").stat().st_size for ext in ("docx", "tex", "pdf")):
+                return False
+            publication.deleteLater()
             ir.write_pdf(Path(t) / "ir.pdf")
             ok = bool(ir.res and ir.res["groups"]) and (Path(t) / "ir.pdf").stat().st_size > 0
         print("Smoke IR:", "ok" if ok else "keine Gruppen/PDF")

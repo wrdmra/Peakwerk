@@ -79,6 +79,30 @@ Produktreferenz vollständig wiedergefunden wird, prüft das Programm weitere Ei
 zwei unterschiedlichen Signalen. Eine Schätzung aus kalibrierten Integralen erfasst nur erkannte
 Lösungsmittelreste. Sie ersetzt keine quantitative Reinheitsbestimmung.
 
+## Experimentalteil und Supporting Information (Strg+Umschalt+E)
+
+Unter **Menü → Publikation und Supporting Information** den Titel eintragen, Sprache und Vorlage wählen
+und die Durchführung ergänzen. Die Angaben aus **Charakterisierung** werden übernommen. Titel,
+Durchführung, Sprache und Stil werden in der Auswertung gespeichert. Bei jedem Öffnen des Dialogs
+die Auswahl der Messungen kontrollieren. Die Häkchen gelten jeweils für diesen Export.
+
+Zur Auswahl stehen die Experimente aus dem Ordner der aktuellen NMR-Probe und die geöffneten
+Messungen der anderen Methoden. Bei unterschiedlichen Proben die fremden Messungen abwählen.
+Die Vorschau verwendet die vorhandenen Auswertungen. Fehlende Messwerte werden nicht ergänzt.
+Prüfhinweise erscheinen nur im Programm. Die Grundprüfung umfasst Durchführung, Masse, ¹H- und
+¹³C-NMR, IR und MS. Welche Angaben erforderlich sind, hängt von Verbindung und Zeitschrift ab.
+
+Die Vorlagen orientieren sich an ACS (einzelne Zeilen), RSC (Sätze und δ = …) und Wiley
+(kompakter Absatz). Sie ersetzen keine Prüfung der jeweiligen Autorenvorgaben. Deutsch und Englisch
+betreffen die Überschriften und Standardangaben. Freitext, gerätespezifische Bezeichnungen und
+Beschriftungen vorhandener Diagramme bleiben in der Originalsprache.
+
+Der Export legt einen **neuen Ordner** mit PDF, editierbarem Word-Dokument, XeLaTeX-Quelle und
+nummerierten PNG-Abbildungen an. Der Experimentalteil steht, falls vorhanden, zusätzlich in
+`Experimental.txt`. Die TeX-Datei zusammen mit den Bildern in einem eigenen Ausgabeordner kompilieren,
+damit das vorhandene PDF erhalten bleibt. NMR, IR und UV/Vis werden über den vollen Messbereich
+gezeichnet. Bei weiteren Diagrammen vor dem Export den sichtbaren Ausschnitt prüfen.
+
 ## Sicherungen und Projektkopien
 
 Bei Änderungen sichert aprogram die Auswertung einmal pro Minute lokal. Nach einem Absturz das Programm
