@@ -13,7 +13,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from .. import ui
 from ..ms import core as ms
 from ..nmr.view import _fill, _table
-from . import core, rings
+from . import contacts, core, rings
 
 
 _BRUSHES: dict[str, QtGui.QBrush] = {}
@@ -128,6 +128,8 @@ class StructurePlot(pg.PlotWidget):
         self.style = self.STYLES[0]
         self.fragment: list[int] | None = None  # nur diese Atome zeigen (ein Molekül), None = alle
         self.hb: list[core.HBond] = []
+        self.net_edges = []
+        self.counts = (1, 1, 1)
         self._ells: list[QtWidgets.QGraphicsEllipseItem] = []
         self._rims: list[QtWidgets.QGraphicsPathItem | None] = []
         self.legend = QtWidgets.QLabel(self)  # Elemente oben links wie in Olex2
@@ -377,15 +379,19 @@ class StructurePlot(pg.PlotWidget):
             it.setData(seg[:, 0], seg[:, 1])
         hb = [x for h in self.hb if self._vis[h.h_i] and not self.atom_filter
               for x in (p[h.h_i, :2], ((h.a_xyz - centre) @ self.rot.T)[:2])]
+        if not self.atom_filter:
+            hb.extend(p[k, :2] for i, j in self.net_edges if self._vis[i] and self._vis[j] for k in (i, j))
         self.hb_item.setData(*np.array(hb).T) if hb else self.hb_item.setData([], [])
         if self.show_cell:
-            corners = np.array(list(np.ndindex(2, 2, 2)), float)
-            edges = [(a, c) for a in range(8) for c in range(a + 1, 8) if np.sum(corners[a] != corners[c]) == 1]
-            q = (corners @ s.cell_m.T - centre) @ self.rot.T
-            e = np.array([q[k, :2] for a, c in edges for k in (a, c)])
+            corners = np.array(list(np.ndindex(*(n + 1 for n in self.counts))))
+            edges = []
+            for k, axis in enumerate(np.eye(3)):
+                starts = corners[corners[:, k] < self.counts[k]]
+                edges.append(np.stack((starts, starts + axis), axis=1))
+            e = ((np.vstack(edges).reshape(-1, 3) @ s.cell_m.T - centre) @ self.rot.T)[:, :2]
             self.cell_item.setData(e[:, 0], e[:, 1])
-            for it, k in zip(self._axes, (4, 2, 1)):  # Ecken (1,0,0), (0,1,0), (0,0,1)
-                it.setPos(*q[k, :2])
+            for it, end in zip(self._axes, (s.cell_m.T - centre) @ self.rot.T):
+                it.setPos(*end[:2])
         else:
             self.cell_item.setData([], [])
         self._place_labels(p)
@@ -572,7 +578,7 @@ class StructurePlot(pg.PlotWidget):
             self.caption.setPos(*points.mean(axis=0))
             self.caption.show()
         elif 2 <= len(sel) <= 4:
-            self.caption.setText(text.split("  ")[-1])
+            self.caption.setText(text.split(" · ")[0] if self.detail else text.split("  ")[-1])
             self.caption.setPos(*p[sel, :2].mean(axis=0))
             self.caption.show()
         self.measure_label.setText(text)
@@ -648,12 +654,15 @@ class StructurePlot(pg.PlotWidget):
         if isinstance(dev, QtGui.QImage):
             dev.save(path)
 
-    def fit(self) -> None:
-        """Auf das Molekül einpassen (die Zelle darf überstehen)."""
+    def fit(self, indices=None) -> None:
+        """Ansicht auf Struktur, Packung oder eine ausgewählte Kontaktgruppe einpassen."""
         if self.s is None or not self._vis.any():
             return
         p, _c = self._project()
-        q = p[self._vis, :2]
+        q = p[self._vis if indices is None else indices, :2]
+        if self.show_cell and indices is None and self.counts != (1, 1, 1):
+            corners = np.array(list(np.ndindex(2, 2, 2))) * self.counts
+            q = np.vstack((q, ((corners @ self.s.cell_m.T - _c) @ self.rot.T)[:, :2]))
         for xyz in self.focus:
             q = np.vstack((q, ((xyz - _c) @ self.rot.T)[:, :2]))
         lo, hi = q.min(axis=0) - 1.2, q.max(axis=0) + 1.2
@@ -716,11 +725,28 @@ class CifView(QtWidgets.QWidget):
         self.show_poly = QtWidgets.QCheckBox("Polyeder um Metalle")
         self.show_poly.setToolTip("Koordinationspolyeder: Hülle der gebundenen Nichtmetall-Nachbarn jedes Metalls "
                                   "(ab drei Nachbarn), durchscheinend in der Metallfarbe")
-        self.packing = QtWidgets.QCheckBox("Packung (Elementarzelle)")
+        self.packing = QtWidgets.QCheckBox("Kristallpackung")
         self.packing.setToolTip("Alle symmetrieäquivalenten Moleküle, deren Schwerpunkt in der Elementarzelle liegt")
         self.packing.toggled.connect(lambda _: self._build())
         g = QtWidgets.QVBoxLayout()
         g.addWidget(self.packing)
+        cells = QtWidgets.QHBoxLayout()
+        cells.setSpacing(4)
+        self.repeats = []
+        for axis in "abc":
+            spin = QtWidgets.QSpinBox(minimum=1, maximum=3, value=1)
+            spin.setPrefix(axis + " ")
+            spin.setFixedWidth(74)
+            spin.setAccessibleName(f"Zellen entlang {axis}")
+            spin.setEnabled(False)
+            self.packing.toggled.connect(spin.setEnabled)
+            spin.valueChanged.connect(lambda _: self._build())
+            self.repeats.append(spin)
+            cells.addWidget(spin)
+        g.addLayout(cells)
+        self.pack_info = ui.muted("")
+        g.addWidget(self.pack_info)
+        g.addWidget(ui.button("Kontakte und H-Brückennetze", lambda: self.tabs.setCurrentWidget(self.neighbor_page)))
         for w in (self.grow, self.minor, self.show_h, self.show_hb, self.show_poly, self.show_cell):
             if w not in (self.grow, self.minor):
                 w.setChecked(w in (self.show_h, self.show_hb))
@@ -794,6 +820,20 @@ class CifView(QtWidgets.QWidget):
             self.contact_table)
         self.tabs.addTab(self.ring_page, "Ringe und π–π")
         self.ring_list, self.contacts, self.plane_a = [], [], []
+        self.neighbors = []
+        self.network = QtWidgets.QComboBox()
+        self.network.currentIndexChanged.connect(lambda _: self._network_changed())
+        self.neighbor_table = _table(["Typ", "Atome", "d / Å", "Winkel / °", "Symmetrie A", "Symmetrie B", "Netz"])
+        self.neighbor_table.cellDoubleClicked.connect(self._show_neighbor)
+        controls = QtWidgets.QHBoxLayout()
+        controls.addWidget(self.network, 1)
+        controls.addWidget(ui.button("Netz anzeigen", self._show_network))
+        self.neighbor_page = ui.column(
+            "Intermolekulare Geometrie im gewählten Ausschnitt. Für Nachbarzellen die Kristallpackung erweitern. "
+            "Doppelklick zeigt den Kontakt. Abstände ab H bzw. Halogen, bei C–H···π bis zum Ringzentrum. "
+            "Die Treffer sind geometrische Vorschläge.",
+            controls, self.neighbor_table)
+        self.tabs.addTab(self.neighbor_page, "Kontakte")
         main = ui.column(self.tabs, self.info, ui.exp_card(self.text, self.exp_line))
         split = QtWidgets.QSplitter()
         split.addWidget(main)
@@ -837,8 +877,18 @@ class CifView(QtWidgets.QWidget):
         self.struct = core.structure(self.d, self.lps, self.grow.isChecked(), self.minor.isChecked()) if self.d else None
         self.hb = core.hbonds(self.struct, self.lps) if self.struct else []
         self.plot.esd = core.geom_esd(self.lps)
-        self.plot.hb = self.hb if self.show_hb.isChecked() else []
         shown = core.pack(self.struct, self.lps) if self.struct and self.packing.isChecked() else self.struct
+        self.plot.counts = (1, 1, 1)
+        self.pack_info.clear()
+        if shown and self.packing.isChecked():
+            counts = tuple(w.value() for w in self.repeats)
+            try:
+                shown = contacts.repeat(shown, counts)
+                self.plot.counts = counts
+                self.pack_info.setText(f"{' × '.join(map(str, counts))} Zellen · {len(shown.labels)} Atome")
+            except ValueError as exc:
+                self.pack_info.setText(f"{exc} Eine Zelle angezeigt.")
+        self._neighbors(shown)
         self._fill_fragments(shown)
         self.plot.fragment = self._frags[self.fragment.currentIndex() - 1] if self.fragment.currentIndex() > 0 else None
         self.plot.set_structure(shown)  # Tabellen bleiben bei der asymmetrischen Einheit
@@ -860,6 +910,65 @@ class CifView(QtWidgets.QWidget):
         _fill(self.bond_table, [[a, b, core.with_esd(self.plot.esd, [a, b], x, 0.01) or f"{x:.3f}"] for a, b, x in bonds])
         _fill(self.angle_table, [[a, b, c, core.with_esd(self.plot.esd, [a, b, c], x, 0.2) or f"{x:.1f}"]
                                  for a, b, c, x in angles])
+
+    def _neighbors(self, s):
+        self.neighbors, groups = contacts.analyze(s) if s else ([], [])
+        self.network.blockSignals(True)
+        self.network.clear()
+        self.network.addItem(f"Alle Kontakte ({len(self.neighbors)})")
+        for i, group in enumerate(groups, 1):
+            self.network.addItem(f"Netz {i} · {len(group)} Moleküle")
+        self.network.blockSignals(False)
+        self.network.setEnabled(bool(groups))
+        rows = []
+        for c in self.neighbors:
+            atoms = (s.labels[c.donor] + "–" if c.donor is not None else "") + s.labels[c.i]
+            target = "Zentrum " + "–".join(s.labels[i] for i in c.ring) if c.ring else s.labels[c.j]
+            rows.append([c.kind, atoms + "···" + target, f"{c.distance:.3f}",
+                         f"{c.angle:.1f}" if c.angle is not None else "", s.symmetry(c.i), s.symmetry(c.j),
+                         str(c.network) if c.network else ""])
+        _fill(self.neighbor_table, rows)
+        self._network_changed(redraw=False)
+
+    def _network_changed(self, redraw=True):
+        index = self.network.currentIndex()
+        for row, c in enumerate(self.neighbors):
+            self.neighbor_table.setRowHidden(row, index > 0 and c.network != index)
+        self._bridge_lines()
+        if redraw:
+            self.plot._update()
+
+    def _bridge_lines(self):
+        index = self.network.currentIndex()
+        finite = self.packing.isChecked() or index > 0
+        self.plot.hb = self.hb if self.show_hb.isChecked() and not finite else []
+        self.plot.net_edges = []
+        if finite and self.show_hb.isChecked():
+            self.plot.net_edges = [(c.i, c.j) for c in self.neighbors
+                                   if c.network and (not index or index == c.network)]
+
+    def _show_network(self):
+        self._reset_visibility()
+        self.show_h.setChecked(True)
+        self.show_hb.setChecked(True)
+        self.tabs.setCurrentWidget(self.plot)
+        self.plot.selection, self.plot.focus, self.plot.detail = [], [], ""
+        self.plot._draw_selection()
+        ids = [i for pair in self.plot.net_edges for i in pair]
+        self.plot.fit(ids if ids and self.network.currentIndex() > 0 else None)
+
+    def _show_neighbor(self, row, column):
+        c = self.neighbors[row]
+        self._show_network()
+        ids = ([c.donor] if c.donor is not None else []) + [c.i, c.j]
+        paths = []
+        if c.ring:
+            ids = ids[:-1] + c.ring
+            paths = [self.plot.s.xyz[[c.i]], self.plot.s.xyz[c.ring]]
+        line = f"{c.distance:.3f} Å" + (f"  {c.angle:.1f}°" if c.angle is not None else "")
+        self._focus(ids, paths, f"{line} · {c.kind} · {self.neighbor_table.item(row, 1).text()} · "
+                    f"{self.plot.s.symmetry(c.i)} → {self.plot.s.symmetry(c.j)}")
+        self.plot.fit(ids)
 
     def _names(self, ids):
         return "–".join(core.pretty(self.plot.s.labels[i], self.plot.s.elements[i]) for i in ids)
@@ -981,7 +1090,7 @@ class CifView(QtWidgets.QWidget):
         k = self.fragment.currentIndex()
         self.plot.fragment = self._frags[k - 1] if 0 < k <= len(self._frags) else None
         self.plot.style = self.style.currentText()
-        self.plot.hb = self.hb if self.show_hb.isChecked() else []
+        self._bridge_lines()
         self.plot.redraw()
 
     def formula_check(self) -> str:
@@ -1042,6 +1151,8 @@ class CifView(QtWidgets.QWidget):
             "<h3>Prüfung</h3>" + ui.html_table(self.quality_table) if self.quality_table.rowCount() else "",
             "<h3>Bindungslängen (ohne H)</h3>" + ui.html_table(self.bond_table) if self.bond_table.rowCount() else "",
             "<h3>Wasserstoffbrücken</h3>" + ui.html_table(self.hb_table) if self.hb_table.rowCount() else "",
+            f"<h3>Geometrische Kontaktvorschläge ({html.escape(self.pack_info.text() or 'Struktur ohne Packung')})</h3>"
+            + ui.html_table(self.neighbor_table, len(self.neighbors)) if self.neighbors else "",
             "<h3>Ringe</h3>" + ui.html_table(self.ring_table) if self.ring_table.rowCount() else "",
             "<h3>Mögliche π–π-Kontakte (Geometrie)</h3>" + ui.html_table(self.contact_table) if self.contact_table.rowCount() else "",
             "<h3>Messungen</h3>" + ui.html_table(self.measure_table) if self.measure_table.rowCount() else "",
@@ -1052,11 +1163,21 @@ class CifView(QtWidgets.QWidget):
                 "grow": self.grow.isChecked(), "h": self.show_h.isChecked(), "labels": self.label_mode.currentText(),
                 "minor": self.minor.isChecked(),
                 "atom_filter": self.plot.atom_filter,
+                "repeats": [w.value() for w in self.repeats],
+                "network": self.network.currentIndex(),
                 "cell": self.show_cell.isChecked(), "hb": self.show_hb.isChecked(), "poly": self.show_poly.isChecked(),
                 "style": self.style.currentText(), "packing": self.packing.isChecked(), "measures": self.measures()}
 
     def restore(self, s: dict, path: Path | None) -> None:
         self.label.setText(s.get("label", ""))
+        counts = s.get("repeats")
+        if not isinstance(counts, list) or len(counts) != 3 or not all(type(n) is int and 1 <= n <= 3 for n in counts):
+            counts = [1, 1, 1]
+        for spin, value in zip(self.repeats, counts):
+            spin.blockSignals(True)
+            spin.setValue(value)
+            spin.setEnabled(bool(s.get("packing")))
+            spin.blockSignals(False)
         for w, k in ((self.grow, "grow"), (self.show_h, "h"), (self.show_cell, "cell"), (self.minor, "minor"), (self.show_poly, "poly"),
                      (self.show_hb, "hb"), (self.packing, "packing")):
             w.blockSignals(True)
@@ -1073,6 +1194,9 @@ class CifView(QtWidgets.QWidget):
         self._options()
         if path:
             self.open_path(path, auto=False)
+            network = s.get("network")
+            if type(network) is int and 0 < network < self.network.count():
+                self.network.setCurrentIndex(network)
             filt = s.get("atom_filter")
             if (isinstance(filt, (list, tuple)) and len(filt) == 3 and isinstance(filt[0], str)
                     and all(isinstance(v, (int, float)) and 0 <= v <= limit for v, limit in zip(filt[1:], (1, 100)))):

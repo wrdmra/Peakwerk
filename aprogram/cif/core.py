@@ -670,6 +670,10 @@ class Structure:
     part: np.ndarray  # Fehlordnungslage (SHELX PART, CIF _atom_site_disorder_group), 0 = geordnet
     occ: np.ndarray | None = None  # Besetzung
     periodic: bool = False  # bereits auf eine Zelle begrenztes Bindungsnetz
+    operations: list[tuple[np.ndarray, np.ndarray]] | None = None
+
+    def symmetry(self, i):
+        return _xyz_op(*self.operations[i]) if self.operations else "x,y,z"
 
 
 # Halbachsen-Faktor des 50-%-Ellipsoids: √χ²(0,5; 3 Freiheitsgrade)
@@ -740,6 +744,7 @@ def structure(d: dict[str, str], lps: list[dict[str, list[str]]], grow: bool = T
     aniso = [lab in ani for lab in labels]
     occ = [b[3] for b in base]
     asym = [True] * len(base)
+    operations = [(np.eye(3), np.zeros(3))] * len(base)
     if grow:
         ops = symops(lps)
         minv = np.linalg.inv(m)
@@ -777,6 +782,8 @@ def structure(d: dict[str, str], lps: list[dict[str, list[str]]], grow: bool = T
                     keep.append(int(k))
             for k in keep:
                 i = int(src[k])
+                mm, t = ops[opi[k]]
+                operations.append((mm, t + np.rint(cf[k] - mm @ frac[i] - t)))
                 labels.append(labels[i] + "'")
                 els.append(els[i])
                 us.append(rots[opi[k]] @ us[i] @ rots[opi[k]].T)
@@ -795,7 +802,7 @@ def structure(d: dict[str, str], lps: list[dict[str, list[str]]], grow: bool = T
                     return pack(unit, lps, network=True)
     xyz = frac @ m.T
     return Structure(labels, els, xyz, np.array(asym), _bond_list(els, xyz, part), m, np.array(us), np.array(aniso),
-                     part, np.array(occ))
+                     part, np.array(occ), operations=operations)
 
 
 HB_ELEMENTS = {"N", "O", "F", "S", "Cl", "Br"}  # Donoren und Akzeptoren
@@ -834,7 +841,7 @@ def hbonds(s: Structure, lps: list[dict[str, list[str]]], max_da: float = 3.2,
             if s.elements[h] != "H" or s.elements[dn] not in HB_ELEMENTS or not s.asym[h]:
                 continue
             seen: list[np.ndarray] = []
-            for k, (mm, t) in enumerate(ops):
+            for mm, t in ops:
                 img = fa @ mm.T + t
                 base = _near(img, minv @ s.xyz[dn])  # Bilder neben dem Donor
                 for sh in shifts:
@@ -849,7 +856,7 @@ def hbonds(s: Structure, lps: list[dict[str, list[str]]], max_da: float = 3.2,
                             continue
                         seen.append(q[n])
                         tr = np.round(base[n] + sh - img[n]) + t  # tatsächliche Verschiebung des Akzeptors
-                        same = k == 0 and not tr.any()
+                        same = np.array_equal(mm, np.eye(3)) and not tr.any()
                         out.append(HBond(s.labels[dn], s.labels[h], s.labels[acc[n]], float(np.linalg.norm(u)),
                                          float(np.linalg.norm(v)), float(dda[n]), ang,
                                          "" if same else _xyz_op(mm, tr), h, q[n]))
@@ -934,6 +941,7 @@ def pack(s: Structure, lps: list[dict[str, list[str]]], *, network: bool = False
     minv = np.linalg.inv(s.cell_m)
     frac = s.xyz @ minv.T
     labels, els, pos, us, ani, asym = list(s.labels), list(s.elements), list(frac), list(s.u), list(s.aniso), list(s.asym)
+    operations = list(s.operations or [(np.eye(3), np.zeros(3))] * len(labels))
     parts = list(s.part)
     occs = list(s.occ) if s.occ is not None else [1.0] * len(labels)
     bonds = [] if network else list(s.bonds)
@@ -945,7 +953,8 @@ def pack(s: Structure, lps: list[dict[str, list[str]]], *, network: bool = False
         gb = [] if network else [(local[i], local[j]) for i, j in s.bonds if i in local]
         for mm, t in ops:
             f = frac[g] @ mm.T + t
-            f -= np.floor(f.mean(axis=0) + 1e-6)
+            shift = np.floor(f.mean(axis=0) + 1e-6)
+            f -= shift
             c = f.mean(axis=0)
             if any(np.linalg.norm(((c - x + 0.5) % 1.0 - 0.5) @ s.cell_m.T) < 0.05 for x in cents):
                 continue  # dieses Molekül liegt schon da (auch um eine Zelle verschoben)
@@ -953,6 +962,8 @@ def pack(s: Structure, lps: list[dict[str, list[str]]], *, network: bool = False
             r = s.cell_m @ mm @ minv
             off = len(pos)
             for k, i in enumerate(g):
+                old_m, old_t = operations[i]
+                operations.append((mm @ old_m, mm @ old_t + t - shift))
                 labels.append(s.labels[i] if s.labels[i].endswith("'") else s.labels[i] + "'")
                 els.append(s.elements[i])
                 pos.append(f[k])
@@ -966,7 +977,7 @@ def pack(s: Structure, lps: list[dict[str, list[str]]], *, network: bool = False
     if network:
         bonds = _bond_list(els, xyz, np.array(parts))
     return Structure(labels, els, xyz, np.array(asym), bonds, s.cell_m, np.array(us),
-                     np.array(ani), np.array(parts), np.array(occs), periodic=network)
+                     np.array(ani), np.array(parts), np.array(occs), periodic=network, operations=operations)
 
 
 def pretty(label: str, el: str) -> str:
@@ -992,6 +1003,7 @@ def atom_info(s: Structure, i: int) -> list[str]:
             out.append("nicht positiv definit (NPD)!")
     else:
         out.append(f"Uiso = {w[0]:.4f} Å²")
+    out.append(f"Symmetrie {s.symmetry(i)}")
     nb = sorted(((float(np.linalg.norm(s.xyz[i] - s.xyz[j])), _name(s, j)) for a, b in s.bonds if i in (a, b)
                  for j in (b if a == i else a,)))
     if nb:

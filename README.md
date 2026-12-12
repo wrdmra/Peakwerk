@@ -477,6 +477,36 @@ Malvern Zetasizer (`Size Classes (d.nm)`, `Intensity (Percent)`, `Volume (Percen
 
 ## Kristall (CIF)
 
+### Kristallpackung und Kontakte ab 1.2.0
+
+1. **Kristallpackung** aktivieren und für a, b und c jeweils eine bis drei Zellen wählen.
+   „Elementarzelle“ blendet das Gitter ein. Die Größenbegrenzung für Wiederholungen liegt bei
+   4000 Atomen. Bei Überschreitung zeigt aprogram eine Zelle und einen Hinweis. Beim Überfahren
+   eines Atoms erscheint die Symmetrieoperation einschließlich Zellverschiebung.
+2. **Kontakte und H-Brückennetze** öffnen. Ein Doppelklick zeigt den Kontakt vergrößert.
+   In der Liste lässt sich ein Netz auswählen. „Netz anzeigen“ markiert dessen Brücken im Bild.
+   „Messung merken“ übernimmt den ausgewählten Kontakt mit den Symmetrieangaben in den Bericht.
+3. Die Sitzung speichert die Zellzahlen und das gewählte Netz. Der Kristall-PDF enthält alle
+   Kontakte des gewählten Ausschnitts, auch wenn gerade ein Netz oder Atomfilter aktiv ist.
+
+Die Suche vergleicht getrennte Bindungsgraphen im **endlichen Ausschnitt**. Die Netznummern
+bezeichnen Molekülgruppen, die über intermolekulare H-Brücken verbunden sind. An den Rändern
+enden die Netze. Die separate Tabelle „Wasserstoffbrücken“ bezieht sich weiterhin auf die
+asymmetrische Einheit und berücksichtigt auch Akzeptoren außerhalb des Ausschnitts.
+Fehlende H-Atome werden nicht ergänzt. Die Treffer sind geometrische Hinweise.
+
+| Vorschlag | Suchkriterien |
+|---|---|
+| Kurzkontakt | Abstand bis zur Summe der hinterlegten Van-der-Waals-Radien |
+| Halogenbrücke | C–X···A mit X = Cl, Br oder I und A = N, O oder S, Winkel ≥ 150°, X···A innerhalb der Radiensumme |
+| C–H···π | H bis Ringzentrum ≤ 3,2 Å, Winkel ≥ 120°, seitlicher Versatz ≤ 1,5 Å, C-haltiger Ring mit 5–8 Atomen und RMS ≤ 0,10 Å |
+| H-Brücke | D und A aus N, O, F, S, Cl oder Br, D···A ≤ 3,2 Å, Winkel D–H···A ≥ 120° |
+
+Die Kontakttabelle gibt bei H-Brücken H···A an. H- und Halogenbrücken erscheinen jeweils
+einmal unter ihrem eigenen Typ. Die Auswahl der Grenzwerte ist eine Suchheuristik.
+
+### Strukturansicht und Auswertung
+
 Reiter **Kristall (CIF)** (`aprogram/cif/`): CIF aus SHELXL/Olex2 oder SHELX-Datei `.res`/`.ins` öffnen oder
 ablegen (`.cif`, `.res` und `.ins` landen immer hier).
 - **Symmetrie ab 1.0.1** · Operationen aus der CIF haben Vorrang. Fehlen sie, verwendet aprogram
