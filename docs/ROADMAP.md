@@ -29,6 +29,9 @@ brauchen Daten oder Programme, die nur auf dem Entwicklungsrechner vorliegen. St
 - [x] 2.0.0, auf dem Entwicklungsrechner: Installer und portable Fassung des Releases heruntergeladen
   (SHA-256 wie auf GitHub), installiert und mit Rauchtest gestartet. Eine Projektkopie (NMR, IR, RES) wurde
   verschoben, die Quellen unerreichbar gemacht; beide Fassungen öffnen sie ohne externe Verweise.
+- [x] Sitzung und Projektkopie aus 1.6.0 (NMR ¹H/¹³C, IR, RES) mit 2.0.0 geöffnet, auch im installierten
+  Programm: keine Hinweise, NMR-Auswertung unverändert, neue Felder erhalten Standardwerte
+  ([Prüfbericht](VALIDIERUNG.md#sitzungen-früherer-versionen)).
 - [ ] 1.10.0: externer Lauf mit einer installierten SHELXL-Version ([Ablauf](VALIDIERUNG.md#externer-shelxl-lauf)).
   Auf dem Entwicklungsrechner ist kein SHELXL installiert.
 - [ ] 1.11.0: IR mit echten ATR-, KBr-, Film- und Lösungsspektren prüfen. Lokal liegen nur
