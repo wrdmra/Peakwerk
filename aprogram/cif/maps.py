@@ -207,3 +207,19 @@ def neighbours(point, lps, cell_m, limit=3.5, count=6):
 def sigma(grid):
     """Standardabweichung der Karte (e/Å³), Maßstab für Konturen in Vielfachen von σ."""
     return float(np.std(grid.array))
+
+
+def extrema(grid, count=5):
+    """Lokale Maxima (M+) und Minima (M−) der berechneten Karte, periodisch, stärkste zuerst:
+    [(Name, Bruchkoordinaten, Dichte e/Å³)].
+    shortcut: symmetrieäquivalente Extrema erscheinen mehrfach, bei Bedarf über die Raumgruppe zusammenfassen."""
+    from scipy import ndimage
+
+    a = grid.array
+    out = []
+    for sign, tag in ((1, "M+"), (-1, "M−")):
+        b = sign * a
+        peak = (b == ndimage.maximum_filter(b, size=3, mode="wrap")) & (b > 0)
+        idx = np.argwhere(peak)[np.argsort(-b[peak], kind="stable")][:count]  # argwhere und b[peak]: gleiche Reihenfolge
+        out += [(f"{tag}{k}", i / np.array(a.shape), float(a[tuple(i)])) for k, i in enumerate(idx, 1)]
+    return out

@@ -244,3 +244,50 @@ def test_positive_and_negative_contours(tmp_path):
     view.restore(state, RES)
     assert [b.value() for b in m.levels_sigma] == [1, 0]
     view.close()
+
+
+def test_map_extrema_on_analytic_map(tmp_path):
+    d, loops = core.read(RES)
+    loops[0]["_space_group_symop_operation_xyz"] = ["x,y,z"]
+    path = tmp_path / "test.fcf"
+    path.write_text(FCF + "1 0 0 8 2 90\n-1 0 0 10 2 -90\n")
+    found = maps.extrema(maps.load(path, d, loops).grid(True), count=3)
+    assert [n for n, _, _ in found] == ["M+1", "M+2", "M+3", "M−1", "M−2", "M−3"]
+    assert all(f[0] == pytest.approx(.25) and rho == pytest.approx(.002, rel=1e-3) for n, f, rho in found[:3])
+    assert all(f[0] == pytest.approx(.75) and rho == pytest.approx(-.002, rel=1e-3) for n, f, rho in found[3:])
+
+
+def test_res_peaks_and_map_extrema_marked_and_image_export(tmp_path):
+    """1.9.0: RES-Peaks und Kartenextrema getrennt, Bild mit Quelle, Phasen, Skalierung und Kartenart."""
+    from aprogram.cif.view import CifView, QtGui, QtWidgets
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    view = CifView()
+    view.open_path(RES)
+    path = tmp_path / "test.fcf"
+    path.write_text(FCF + "1 0 0 9 2 0\n0 1 0 16 3 0\n0 0 1 4 1 0\n")
+    m = view.maps
+    m.load(path)
+    assert m.extrema_table.rowCount() == len(m.extrema) > 0
+    name, f, rho = m.extrema[0]
+    assert m.extrema_table.item(0, 0).text() == name and m.extrema_table.item(0, 4).text() == f"{rho:.3f}"
+    m.extrema_table.cellDoubleClicked.emit(0, 0)
+    assert m.marked[0] == name and m.point.text().startswith(name)
+    assert f"{f[0]:.4f}" in m.point.text()
+    m.axis.setCurrentIndex(2)
+    m.slider.setValue(maps.section_index(m.grid, [.3, .3, .3], 2))
+    assert list(m.q_item.getData()[0]) == pytest.approx([.3])  # Q1 aus der RES-Datei als Raute
+    m.slider.setValue((m.slider.value() + 5) % (m.slider.maximum() + 1))
+    assert len(m.q_item.getData()[0]) == 0
+    shown = [e for e in m.extrema if maps.section_index(m.grid, e[1], 2) == m.slider.value()]
+    assert len(m.ext_item.getData()[0]) == len(shown)
+    out = tmp_path / "schnitt.png"
+    assert m.save_image(out)
+    img = QtGui.QImage(str(out))
+    text = img.text("Description")
+    assert not img.isNull() and img.height() > m.plot.grab().height()
+    for part in ("benzol.res + test.fcf", "FCF-Phasen", "Fo − Fc-Karte", "Schnitt z = ", "Konturen +3 σ / −3 σ", "Rauten: Q-Peaks"):
+        assert part in text
+    m.mode.setCurrentIndex(1)
+    assert "Fo-Karte" in m.caption()
+    view.close()
