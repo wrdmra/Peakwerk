@@ -54,6 +54,18 @@ UV/Vis nutzt eine Gauß-Bande, die Chromatographie zwei Gauß-Peaks auf linearer
 | [CD](../tests/test_cd.py) | Extremstellen bei 260, 290 und 360 nm, jeweils ±1 nm. Die mittlere Bande muss negativ sein. |
 | [DLS](../tests/test_dls.py) | Lognormalverteilung mit Median 100 nm. D10, D50 und D90 jeweils innerhalb 1 % relativ. |
 
+## Externer SHELXL-Lauf
+
+Der [Test mit vorbereiteten Dateien](../tests/test_compare.py) (`test_external_job_result_and_failed_run`) prüft nur die Auswertung des Arbeitsordners: eine vorhandene `struktur.res` gilt als auswertbar, eine `**`-Fehlerzeile in der LST-Datei, ein Abbruch oder eine fehlende RES-Datei als fehlgeschlagen. Ein echtes SHELXL wird dabei nicht gestartet. Die Prüfung mit einer installierten Version ist getrennt davon festzuhalten:
+
+1. Eine INS-Datei ohne `+`-Verweise und die passende HKL-Datei bereitlegen. Die INS-Datei öffnen.
+2. Im Reiter der Fourier-Karte „SHELX starten …“ wählen, die HKL-Datei und `shelxl.exe` auswählen.
+3. Nach dem Ende „In den Verlauf übernehmen?“ bestätigen. Im Reiter „Verlauf aller Läufe“ steht der neue Lauf mit R1, wR2 und Programmversion aus der RES-Datei. Die Programmversion mit der Kopfzeile der LST-Datei vergleichen.
+4. Den Lauf mit einer leeren HKL-Datei wiederholen. Der Lauf erscheint mit ✗, eine Statuszeile nennt die SHELXL-Fehlermeldung, und im Diagramm bleibt für ihn eine Lücke.
+5. Sitzung speichern und neu öffnen. Der Status bleibt erhalten.
+
+Festzuhalten sind SHELXL-Version, Betriebssystem, verwendete Dateien und ob die Schritte 3 bis 5 wie beschrieben abliefen. Ein solcher Lauf ist noch nicht dokumentiert, weil auf dem Entwicklungsrechner kein SHELXL installiert ist.
+
 ## Ergebnis und Wiederholung
 
 Im vollständigen Lauf bestanden 311 Tests, keiner wurde übersprungen. Sechs Warnungen betrafen ein veraltetes Qt-Testereignis und das Lesen des Pulsprogramms bei synthetischen Relaxationsdaten. Die [45 ausgewählten Prüfungen](../tests/validation.txt) bestanden auch mit den Python-Funktionen. Die acht BMRB-Fälle sind in diesen Zahlen enthalten.

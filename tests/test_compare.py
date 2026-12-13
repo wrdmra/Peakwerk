@@ -143,7 +143,7 @@ def test_history_three_runs_gap_and_comparability(tmp_path):
     assert [h.item(r1, c).text() for c in (1, 2, 3)] == ["0.03890", "0.03590", DASH]
     curve = next(c for c in panel.trend.getPlotItem().listDataItems() if c.name() == "R1 (Schwelle)")
     x, y = curve.getOriginalDataset()
-    assert list(x) == [1, 2, 3] and np.isnan(y[2])
+    assert list(x) == [1, 2] and not np.isnan(y).any()  # Lauf 3 fehlt: Lücke, kein NaN im Diagramm
     assert "eingeschränkt" in panel.history_notes.text() and "wählen keinen Lauf aus" in panel.history_notes.text()
     panel.remove.click()
     assert h.columnCount() == 3
@@ -199,4 +199,51 @@ def test_run_provenance_note_and_preferred_run(tmp_path):
     panel.prefer.click()
     panel.remove.click()
     assert panel.preferred is None  # entfernter Lauf ist nicht mehr bevorzugt
+    view.close()
+
+
+def test_external_job_result_and_failed_run(tmp_path, monkeypatch):
+    """1.10.0 Schritt 3: Ergebnis eines externen Laufs auswerten, übernehmen, Fehlschlag sichtbar halten."""
+    from aprogram.cif.map_view import job_result, prepare_job
+    from aprogram.cif.view import CifView, QtWidgets
+
+    hkl = tmp_path / "x.hkl"
+    hkl.write_text("1 0 0 4 1")
+    good, bad = prepare_job(RES, hkl), prepare_job(RES, hkl)
+    (good / "struktur.res").write_text(_run(tmp_path).read_text())
+    (good / "struktur.lst").write_text("Protokoll\n")
+    assert job_result(good, True) == (good / "struktur.res", "")
+    assert job_result(good, False)[1] == "Programm mit Fehler beendet"
+    (bad / "struktur.lst").write_text(" ** CANNOT OPEN FILE struktur.hkl **\n")
+    assert job_result(bad, True) == (bad / "struktur.ins", "CANNOT OPEN FILE struktur.hkl")
+    assert job_result(prepare_job(RES, hkl), True)[1] == "keine Ergebnisdatei (.res) erzeugt"
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    view = CifView()
+    view.open_path(RES)
+    panel = view.comparison
+    answer = QtWidgets.QMessageBox.StandardButton.No
+    monkeypatch.setattr(QtWidgets.QMessageBox, "question", lambda *a: answer)
+    view.maps.offer_result(good, True)
+    assert not panel.runs.count()  # ohne Zustimmung nichts übernommen
+    answer = QtWidgets.QMessageBox.StandardButton.Yes
+    view.maps.offer_result(good, True)
+    view.maps.offer_result(bad, True)
+    h = panel.history
+    assert h.columnCount() == 4 and h.horizontalHeaderItem(3).text() == "✗ 3 · struktur.ins"
+    status = next(r for r in range(h.rowCount()) if h.item(r, 0).text() == "Status")
+    assert [h.item(status, c).text() for c in (1, 2)] == ["auswertbar"] * 2
+    assert h.item(status, 3).text() == "✗ CANNOT OPEN FILE struktur.hkl"
+    r1 = next(r for r in range(h.rowCount()) if h.item(r, 0).text() == "R1 (Schwelle)")
+    assert h.item(r1, 3).text() == DASH  # Eingabe lesbar, trotzdem kein Wert
+    assert "Lauf 3 (struktur.ins) fehlgeschlagen" in panel.history_notes.text()
+    assert "fehlgeschlagen" in panel.status.text() and not panel.export.isEnabled()
+    curve = next(c for c in panel.trend.getPlotItem().listDataItems() if c.name() == "R1 (Schwelle)")
+    assert list(curve.getOriginalDataset()[0]) == [1, 2]
+    state = view.state()
+    assert state["comparison"]["status"] == ["", "CANNOT OPEN FILE struktur.hkl"]
+    view.restore(state, RES)
+    assert panel.failed == {str(bad / "struktur.ins"): "CANNOT OPEN FILE struktur.hkl"}
+    panel.add_result(bad / "struktur.ins")  # erneut als auswertbar übernommen
+    assert not panel.failed
     view.close()

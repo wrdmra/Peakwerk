@@ -25,6 +25,7 @@ class CompareView(QtWidgets.QWidget):
         self.owner = owner
         self.meta = {}  # Pfad → {"note": eigene Notiz}
         self.preferred = None  # (Pfad, Begründung); nie automatisch gesetzt
+        self.failed = {}  # Pfad → Fehlertext eines fehlgeschlagenen externen Laufs
         self._paths, self._prov = [], []
         self.reference = _label()
         self.status = _label()
@@ -74,7 +75,7 @@ class CompareView(QtWidgets.QWidget):
         self.reset()
 
     def reset(self):
-        self.meta, self.preferred = {}, None
+        self.meta, self.preferred, self.failed = {}, None, {}
         self.runs.clear()
         source = self.owner.path
         self.reference.setText(f"A · {source}" if source else "Zuerst eine Referenzstruktur öffnen.")
@@ -102,6 +103,13 @@ class CompareView(QtWidgets.QWidget):
                 self.runs.setCurrentIndex(last)
         self.refresh()
 
+    def add_result(self, path, error=""):
+        """Ergebnis eines externen Laufs übernehmen; mit Fehlertext zählt er als fehlgeschlagen."""
+        self.failed.pop(str(path), None)
+        if error:
+            self.failed[str(path)] = error
+        self.include([path])
+
     def refresh_history(self):
         """Tabelle und Diagramm aller Läufe; Lücken bleiben offen, keine automatische Auswahl."""
         runs = []
@@ -110,6 +118,10 @@ class CompareView(QtWidgets.QWidget):
             runs.append((self.owner.path.name, (self.owner.d, self.owner.lps)))
         for i in range(self.runs.count()):
             path = Path(self.runs.itemData(i))
+            if str(path) in self.failed:  # Werte bleiben Lücken, auch wenn die Eingabedatei lesbar ist
+                runs.append((path.name, ({}, [])))
+                unreadable.append(f"Lauf {len(runs)} ({path.name}) fehlgeschlagen: {self.failed[str(path)]}")
+                continue
             try:
                 runs.append((path.name, core.read(path)))
             except (ValueError, RuntimeError, OSError, IndexError, OverflowError) as exc:
@@ -118,15 +130,18 @@ class CompareView(QtWidgets.QWidget):
         rows, notes = compare.history(runs)
         self._paths = ([str(self.owner.path)] if self.owner.path else []) + [self.runs.itemData(i) for i in range(self.runs.count())]
         self._prov = [compare.provenance(p, d) for p, (_, (d, _)) in zip(self._paths, runs)]
+        self.failed = {p: e for p, e in self.failed.items() if p in self._paths}
         if self.preferred and self.preferred[0] not in self._paths:
             self.preferred = None  # bevorzugter Lauf entfernt
-        star = lambda p: "★ " if self.preferred and self.preferred[0] == p else ""  # noqa: E731
+        star = lambda p: ("★ " if self.preferred and self.preferred[0] == p else "") + ("✗ " if p in self.failed else "")  # noqa: E731
         self.history.setColumnCount(1 + len(runs))
         self.history.setHorizontalHeaderLabels(["Kennzahl", *(f"{star(p)}{k} · {name}" for k, (p, (name, _))
                                                               in enumerate(zip(self._paths, runs), 1))])
         table = [[name, *(compare.DASH if v is None else f"{v:.{compare.digits(name)}f}" for v in values)]
                  for name, *values in rows]
         table.append(["Programm", *(v or compare.DASH for v, _, _ in self._prov)])
+        if self.failed:
+            table.append(["Status", *("✗ " + self.failed[p] if p in self.failed else "auswertbar" for p in self._paths)])
         table.append(["Notiz", *(self.meta.get(p, {}).get("note", "") for p in self._paths)])
         _fill(self.history, table)
         index = self.run_pick.currentIndex()
@@ -141,9 +156,11 @@ class CompareView(QtWidgets.QWidget):
         self.trend.clear()
         x = np.arange(1, len(runs) + 1)
         for (name, *values), color in zip((r for r in rows if r[0] in ("R1 (Schwelle)", "wR2")), ("#1256ab", "#b9770e")):
-            y = np.array([np.nan if v is None else v for v in values], float)
-            self.trend.plot(x, y, pen=pg.mkPen(color, width=2), symbol="o", symbolBrush=color, name=name,
-                            connect="finite")  # fehlender Wert: Lücke statt Verbindungslinie
+            known = np.array([v is not None for v in values])
+            # Nur vorhandene Werte übergeben (kein NaN); Linie nur zwischen direkt benachbarten Läufen
+            self.trend.plot(x[known], np.array([v for v in values if v is not None], float),
+                            connect=np.diff(x[known], append=0) == 1, pen=pg.mkPen(color, width=2),
+                            symbol="o", symbolBrush=color, name=name)
         self.trend.getAxis("bottom").setTicks([[(int(k), str(k)) for k in x]])
 
     def _show_run(self):
@@ -195,6 +212,9 @@ class CompareView(QtWidgets.QWidget):
         if not name:
             self.status.setText("Weitere CIF-, RES- oder INS-Dateien als Lauf B hinzufügen.")
             return
+        if name in self.failed:
+            self.status.setText(f"Lauf B ist fehlgeschlagen und wird nicht verglichen. {self.failed[name]}")
+            return
         try:
             candidate = core.read(Path(name))
             self.result = compare.compare((self.owner.d, self.owner.lps), candidate)
@@ -216,11 +236,14 @@ class CompareView(QtWidgets.QWidget):
         return {"paths": [self.runs.itemData(i) for i in range(self.runs.count())],
                 "selected": self.runs.currentIndex(),
                 "notes": [self.meta.get(p, {}).get("note", "") for p in self._paths],
-                "preferred": preferred, "reason": self.preferred[1] if preferred is not None else ""}
+                "preferred": preferred, "reason": self.preferred[1] if preferred is not None else "",
+                "status": [self.failed.get(self.runs.itemData(i), "") for i in range(self.runs.count())]}
 
     def restore(self, state):
         if not isinstance(state, dict) or not isinstance(state.get("paths"), list):
             return
+        status = state.get("status") if isinstance(state.get("status"), list) else []  # fehlt bis 1.10 Schritt 2
+        self.failed = {p: e for p, e in zip(state["paths"], status) if isinstance(p, str) and isinstance(e, str) and e}
         self.include([p for p in state["paths"] if isinstance(p, str)])
         index = state.get("selected")
         if type(index) is int and 0 <= index < self.runs.count():
