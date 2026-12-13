@@ -634,12 +634,22 @@ class MainWindow(QtWidgets.QMainWindow):
             item = v.panel2d.center.scene() if v.center.currentIndex() == 1 else v.plot.getPlotItem()
         else:
             item = v.plot.getPlotItem()
-        f, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Spektrum exportieren", settings().value("last_dir", ""),
-                                                     "PNG (*.png);;SVG (*.svg)")
+        crystal = isinstance(v, CifView)
+        formats = "PNG (*.png);;SVG (*.svg)" + (";;PDF (*.pdf)" if crystal else "")
+        f, selected = QtWidgets.QFileDialog.getSaveFileName(self, "Kristallbild exportieren" if crystal else "Spektrum exportieren",
+                                                           settings().value("last_dir", ""), formats)
         if not f:
             return
         if isinstance(v, CifView):  # Kristall: wie auf dem Bildschirm, mit Namen und Legende
-            v.plot.export(f if f.lower().endswith((".png", ".svg")) else f + ".png")
+            if not f.lower().endswith((".png", ".svg", ".pdf")):
+                f += ".pdf" if selected.startswith("PDF") else ".svg" if selected.startswith("SVG") else ".png"
+                if Path(f).exists() and QtWidgets.QMessageBox.question(self, "Ersetzen", f"{f} ersetzen?") != QtWidgets.QMessageBox.StandardButton.Yes:
+                    return
+            try:
+                v.plot.export(f, int(v.png_scale.currentText()[0]), v.transparent.isChecked())
+            except (OSError, ValueError) as exc:
+                QtWidgets.QMessageBox.warning(self, "Kristallbild", str(exc))
+                return
         elif f.lower().endswith(".svg"):
             ex.SVGExporter(item).export(f)
         else:
@@ -967,6 +977,15 @@ def _smoke_deep(w: MainWindow) -> bool:
         with tempfile.TemporaryDirectory() as t:
             from . import substances
             from .substance_view import SubstanceDialog
+
+            crystal = w.views[13]
+            if crystal.path:
+                crystal.style.setCurrentText("Ellipsoide (70 %)")
+                for suffix in ("png", "pdf", "svg"):
+                    image = Path(t) / f"crystal.{suffix}"
+                    crystal.plot.export(str(image))
+                    if image.stat().st_size < 1000:
+                        return False
 
             w.substance_path = Path(t) / "smoke.sqlite3"
             library = SubstanceDialog(w)
