@@ -54,11 +54,15 @@ class CandidateDialog(W.QDialog):
         self.results = []
         layout = W.QVBoxLayout(self)
         sample = self.nmr._sample_sets()[0] or "keine Auswahl"
-        self.use_ir = W.QCheckBox(f"IR  {self.ir.path.name if self.ir.path else 'keine Messung'}")
-        self.use_ir.setEnabled(bool(self.ir.res))
-        self.use_ir.setChecked(bool(self.ir.res))
-        self.use_ms = W.QCheckBox(f"MS  {self.ms.formula.text()}  {self.ms.adduct.currentText()}  {self.ms.found.text()}")
-        self.use_ms.setChecked(bool(self.ms.formula.text().strip() or self.ms.found.text().strip()))
+        own_ir, own_ms = window.belongs(self.ir), window.belongs(self.ms)  # Referenz/unklar nie bewerten
+        note = lambda view, own: "" if own else f"  ({window.role(view)}, nicht verwendet)"  # noqa: E731
+        self.use_ir = W.QCheckBox(f"IR  {self.ir.path.name if self.ir.path else 'keine Messung'}" + note(self.ir, own_ir))
+        self.use_ir.setEnabled(bool(self.ir.res) and own_ir)
+        self.use_ir.setChecked(bool(self.ir.res) and own_ir)
+        self.use_ms = W.QCheckBox(f"MS  {self.ms.formula.text()}  {self.ms.adduct.currentText()}  {self.ms.found.text()}"
+                                  + note(self.ms, own_ms))
+        self.use_ms.setEnabled(own_ms)
+        self.use_ms.setChecked(own_ms and bool(self.ms.formula.text().strip() or self.ms.found.text().strip()))
         bar = W.QHBoxLayout()
         self.use_nmr = W.QCheckBox(f"NMR  {sample}", checked=bool(self.nmr.sets))
         self.use_nmr.setEnabled(bool(self.nmr.sets))

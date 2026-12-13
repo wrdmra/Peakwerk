@@ -21,6 +21,8 @@ VERSION = 1
 METHODS = ((2, "ms", ()), (3, "uv", ()), (4, "chrom", ()), (5, "thermal", ()), (6, "xrd", ("ref",)),
            (7, "pl", ("ref", "ex")), (8, "cv", ()), (9, "decay", ("irf",)), (10, "epr", ()),
            (11, "raman", ()), (12, "cd", ()), (13, "cif", ()), (14, "dls", ()))
+KEYS = {1: "ir", **{i: key for i, key, _ in METHODS}}  # Reiter → Schlüssel; NMR ordnet über den Probenordner zu
+ROLES = ("Probe", "Referenz", "unklar")
 
 
 def to_dict(window, base: Path) -> dict:
@@ -61,6 +63,7 @@ def to_dict(window, base: Path) -> dict:
             "cd": window.views[12].state(),
             "cif": window.views[13].state(),
             "dls": window.views[14].state(),
+            "roles": {k: window.role(window.views[i]) for i, k in KEYS.items() if window.role(window.views[i]) != "Probe"},
             "sample": window.sample, "tab": window.tabs.currentIndex(), "base": str(base)}
 
 
@@ -302,7 +305,11 @@ def _restore(window, data: dict, path: Path) -> list[str]:
         window.views[i].restore(st, p, *(found(st, k) for k in extra))
         if p and not window.views[i].path:
             errors.append(f"{p}: Messung nicht lesbar")
-    window.sample = data.get("sample") or {}
+    roles = data.get("roles") if isinstance(data.get("roles"), dict) else {}  # fehlt in alten Sitzungen
+    for i, k in KEYS.items():
+        if roles.get(k) in ROLES:
+            window.set_role(window.views[i], roles[k])
+    window.sample = data.get("sample") if isinstance(data.get("sample"), dict) else {}
     window.candidate_text = str(data.get("candidates") or "")
     window.publication = data.get("publication") if isinstance(data.get("publication"), dict) else {}
     return errors
