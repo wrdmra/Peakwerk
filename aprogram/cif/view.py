@@ -1298,6 +1298,8 @@ class CifView(QtWidgets.QWidget):
         self.tabs.setCurrentWidget(self.plot)
         self.plot._update()
         self.plot.fit()
+        frac = [float(self.peak_table.item(row, k).text()) for k in (1, 2, 3)]
+        self.maps.show_point(self.peak_table.item(row, 0).text(), frac)  # mit geladenen Reflexen: Kartenschnitt
 
     def _options(self) -> None:
         self.plot.show_peaks = self.show_peaks.isChecked() and bool(len(self.plot.peaks))
