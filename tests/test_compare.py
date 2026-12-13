@@ -209,14 +209,16 @@ def test_external_job_result_and_failed_run(tmp_path, monkeypatch):
 
     hkl = tmp_path / "x.hkl"
     hkl.write_text("1 0 0 4 1")
-    good, bad = prepare_job(RES, hkl), prepare_job(RES, hkl)
+    source = tmp_path / "x.res"  # Arbeitsordner entstehen neben der Quelle, nicht in tests/data
+    source.write_bytes(RES.read_bytes())
+    good, bad = prepare_job(source, hkl), prepare_job(source, hkl)
     (good / "struktur.res").write_text(_run(tmp_path).read_text())
     (good / "struktur.lst").write_text("Protokoll\n")
     assert job_result(good, True) == (good / "struktur.res", "")
     assert job_result(good, False)[1] == "Programm mit Fehler beendet"
     (bad / "struktur.lst").write_text(" ** CANNOT OPEN FILE struktur.hkl **\n")
     assert job_result(bad, True) == (bad / "struktur.ins", "CANNOT OPEN FILE struktur.hkl")
-    assert job_result(prepare_job(RES, hkl), True)[1] == "keine Ergebnisdatei (.res) erzeugt"
+    assert job_result(prepare_job(source, hkl), True)[1] == "keine Ergebnisdatei (.res) erzeugt"
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     view = CifView()
