@@ -43,7 +43,7 @@ def test_foreign_ir_stays_out_of_candidates_and_reports(tmp_path, monkeypatch):
     assert w2.role(w2.views[1]) == "Referenz" and w2.sample["batch"] == "Charge 1"
     w2.views[1].open_path(DATA / "ir" / "aceton.jdx")  # neu geöffnet: Zuordnung neu treffen
     w2.views[1].path = tmp_path / "andere.jdx"
-    assert w2.role(w2.views[1]) == "Probe"
+    assert w2.decided(w2.views[1]) is None and w2.role(w2.views[1]) == "unklar"  # Vorschlag: passt nicht zu DM-7
 
 
 def test_old_session_without_roles(tmp_path):
@@ -78,3 +78,55 @@ def test_sample_dialog_cancel_and_accept(monkeypatch):
     ident = w.sample["id"]
     w.sample_dialog()
     assert w.sample["id"] == ident  # Kennung bleibt stabil
+
+
+def test_suggest_from_path():
+    p = Path("D:/Messungen/DM-7/Charge 1/ir.jdx")
+    assert session.suggest(p, "") == "Probe"  # ohne Probenname wie bisher
+    assert session.suggest(p, "DM-7", "Charge 1") == "Probe"
+    assert session.suggest(p, "dm 7", "charge-1") == "Probe"
+    assert session.suggest(p, "DM-7", "Charge 2") == "unklar"
+    assert session.suggest(Path("D:/x/DM-70/ir.jdx"), "DM-7") == "unklar"
+    assert session.suggest(Path("D:/DM-7/a/b/c/ir.jdx"), "DM-7") == "unklar"  # nur Datei und zwei Ordner darüber
+    assert session.suggest(None, "DM-7") == "Probe"
+
+
+def test_same_name_other_batch_is_unclear(tmp_path, monkeypatch):
+    """Abnahme 1.8.0: gleich benannte Probe aus anderer Charge gelangt nicht in Bewertung und Bericht."""
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    files = {}
+    for batch in ("Charge 1", "Charge 2"):
+        folder = tmp_path / "DM-7" / batch
+        folder.mkdir(parents=True)
+        files[batch] = folder / "ir.jdx"
+        files[batch].write_bytes((DATA / "ir" / "aceton.jdx").read_bytes())
+    w = MainWindow()
+    w.sample = {"name": "DM-7", "batch": "Charge 1"}
+    ir = w.views[1]
+    ir.open_path(files["Charge 2"])
+    ir.analyse()
+    assert w.role(ir) == "unklar" and ir.exp_line() not in w.characterisation_text()
+    assert "Nicht verwendet: " in w.crosscheck_text() and "ir.jdx (unklar)" in w.crosscheck_text()
+    dialog = CandidateDialog(w)
+    assert not dialog.use_ir.isChecked()
+    dialog.deleteLater()
+    ir.open_path(files["Charge 1"])
+    ir.analyse()
+    assert w.role(ir) == "Probe" and ir.exp_line() in w.characterisation_text()
+    assert "Nicht verwendet" not in w.crosscheck_text()
+
+    def edit(dialog):  # Vorschlag folgt der Charge, eigene Entscheidung bleibt
+        line = dialog.findChildren(QtWidgets.QLineEdit)[1]
+        box = dialog.findChild(QtWidgets.QComboBox)
+        label = next(x for x in dialog.findChildren(QtWidgets.QLabel) if "b9770e" in x.styleSheet())
+        assert not label.text()
+        line.setText("Charge 2")
+        assert box.currentText() == "unklar" and label.text().startswith("Unklar") and "ir.jdx" in label.text()
+        box.setCurrentText("Referenz")
+        box.activated.emit(1)
+        line.setText("Charge 1")
+        assert box.currentText() == "Referenz"
+        return QtWidgets.QDialog.DialogCode.Accepted
+    monkeypatch.setattr(QtWidgets.QDialog, "exec", edit)
+    w.sample_dialog()
+    assert w.decided(ir) == "Referenz" and w.sample["batch"] == "Charge 1"
