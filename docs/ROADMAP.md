@@ -18,7 +18,7 @@ Die Versionen sind Vorschläge in empfohlener Reihenfolge. Es gibt noch keine fe
 | 2.0.0 | Messreihen und Berichte | Mehrere Proben werden gemeinsam ausgewertet und einzeln freigegeben. |
 
 **Umsetzungsstand 13. Dezember 2026:** Alle Punkte bis 2.0.0 sind umgesetzt, mit Tests abgedeckt und als
-[Version 2.0.0](https://github.com/wrdmra/aprogram/releases/tag/v2.0.0) vorbereitet. Der Windows-Build ist
+[Version 2.0.0](https://github.com/wrdmra/aprogram/releases/tag/v.2.0.0) veröffentlicht. Der Windows-Build ist
 bis Januar 2027 abgeschaltet (Actions-Kontingent), das Release enthält daher noch kein Windows-Paket. Diese Abnahmeschritte brauchen
 Daten oder Programme, die nur auf dem Entwicklungsrechner vorliegen, und sind noch offen:
 
