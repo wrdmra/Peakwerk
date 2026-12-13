@@ -28,6 +28,16 @@ Die [acht ausgewählten BMRB-Fälle](../tests/test_refdata.py) prüfen jeweils d
 
 Zwei zusätzliche Fälle außerhalb dieser Auswahl zeigen weitere Grenzen. Bei Leucin fasst die Automatik den Bereich um 0,95 ppm als Triplett mit 6 H zusammen. Bei Phenylalanin ergeben sich für den aromatischen Bereich 3,7 H. In beiden Fällen bleibt die Fragmentliste leer. Ein fehlender Vorschlag schließt das Fragment daher nicht aus. Bei Überlagerungen die Linien und die Normierung der Integrale manuell prüfen.
 
+**Vergleichsbasis (ab 1.11.0).** [baseline.py](../aprogram/nmr/baseline.py) hält je Datensatz Normierung, Integrale, H-Zahlen, Multiplizitäten und Fragmentvorschläge fest. Ein späterer Stand wird damit verglichen. Der Bericht trennt geänderte Integrale, Signale, die nur vorher oder nur nachher vorkommen, fehlende Fragmente und falsche bzw. zusätzliche Fragmente. Für Ibuprofen liegt die Basis im Repository ([ibuprofen_1h.json](../tests/data/baseline/ibuprofen_1h.json)). Für die BMRB-Fälle einschließlich Leucin und Phenylalanin wird sie lokal einmal vor jeder Änderung an der Auswertung erzeugt:
+
+```powershell
+cd $env:APROGRAM_REFDATA
+python -m aprogram.nmr.baseline p-kresol leucin phenylalanin ethanol propionsaeure alanin milchsaeure valin 4-hydroxybenzoesaeure acetophenon > basis.json
+python -m aprogram.nmr.baseline --vergleich basis.json p-kresol leucin phenylalanin
+```
+
+`test_refdata_against_local_baseline` vergleicht danach bei jedem Testlauf. Die in diesem Repository erzeugte Fassung von 1.11.0 wurde nur mit Ibuprofen geprüft. Die BMRB-Basis ist bisher nicht erzeugt.
+
 ## Simulationen mit Rauschen
 
 Pro Stufe wurden fünf Signale mit den Zufallsstarts 11 bis 15 erzeugt. Die Tabelle zeigt den größten absoluten Fehler je Stufe in derselben Reihenfolge wie die Vorgaben. Die Streuung entsteht allein durch simuliertes Rauschen.
