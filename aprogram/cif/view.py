@@ -13,7 +13,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from .. import ui
 from ..ms import core as ms
 from ..nmr.view import _fill, _table
-from . import contacts, core, rings
+from . import checks, contacts, core, rings
 
 
 _BRUSHES: dict[str, QtGui.QBrush] = {}
@@ -163,8 +163,13 @@ class StructurePlot(pg.PlotWidget):
         self.cell_item = pg.PlotDataItem(pen=pg.mkPen("#b8b6b0", width=1, style=QtCore.Qt.PenStyle.DashLine),
                                          connect="pairs")
         self.atom_item = pg.ScatterPlotItem(pxMode=False)
+        self.peaks = np.empty((0, 3))
+        self.show_peaks = False
+        self.peak_item = pg.ScatterPlotItem(symbol="d", size=12, brush="#bf2875", pen="w")
+        self.peak_label = pg.TextItem(color="#bf2875", anchor=(0.5, 1))
+        self.peak_index = None
         for z, it in ((-3, self.cell_item), (-2, self.hb_item), (-0.8, self.metal_item),
-                      (1, self.atom_item)):
+                      (1, self.atom_item), (5, self.peak_item), (6, self.peak_label)):
             it.setZValue(z)
             self.addItem(it)
         self._axes = [pg.TextItem(n, color="#9a9893", anchor=(0.5, 0.5)) for n in "abc"]
@@ -261,7 +266,8 @@ class StructurePlot(pg.PlotWidget):
         self._legend()
         s = self.s
         if s is None:
-            for it in (self.atom_item, self.cell_item, self.hb_item, self.metal_item, self.leader_item):
+            self.peak_label.hide()
+            for it in (self.peak_item, self.atom_item, self.cell_item, self.hb_item, self.metal_item, self.leader_item):
                 it.setData([], [])
             for it in self._axes:
                 it.setVisible(False)
@@ -363,6 +369,14 @@ class StructurePlot(pg.PlotWidget):
         if s is None:
             return
         p, centre = self._project()
+        self.peak_label.hide()
+        self.peak_item.setVisible(self.show_peaks)
+        if self.show_peaks:
+            points = (self.peaks @ s.cell_m.T - centre) @ self.rot.T
+            self.peak_item.setData(points[:, 0], points[:, 1])
+            if self.peak_index is not None:
+                self.peak_label.setPos(*points[self.peak_index, :2])
+                self.peak_label.show()
         self._p = p
         self._draw_selection()
         order = self._atoms[np.argsort(p[self._atoms, 2])]  # hinten zuerst
@@ -728,6 +742,8 @@ class StructurePlot(pg.PlotWidget):
             return
         p, _c = self._project()
         q = p[self._vis if indices is None else indices, :2]
+        if self.show_peaks and indices is None:
+            q = np.vstack((q, ((self.peaks @ self.s.cell_m.T - _c) @ self.rot.T)[:, :2]))
         if self.show_cell and indices is None and self.counts != (1, 1, 1):
             corners = np.array(list(np.ndindex(2, 2, 2))) * self.counts
             q = np.vstack((q, ((corners @ self.s.cell_m.T - _c) @ self.rot.T)[:, :2]))
@@ -768,6 +784,9 @@ class CifView(QtWidgets.QWidget):
         self.grow.toggled.connect(lambda _: self._build())
         self.show_h = QtWidgets.QCheckBox("Wasserstoff")
         self.show_cell = QtWidgets.QCheckBox("Elementarzelle")
+        self.show_peaks = QtWidgets.QCheckBox("Q-Peaks anzeigen")
+        self.show_peaks.setVisible(False)
+        self.show_peaks.toggled.connect(lambda _: (self._options(), self.plot.fit()))
         self.label_mode = QtWidgets.QComboBox()
         self.label_mode.addItems(StructurePlot.LABEL_MODES)
         self.label_mode.setCurrentText("keine")  # wie Olex2; die Legende zeigt die Elemente
@@ -815,8 +834,8 @@ class CifView(QtWidgets.QWidget):
         self.pack_info = ui.muted("")
         g.addWidget(self.pack_info)
         g.addWidget(ui.button("Kontakte und H-Brückennetze", lambda: self.tabs.setCurrentWidget(self.neighbor_page)))
-        for w in (self.grow, self.minor, self.show_h, self.show_hb, self.show_poly, self.show_cell):
-            if w not in (self.grow, self.minor):
+        for w in (self.grow, self.minor, self.show_h, self.show_hb, self.show_poly, self.show_cell, self.show_peaks):
+            if w not in (self.grow, self.minor, self.show_peaks):
                 w.setChecked(w in (self.show_h, self.show_hb))
                 w.toggled.connect(lambda _: self._options())
             g.addWidget(w)
@@ -917,6 +936,11 @@ class CifView(QtWidgets.QWidget):
             "Die Treffer sind geometrische Vorschläge.",
             controls, self.neighbor_table)
         self.tabs.addTab(self.neighbor_page, "Kontakte")
+        self.peak_table = _table(["Q-Peak", "x", "y", "z", "Höhe / e Å⁻³"])
+        self.peak_table.setToolTip("Doppelklick markiert den Peak in der Struktur")
+        self.peak_table.cellDoubleClicked.connect(self._select_peak)
+        self.peak_tab = self.tabs.addTab(self.peak_table, "Q-Peaks")
+        self.tabs.setTabVisible(self.peak_tab, False)
         main = ui.column(self.tabs, self.info, ui.exp_card(self.text, self.exp_line))
         split = QtWidgets.QSplitter()
         split.addWidget(main)
@@ -948,6 +972,14 @@ class CifView(QtWidgets.QWidget):
             self.show_poly.blockSignals(False)
             self.plot.show_poly = self.show_poly.isChecked()  # _build zeichnet gleich neu
         self.path = path
+        peaks = core._loop(self.lps, "_aprogram_peak_label")
+        rows = list(zip(*(peaks.get("_aprogram_peak_" + key, []) for key in ("label", "x", "y", "z", "height"))))
+        _fill(self.peak_table, rows)
+        self.plot.peak_index = None
+        self.plot.peaks = np.array([row[1:4] for row in rows], float).reshape(-1, 3)
+        self.show_peaks.setVisible(bool(rows))
+        self.tabs.setTabVisible(self.peak_tab, bool(rows))
+        self.plot.show_peaks = self.show_peaks.isChecked() and bool(rows)
         self.plot.widths.clear()
         self.plot.colors.clear()
         self.plot.offsets.clear()
@@ -956,7 +988,6 @@ class CifView(QtWidgets.QWidget):
         _fill(self.measure_table, [])  # Messungen gehören zur alten Struktur
         self.name.setText(f"<b>{path.name}</b><br>{core.formula(self.d) or 'ohne Summenformel'}")
         self._build()
-        self.analyse()
 
     def _bond_width(self, value):
         self.plot.bond_scale = value / 100
@@ -1073,6 +1104,8 @@ class CifView(QtWidgets.QWidget):
         _fill(self.hb_table, [[f"{b.d}–{b.h}···{b.a}", f"{b.d_dh:.2f}", f"{b.d_ha:.2f}", f"{b.d_da:.3f}",
                                f"{b.angle:.0f}", b.sym or "x,y,z"] for b in self.hb])
         bonds, angles = core.geometry(self.struct) if self.struct else ([], [])
+        self._geometry = bonds, angles
+        self.analyse()
         _fill(self.bond_table, [[a, b, core.with_esd(self.plot.esd, [a, b], x, 0.01) or f"{x:.3f}"] for a, b, x in bonds])
         _fill(self.angle_table, [[a, b, c, core.with_esd(self.plot.esd, [a, b, c], x, 0.2) or f"{x:.1f}"]
                                  for a, b, c, x in angles])
@@ -1246,7 +1279,16 @@ class CifView(QtWidgets.QWidget):
         self.fragment.setEnabled(len(self._frags) > 1)
         self.fragment.blockSignals(False)
 
+    def _select_peak(self, row, column):
+        self.plot.peak_index = row
+        self.plot.peak_label.setText(self.peak_table.item(row, 0).text())
+        self.show_peaks.setChecked(True)
+        self.tabs.setCurrentWidget(self.plot)
+        self.plot._update()
+        self.plot.fit()
+
     def _options(self) -> None:
+        self.plot.show_peaks = self.show_peaks.isChecked() and bool(len(self.plot.peaks))
         if self.plot.focus:
             self.plot.focus, self.plot.detail = [], ""
             self.plot.selection = []
@@ -1291,8 +1333,9 @@ class CifView(QtWidgets.QWidget):
         info = [x for x in (self.d.get("symmetry_note"), self.formula_check(), *core.checks(self.d)) if x]
         self.info.setText("; ".join(info) + ("." if info else ""))
         self.text.setText(self.exp_line())
-        q = core.quality(self.d, self.struct)
-        _fill(self.quality_table, [[name, value, hint] for name, value, _lv, hint in q])
+        q = checks.report(self.d, self.lps, self.struct, *self._geometry)
+        levels = ("OK", "Prüfen", "Auffällig")
+        _fill(self.quality_table, [[name, value, f"{levels[lv]} · {hint}"] for name, value, lv, hint in q])
         colours = (("#d5f5e3", "#1e5631", "gut"), ("#fdebd0", "#5a3a00", "prüfen"), ("#fadbd8", "#7b1d16", "auffällig"))
         for r, (*_x, lv, _h) in enumerate(q):
             bg, fg, word = colours[lv]
@@ -1315,7 +1358,10 @@ class CifView(QtWidgets.QWidget):
             f"<h3>Experimentalteil</h3><p>{html.escape(self.exp_line())}</p>",
             f"<p>{html.escape(self.info.text())}</p>" if self.info.text() else "",
             "<h3>Kristalldaten</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
-            "<h3>Prüfung</h3>" + ui.html_table(self.quality_table) if self.quality_table.rowCount() else "",
+            "<h3>Lokale Plausibilitätsprüfung</h3><p>Geometrie des angezeigten Modells. "
+            "Besetzungen und Ellipsoide einschließlich Nebenlagen. Kein offizieller checkCIF-Bericht.</p>"
+            + ui.html_table(self.quality_table) if self.quality_table.rowCount() else "",
+            "<h3>Q-Peaks (Bruchkoordinaten)</h3>" + ui.html_table(self.peak_table) if self.peak_table.rowCount() else "",
             "<h3>Bindungslängen (ohne H)</h3>" + ui.html_table(self.bond_table) if self.bond_table.rowCount() else "",
             "<h3>Wasserstoffbrücken</h3>" + ui.html_table(self.hb_table) if self.hb_table.rowCount() else "",
             f"<h3>Geometrische Kontaktvorschläge ({html.escape(self.pack_info.text() or 'Struktur ohne Packung')})</h3>"
@@ -1336,6 +1382,7 @@ class CifView(QtWidgets.QWidget):
                 "transparent": self.transparent.isChecked(), "rotation": self.plot.rot.tolist(),
                 "repeats": [w.value() for w in self.repeats],
                 "network": self.network.currentIndex(),
+                "peaks": self.show_peaks.isChecked(),
                 "cell": self.show_cell.isChecked(), "hb": self.show_hb.isChecked(), "poly": self.show_poly.isChecked(),
                 "style": self.style.currentText(), "packing": self.packing.isChecked(), "measures": self.measures()}
 
@@ -1350,7 +1397,7 @@ class CifView(QtWidgets.QWidget):
             spin.setEnabled(bool(s.get("packing")))
             spin.blockSignals(False)
         for w, k in ((self.grow, "grow"), (self.show_h, "h"), (self.show_cell, "cell"), (self.minor, "minor"), (self.show_poly, "poly"),
-                     (self.show_hb, "hb"), (self.packing, "packing")):
+                     (self.show_hb, "hb"), (self.packing, "packing"), (self.show_peaks, "peaks")):
             w.blockSignals(True)
             w.setChecked(s.get(k, w in (self.show_h, self.show_hb)))
             w.blockSignals(False)
