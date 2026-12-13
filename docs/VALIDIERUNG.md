@@ -37,7 +37,7 @@ python -m aprogram.nmr.baseline p-kresol leucin phenylalanin ethanol propionsaeu
 python -m aprogram.nmr.baseline --vergleich basis.json p-kresol leucin phenylalanin
 ```
 
-`test_refdata_against_local_baseline` vergleicht danach bei jedem Testlauf. Die in diesem Repository erzeugte Fassung von 1.11.0 wurde nur mit Ibuprofen geprüft. Die BMRB-Basis ist bisher nicht erzeugt.
+`test_refdata_against_local_baseline` vergleicht danach bei jedem Testlauf. Die BMRB-Basis wurde am 13. Dezember 2026 mit 2.0.0 für alle zehn Fälle erzeugt. Zusätzlich wurde der Stand vor den Änderungen von 1.11.0 (Commit bc64cbc) mit denselben Daten ausgewertet und mit 2.0.0 verglichen: Alle zehn Fälle sind unverändert, also gleiche Normierung, Integrale, H-Zahlen, Multiplizitäten und Fragmente. Die oben beschriebenen Grenzen bei p-Kresol, Leucin und Phenylalanin bestehen damit weiter.
 
 ## Simulationen mit Rauschen
 

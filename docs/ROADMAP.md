@@ -20,13 +20,21 @@ Die Versionen sind Vorschläge in empfohlener Reihenfolge. Es gibt noch keine fe
 **Umsetzungsstand 13. Dezember 2026:** Alle Punkte bis 2.0.0 sind umgesetzt, mit Tests abgedeckt und als
 [Version 2.0.0](https://github.com/wrdmra/aprogram/releases/tag/v2.0.0) veröffentlicht, mit Installer und portabler
 Fassung für Windows (Build von Hand gestartet; automatisch erst wieder ab Januar 2027). Die Testsuite lief unter Windows
-vollständig grün, der Heap-Fehler lag im Testaufbau (`tests/conftest.py`). Diese Abnahmeschritte brauchen
-Daten oder Programme, die nur auf dem Entwicklungsrechner vorliegen, und sind noch offen:
+vollständig grün, der Heap-Fehler lag im Testaufbau (`tests/conftest.py`). Die folgenden Abnahmeschritte
+brauchen Daten oder Programme, die nur auf dem Entwicklungsrechner vorliegen. Stand 13. Dezember 2026:
 
-- 1.10.0: externer Lauf mit einer installierten SHELXL-Version ([Ablauf](VALIDIERUNG.md#externer-shelxl-lauf)).
-- 1.11.0: BMRB-Vergleichsbasis erzeugen und vergleichen (p-Kresol, Leucin, Phenylalanin). IR mit echten
-  ATR-, KBr-, Film- und Lösungsspektren prüfen. Zusätzliche unabhängige Spektren zurückhalten.
-- 2.0.0: Projektkopie auf einem zweiten Windows-Rechner öffnen. Installer und portable Fassung dort ausprobieren.
+- [x] 1.11.0: BMRB-Vergleichsbasis erzeugt (`APROGRAM_REFDATA/basis.json`, zehn Fälle). Die Auswertung vor
+  den Änderungen von 1.11.0 (bc64cbc) und die von 2.0.0 liefern bei allen zehn Fällen dieselben Integrale,
+  Signale und Fragmente ([Prüfbericht](VALIDIERUNG.md#grenzen-der-nmr-fragmenterkennung)).
+- [x] 2.0.0, auf dem Entwicklungsrechner: Installer und portable Fassung des Releases heruntergeladen
+  (SHA-256 wie auf GitHub), installiert und mit Rauchtest gestartet. Eine Projektkopie (NMR, IR, RES) wurde
+  verschoben, die Quellen unerreichbar gemacht; beide Fassungen öffnen sie ohne externe Verweise.
+- [ ] 1.10.0: externer Lauf mit einer installierten SHELXL-Version ([Ablauf](VALIDIERUNG.md#externer-shelxl-lauf)).
+  Auf dem Entwicklungsrechner ist kein SHELXL installiert.
+- [ ] 1.11.0: IR mit echten ATR-, KBr-, Film- und Lösungsspektren prüfen. Lokal liegen nur
+  Gasphasen-Spektren (NIST) vor; deren Messart wird richtig als „Gas“ erkannt. Zusätzliche unabhängige
+  Spektren zurückhalten.
+- [ ] 2.0.0: Projektkopie, Installer und portable Fassung auf einem zweiten Windows-Rechner ausprobieren.
 
 ## 1.7.0 · Projektkopien, die sich unabhängig öffnen lassen
 
