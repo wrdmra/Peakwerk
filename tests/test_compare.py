@@ -1,0 +1,110 @@
+import csv
+from pathlib import Path
+
+from aprogram.cif import core
+from aprogram.cif.compare import compare, DASH
+
+DATA = Path(__file__).parent / "data" / "cif"
+RES = DATA / "benzol.res"
+
+
+def _run(tmp_path):
+    path = tmp_path / "lauf-b.res"
+    text = RES.read_text().replace("0.0389", "0.0359").replace("1500 data", "1450 data")
+    text = text.replace("0.139000", "0.140000").replace("H3  ", "H9  ")
+    text += "\nREM Highest difference peak 0.123, deepest hole -0.456, 1-sigma level 0.04\n"
+    path.write_text(text)
+    return path
+
+
+def test_shelx_metrics_and_atoms(tmp_path):
+    result = compare(core.read(RES), core.read(_run(tmp_path)))
+    rows = {r[0]: r[1:] for r in result.metrics}
+    assert rows["R1 (Schwelle)"][-1] == "-0.00300"
+    assert rows["R1 (alle)"][0] == "0.04560"
+    assert rows["Reflexe (Verfeinerung)"][-1] == "-50"
+    assert rows["Δρ min / e Å⁻³"] == [DASH, "-0.4560", DASH]
+    assert rows["Q-Peaks"][0] == "1"
+    assert "Reflexzahl weicht ab." in result.notes
+    assert result.atoms[0][:3] == ["C1", "Position", "0.010"]
+    assert {tuple(row[:2]) for row in result.atoms[1:]} == {("H3", "entfernt"), ("H9", "neu")}
+
+
+def test_periodic_positions_and_minor_sites():
+    a, b = core.read(RES), core.read(RES)
+    la, lb = a[1][1], b[1][1]
+    la["_atom_site_fract_x"][0] = ".998"
+    lb["_atom_site_fract_x"][0] = ".002"
+    lb["_atom_site_occupancy"][1] = "0.25"
+    lb["_atom_site_disorder_group"][1] = "2"
+    lb["_atom_site_occupancy"][2] = "?"
+    result = compare(a, b)
+    assert result.atoms[0][2] == "0.040"
+    assert result.atoms[1][4:] == ["0.2500", "0", "2"]
+    assert result.atoms[2][4] == DASH
+
+
+def test_incompatible_cells_and_symmetry():
+    a, b = core.read(RES), core.read(RES)
+    b[1][1]["_atom_site_fract_y"][0] = ".25"
+    b[1][0]["_space_group_symop_operation_xyz"] = ["x,y,z"]
+    result = compare(a, b)
+    assert not result.atoms and "Kein Positionsvergleich." in result.notes
+    other = compare(a, core.read(DATA / "test.cif"))
+    assert "Kein Positionsvergleich." in other.notes
+    assert all(row[2] == DASH for row in other.atoms)
+
+
+def test_shelx_special_position_and_counts(tmp_path):
+    path = tmp_path / "special.res"
+    path.write_text(RES.read_text().replace("0.139000", "0.500000").replace("11.00000", "10.50000", 1)
+                    + "\nREM 10 parameters refined using 0 restraints\n")
+    a = core.read(path)
+    b = core.read(path)
+    b[0].pop("source_format")
+    b[1][1]["_atom_site_occupancy"][0] = "1"
+    result = compare(a, b)
+    assert not result.atoms
+    assert a[0]["_refine_ls_number_parameters"] == "10"
+    assert a[0]["_refine_ls_number_restraints"] == "0"
+    assert core._sites(a[1])[0][3] == .5
+
+
+def test_duplicate_labels_and_missing_model():
+    a, b = core.read(RES), core.read(RES)
+    b[1][1]["_atom_site_label"][1] = "c1"
+    assert compare(a, b).atoms[0][1] == "Name mehrdeutig"
+    result = compare(a, (b[0], []))
+    assert not result.atoms and "Kein Atomvergleich" in result.notes[0]
+
+
+def test_compare_export_session_and_reset(tmp_path):
+    from aprogram.cif.view import CifView, QtWidgets
+
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    view = CifView()
+    view.open_path(RES)
+    panel = view.comparison
+    path = _run(tmp_path)
+    panel.include([RES, path, path, DATA / "test.cif"])
+    assert panel.runs.count() == 2
+    panel.runs.setCurrentIndex(0)
+    view.tabs.setCurrentWidget(panel)
+    app.processEvents()
+    assert panel.atoms.rowCount() == 3 and view.path == RES
+    state = view.state()
+    panel.remove.click()
+    assert panel.runs.count() == 1 and path.exists()
+    view.restore(state, RES)
+    assert panel.runs.currentData() == str(path)
+    assert "lauf-b.res" in panel.report()
+    panel.write_csv(tmp_path / "vergleich.csv")
+    with (tmp_path / "vergleich.csv").open(encoding="utf-8-sig", newline="") as stream:
+        assert any(row[:3] == ["C1", "Position", "0.010"] for row in csv.reader(stream, delimiter=";"))
+    view.write_pdf(tmp_path / "vergleich.pdf")
+    assert (tmp_path / "vergleich.pdf").read_bytes().startswith(b"%PDF")
+    panel.include([tmp_path / "missing.res"])
+    assert not panel.export.isEnabled() and not panel.report() and panel.metrics.rowCount() == 0
+    view.open_path(DATA / "sucrose.cif")
+    assert not panel.runs.count()
+    view.close()
