@@ -1,6 +1,8 @@
 """Paarweiser Vergleich mit der geöffneten Verfeinerung als Referenz."""
 from collections import defaultdict
 from dataclasses import dataclass
+from pathlib import Path
+import re
 
 import gemmi
 import numpy as np
@@ -179,3 +181,20 @@ def history(runs):
 
 def digits(name):
     return next(n for label, _, n in METRICS if label == name)
+
+
+def provenance(path, d):
+    """(Programmversion, Eingabedateien, Protokoll) eines Laufs aus der Datei und gleichnamigen Nachbardateien.
+    shortcut: Version nur aus _computing_structure_refinement oder einem „SHELXL-2018/3“-Muster, sonst leer."""
+    path = Path(path)
+    version = str(d.get("_computing_structure_refinement", "")).strip(" '\";")
+    if not version:
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            text = ""
+        match = re.search(r"\bSHELX[LT]?[- ]?\d{4}/\d+", text, re.I)
+        version = match.group(0) if match else ""
+    inputs = [p for p in (path.with_suffix(s) for s in (".ins", ".hkl", ".fab")) if p != path and p.is_file()]
+    log = path.with_suffix(".lst")
+    return version, inputs, log if log.is_file() else None

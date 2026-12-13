@@ -104,7 +104,8 @@ def test_compare_export_session_and_reset(tmp_path):
     view.write_pdf(tmp_path / "vergleich.pdf")
     assert (tmp_path / "vergleich.pdf").read_bytes().startswith(b"%PDF")
     panel.include([tmp_path / "missing.res"])
-    assert not panel.export.isEnabled() and not panel.report() and panel.metrics.rowCount() == 0
+    assert not panel.export.isEnabled() and panel.metrics.rowCount() == 0
+    assert "Verfeinerungsvergleich" not in panel.report() and "missing.res) nicht lesbar" in panel.report()
     view.open_path(DATA / "sucrose.cif")
     assert not panel.runs.count()
     view.close()
@@ -146,4 +147,56 @@ def test_history_three_runs_gap_and_comparability(tmp_path):
     assert "eingeschränkt" in panel.history_notes.text() and "wählen keinen Lauf aus" in panel.history_notes.text()
     panel.remove.click()
     assert h.columnCount() == 3
+    view.close()
+
+
+def test_run_provenance_note_and_preferred_run(tmp_path):
+    """1.10.0 Schritt 2: Herkunft je Lauf, eigene Notiz, bevorzugter Lauf nur mit Begründung."""
+    from aprogram.cif.view import CifView, QtWidgets
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    run = _run(tmp_path)
+    run.write_text(run.read_text() + "REM SHELXL-2019/3 test\n")
+    run.with_suffix(".hkl").write_text("1 0 0 4 1\n")
+    run.with_suffix(".lst").write_text("Protokoll\n")
+    view = CifView()
+    view.open_path(RES)
+    panel = view.comparison
+    panel.include([run])
+    panel.run_pick.setCurrentIndex(1)
+    assert "SHELXL-2019/3" in panel.run_info.text() and "lauf-b.hkl" in panel.run_info.text()
+    assert "lauf-b.lst" in panel.run_info.text()
+    panel.run_pick.setCurrentIndex(0)
+    assert "keine .lst gefunden" in panel.run_info.text()
+    panel.run_pick.setCurrentIndex(1)
+    panel.run_note.setText("H-Atome frei verfeinert")
+    panel.run_note.editingFinished.emit()
+    h = panel.history
+    note_row = next(r for r in range(h.rowCount()) if h.item(r, 0).text() == "Notiz")
+    assert h.item(note_row, 2).text() == "H-Atome frei verfeinert"
+    prog_row = next(r for r in range(h.rowCount()) if h.item(r, 0).text() == "Programm")
+    assert h.item(prog_row, 2).text() == "SHELXL-2019/3" and h.item(prog_row, 1).text() == DASH
+    panel.prefer.click()  # ohne Begründung keine Markierung
+    assert panel.preferred is None and "Begründung" in panel.run_info.text()
+    panel.reason.setText("Fehlordnung chemisch sinnvoll")
+    panel.prefer.click()
+    assert panel.preferred == (str(run), "Fehlordnung chemisch sinnvoll")
+    assert h.horizontalHeaderItem(2).text().startswith("★ 2")
+    assert panel.prefer.text() == "Markierung aufheben"
+    assert "Bevorzugt: Lauf 2 · lauf-b.res. Begründung: Fehlordnung chemisch sinnvoll" in panel.report()
+    state = view.state()
+    assert state["comparison"]["notes"] == ["", "H-Atome frei verfeinert"] and state["comparison"]["preferred"] == 1
+    view.restore(state, RES)
+    assert panel.preferred == (str(run), "Fehlordnung chemisch sinnvoll") and panel.meta[str(run)]["note"]
+    old = dict(state["comparison"])
+    for key in ("notes", "preferred", "reason"):
+        old.pop(key)
+    view.restore({**state, "comparison": old}, RES)  # Sitzung bis 1.9
+    assert panel.preferred is None and not panel.meta
+    panel.reason.setText("x")
+    panel.run_pick.setCurrentIndex(1)
+    panel.reason.setText("x")
+    panel.prefer.click()
+    panel.remove.click()
+    assert panel.preferred is None  # entfernter Lauf ist nicht mehr bevorzugt
     view.close()
