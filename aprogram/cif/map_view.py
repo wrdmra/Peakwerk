@@ -43,8 +43,15 @@ class MapView(QtWidgets.QWidget):
             box = QtWidgets.QDoubleSpinBox(decimals=1, maximum=50, singleStep=.5, value=3, toolTip=tip)
             box.setPrefix("+" if not self.levels_sigma else "−")
             box.setSuffix(" σ")
-            box.valueChanged.connect(lambda _: self.draw())
+            box.valueChanged.connect(lambda _: (self.draw(), self.update_surfaces()))
             self.levels_sigma.append(box)
+        self.iso = QtWidgets.QCheckBox("Isoflächen im Modell")
+        self.iso.setToolTip("Dichte bei den Konturhöhen (±σ) als Fläche über eine Elementarzelle in der Strukturansicht")
+        self.opacity = QtWidgets.QSlider(QtCore.Qt.Orientation.Horizontal, minimum=5, maximum=100, value=35,
+                                         toolTip="Deckkraft der Isoflächen")
+        self.opacity.setMaximumWidth(90)
+        self.iso.toggled.connect(lambda _: self.update_surfaces())
+        self.opacity.valueChanged.connect(lambda _: self.update_surfaces())
         self.q_item = pg.ScatterPlotItem(symbol="d", size=12, brush="#bf2875", pen="w")  # Q-Peaks der RES-Datei
         self.ext_item = pg.ScatterPlotItem(symbol="o", size=13, brush=None, pen=pg.mkPen("#1e8449", width=2))
         self.marker = pg.ScatterPlotItem(symbol="x", size=16, pen=pg.mkPen("#111111", width=2))
@@ -68,7 +75,7 @@ class MapView(QtWidgets.QWidget):
         layout = QtWidgets.QVBoxLayout(self)
         top = QtWidgets.QHBoxLayout()
         for widget in (ui.button("HKL / FCF öffnen …", self.choose), self.mode, self.axis, QtWidgets.QLabel("Konturen"),
-                       *self.levels_sigma, self.export, self.picture, self.external):
+                       *self.levels_sigma, self.iso, self.opacity, self.export, self.picture, self.external):
             top.addWidget(widget)
         layout.addLayout(top)
         layout.addWidget(self.plot, 1)
@@ -101,6 +108,7 @@ class MapView(QtWidgets.QWidget):
         self.slider.setEnabled(False)
         for button in (self.export, self.picture):
             button.setEnabled(False)
+        self.update_surfaces()
         self.status.setText("Struktur öffnen und zugehörige Reflexe laden (HKLF 4 oder FCF LIST 4/6).")
 
     def choose(self):
@@ -153,6 +161,7 @@ class MapView(QtWidgets.QWidget):
         self.slider.setEnabled(True)
         self.plane()
         self._describe()
+        self.update_surfaces()
 
     def plane(self):
         if self.grid is None:
@@ -203,6 +212,22 @@ class MapView(QtWidgets.QWidget):
         self.draw()
         self._describe()
         return True
+
+    def update_surfaces(self):
+        """Isoflächen bei den eingestellten Konturhöhen an die Strukturansicht geben."""
+        plot = getattr(self.owner, "plot", None)
+        if plot is None:
+            return
+        plot.surfaces = []
+        plot.surface_opacity = self.opacity.value() / 100
+        sigma = maps.sigma(self.grid) if self.grid is not None else 0
+        if self.iso.isChecked() and sigma and plot.s is not None:
+            for sign, box, color in zip((1, -1), self.levels_sigma, ("#1256ab", "#b21e48")):
+                if box.value():
+                    f, faces = maps.isosurface(self.grid, sign * box.value() * sigma)
+                    if len(faces):
+                        plot.surfaces.append((f @ plot.s.cell_m.T, faces, color))
+        plot._update()
 
     def caption(self):
         """Angaben, die zum exportierten Bild gehören."""
