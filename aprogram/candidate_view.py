@@ -2,7 +2,7 @@
 from dataclasses import replace
 import sqlite3
 
-from PySide6 import QtCore, QtWidgets as W
+from PySide6 import QtCore, QtGui, QtWidgets as W
 
 from . import candidates, substances
 from .ir import library as ir_library
@@ -81,9 +81,13 @@ class CandidateDialog(W.QDialog):
         self.library = W.QCheckBox("Eigene Bibliotheken", checked=True)
         self.generate = W.QCheckBox("Isomere bis C6", checked=True)
         self.generate.setToolTip("Aus Summenformel oder m/z. Offenkettige gesättigte Alkohole, Ether, Aldehyde, Ketone, Säuren und Ester.")
+        self.use_2d = W.QCheckBox("2D bewerten", checked=bool(window.candidate_choice.get("use_2d")))
+        self.use_2d.setToolTip("Markierte COSY-, HSQC- und HMBC-Kreuzpeaks als weiteres Kriterium. Die Spalte "
+                               "„ohne 2D“ zeigt den Platz in der bisherigen Reihenfolge.")
         actions.addWidget(self.examples)
         actions.addWidget(self.library)
         actions.addWidget(self.generate)
+        actions.addWidget(self.use_2d)
         actions.addStretch()
         run = W.QPushButton("Strukturen vergleichen")
         run.clicked.connect(self.evaluate)
@@ -91,8 +95,9 @@ class CandidateDialog(W.QDialog):
         layout.addLayout(actions)
         self.summary = W.QLabel(wordWrap=True, textFormat=QtCore.Qt.TextFormat.PlainText)
         layout.addWidget(self.summary)
-        self.table = W.QTableWidget(0, 8)
-        self.table.setHorizontalHeaderLabels(["Kandidat", "Formel", "¹H", "¹³C", "2D", "IR", "HRMS", "Abweichung"])
+        self.table = W.QTableWidget(0, 9)
+        self.table.setHorizontalHeaderLabels(["Kandidat", "Formel", "¹H", "¹³C", "2D", "IR", "HRMS", "Abweichung",
+                                              "ohne 2D"])
         self.table.setEditTriggers(W.QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(W.QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(W.QAbstractItemView.SelectionMode.SingleSelection)
@@ -101,7 +106,20 @@ class CandidateDialog(W.QDialog):
         self.table.currentCellChanged.connect(self.show_row)
         layout.addWidget(self.table, 3)
         self.details = W.QPlainTextEdit(readOnly=True)
-        layout.addWidget(self.details, 2)
+        self.findings = W.QTableWidget(0, 3)
+        self.findings.setHorizontalHeaderLabels(["Befund", "Methode", "Beschreibung"])
+        self.findings.setEditTriggers(W.QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.findings.setSelectionBehavior(W.QAbstractItemView.SelectionBehavior.SelectRows)
+        self.findings.horizontalHeader().setSectionResizeMode(W.QHeaderView.ResizeMode.ResizeToContents)
+        self.findings.horizontalHeader().setStretchLastSection(True)
+        self.findings.cellDoubleClicked.connect(self.goto)
+        self.decision = W.QLineEdit(placeholderText="Eigene Entscheidung oder Begründung zu diesem Kandidaten (im Bericht)")
+        self.decision.editingFinished.connect(self.save_decision)
+        tabs = W.QTabWidget()
+        tabs.addTab(self.findings, "Übersicht (Doppelklick springt zum Signal)")
+        tabs.addTab(self.details, "Einzelheiten")
+        layout.addWidget(tabs, 2)
+        layout.addWidget(self.decision)
         footer = W.QDialogButtonBox(W.QDialogButtonBox.StandardButton.Close)
         footer.button(W.QDialogButtonBox.StandardButton.Close).setText("Schließen")
         footer.rejected.connect(self.reject)
@@ -112,15 +130,19 @@ class CandidateDialog(W.QDialog):
         self.copy.clicked.connect(self.copy_report)
         layout.addWidget(footer)
         self.editor.textChanged.connect(self.clear)
-        for option in (self.examples, self.library, self.generate, self.use_nmr, self.use_ir, self.use_ms):
+        for option in (self.examples, self.library, self.generate, self.use_nmr, self.use_ir, self.use_ms, self.use_2d):
             option.toggled.connect(self.clear)
         self.clear()
         self.evaluate()
 
     def clear(self):
         self.window.candidate_text = self.editor.toPlainText()
+        self.window.candidate_choice["use_2d"] = self.use_2d.isChecked()
         self.results = []
         self.table.setRowCount(0)
+        self.findings.setRowCount(0)
+        self.decision.clear()
+        self.decision.setEnabled(False)
         self.copy.setEnabled(False)
         self.visual.setEnabled(False)
         self.summary.setText("Eingaben geändert. Bitte erneut vergleichen.")
@@ -175,7 +197,8 @@ class CandidateDialog(W.QDialog):
                     raise ValueError("Ungültiges m/z im MS-Reiter.")
                 data.adduct, data.tolerance = self.ms.adduct.currentText(), self.ms.tol.value()
             entries = self.entries(notes)
-            self.results, errors = candidates.rank(entries, data, generate_isomers=self.generate.isChecked())
+            self.results, errors = candidates.rank(entries, data, generate_isomers=self.generate.isChecked(),
+                                                   use_2d=self.use_2d.isChecked())
             self.data = data
         except (ValueError, OSError, KeyError) as exc:
             self.summary.setText(str(exc))
@@ -194,7 +217,7 @@ class CandidateDialog(W.QDialog):
         self.table.setRowCount(len(self.results))
         for i, r in enumerate(self.results):
             values = [r.name, r.formula, *(r.cells.get(k, "–") for k in ("1H", "13C", "2D", "IR", "HRMS")),
-                      ", ".join(r.conflicts) or "–"]
+                      ", ".join(r.conflicts) or "–", str(r.position)]
             for j, text in enumerate(values):
                 item = W.QTableWidgetItem(text)
                 item.setToolTip(r.smiles)
@@ -204,12 +227,14 @@ class CandidateDialog(W.QDialog):
             self.details.setPlainText(self.notes)
             return
         best = self.results[0]
-        ties = sum(r.rank == best.rank for r in self.results)
+        key = (lambda r: r.rank_2d) if self.use_2d.isChecked() else (lambda r: r.rank)  # noqa: E731
+        ties = sum(key(r) == key(best) for r in self.results)
         verdict = ("Alle Kandidaten weichen von Formel oder Masse ab." if best.conflicts else
                    f"{ties} gleichauf – weitere Daten nötig." if ties > 1 else "Keine eindeutige Identifikation.")
         self.summary.setText(f"{len(self.results)} verglichen, {len(errors)} übersprungen. {verdict} "
                              "Treffer / geprüft. Zuerst weniger Formel- und Massenabweichungen, dann höherer "
-                             "mittlerer Trefferanteil aus ¹H, ¹³C und IR. – bedeutet nicht bewertet.")
+                             "mittlerer Trefferanteil aus ¹H, ¹³C und IR"
+                             + (" und 2D" if self.use_2d.isChecked() else "") + ". – bedeutet nicht bewertet.")
         self.table.selectRow(0)
         self.show_row(0)
         self.copy.setEnabled(True)
@@ -225,9 +250,49 @@ class CandidateDialog(W.QDialog):
             dialog.deleteLater()
 
     def show_row(self, row):
+        if not 0 <= row < len(self.results):
+            return
+        r = self.results[row]
+        self.details.setPlainText(r.report() + "\n\n" + self.notes)
+        order = {"widerspricht": 0, "offen": 1, "passt": 2}
+        self.shown = sorted(r.findings, key=lambda f: order[f["status"]])
+        self.findings.setRowCount(len(self.shown))
+        colors = {"passt": "#1e7b34", "widerspricht": "#b03a2e", "offen": "#7a7a7a"}
+        for i, f in enumerate(self.shown):
+            for j, text in enumerate((f["status"], f["method"], f["text"])):
+                item = W.QTableWidgetItem(text)
+                if j == 0:
+                    item.setForeground(QtGui.QColor(colors[f["status"]]))
+                if f["target"]:
+                    item.setToolTip("Doppelklick: im NMR-Reiter anzeigen")
+                self.findings.setItem(i, j, item)
+        self.decision.setEnabled(True)
+        self.decision.setText(self.window.candidate_choice.setdefault("notes", {}).get(r.smiles, ""))
+
+    def goto(self, row, _col=0):
+        """Zum Signal oder Kreuzpeak des Befunds im NMR-Reiter springen."""
+        target = self.shown[row]["target"] if 0 <= row < len(getattr(self, "shown", [])) else None
+        if target and self.nmr.goto(target, self.data.spectra.get(target[0])):
+            self.window.tabs.setCurrentWidget(self.nmr)
+
+    def save_decision(self):
+        row = self.table.currentRow()
         if 0 <= row < len(self.results):
-            self.details.setPlainText(self.results[row].report() + "\n\n" + self.notes)
+            notes = self.window.candidate_choice.setdefault("notes", {})
+            text = self.decision.text().strip()
+            if text:
+                notes[self.results[row].smiles] = text
+            else:
+                notes.pop(self.results[row].smiles, None)
+
+    def report_text(self):
+        notes = self.window.candidate_choice.get("notes", {})
+        decisions = [f"{r.name} ({r.smiles}): {notes[r.smiles]}" for r in self.results if notes.get(r.smiles)]
+        setting = ("2D-Korrelationen bewertet (Spalte „ohne 2D“: bisherige Reihenfolge)." if self.use_2d.isChecked()
+                   else "2D-Korrelationen nicht bewertet.")
+        return "\n\n".join([self.summary.text(), setting,
+                             "Manuelle Entscheidungen:\n" + ("\n".join(decisions) or "keine"), self.notes,
+                             *(r.report() for r in self.results)])
 
     def copy_report(self):
-        W.QApplication.clipboard().setText("\n\n".join([self.summary.text(), self.notes,
-                                                     *(r.report() for r in self.results)]))
+        W.QApplication.clipboard().setText(self.report_text())

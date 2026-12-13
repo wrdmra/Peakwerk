@@ -59,6 +59,7 @@ def to_dict(window, base: Path) -> dict:
     return {"version": VERSION, "nmr": nmr, "current": window.views[0].list.currentRow(), "qnmr": qnmr,
             "smiles": v.smiles.text(),
             "candidates": window.candidate_text,
+            "candidate_choice": window.candidate_choice,
             "publication": window.publication,
             "ir": {"path": str(ir.path) if ir.path else None, "formula": ir.formula.text(), "smiles": ir.smiles.text(), "atr": ir.atr.isChecked(),
                    "baseline": ir.base.isChecked(), "trans": ir.trans.isChecked(), "prom": ir.prom.value(),
@@ -331,5 +332,9 @@ def _restore(window, data: dict, path: Path) -> list[str]:
             window.set_role(window.views[i], roles[k])
     window.sample = data.get("sample") if isinstance(data.get("sample"), dict) else {}
     window.candidate_text = str(data.get("candidates") or "")
+    choice = data.get("candidate_choice")  # fehlt bis 1.11
+    window.candidate_choice = {"use_2d": bool(choice.get("use_2d")),
+                               "notes": {str(k): str(v) for k, v in (choice.get("notes") or {}).items()}
+                               } if isinstance(choice, dict) and isinstance(choice.get("notes", {}), dict) else {}
     window.publication = data.get("publication") if isinstance(data.get("publication"), dict) else {}
     return errors

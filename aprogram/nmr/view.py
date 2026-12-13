@@ -1641,6 +1641,30 @@ class NmrView(QtWidgets.QWidget):
         self._auto_dialog = dlg
         return self.auto_text
 
+    def goto(self, target: tuple, spec: core.Spectrum | None = None) -> bool:
+        """Zum Signal (Kern, ppm) oder Kreuzpeak (Art, F2, F1) springen, z. B. aus dem Kandidatenvergleich.
+        ``spec``: das ausgewertete 1D-Spektrum; ohne es das erste passende der gewählten Probe."""
+        _, sets = self._sample_sets()
+        if len(target) == 2:
+            nuc, x = target
+            ds = next((d for d in self.sets if isinstance(d, Dataset) and d.spec is spec), None) or next(
+                (d for d in sets if isinstance(d, Dataset) and d.spec.nucleus == nuc), None)
+        else:
+            kind, f2, f1 = target
+            ds = next((d for d in sets if isinstance(d, Dataset2D) and d.spec.kind == kind), None)
+        if ds is None:
+            return False
+        self.list.setCurrentRow(self.sets.index(ds))
+        if len(target) == 2:
+            w = 0.15 if nuc == "1H" else 3.0
+            self.vb.setXRange(x - w, x + w, padding=0)
+            self._fit_y()
+        else:
+            s = ds.spec
+            w2, w1 = 0.05 * abs(s.f2[0] - s.f2[-1]), 0.05 * abs(s.f1[0] - s.f1[-1])
+            self.panel2d.vb.setRange(xRange=(f2 - w2, f2 + w2), yRange=(f1 - w1, f1 + w1), padding=0)
+        return True
+
     def _sample_sets(self) -> tuple[str, list]:
         row = self.list.currentRow()
         if not 0 <= row < len(self.sets):

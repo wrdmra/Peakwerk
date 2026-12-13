@@ -94,6 +94,13 @@ class Comparison:
     details: list = field(default_factory=list)
     ratios: list = field(default_factory=list)
     conflicts: dict = field(default_factory=dict)
+    findings: list = field(default_factory=list)  # Befund: passt / widerspricht / offen, mit Sprungziel
+    twod: float | None = None  # Anteil vereinbarer 2D-Kontakte; zählt nur, wenn ausdrücklich eingeschaltet
+    position: int = 0  # Platz in der bisherigen Reihenfolge ohne 2D (1 = vorn), zum Vergleich
+
+    def find(self, status, method, text, target=None):
+        """``target``: (Kern, ppm) für ein 1D-Signal, (Art, F2, F1) für einen Kreuzpeak, sonst None."""
+        self.findings.append({"status": status, "method": method, "text": text, "target": target})
 
     def evidence(self, key, hits, total):
         if total:
@@ -103,6 +110,12 @@ class Comparison:
     @property
     def rank(self):
         return len(self.conflicts), -sum(self.ratios) / max(1, len(self.ratios))
+
+    @property
+    def rank_2d(self):
+        """Wie ``rank``, 2D als weiteres Kriterium; ohne zuordenbare Kontakte bleibt es offen (zählt nicht)."""
+        ratios = self.ratios + ([self.twod] if self.twod is not None else [])
+        return len(self.conflicts), -sum(ratios) / max(1, len(ratios))
 
     def report(self):
         return "\n".join([f"{self.name}   ·   {self.formula}   ·   {self.smiles}",
@@ -119,14 +132,22 @@ def _nmr(result, match):
             continue
         expected += 1
         obs = "offen"
+        status = "offen"
         if row.ppm is not None:
             inside = e.lo <= row.ppm <= e.hi
-            good += int(inside and row.ok and not row.note)
+            fits = inside and row.ok and not row.note
+            good += int(fits)
+            status = "passt" if fits else "widerspricht"
             obs = f"{row.ppm:.2f} ppm" + ("" if inside else " außerhalb")
             assigned.append((row.ppm, e.atoms))
-        result.details.append(f"{match.nucleus}  {e.label} ({e.lo:g}–{e.hi:g} ppm) → {obs} {row.note}".strip())
+        text = f"{e.label} ({e.lo:g}–{e.hi:g} ppm) → {obs} {row.note}".strip()
+        result.details.append(f"{match.nucleus}  {text}")
+        result.find(status, match.nucleus, text, (match.nucleus, row.ppm) if row.ppm is not None else None)
     if match.extra:
         result.details.append(f"{match.nucleus} nicht zugeordnet: " + ", ".join(f"{x:.2f}" for x in match.extra) + " ppm")
+        for x in match.extra:
+            result.find("widerspricht", match.nucleus, f"Signal {x:.2f} ppm ohne Gegenstück im Kandidaten",
+                        (match.nucleus, x))
     result.evidence(match.nucleus, good, expected + len(match.extra))
     return assigned
 
@@ -152,16 +173,24 @@ def assigned_contacts(mol, contacts, h, c):
 
 def _contacts(result, mol, contacts, h, c):
     hits = total = 0
+    used = set()
     for kind, x, y, _, _, fits in assigned_contacts(mol, contacts, h, c):
         hits += fits
+        used.add((kind, x, y))
         if total < 20:
             result.details.append(f"{kind}  {x:.3f} / {y:.3f} ppm – " + ("vereinbar" if fits else "Zuordnung prüfen"))
         total += 1
+        result.find("passt" if fits else "widerspricht", kind, f"{x:.3f} / {y:.3f} ppm – "
+                    + ("vereinbar" if fits else "Zuordnung prüfen"), (kind, x, y))
+    for kind, x, y in contacts:
+        if (kind, x, y) not in used and not (kind == "COSY" and abs(x - y) <= H_TOL):
+            result.find("offen", kind, f"{x:.3f} / {y:.3f} ppm – Signal nicht eindeutig zugeordnet", (kind, x, y))
     if contacts:
         # Nur Zusatzhinweis: Mehrdeutige Zuordnungen und Fernkopplungen können den Vergleich verzerren.
         result.cells["2D"] = f"{hits}/{total}" if total else "offen"
+        result.twod = hits / total if total else None
         result.details.append(f"2D  {hits} von {total} zuordenbaren Kontakten vereinbar, "
-                              f"{len(contacts) - total} nicht bewertet. Kein Einfluss auf die Reihenfolge.")
+                              f"{len(contacts) - total} nicht bewertet. Zählt für die Reihenfolge nur mit „2D bewerten“.")
 
 
 def parse_candidate(smiles):
@@ -178,6 +207,9 @@ def compare(smiles, name, data, mol):
     r = Comparison(name or smiles, smiles, formula)
     if data.formula and formula != data.formula:
         r.conflicts["Formel"] = f"Abweichung von der vorgegebenen Summenformel {data.formula}."
+        r.find("widerspricht", "Formel", f"{formula} statt {data.formula}")
+    elif data.formula:
+        r.find("passt", "Formel", f"{formula} wie vorgegeben")
     if data.found is not None:
         calc = ms.mz(ms.parse_formula(formula), data.adduct)
         delta = ms.ppm(data.found, calc)
@@ -185,6 +217,10 @@ def compare(smiles, name, data, mol):
         r.details.append(f"HRMS  {data.adduct} berechnet {calc:.6f}, gemessen {data.found:.6f} ({delta:+.2f} ppm)")
         if abs(delta) > data.tolerance:
             r.conflicts["HRMS"] = f"HRMS außerhalb der Toleranz von ±{data.tolerance:g} ppm."
+        r.find("widerspricht" if abs(delta) > data.tolerance else "passt", "HRMS",
+               f"{data.adduct} {delta:+.2f} ppm (±{data.tolerance:g})")
+    else:
+        r.find("offen", "HRMS", "kein gemessenes m/z")
     h = _nmr(r, structure.match_h(mol, data.h)) if data.h else []
     c = _nmr(r, structure.match_c(mol, data.c)) if data.c else []
     _contacts(r, mol, data.contacts, h, c)
@@ -192,10 +228,18 @@ def compare(smiles, name, data, mol):
         rows = ir.compare(smiles, data.groups, 0.5)
         r.evidence("IR", sum(row["status"] == "erwartet + gefunden" for row in rows), len(rows))
         r.details.extend(f"IR  {row['group']} – {row['status']}" for row in rows)
+        for row in rows:
+            r.find("passt" if row["status"] == "erwartet + gefunden" else "widerspricht", "IR",
+                   f"{row['group']} – {row['status']}")
+    for missing, label in ((not data.h, "1H"), (not data.c, "13C"), (not data.contacts, "2D"), (not data.groups, "IR")):
+        if missing:
+            r.find("offen", label, "nicht gemessen oder nicht aktiviert")
     return r
 
 
-def rank(entries, data, *, generate_isomers=False):
+def rank(entries, data, *, generate_isomers=False, use_2d=False):
+    """Reihenfolge nach Abweichungen, dann mittlerem Trefferanteil. ``use_2d``: 2D-Kontakte als eigenes
+    Kriterium; ``position`` hält den Platz ohne 2D fest."""
     if data.found is not None and (not math.isfinite(data.found) or data.found <= 0):
         raise ValueError("Positives, endliches m/z im MS-Reiter eintragen.")
     if data.formula:
@@ -216,4 +260,9 @@ def rank(entries, data, *, generate_isomers=False):
             results.append(compare(smiles, name, data, mol))
         except (ValueError, KeyError, IndexError, ZeroDivisionError, OverflowError) as exc:
             errors.append(f"{smiles} – nicht ausgewertet ({exc})")
-    return sorted(results, key=lambda x: x.rank), errors
+    results.sort(key=lambda x: x.rank)
+    for k, r in enumerate(results, 1):
+        r.position = k
+    if use_2d:
+        results.sort(key=lambda x: x.rank_2d)  # stabil: Gleichstände behalten die bisherige Reihenfolge
+    return results, errors
