@@ -477,6 +477,21 @@ Malvern Zetasizer (`Size Classes (d.nm)`, `Intensity (Percent)`, `Volume (Percen
 
 ## Kristall (CIF)
 
+### Kristallprüfung ab 1.4.0
+
+Bei RES- und INS-Dateien mit Q-Peaks zeigt der Reiter **Q-Peaks** die Bruchkoordinaten und Höhen in e/Å³.
+Ein Doppelklick markiert den Peak in der Struktur. Die Rauten zeigen die gespeicherten Positionen einmal,
+auch bei einer Packung. Peaks zählen weder als Atome noch als Bindungspartner.
+
+**Prüfung** und PDF zeigen Auffälligkeiten zuerst. Die lokale Prüfung ersetzt keinen offiziellen checkCIF-Bericht.
+Sie vergleicht Raumgruppenangaben und Symmetrieoperationen. Andere Aufstellungen und Ursprünge sind möglich.
+Bei passenden Platznamen wie C2A und C2B in verschiedenen Gruppen derselben Baugruppe fällt eine
+Besetzungssumme außerhalb von 1 ± 0,02 auf. Auch ausgeblendete Nebenlagen werden auf Besetzung und
+nicht positiv definite oder stark gestreckte Ellipsoide (Umax/Umin über 4) geprüft.
+Für das aktuelle Strukturmodell gelten als Orientierung bei ausgewählten Hauptgruppenelementen
+Bindungslängen außerhalb von 75–120 % der Kovalenzradiensumme und Winkel unter 75°.
+Kleine Ringe oder Mehrfachbindungen können solche Werte erklären.
+
 ### Abbildungen für Publikationen ab 1.3.0
 
 - Unter **Ansicht → Stil** stehen Ellipsoide für 30, 50, 70 und 90 % Aufenthaltswahrscheinlichkeit
@@ -551,7 +566,7 @@ ablegen (`.cif`, `.res` und `.ins` landen immer hier).
   Die Tabellen bleiben vollständig. Der Filter wird mit der Sitzung gespeichert. Doppelklick auf einen
   Ring oder Kontakt hebt den Filter auf, damit alle beteiligten Atome sichtbar sind.
 - **SHELX `.res`/`.ins`:** CELL, ZERR (Z), LATT (Inversion und Zentrierung), SYMM, SFAC/UNIT (Formel), FVAR und die
-  Kodierung 10·m + p (feste Werte, freie Variablen), Fortsetzungszeilen mit `=`; Q-Peaks werden übersprungen, R1, wR2
+  Kodierung 10·m + p (feste Werte, freie Variablen), Fortsetzungszeilen mit `=`; Q-Peaks werden separat angezeigt, R1, wR2
   und GooF aus den REM-Zeilen nach HKLF gelesen. Ueq anisotroper Atome als Mittel von U11/U22/U33 (genähert).
 - **Strukturbild** (Reiter „Struktur“): Kugel-Stab-Modell in Elementfarben, Bindungen aus den Kovalenzradien
   (Cordero 2008, + 0,45 Å), Elementarzelle mit a, b, c; Ziehen dreht, Mausrad zoomt, Doppelklick zeigt alles.

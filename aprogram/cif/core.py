@@ -249,8 +249,8 @@ def quality(d: dict[str, str], s: Structure | None) -> list[tuple[str, str, int,
         asym = np.flatnonzero(s.asym & s.aniso)
         ev = np.linalg.eigvalsh(s.u[asym]) if len(asym) else np.zeros((0, 3))
         npd = [s.labels[i] for i, e in zip(asym, ev) if e[0] <= 0]
-        out.append(("Ellipsoide positiv definit", f"{len(npd)} NPD" if npd else "alle", 2 if npd else 0,
-                    ", ".join(npd[:8]) + (" …" if len(npd) > 8 else "") if npd else "alle anisotropen Atome physikalisch sinnvoll"))
+        out.append(("Ellipsoide (Modell)", f"{len(npd)} NPD" if npd else ("positiv definit" if len(asym) else "keine ADP"), 2 if npd else 0,
+                    ", ".join(npd[:8]) + (" …" if len(npd) > 8 else "") if npd else ("Positive Hauptwerte" if len(asym) else "Keine anisotropen Atome im Modell")))
         ok = [(lab, e[2] / e[0]) for lab, e in zip((s.labels[i] for i in asym), ev) if e[0] > 0]
         long = sorted((r, lab) for lab, r in ok if r > 4)[::-1]
         if ok:
@@ -615,6 +615,22 @@ def read(path) -> tuple[dict[str, str], list[dict[str, list[str]]]]:
     text = Path(path).read_text(encoding="utf-8", errors="replace")
     if Path(path).suffix.lower() in (".res", ".ins"):
         d, lps = shelx(text)
+        # Beide Parser lassen Q-Peaks aus dem Atommodell heraus.
+        peaks = []
+        for line in text.splitlines():
+            fields = line.partition("!")[0].split()
+            if len(fields) != 8 or not re.fullmatch(r"Q\d+", fields[0], re.I):
+                continue
+            try:
+                values = np.asarray(fields[1:], dtype=float)
+            except ValueError:
+                continue
+            if np.isfinite(values).all():
+                peaks.append((fields[0], *values[1:4], values[-1]))
+        if peaks:
+            peaks.sort(key=lambda row: -row[-1])
+            lps.append({"_aprogram_peak_" + key: list(map(str, column))
+                        for key, column in zip(("label", "x", "y", "z", "height"), zip(*peaks))})
         if not any(cell(d)[:3]):
             raise ValueError(f"{Path(path).name}: keine CELL-Zeile – keine SHELX-Datei?")
         return d, lps
