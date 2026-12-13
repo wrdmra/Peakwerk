@@ -90,6 +90,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self._connect_views()
         self.session_path: Path | None = None
         self.candidate_text = ""
+        self.candidate_choice = {}  # Kandidatenvergleich: {"use_2d": bool, "notes": {SMILES: eigene Entscheidung}}
         self.publication = {}
         local = QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.StandardLocation.AppLocalDataLocation)
         self.substance_path = Path(local) / "substanzen.sqlite3"

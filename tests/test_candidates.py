@@ -99,12 +99,24 @@ def test_gui_library_and_session(tmp_path):
     assert any(r.name == "Eigene Probe" for r in d.results)
     d.table.selectRow(1)
     assert d.results[1].name in d.details.toPlainText()
+    d.table.selectRow(0)  # Übersicht: Widersprüche zuerst, Doppelklick springt zum Signal
+    statuses = [d.findings.item(i, 0).text() for i in range(d.findings.rowCount())]
+    assert statuses == sorted(statuses, key=["widerspricht", "offen", "passt"].index) and "passt" in statuses
+    row = next(i for i, f in enumerate(d.shown) if f["target"] and f["target"][0] == "13C")
+    d.goto(row)
+    assert nmr.ds.spec.nucleus == "13C" and w.tabs.currentWidget() is nmr
+    lo, hi = nmr._visible()
+    assert lo < d.shown[row]["target"][1] < hi and hi - lo < 10
+    d.decision.setText("Ausgeschlossen: Probe ist kristallin")
+    d.decision.editingFinished.emit()
+    assert "Ausgeschlossen: Probe ist kristallin" in d.report_text() and "nicht bewertet" in d.report_text()
     d.close()
     saved = tmp_path / "test.aprog"
     session.save(w, saved)
-    w.candidate_text = ""
+    w.candidate_text, w.candidate_choice = "", {}
     assert not session.load(w, saved)
     assert w.candidate_text == "CCO Eigene Probe"
+    assert list(w.candidate_choice["notes"].values()) == ["Ausgeschlossen: Probe ist kristallin"]
 
 
 def test_ir_and_mass_without_nmr(tmp_path):
@@ -128,3 +140,32 @@ def test_ir_and_mass_without_nmr(tmp_path):
     mass.found.setText("Fehler")
     d.evaluate()
     assert not d.results and "Ungültiges" in d.summary.text()
+
+
+def test_unique_2d_correlation_changes_order_only_when_enabled():
+    """Abnahme 1.12.0: gleiche Formel, gleich gute 1D-Daten – Gleichstand bleibt sichtbar; eine eindeutige
+    COSY-Korrelation ändert die Reihenfolge nachvollziehbar, die bisherige bleibt als ``position`` erhalten."""
+    opts = {"CCC(=O)OC": "Methylpropionat", "CCCC(=O)O": "Buttersäure"}
+    d = ca.Measurements(formula="C4H8O2", h=[Multiplet(1.2, 1.3, 1.25, "t", [7.1]), Multiplet(2.0, 2.1, 2.05, "s", []),
+                                             Multiplet(3.6, 3.7, 3.65, "q", [7.1])])
+    plain, _ = ca.rank(opts, d)
+    assert plain[0].rank == plain[1].rank  # Gleichstand ohne 2D
+    d.contacts = [("COSY", 2.05, 3.65)]
+    off, _ = ca.rank(opts, d)
+    assert [r.name for r in off] == [r.name for r in plain]  # ohne Schalter zählt 2D nicht
+    on, _ = ca.rank(opts, d, use_2d=True)
+    assert [(r.name, r.position, r.cells["2D"]) for r in on] == [("Buttersäure", 2, "1/1"), ("Methylpropionat", 1, "0/1")]
+    statuses = {f["method"]: f["status"] for f in on[1].findings}
+    assert statuses["COSY"] == "widerspricht" and statuses["13C"] == "offen" and statuses["HRMS"] == "offen"
+    assert any(f["target"] == ("COSY", 2.05, 3.65) for f in on[1].findings)
+
+
+def test_goto_cross_peak():
+    W.QApplication.instance() or W.QApplication([])
+    w = MainWindow()
+    w.open_path(DATA / "ibuprofen_cosy")
+    nmr = w.views[0]
+    assert nmr.goto(("COSY", 1.85, 0.9)) and nmr.panel2d.ds.spec.kind == "COSY"
+    (x0, x1), (y0, y1) = nmr.panel2d.vb.viewRange()
+    assert min(x0, x1) < 1.85 < max(x0, x1) and min(y0, y1) < 0.9 < max(y0, y1)
+    assert not nmr.goto(("HMBC", 1.0, 20.0))  # keine HMBC-Messung in der Probe

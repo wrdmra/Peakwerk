@@ -10,15 +10,33 @@ QtCore.QSettings.setDefaultFormat(QtCore.QSettings.Format.IniFormat)
 QtCore.QSettings.setPath(QtCore.QSettings.Format.IniFormat, QtCore.QSettings.Scope.UserScope, _ini)
 
 
+_windows = []  # in diesem Test gebaute Hauptfenster
+
+
+def _track(init):
+    def wrapped(self, *args, **kwargs):
+        init(self, *args, **kwargs)
+        _windows.append(self)
+    return wrapped
+
+
 @pytest.fixture(autouse=True)
-def cleanup_windows():
-    """Alte Hauptfenster filtern sonst auch die Ereignisse aller späteren Tests."""
+def cleanup_windows(monkeypatch):
+    """Alte Hauptfenster filtern sonst auch die Ereignisse aller späteren Tests. Nicht über
+    ``app.topLevelWidgets()``: die Liste kann bereits freigegebene Fenster enthalten (z. B. Menüs von
+    pyqtgraph), und PySide stürzt beim Einpacken ab (0xc0000374 unter Windows, SIGSEGV unter Linux)."""
+    from shiboken6 import isValid
+
+    from aprogram.app import MainWindow
+
+    monkeypatch.setattr(MainWindow, "__init__", _track(MainWindow.__init__))
     yield
     app = QtWidgets.QApplication.instance()
+    while _windows:
+        w = _windows.pop()
+        if isValid(w):
+            w.deleteLater()
     if app is not None:
-        for w in app.topLevelWidgets():
-            if isinstance(w, QtWidgets.QMainWindow):
-                w.deleteLater()
         app.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
 
 
