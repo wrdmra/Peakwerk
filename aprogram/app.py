@@ -11,7 +11,7 @@ from pathlib import Path
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from . import __version__, characterisation, crosscheck, session, style
+from . import __version__, characterisation, crosscheck, series, session, style
 from . import ui
 from .ui import row as ui_row
 from .ir.view import IrView
@@ -90,6 +90,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self._connect_views()
         self.session_path: Path | None = None
         self.candidate_text = ""
+        self.series = series.new()  # Messreihe mit mehreren Proben (2.0)
         self.candidate_choice = {}  # Kandidatenvergleich: {"use_2d": bool, "notes": {SMILES: eigene Entscheidung}}
         self.publication = {}
         local = QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.StandardLocation.AppLocalDataLocation)
@@ -128,6 +129,7 @@ class MainWindow(QtWidgets.QMainWindow):
         m.addAction("Probe und Zuordnung …", self.sample_dialog)
         m.addAction("Probe gesamt prüfen …", self.crosscheck)
         m.addAction("Strukturaufklärung …", self.compare_candidates, QtGui.QKeySequence("Ctrl+Shift+K"))
+        m.addAction("Messreihe (mehrere Proben) …", self.series_dialog)
         m.addAction("Substanzdatenbank und Fremdsignale …", self.substances, QtGui.QKeySequence("Ctrl+Shift+D"))
         m.addAction("NMR-Datenordner stapelweise auswerten …", self.batch)
         m.addAction("Charakterisierung für den Experimentalteil …", self.characterisation, QtGui.QKeySequence("Ctrl+K"))
@@ -1000,6 +1002,14 @@ class MainWindow(QtWidgets.QMainWindow):
         dialog = CandidateDialog(self)
         dialog.exec()
         dialog.deleteLater()
+
+    def series_dialog(self):
+        """Nicht modal: Proben lassen sich in den Reitern nachbearbeiten, während die Liste offen bleibt."""
+        from .series_view import SeriesDialog
+
+        self._series = SeriesDialog(self)
+        self._series.show()
+        return self._series
 
     def crosscheck(self) -> None:
         QtWidgets.QMessageBox.information(self, "Probe gesamt prüfen", self.crosscheck_text())

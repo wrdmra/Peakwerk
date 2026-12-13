@@ -12,7 +12,7 @@ import tempfile
 from dataclasses import asdict
 from pathlib import Path
 
-from . import fileio
+from . import fileio, series
 from .nmr import core, core2d, relax
 from .nmr import literature as lit
 from .nmr.view import Dataset
@@ -60,6 +60,7 @@ def to_dict(window, base: Path) -> dict:
             "smiles": v.smiles.text(),
             "candidates": window.candidate_text,
             "candidate_choice": window.candidate_choice,
+            "series": window.series,
             "publication": window.publication,
             "ir": {"path": str(ir.path) if ir.path else None, "formula": ir.formula.text(), "smiles": ir.smiles.text(), "atr": ir.atr.isChecked(),
                    "baseline": ir.base.isChecked(), "trans": ir.trans.isChecked(), "prom": ir.prom.value(),
@@ -108,6 +109,10 @@ def _sources(data):
     runs = (cif.get("comparison") or {}).get("paths")
     if isinstance(runs, list):
         yield from ((runs, i) for i, p in enumerate(runs) if isinstance(p, str) and p)
+    for s in (data.get("series") or {}).get("samples") or []:  # Messreihe (2.0): Dateien je Probe
+        for m in ("nmr", "ir", "chrom"):
+            if isinstance(s, dict) and isinstance(s.get("files"), dict) and isinstance(s["files"].get(m), str):
+                yield s["files"], m
 
 
 def _reject_links(directory, names):
@@ -337,4 +342,8 @@ def _restore(window, data: dict, path: Path) -> list[str]:
                                "notes": {str(k): str(v) for k, v in (choice.get("notes") or {}).items()}
                                } if isinstance(choice, dict) and isinstance(choice.get("notes", {}), dict) else {}
     window.publication = data.get("publication") if isinstance(data.get("publication"), dict) else {}
+    ser = data.get("series")  # fehlt bis 1.12
+    window.series = ser if isinstance(ser, dict) and isinstance(ser.get("samples"), list) else series.new()
+    window.series.setdefault("template", series.new()["template"])
+    window.series.setdefault("reference", "")
     return errors
