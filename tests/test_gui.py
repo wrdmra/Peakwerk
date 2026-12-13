@@ -524,8 +524,9 @@ def test_project_copy_overview_missing_sources(tmp_path, monkeypatch):
     assert "3 Messdateien" in asked[-1] and str(runs[1]) in asked[-1]
     data = json.loads((project / "Auswertung.aprog").read_text(encoding="utf-8"))
     assert data["ir"]["path"].endswith("aceton.jdx")
-    assert data["cif"]["comparison"] == {"paths": [data["cif"]["comparison"]["paths"][0]], "selected": 0}
-    assert data["cif"]["comparison"]["paths"][0].endswith("lauf2.res")
+    cmp = data["cif"]["comparison"]
+    assert len(cmp["paths"]) == 1 and cmp["selected"] == 0 and cmp["paths"][0].endswith("lauf2.res")
+    assert cmp["notes"] == ["", ""] and cmp["preferred"] is None
 
 
 def test_old_project_copy_external_references(tmp_path, monkeypatch):
