@@ -618,8 +618,12 @@ def read(path) -> tuple[dict[str, str], list[dict[str, list[str]]]]:
         d["source_format"] = "shelx"
         # Ergänzungen aus dem SHELXL-Abschluss für beide Parser.
         for line in text.splitlines():
+            if (match := re.match(r"^\s*WGHT\s+([-+\d.\s]+?)\s*$", line, re.I)) and "_refine_ls_weighting_details" not in d:
+                d["_refine_ls_weighting_details"] = "WGHT " + " ".join(match.group(1).split())
             if not re.match(r"^\s*REM\s+", line, re.I):
                 continue
+            if match := re.search(r"R1\s*=\s*[\d.]+\s+for\s+\d+\s+(Fo\s*>\s*[\d.]+\s*sig\(Fo\))", line, re.I):
+                d["_reflns_threshold_expression"] = " ".join(match.group(1).split())
             if match := re.search(r"R1\s*=.*?\band\s+([\d.]+)\s+for all\s+(\d+)\s+data", line, re.I):
                 d["_refine_ls_r_factor_all"], d["_refine_ls_number_reflns"] = match.groups()
             if match := re.search(r"(\d+)\s+parameters refined using\s+(\d+)\s+restraints", line, re.I):
