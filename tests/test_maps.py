@@ -177,3 +177,31 @@ def test_q_peak_opens_map_section(tmp_path):
     m.mode.setCurrentIndex(1)
     assert "(Fo," in m.point.text()
     view.close()
+
+
+def test_click_in_map_describes_point(tmp_path):
+    """1.9.0: Klick in die Karte nennt Koordinaten, Dichte und Nachbarn der Stelle."""
+    from types import SimpleNamespace
+
+    from aprogram.cif.view import CifView, QtCore, QtWidgets
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    view = CifView()
+    view.open_path(RES)
+    path = tmp_path / "test.fcf"
+    path.write_text(FCF + "1 0 0 9 2 0\n0 1 0 16 3 0\n0 0 1 4 1 0\n")
+    m = view.maps
+    m.load(path)
+    m.axis.setCurrentIndex(2)
+    m.slider.setValue(0)
+    scene = m.plot.getViewBox().mapViewToScene(QtCore.QPointF(.139, 1.0))  # C1 bei (0.139, 0, 0), v = 1 ≡ 0
+    m._clicked(SimpleNamespace(button=lambda: QtCore.Qt.MouseButton.LeftButton, scenePos=lambda: scene))
+    f = m.marked[1]
+    assert f == pytest.approx([.139, 0, 0], abs=1e-6)
+    text = m.point.text()
+    assert text.startswith("Punkt · x 0.1390") and f"ρ = {maps.density(m.grid, f):.3f}" in text
+    assert "Nächste Atome: C1 0.00 Å" in text
+    assert list(m.marker.getData()[0]) == pytest.approx([.139])
+    m._clicked(SimpleNamespace(button=lambda: QtCore.Qt.MouseButton.RightButton, scenePos=lambda: scene))
+    assert m.marked[1] is f  # rechte Taste wählt nichts
+    view.close()
