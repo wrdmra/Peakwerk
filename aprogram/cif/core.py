@@ -615,6 +615,17 @@ def read(path) -> tuple[dict[str, str], list[dict[str, list[str]]]]:
     text = Path(path).read_text(encoding="utf-8", errors="replace")
     if Path(path).suffix.lower() in (".res", ".ins"):
         d, lps = shelx(text)
+        d["source_format"] = "shelx"
+        # Ergänzungen aus dem SHELXL-Abschluss für beide Parser.
+        for line in text.splitlines():
+            if not re.match(r"^\s*REM\s+", line, re.I):
+                continue
+            if match := re.search(r"R1\s*=.*?\band\s+([\d.]+)\s+for all\s+(\d+)\s+data", line, re.I):
+                d["_refine_ls_r_factor_all"], d["_refine_ls_number_reflns"] = match.groups()
+            if match := re.search(r"(\d+)\s+parameters refined using\s+(\d+)\s+restraints", line, re.I):
+                d["_refine_ls_number_parameters"], d["_refine_ls_number_restraints"] = match.groups()
+            if match := re.search(r"Highest difference peak\s+([+-]?[\d.]+),?\s+deepest hole\s+([+-]?[\d.]+)", line, re.I):
+                d["_refine_diff_density_max"], d["_refine_diff_density_min"] = match.groups()
         # Beide Parser lassen Q-Peaks aus dem Atommodell heraus.
         peaks = []
         for line in text.splitlines():

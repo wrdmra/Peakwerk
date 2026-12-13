@@ -14,6 +14,7 @@ from .. import ui
 from ..ms import core as ms
 from ..nmr.view import _fill, _table
 from . import checks, contacts, core, rings
+from .compare_view import CompareView
 from .map_view import MapView
 
 
@@ -834,6 +835,7 @@ class CifView(QtWidgets.QWidget):
         g.addLayout(cells)
         self.pack_info = ui.muted("")
         g.addWidget(self.pack_info)
+        g.addWidget(ui.button("Verfeinerungen vergleichen", lambda: self.tabs.setCurrentWidget(self.comparison)))
         g.addWidget(ui.button("Kontakte und H-Brückennetze", lambda: self.tabs.setCurrentWidget(self.neighbor_page)))
         for w in (self.grow, self.minor, self.show_h, self.show_hb, self.show_poly, self.show_cell, self.show_peaks):
             if w not in (self.grow, self.minor, self.show_peaks):
@@ -944,6 +946,8 @@ class CifView(QtWidgets.QWidget):
         self.tabs.setTabVisible(self.peak_tab, False)
         self.maps = MapView(self)
         self.tabs.addTab(self.maps, "Elektronendichte")
+        self.comparison = CompareView(self)
+        self.tabs.addTab(self.comparison, "Verfeinerungen")
         main = ui.column(self.tabs, self.info, ui.exp_card(self.text, self.exp_line))
         split = QtWidgets.QSplitter()
         split.addWidget(main)
@@ -979,6 +983,7 @@ class CifView(QtWidgets.QWidget):
             self.plot.show_poly = self.show_poly.isChecked()  # _build zeichnet gleich neu
         self.path = path
         self.maps.reset()
+        self.comparison.reset()
         peaks = core._loop(self.lps, "_aprogram_peak_label")
         rows = list(zip(*(peaks.get("_aprogram_peak_" + key, []) for key in ("label", "x", "y", "z", "height"))))
         _fill(self.peak_table, rows)
@@ -1368,6 +1373,7 @@ class CifView(QtWidgets.QWidget):
             "<h3>Lokale Plausibilitätsprüfung</h3><p>Geometrie des angezeigten Modells. "
             "Besetzungen und Ellipsoide einschließlich Nebenlagen. Kein offizieller checkCIF-Bericht.</p>"
             + ui.html_table(self.quality_table) if self.quality_table.rowCount() else "",
+            self.comparison.report(),
             "<h3>Q-Peaks (Bruchkoordinaten)</h3>" + ui.html_table(self.peak_table) if self.peak_table.rowCount() else "",
             "<h3>Bindungslängen (ohne H)</h3>" + ui.html_table(self.bond_table) if self.bond_table.rowCount() else "",
             "<h3>Wasserstoffbrücken</h3>" + ui.html_table(self.hb_table) if self.hb_table.rowCount() else "",
@@ -1390,6 +1396,7 @@ class CifView(QtWidgets.QWidget):
                 "repeats": [w.value() for w in self.repeats],
                 "network": self.network.currentIndex(),
                 "peaks": self.show_peaks.isChecked(),
+                "comparison": self.comparison.state(),
                 "reflections": str(self.maps.path) if self.maps.path else None,
                 "map_slice": [self.maps.mode.currentIndex(), self.maps.axis.currentIndex(), self.maps.slider.value()],
                 "cell": self.show_cell.isChecked(), "hb": self.show_hb.isChecked(), "poly": self.show_poly.isChecked(),
@@ -1421,6 +1428,8 @@ class CifView(QtWidgets.QWidget):
         self._options()
         if path:
             self.open_path(path, auto=False)
+            if self.path == path:
+                self.comparison.restore(s.get("comparison"))
             reflections = s.get("reflections")
             if self.path == path and isinstance(reflections, str) and Path(reflections).suffix.lower() in (".fcf", ".hkl"):
                 settings = s.get("map_slice")

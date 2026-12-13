@@ -477,6 +477,28 @@ Malvern Zetasizer (`Size Classes (d.nm)`, `Intensity (Percent)`, `Volume (Percen
 
 ## Kristall (CIF)
 
+### Verfeinerungen vergleichen ab 1.6.0
+
+Im Kristallmodul die Referenz **A** öffnen. Unter **Verfeinerungen vergleichen** mit
+**Läufe hinzufügen** eine oder mehrere CIF-, RES- oder INS-Dateien auswählen.
+Die Auswahlliste wechselt den Vergleichslauf **B**. Die geladene Referenz bleibt unverändert.
+**Entfernen** nimmt nur den gewählten Eintrag aus der Liste.
+
+- Die Tabelle zeigt verfügbare Kennzahlen mit Differenz B − A. Ein Strich bedeutet fehlende Angaben.
+  Vor der Interpretation Reflexsatz, Schwellen, Gewichtung und Modellumfang prüfen.
+  Ein kleinerer R-Wert allein entscheidet nicht über das bessere Modell.
+- Der Atomvergleich berücksichtigt Nebenlagen. Er ordnet Namen ohne Beachtung der Großschreibung zu.
+  Für SHELX-Speziallagen rechnet der Vergleich den Besetzungsfaktor anhand der Symmetrie
+  in die Platzbesetzung um. Die Originaldaten bleiben unverändert.
+  Mehrdeutige Namen werden markiert. Geänderte Namen erscheinen als entfernt oder neu.
+  Bei passenden Zellen und gleichen Symmetrieoperationen zeigt er Positionsänderungen ab 0,0005 Å
+  mit periodischen Zellgrenzen in der Referenzzelle. Für die Zelle gilt eine numerische Toleranz
+  von 0,2 % zuzüglich 0,005 Å bzw. Grad. Die Modelle müssen denselben Ursprung und dieselbe
+  Aufstellung haben. Es erfolgt keine automatische Überlagerung.
+- Die Sitzung merkt sich Dateipfade und Auswahl. Der CSV-Export enthält den vollständigen
+  aktuellen Vergleich, der Kristall-PDF-Bericht bis zu 50 Atomänderungen. Eine neue
+  Referenz setzt die Liste zurück.
+
 ### Elektronendichte ab 1.5.0
 
 Zuerst die passende CIF-, INS- oder RES-Datei öffnen. Unter **Elektronendichte** die Reflexdatei
