@@ -35,6 +35,7 @@ class Measurements:
     found: float | None = None
     adduct: str = "[M+H]+"
     tolerance: float = 5.0
+    crystal: list | None = None  # Moleküle der zugeordneten Kristallstruktur (cif.molecules.components)
 
 
 def _branches(parts):
@@ -231,6 +232,14 @@ def compare(smiles, name, data, mol):
         for row in rows:
             r.find("passt" if row["status"] == "erwartet + gefunden" else "widerspricht", "IR",
                    f"{row['group']} – {row['status']}")
+    if data.crystal is not None:
+        from .cif import molecules
+        found = molecules.compare(mol, data.crystal)
+        for status, text in found:
+            r.find(status, "Kristall", text)
+        # nur Anzeige, keine Wertung: die Kristallstruktur muss nicht die Spezies in Lösung sein
+        r.cells["Kristall"] = "abweichend" if any(st == "widerspricht" for st, _ in found) else \
+            "passt" if any(st == "passt" for st, _ in found) else "offen"
     for missing, label in ((not data.h, "1H"), (not data.c, "13C"), (not data.contacts, "2D"), (not data.groups, "IR")):
         if missing:
             r.find("offen", label, "nicht gemessen oder nicht aktiviert")
@@ -244,8 +253,9 @@ def rank(entries, data, *, generate_isomers=False, use_2d=False):
         raise ValueError("Positives, endliches m/z im MS-Reiter eintragen.")
     if data.formula:
         data.formula = ms.hill(ms.parse_formula(data.formula))
-    if not (data.h or data.c or data.groups or data.found is not None or data.formula):
-        raise ValueError("Zuerst NMR laden, IR analysieren oder m/z bzw. Summenformel im MS-Reiter eintragen.")
+    if not (data.h or data.c or data.groups or data.found is not None or data.formula or data.crystal):
+        raise ValueError("Zuerst NMR laden, IR analysieren, m/z bzw. Summenformel im MS-Reiter eintragen "
+                         "oder eine Kristallstruktur zuordnen.")
     results, errors = [], []
     generated = generate(data) if generate_isomers else {}
     seen = set()

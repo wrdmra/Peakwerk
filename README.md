@@ -38,7 +38,15 @@ der Trefferanteile von ¹H, ¹³C und IR, soweit auswertbar. Bei NMR zählen pas
 Verschiebungsbereich, bei ¹H auch einfache Aufspaltungen und manuell kalibrierte H-Zahlen. Zusätzliche
 Signale und fehlende Umgebungen senken den Anteil. IR vergleicht grobe Gruppen ab p = 0,5.
 Bereits markierte HSQC-, HMBC- und COSY-Kreuzpeaks liefern zusätzliche Hinweise zur Verknüpfung.
-Sie ändern die Reihenfolge nicht. Gleichstände bleiben sichtbar. Die Reihenfolge ist eine Arbeitshilfe,
+Sie ändern die Reihenfolge nur mit **2D bewerten**. Die Spalte „ohne 2D“ zeigt dann den bisherigen Platz.
+Gleichstände bleiben sichtbar.
+
+Der Reiter **Übersicht** ordnet die Befunde des gewählten Kandidaten nach „widerspricht“, „offen“ und „passt“.
+Ein Doppelklick springt im NMR-Reiter zum Signal oder Kreuzpeak. Fehlende Messungen stehen als offen dabei.
+Die eigene Entscheidung zu einem Kandidaten wird mit Bericht und Sitzung gespeichert. Ist eine
+Kristallstruktur der Probe zugeordnet, vergleicht die Spalte **Kristall** Schweratomformel,
+Konnektivität und H-Zahl. Weitere Moleküle im Kristall werden als mögliches Solvat oder Gegenion genannt.
+Diese Spalte zählt nicht für die Reihenfolge, denn die Spezies im Kristall muss nicht die in Lösung sein. Die Reihenfolge ist eine Arbeitshilfe,
 eine Strukturidentität lässt sich daraus allein nicht ableiten.
 
 ## Molekül und Signale

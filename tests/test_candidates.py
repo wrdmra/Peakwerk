@@ -169,3 +169,41 @@ def test_goto_cross_peak():
     (x0, x1), (y0, y1) = nmr.panel2d.vb.viewRange()
     assert min(x0, x1) < 1.85 < max(x0, x1) and min(y0, y1) < 0.9 < max(y0, y1)
     assert not nmr.goto(("HMBC", 1.0, 20.0))  # keine HMBC-Messung in der Probe
+
+
+def test_crystal_formula_connectivity_salt_and_solvate():
+    """1.12.0 Teil 3: Kristallstruktur gegen Kandidaten; Salz und Solvat werden genannt, nicht gewertet."""
+    from aprogram import chem
+    from aprogram.cif import core as cif_core, molecules
+
+    comps = molecules.components(cif_core.structure(*cif_core.read(DATA / "cif" / "benzol.res")))
+    assert [(molecules._hill(e), nh) for e, _, nh in comps] == [("C6", 6)]
+    check = lambda smi, crystal=comps: molecules.compare(chem.parse_smiles(smi), crystal)  # noqa: E731
+    assert [s for s, _ in check("c1ccccc1")] == ["passt", "passt", "offen"]
+    assert ("widerspricht", "12 H im Kandidaten, 6 H im Kristallmolekül") in check("C1CCCCC1")
+    assert check("C=CC=CC=C")[0] == ("widerspricht", "Schweratome C6 wie im Kristall, aber andere Konnektivität")
+    assert check("Cc1ccccc1")[0][0] == "widerspricht" and len(check("Cc1ccccc1")) == 2  # C6 ist kein Zusatz
+    salt = comps + [(["O"], [[]], 2), (["Cl"], [[]], 0)]
+    texts = [t for _, t in check("c1ccccc1", salt)]
+    assert "Kristall enthält zusätzlich O: Solvat? (Wasser)" in texts
+    assert "Kristall enthält zusätzlich Cl: Salz oder Gegenion?" in texts
+    results, _ = ca.rank({"c1ccccc1": "Benzol", "C1CCCCC1": "Cyclohexan"}, ca.Measurements(crystal=comps))
+    assert {r.name: r.cells["Kristall"] for r in results} == {"Benzol": "passt", "Cyclohexan": "abweichend"}
+    assert all(not r.conflicts for r in results) and results[0].rank == results[1].rank  # keine Wertung
+
+
+def test_crystal_in_dialog():
+    W.QApplication.instance() or W.QApplication([])
+    w = MainWindow()
+    w.open_path(DATA / "cif" / "benzol.res")
+    d = CandidateDialog(w)
+    assert d.use_cif.isEnabled() and d.use_cif.isChecked()
+    d.examples.setChecked(False)
+    d.library.setChecked(False)
+    d.editor.setPlainText("c1ccccc1 Benzol\nC1CCCCC1 Cyclohexan")
+    d.evaluate()
+    col = 7
+    assert d.table.horizontalHeaderItem(col).text() == "Kristall"
+    assert sorted(d.table.item(i, col).text() for i in range(d.table.rowCount())) == ["abweichend", "passt"]
+    assert "muss nicht die in Lösung sein" in d.report_text()
+    d.close()
