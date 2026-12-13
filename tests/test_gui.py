@@ -481,6 +481,53 @@ def test_portable_project_keeps_reflections_and_comparison_runs(tmp_path):
     assert str(tmp_path / "quelle") not in saved.read_text(encoding="utf-8")
 
 
+def test_project_copy_overview_missing_sources(tmp_path, monkeypatch):
+    """Roadmap 1.7.0 Schritt 3: fehlende Quellen neu zuordnen oder ausschließen, nie still kopieren."""
+    from aprogram import session
+    import json
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    box = QtWidgets.QMessageBox
+    src = tmp_path / "quelle"
+    src.mkdir()
+    res = DATA / "cif" / "benzol.res"
+    runs = [src / f"lauf{i}.res" for i in range(3)]
+    for run in runs:
+        run.write_bytes(res.read_bytes())
+    ir = src / "probe.jdx"
+    ir.write_bytes((DATA / "ir" / "aceton.jdx").read_bytes())
+    w = MainWindow()
+    w.views[1].open_path(ir)
+    w.views[13].open_path(runs[0])
+    w.views[13].comparison.include(runs[1:])
+    w.views[13].comparison.runs.setCurrentIndex(1)
+    assert session.project_overview(w) == (4, sum(p.stat().st_size for p in [ir, *runs]), [])
+    ir.unlink()
+    runs[1].unlink()
+    count, _, missing = session.project_overview(w)
+    assert count == 2 and missing == [str(ir), str(runs[1])]
+    with pytest.raises(FileNotFoundError):  # ohne Entscheidung keine Kopie
+        session.export_project(w, tmp_path / "unvollständig")
+    assert not (tmp_path / "unvollständig").exists()
+
+    project = tmp_path / "Projekt"
+    monkeypatch.setattr(QtWidgets.QFileDialog, "getSaveFileName", lambda *a: (str(project), ""))
+    monkeypatch.setattr(QtWidgets.QFileDialog, "getOpenFileName", lambda *a: (str(DATA / "ir" / "aceton.jdx"), ""))
+    answers = iter([box.StandardButton.Cancel])
+    monkeypatch.setattr(box, "question", lambda *a: next(answers))
+    w.export_project()
+    assert not project.exists()
+    asked = []
+    answers = iter([box.StandardButton.Yes, box.StandardButton.No, box.StandardButton.Ok])
+    monkeypatch.setattr(box, "question", lambda *a: asked.append(a[2]) or next(answers))
+    w.export_project()
+    assert "3 Messdateien" in asked[-1] and str(runs[1]) in asked[-1]
+    data = json.loads((project / "Auswertung.aprog").read_text(encoding="utf-8"))
+    assert data["ir"]["path"].endswith("aceton.jdx")
+    assert data["cif"]["comparison"] == {"paths": [data["cif"]["comparison"]["paths"][0]], "selected": 0}
+    assert data["cif"]["comparison"]["paths"][0].endswith("lauf2.res")
+
+
 def test_session_change_isolated_and_failed_load_keeps_original(tmp_path, monkeypatch):
     from aprogram import session
 

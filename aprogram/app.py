@@ -510,9 +510,32 @@ class MainWindow(QtWidgets.QMainWindow):
             self, "Neuer Projektordner – kopiert vollständige Bruker-Experimente", "Projekt")
         if not name:
             return
+        count, size, missing = session.project_overview(self)
+        box = QtWidgets.QMessageBox
+        exclude, replace = [], {}
+        for p in missing:
+            answer = box.question(self, "Quelle fehlt", f"{p}\nwurde nicht gefunden.\n\nJa: neu zuordnen · "
+                                  "Nein: aus der Kopie ausschließen", box.StandardButton.Yes | box.StandardButton.No
+                                  | box.StandardButton.Cancel)
+            if answer == box.StandardButton.Cancel:
+                return
+            if answer == box.StandardButton.No:
+                exclude.append(p)
+                continue
+            new = (QtWidgets.QFileDialog.getOpenFileName(self, "Ersatz wählen", str(Path(p).parent))[0] if Path(p).suffix
+                   else QtWidgets.QFileDialog.getExistingDirectory(self, "Ersatz-Experiment wählen", str(Path(p).parent)))
+            if not new:
+                return
+            replace[p] = new
+            count += 1
+        text = f"{count} Messdateien oder -ordner, zusammen etwa {size / 1e6:.1f} MB, werden kopiert."
+        if exclude:
+            text += f"\n\nAusgeschlossen ({len(exclude)}):\n" + "\n".join(exclude)
+        if box.question(self, "Projekt kopieren", text, box.StandardButton.Ok | box.StandardButton.Cancel) != box.StandardButton.Ok:
+            return
         QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.CursorShape.WaitCursor)
         try:
-            target = session.export_project(self, Path(name))
+            target = session.export_project(self, Path(name), exclude, replace)
         except (OSError, ValueError, TypeError) as exc:
             QtWidgets.QMessageBox.warning(self, "Projekt konnte nicht kopiert werden", str(exc))
         else:

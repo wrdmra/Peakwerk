@@ -104,13 +104,48 @@ def _reject_links(directory, names):
     return []
 
 
-def export_project(window, folder: Path) -> Path:
-    """Unabhängige Kopie. Gleicher Elternordner bedeutet bei NMR dieselbe Probe."""
+def project_overview(window) -> tuple[int, int, list[str]]:
+    """Vor dem Kopieren: Anzahl vorhandener Quellen, Größe in Byte, fehlende Pfade wie gespeichert."""
+    found, missing = set(), []
+    for state, key in _sources(to_dict(window, Path("."))):
+        p = Path(state[key])
+        if p.exists():
+            found.add(p.resolve())
+        elif state[key] not in missing:
+            missing.append(state[key])
+    files = [f for p in found for f in ([p] if p.is_file() else p.rglob("*"))]
+    return len(found), sum(f.stat().st_size for f in files if f.is_file()), missing
+
+
+def _apply_choices(data, exclude, replace) -> None:
+    """Fehlende Quellen neu zuordnen oder bewusst aus der Kopie nehmen."""
+    for state, key in list(_sources(data)):
+        if state[key] in replace:
+            state[key] = str(replace[state[key]])
+        elif state[key] in exclude:
+            state[key] = None
+    data["nmr"] = [e for e in data["nmr"] if e["path"]]
+    cif = data.get("cif") or {}
+    if cif and not cif.get("path"):  # ohne Struktur sind Reflexe und Vergleichsläufe wertlos
+        cif.update(reflections=None, comparison={"paths": [], "selected": -1})
+    cmp = cif.get("comparison") or {}
+    old = cmp.get("paths")
+    if isinstance(old, list) and None in old:
+        sel = cmp.get("selected")
+        cmp["paths"] = [p for p in old if p is not None]
+        keep = type(sel) is int and 0 <= sel < len(old) and old[sel] is not None
+        cmp["selected"] = sum(p is not None for p in old[:sel]) if keep else (0 if cmp["paths"] else -1)
+
+
+def export_project(window, folder: Path, exclude=(), replace=None) -> Path:
+    """Unabhängige Kopie. Gleicher Elternordner bedeutet bei NMR dieselbe Probe.
+    ``exclude``/``replace``: gespeicherte Pfade, die wegfallen oder durch eine neue Datei ersetzt werden."""
     folder = folder.resolve()
     if folder.exists():
         raise FileExistsError(f"Bitte einen neuen Ordnernamen wählen. {folder} existiert bereits.")
     data = to_dict(window, Path("."))
     data["portable"] = True
+    _apply_choices(data, set(exclude), dict(replace or {}))
     parents = {}
     with tempfile.TemporaryDirectory(dir=folder.parent) as tmp:
         root = Path(tmp)
