@@ -45,18 +45,30 @@ class MapView(QtWidgets.QWidget):
             box.setSuffix(" σ")
             box.valueChanged.connect(lambda _: self.draw())
             self.levels_sigma.append(box)
+        self.q_item = pg.ScatterPlotItem(symbol="d", size=12, brush="#bf2875", pen="w")  # Q-Peaks der RES-Datei
+        self.ext_item = pg.ScatterPlotItem(symbol="o", size=13, brush=None, pen=pg.mkPen("#1e8449", width=2))
         self.marker = pg.ScatterPlotItem(symbol="x", size=16, pen=pg.mkPen("#111111", width=2))
-        self.plot.addItem(self.marker)
+        for item in (self.q_item, self.ext_item, self.marker):
+            self.plot.addItem(item)
+        self.extrema = []
+        self.extrema_table = QtWidgets.QTableWidget(0, 6)
+        self.extrema_table.setHorizontalHeaderLabels(["Kartenextremum", "x", "y", "z", "ρ / e Å⁻³", "ρ / σ"])
+        self.extrema_table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.extrema_table.setMaximumHeight(150)
+        self.extrema_table.setToolTip("Lokale Extrema der berechneten Karte (Kreise). Doppelklick zeigt die Stelle. "
+                                      "Rauten sind Q-Peaks aus der RES-Datei.")
+        self.extrema_table.cellDoubleClicked.connect(lambda row, _: self.show_point(*self.extrema[row][:2]))
         self.point = QtWidgets.QLabel()
         self.point.setWordWrap(True)
         self.point.setTextFormat(QtCore.Qt.TextFormat.PlainText)
         self.point.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
         self.export = ui.button("CCP4 speichern …", self.save)
+        self.picture = ui.button("Bild speichern …", self.export_image, "PNG mit Quelle, Phasen, Skalierung und Kartenart")
         self.external = ui.button("SHELX starten …", self.run_external, "SHELXT oder SHELXL mit Arbeitskopien starten")
         layout = QtWidgets.QVBoxLayout(self)
         top = QtWidgets.QHBoxLayout()
         for widget in (ui.button("HKL / FCF öffnen …", self.choose), self.mode, self.axis, QtWidgets.QLabel("Konturen"),
-                       *self.levels_sigma, self.export, self.external):
+                       *self.levels_sigma, self.export, self.picture, self.external):
             top.addWidget(widget)
         layout.addLayout(top)
         layout.addWidget(self.plot, 1)
@@ -65,6 +77,7 @@ class MapView(QtWidgets.QWidget):
         bottom.addWidget(self.position)
         layout.addLayout(bottom)
         layout.addWidget(self.point)
+        layout.addWidget(self.extrema_table)
         layout.addWidget(self.status)
         self.slider.valueChanged.connect(self.draw)
         self.plot.scene().sigMouseClicked.connect(self._clicked)
@@ -78,12 +91,16 @@ class MapView(QtWidgets.QWidget):
         self.image.clear()
         for item in self.contours:
             item.setData(None)
-        self.marker.clear()
+        for item in (self.marker, self.q_item, self.ext_item):
+            item.clear()
         self.point.clear()
+        self.extrema = []
+        self.extrema_table.setRowCount(0)
         self.slider.setValue(0)
         self.position.clear()
         self.slider.setEnabled(False)
-        self.export.setEnabled(False)
+        for button in (self.export, self.picture):
+            button.setEnabled(False)
         self.status.setText("Struktur öffnen und zugehörige Reflexe laden (HKLF 4 oder FCF LIST 4/6).")
 
     def choose(self):
@@ -124,7 +141,15 @@ class MapView(QtWidgets.QWidget):
         self.status.setText(f"{self.path.name} · {len(self.data.indices)} unabhängige Reflexe · {self.data.source}\n"
                             f"Minimum {low:.4g} · Maximum {high:.4g} · σ = {maps.sigma(self.grid):.4g} e/Å³ · "
                             "Rot negativ · Weiß null · Blau positiv")
-        self.export.setEnabled(True)
+        self.extrema = maps.extrema(self.grid)
+        sigma = maps.sigma(self.grid)
+        self.extrema_table.setRowCount(len(self.extrema))
+        for row, (name, f, rho) in enumerate(self.extrema):
+            cells = (name, *(f"{x:.4f}" for x in f), f"{rho:.3f}", f"{rho / sigma:.1f}" if sigma else "–")
+            for col, text in enumerate(cells):
+                self.extrema_table.setItem(row, col, QtWidgets.QTableWidgetItem(text))
+        for button in (self.export, self.picture):
+            button.setEnabled(True)
         self.slider.setEnabled(True)
         self.plane()
         self._describe()
@@ -157,7 +182,12 @@ class MapView(QtWidgets.QWidget):
         for sign, item, box in zip((1, -1), self.contours, self.levels_sigma):
             item.setTransform(to_frac)
             item.setData(wrapped if box.value() and sigma else None, sign * box.value() * sigma)
-        if self.marked is not None and maps.section_index(self.grid, self.marked[1], axis) == n:
+        here = lambda f: maps.section_index(self.grid, f, axis) == n  # noqa: E731  Punkt liegt in diesem Schnitt
+        inplane = lambda pts: np.array([[x[i] % 1.0 for i in range(3) if i != axis] for x in pts if here(x)]).reshape(-1, 2)  # noqa: E731
+        for item, pts in ((self.q_item, self.owner.plot.peaks), (self.ext_item, [f for _, f, _ in self.extrema])):
+            uv = inplane(pts)
+            item.setData(uv[:, 0], uv[:, 1])
+        if self.marked is not None and here(self.marked[1]):
             u, v = (self.marked[1][i] % 1.0 for i in range(3) if i != axis)
             self.marker.setData([u], [v])
         else:
@@ -173,6 +203,41 @@ class MapView(QtWidgets.QWidget):
         self.draw()
         self._describe()
         return True
+
+    def caption(self):
+        """Angaben, die zum exportierten Bild gehören."""
+        axis, n = self.axis.currentIndex(), self.slider.value()
+        plus, minus = (box.value() for box in self.levels_sigma)
+        return (f"{self.owner.path.name if self.owner.path else ''} + {self.path.name} · {self.data.source} · "
+                f"{self.mode.currentText()}-Karte · Schnitt {'xyz'[axis]} = {n / self.grid.array.shape[axis]:.4f} · "
+                f"Konturen +{plus:g} σ / −{minus:g} σ, σ = {maps.sigma(self.grid):.4g} e/Å³ · "
+                "Rauten: Q-Peaks der RES-Datei · Kreise: Extrema der berechneten Karte")
+
+    def export_image(self):
+        path, _ = QtWidgets.QFileDialog.getSaveFileName(
+            self, "Kartenschnitt speichern", str(self.path.with_suffix("")) + "-schnitt.png", "PNG (*.png)")
+        if path and not self.save_image(path):
+            QtWidgets.QMessageBox.warning(self, "Bild", f"{path} konnte nicht geschrieben werden.")
+
+    def save_image(self, path):
+        """PNG des Schnitts mit Bildunterschrift; die Angaben stehen zusätzlich als PNG-Text „Description“."""
+        pix = self.plot.grab()
+        text = self.caption()
+        width = pix.width()
+        flags = QtCore.Qt.TextFlag.TextWordWrap
+        font = QtGui.QFont(self.font())
+        box = QtGui.QFontMetrics(font).boundingRect(QtCore.QRect(0, 0, width - 20, 10000), flags, text)
+        img = QtGui.QImage(width, pix.height() + box.height() + 20, QtGui.QImage.Format.Format_RGB32)
+        img.fill(QtGui.QColor("white"))
+        painter = QtGui.QPainter(img)
+        painter.drawPixmap(0, 0, pix)
+        painter.setFont(font)
+        painter.setPen(QtGui.QColor("#222222"))
+        painter.drawText(QtCore.QRect(10, pix.height() + 10, width - 20, box.height()), flags, text)
+        painter.end()
+        img.setText("Description", text)
+        img.setText("Software", "aprogram")
+        return img.save(str(path), "PNG")
 
     def _clicked(self, event):
         if self.grid is None or event.button() != QtCore.Qt.MouseButton.LeftButton:
