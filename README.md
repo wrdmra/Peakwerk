@@ -6,6 +6,8 @@ Desktop-Programm (Windows) für NMR-, IR-, UV/Vis-, Fluoreszenz- und Massenspekt
 Der [Prüfbericht für Version 1.0.0](docs/VALIDIERUNG.md) beschreibt Referenzdaten, Sollwerte,
 Fehlergrenzen und die Grenzen der Aussagekraft für alle 15 Methodenbereiche.
 
+Die [Roadmap ab Version 1.7.0](docs/ROADMAP.md) beschreibt die geplanten Verbesserungen und ihre Abnahmetests.
+
 ## Herunterladen
 
 Für Windows stehen [Installer und portable ZIP-Datei im neuesten Release](https://github.com/wrdmra/aprogram/releases/latest) bereit.

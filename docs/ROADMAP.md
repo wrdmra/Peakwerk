@@ -1,0 +1,142 @@
+# aprogram ab Version 1.7.0
+
+Planungsstand 13. Dezember 2026 · Ausgangspunkt [Version 1.6.0](https://github.com/wrdmra/aprogram/releases/tag/v1.6.0)
+
+**Erstes Ziel ist ein Projekt, das auf einem zweiten PC dieselbe Auswertung zeigt.**
+Anschließend sollen Messungen eindeutig einer Probe zugeordnet sein. Darauf bauen die
+Kristallanalyse, die gemeinsame Strukturaufklärung und später der Vergleich ganzer Messreihen auf.
+Die Versionen sind Vorschläge in empfohlener Reihenfolge. Es gibt noch keine festen Termine.
+
+| Version | Schwerpunkt | Ergebnis im Labor |
+| --- | --- | --- |
+| 1.7.0 | Vollständige Projektkopien | Karten und Vergleichsläufe lassen sich am zweiten PC wieder öffnen. |
+| 1.8.0 | Proben und Chargen | Ein Bericht verwendet nur die dafür ausgewählten Messungen. |
+| 1.9.0 | Restdichte an der Struktur | Ein auffälliger Peak führt direkt zum Kartenschnitt und zu den Nachbaratomen. |
+| 1.10.0 | Verfeinerungsverlauf | Mehrere Läufe lassen sich gemeinsam beurteilen und dokumentieren. |
+| 1.11.0 | NMR- und IR-Auswertung | Unsichere Integrale und Bandenzuordnungen werden nachvollziehbar. |
+| 1.12.0 | Gemeinsame Strukturaufklärung | Kandidaten lassen sich anhand von 2D-NMR, IR, HRMS und Kristalldaten prüfen. |
+| 2.0.0 | Messreihen und Berichte | Mehrere Proben werden gemeinsam ausgewertet und einzeln freigegeben. |
+
+## 1.7.0 · Projektkopien, die sich unabhängig öffnen lassen
+
+**Warum zuerst?** Im Test mit 1.6.0 enthielt die exportierte Kopie nur
+`Auswertung.aprog` und `benzol.res`. Die geladene FCF-Datei und die CIF-Datei des
+Vergleichslaufs blieben über absolute Pfade mit dem ursprünglichen Rechner verbunden.
+Auf diesem Rechner konnte die Kopie dadurch vollständig wirken.
+
+1. **Fehler als Test festhalten.** Eine RES-Struktur, eine Reflexdatei und zwei
+   gleichnamige Vergleichsläufe aus unterschiedlichen Ordnern laden. Den zweiten Lauf
+   auswählen, einen Kartenschnitt einstellen und eine Projektkopie erzeugen.
+2. **Alle Quellen erfassen.** Die gemeinsame Dateiliste in [session.py](../aprogram/session.py)
+   um `cif.reflections` und jedes Element von `cif.comparison.paths` erweitern.
+   Dieselbe Liste für Kopie, Pfadauflösung und Wiederherstellung verwenden.
+   Mehrfach verwendete Dateien nur einmal kopieren, gleichnamige Quellen getrennt halten.
+3. **Vor dem Kopieren prüfen.** Eine kurze Übersicht zeigt Dateianzahl, Größe und
+   fehlende Quellen. Fehlende Dateien gezielt neu zuordnen oder bewusst ausschließen.
+   Keine unvollständige Kopie als erfolgreich melden.
+4. **Beim Öffnen prüfen.** Relative Pfade auf den Projektordner begrenzen.
+   Bei älteren Kopien verbliebene externe Verweise kenntlich machen und eine neue
+   Zuordnung anbieten. Ein Projekt darf ohne die Originale keine falsche Karte anzeigen.
+
+**Abnahme** — Den Testordner verschieben und die ursprünglichen Testquellen unerreichbar
+machen. Struktur, Reflexe, Kartenmodus, Schnitt und ausgewählter Vergleichslauf stimmen
+nach dem Öffnen überein. Kein benötigter Messpfad zeigt aus der Kopie heraus.
+Fehlende Dateien, abgebrochene Kopien und alte Sitzungen sind separat getestet.
+
+## 1.8.0 · Proben und Chargen eindeutig zuordnen
+
+Heute hilft der gemeinsame NMR-Ordner bei der Auswahl. Bei anderen Methoden muss der
+Anwender vor dem Export prüfen, welche geöffneten Messungen dazugehören.
+
+- Probe und Charge mit stabiler Kennung versehen. Beim Import eine Zuordnung vorschlagen
+  und unklare Messungen in einer eigenen Liste zeigen.
+- Die Zuordnung für Strukturaufklärung, Gesamtprüfung, Probenbericht und Supporting
+  Information gemeinsam verwenden. Dieselbe Auswahl nach erneutem Öffnen wiederherstellen.
+- Referenzen ausdrücklich als Vergleichsdaten kennzeichnen. Beim Wechsel der Probe
+  anzeigen, welche Messungen und manuellen Zuordnungen mitwechseln.
+
+**Abnahme** — Zwei gleich benannte Proben aus unterschiedlichen Chargen öffnen.
+Eine fremde IR-Messung gelangt weder in die Kandidatenbewertung noch in den Bericht.
+Alte Sitzungen lassen sich öffnen, auch wenn ihnen die Kennungen fehlen.
+
+## 1.9.0 · Restelektronendichte räumlich untersuchen
+
+Die vorhandenen Fo- und Fo−Fc-Schnitte, Q-Peaks und die drehbare Strukturansicht verknüpfen.
+
+- Ein Klick auf einen Q-Peak öffnet den passenden Schnitt und markiert die Stelle
+  im Modell. In der Karte Koordinaten, Dichte und Abstände zu Nachbaratomen anzeigen.
+- Positive und negative Konturen getrennt einstellen. Als zweite Ausbaustufe
+  dreidimensionale Isoflächen mit einstellbarer Transparenz ergänzen.
+- Peaks aus der RES-Datei und lokale Extremwerte der berechneten Karte getrennt
+  kennzeichnen. Quelle, Phasenherkunft, Skalierung und Kartenart mit dem Bild exportieren.
+
+**Abnahme** — Eine analytisch bekannte Karte prüft Vorzeichen und Lage. Eine schiefwinklige
+Zelle prüft die Koordinatenumrechnung und Nachbarn über die Zellgrenze hinweg.
+Ein Referenzdatensatz prüft den Wechsel zwischen Modell, Schnitt und CCP4-Export.
+Abweichungen zur Restdichte des Verfeinerungsprogramms werden erläutert.
+
+## 1.10.0 · Verfeinerungsläufe als Verlauf vergleichen
+
+- Den vorhandenen A/B-Vergleich um eine Tabelle aller Läufe erweitern. R1, wR2,
+  GooF, Restdichte, Reflexzahl, Parameter und Restraints über die Laufreihenfolge darstellen.
+- Zu jedem Lauf Eingabedateien, Programmversion, Protokoll und eine eigene Notiz speichern.
+  Einen Lauf als bevorzugt markieren und die Auswahl begründen.
+- Nach einem externen SHELXL-Lauf die Ergebnisdateien zur Übernahme anbieten.
+  Fehlgeschlagene Läufe von auswertbaren Ergebnissen unterscheiden. Bei geänderten
+  Reflexsätzen, Schwellen oder Gewichtungen die Vergleichbarkeit sichtbar einschränken.
+
+**Abnahme** — Drei Läufe mit veränderter Reflexzahl und einem fehlenden Wert vergleichen.
+Die Darstellung lässt die Lücke offen. Ein kleineres R1 wählt keinen Lauf automatisch aus.
+Den externen Ablauf mit einer tatsächlich installierten SHELXL-Version prüfen und das
+Ergebnis getrennt vom Test mit vorbereiteten Dateien dokumentieren.
+
+## 1.11.0 · Unsichere NMR- und IR-Befunde besser erkennen
+
+- Die [dokumentierten Grenzfälle](VALIDIERUNG.md) p-Kresol, Leucin und Phenylalanin
+  zuerst mit der aktuellen Version erneut auswerten. Rohdaten, Normierung, Integrale
+  und Fragmentvorschläge als Vergleichsbasis sichern.
+- Bei überlagerten Signalen alternative Integrationsgrenzen und die Auswirkung
+  auf die H-Zahl anzeigen. Manuelle Korrekturen bei erneuter Auswertung erhalten.
+- IR-Referenzen nach Messart und Phase trennen. Breite O–H- und N–H-Banden mit
+  geeigneten Referenzspektren prüfen und konkurrierende Deutungen anzeigen.
+
+**Abnahme** — Vorher und nachher dieselben Fälle auswerten. Abweichungen der Integrale,
+fehlende und falsche Fragmentvorschläge getrennt berichten. Zusätzliche unabhängige
+Spektren zur Kontrolle zurückhalten. Ungeprüfte Messarten ausdrücklich benennen.
+
+## 1.12.0 · Strukturkandidaten mit mehreren Methoden prüfen
+
+- Für jeden Kandidaten eine Übersicht mit passenden, widersprüchlichen und offenen
+  Befunden erstellen. Ein Klick springt zum zugehörigen Signal oder Kreuzpeak.
+- Markierte HSQC-, HMBC- und COSY-Korrelationen zunächst als separat einschaltbares
+  Bewertungskriterium anbieten. Die bisherige Reihenfolge zum Vergleich erhalten.
+  Fehlende Messungen und unklare Zuordnungen als offen behandeln.
+- Summenformel und Konnektivität einer zugeordneten Kristallstruktur mit dem
+  Kandidaten vergleichen. Salz, Solvat und unterschiedliche Probenformen kenntlich machen.
+  Die Identität in Lösung bleibt eine eigene fachliche Beurteilung.
+
+**Abnahme** — Kandidaten mit gleicher Summenformel und ähnlichen 1D-Spektren vergleichen.
+Eine eindeutige 2D-Korrelation ändert die Bewertung nachvollziehbar. Ohne ausreichende
+Daten bleibt ein Gleichstand sichtbar. Manuelle Entscheidungen sind im Bericht vermerkt.
+
+## 2.0.0 · Mehrere Proben in einem Projekt auswerten
+
+- Eine Probenliste mit Messstatus, offenen Prüfungen und frei wählbarer Referenz anbieten.
+  Zunächst NMR, IR und HPLC/GC für Reaktionsreihen und Chargenvergleiche unterstützen.
+- Auswerteparameter als Vorlage speichern. Vor der Übernahme auf eine Serie
+  eine Vorschau für eine Probe zeigen. Einzelne Proben ausnehmen oder nachbearbeiten.
+- Probenberichte, eine gemeinsame Vergleichstabelle und ein Verzeichnis der verwendeten
+  Messdateien mit Programmversion und Auswerteparametern erzeugen.
+
+**Abnahme** — Eine gemischte Reihe mit mindestens zehn Proben einschließlich fehlender
+und fehlerhafter Messungen verarbeiten. Abbruch und Fortsetzung testen. Die Ergebnisse
+einzeln und in der Serie mit denselben Parametern vergleichen. Eine Kopie des Projekts
+auf einem zweiten Rechner öffnen und die Berichte erneut erzeugen.
+
+## Für jede Veröffentlichung
+
+- Bestehende Sitzungen und Projektkopien mit Beispielen früherer Versionen prüfen.
+- Wissenschaftliche Berechnungen mit bekannten Sollwerten und realen Messdaten testen.
+  Annahmen, Toleranzen und ungeprüfte Fälle im Prüfbericht festhalten.
+- Windows-Installer und portable Fassung mit denselben Beispielen testen.
+  Den tatsächlich installierten Stand und die veröffentlichten Dateien überprüfen.
