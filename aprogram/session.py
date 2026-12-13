@@ -5,6 +5,7 @@ beim Laden wieder aus den Bruker-Ordnern gelesen."""
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import stat
 import tempfile
@@ -23,6 +24,16 @@ METHODS = ((2, "ms", ()), (3, "uv", ()), (4, "chrom", ()), (5, "thermal", ()), (
            (11, "raman", ()), (12, "cd", ()), (13, "cif", ()), (14, "dls", ()))
 KEYS = {1: "ir", **{i: key for i, key, _ in METHODS}}  # Reiter → Schlüssel; NMR ordnet über den Probenordner zu
 ROLES = ("Probe", "Referenz", "unklar")
+
+
+def suggest(path, name: str, batch: str = "") -> str:
+    """Vorschlag beim Import: Probe, wenn Probenname und Charge als ganze Wörter in Datei- oder den zwei
+    Ordnernamen darüber stehen, sonst unklar. Ohne Probenname wie bis 1.7 immer Probe."""
+    words = lambda s: f" {' '.join(re.findall(r'[0-9a-z]+', s.lower()))} "  # noqa: E731  DM-7 ≠ DM-70
+    if path is None or not words(name).strip():
+        return "Probe"
+    where = words(" ".join(Path(path).parts[-3:]))
+    return "Probe" if all(words(x) in where for x in (name, batch) if words(x).strip()) else "unklar"
 
 
 def to_dict(window, base: Path) -> dict:
@@ -63,7 +74,7 @@ def to_dict(window, base: Path) -> dict:
             "cd": window.views[12].state(),
             "cif": window.views[13].state(),
             "dls": window.views[14].state(),
-            "roles": {k: window.role(window.views[i]) for i, k in KEYS.items() if window.role(window.views[i]) != "Probe"},
+            "roles": {k: r for i, k in KEYS.items() if (r := window.decided(window.views[i]))},
             "sample": window.sample, "tab": window.tabs.currentIndex(), "base": str(base)}
 
 

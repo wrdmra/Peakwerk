@@ -715,10 +715,14 @@ class MainWindow(QtWidgets.QMainWindow):
         return (self.sample.get("name") or nmr._sample_sets()[0] or (self.session_path.stem if self.session_path else "")
                 or "Probe")
 
+    def decided(self, view) -> str | None:
+        """Im Dialog getroffene Zuordnung; gilt nur für die Datei, für die sie getroffen wurde."""
+        path, role = getattr(view, "sample_role", (None, None))
+        return role if path == view.path else None
+
     def role(self, view) -> str:
-        """Zuordnung der Messung im Reiter. Ohne Entscheidung gehört sie zur Probe (Verhalten bis 1.7)."""
-        path, role = getattr(view, "sample_role", (None, "Probe"))
-        return role if path == view.path else "Probe"  # andere Datei geöffnet: alte Zuordnung gilt nicht
+        """Zuordnung der Messung im Reiter: Entscheidung, sonst Vorschlag aus Pfad, Probe und Charge."""
+        return self.decided(view) or session.suggest(view.path, self.sample.get("name", ""), self.sample.get("batch", ""))
 
     def set_role(self, view, role: str) -> None:
         view.sample_role = (view.path, role)
@@ -742,14 +746,30 @@ class MainWindow(QtWidgets.QMainWindow):
         form.addRow("Probe", name)
         form.addRow("Charge", batch)
         form.addRow("Kennung", QtWidgets.QLabel(ident, textInteractionFlags=QtCore.Qt.TextInteractionFlag.TextSelectableByMouse))
-        combos = {}
+        unclear = QtWidgets.QLabel(wordWrap=True, styleSheet="color: #b9770e")
+        form.addRow(unclear)
+        combos, touched = {}, set()
         for i in session.KEYS:
             v = self.views[i]
             if v.path:
                 combos[i] = box = QtWidgets.QComboBox()
                 box.addItems(session.ROLES)
                 box.setCurrentText(self.role(v))
-                form.addRow(f"{v.title} · {v.path.name}", box)
+                box.activated.connect(lambda _, i=i: (touched.add(i), refresh()))
+                form.addRow(f"{v.title} · {v.path.name}" + ("" if self.decided(v) else " (Vorschlag)"), box)
+
+        def refresh() -> None:
+            for i, box in combos.items():  # Vorschläge folgen Probe und Charge, bis selbst entschieden
+                if i not in touched and not self.decided(self.views[i]):
+                    box.setCurrentText(session.suggest(self.views[i].path, name.text(), batch.text()))
+            names = [f"{self.views[i].title} · {self.views[i].path.name}" for i, box in combos.items()
+                     if box.currentText() == "unklar"]
+            unclear.setText("Unklar, bitte zuordnen:\n" + "\n".join(names) if names else "")
+            unclear.setVisible(bool(names))
+
+        name.textChanged.connect(refresh)
+        batch.textChanged.connect(refresh)
+        refresh()
         form.addRow(QtWidgets.QLabel("Nur Messungen der Probe gehen in Gesamtprüfung, Strukturaufklärung, Probenbericht "
                                      "und Supporting Information ein. NMR folgt dem gewählten Probenordner."))
         b = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.StandardButton.Ok | QtWidgets.QDialogButtonBox.StandardButton.Cancel)
@@ -798,9 +818,7 @@ class MainWindow(QtWidgets.QMainWindow):
         s = self.sample
         ident = " · ".join(html.escape(x) for x in (f"Charge {s['batch']}" if s.get("batch") else "",
                                                      f"Kennung {s['id']}" if s.get("id") else "") if x)
-        skipped = self.excluded()
-        intro = ((f"<p>{ident}</p>" if ident else "")
-                 + (f"<p>Nicht verwendet: {html.escape('; '.join(skipped))}</p>" if skipped else "")
+        intro = ((f"<p>{ident}</p>" if ident else "")  # nicht verwendete Messungen nennt die Gesamtprüfung
                  + (f"<h3>Charakterisierung</h3><p>{html.escape(para)}</p>" if para else "")
                  + "<h3>Gesamtprüfung</h3><p>" + "<br>".join(html.escape(x) for x in check if x) + "</p>")
         ui.write_report(path, f"Probenbericht – {self.sample_name()}", intro, sections)
@@ -818,6 +836,7 @@ class MainWindow(QtWidgets.QMainWindow):
         use = self.belongs
         groups = ir.res["groups"] if ir.res and use(ir) else None
         smiles = nmr.smiles.text().strip() or ir.smiles.text().strip()
+        skipped = "".join(f"\nNicht verwendet: {x}" for x in self.excluded())
         return crosscheck.report(crosscheck.check(
             d1[0].mults if d1 else None, [p.ppm for p in core.drop_solvent(d13[0].spec, d13[0].peaks)] if d13 else None,
             groups, smiles, hrms=(ms.formula.text(), ms.adduct.currentText(), ms._found() if use(ms) else None),
@@ -825,7 +844,7 @@ class MainWindow(QtWidgets.QMainWindow):
             ea=(ms.formula.text(), ms._ea_found() if use(ms) else {}, ms.solvate.text()),
             tga=[(st.onset, st.loss) for st in th.result.steps] if th.path and use(th) and th.kind.currentText() == "TGA" else None,
             dsc_melt=next((e.onset for e in th.result if e.kind == "endo"), None)
-            if th.path and use(th) and th.kind.currentText() == "DSC" else None, mp=self.sample.get("mp", "")))
+            if th.path and use(th) and th.kind.currentText() == "DSC" else None, mp=self.sample.get("mp", ""))) + skipped
 
     def _formula(self) -> dict | None:
         """Summenformel aus dem MS-Reiter, sonst aus dem SMILES des NMR-Reiters."""
