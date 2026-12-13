@@ -457,10 +457,14 @@ class MainWindow(QtWidgets.QMainWindow):
     def load(self, p: Path, *, recovery=False) -> bool:
         if not self._confirm_changes("Vor dem Öffnen speichern?"):
             return False
+        choices = self._reassign(session.external_references(p), "liegt außerhalb der Projektkopie (ältere Version).",
+                                 "ohne diese Datei öffnen")
+        if choices is None:
+            return False
         self._leave_start()
         QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.CursorShape.WaitCursor)
         try:
-            errors = session.load(self, p)
+            errors = session.load(self, p, *choices)
         except Exception as e:
             QtWidgets.QMessageBox.warning(self, "Auswertung nicht geöffnet", str(e))
             return False
@@ -505,6 +509,25 @@ class MainWindow(QtWidgets.QMainWindow):
             return False
         return self._save_to(Path(f).with_suffix(SESSION))
 
+    def _reassign(self, paths, problem: str, drop: str):
+        """Je Pfad fragen: neu zuordnen oder weglassen. ``None`` bei Abbruch, sonst (weglassen, ersetzen)."""
+        box = QtWidgets.QMessageBox
+        exclude, replace = [], {}
+        for p in paths:
+            answer = box.question(self, "Quelle prüfen", f"{p}\n{problem}\n\nJa: neu zuordnen · Nein: {drop}",
+                                  box.StandardButton.Yes | box.StandardButton.No | box.StandardButton.Cancel)
+            if answer == box.StandardButton.Cancel:
+                return None
+            if answer == box.StandardButton.No:
+                exclude.append(p)
+                continue
+            new = (QtWidgets.QFileDialog.getOpenFileName(self, "Ersatz wählen", str(Path(p).parent))[0] if Path(p).suffix
+                   else QtWidgets.QFileDialog.getExistingDirectory(self, "Ersatz-Experiment wählen", str(Path(p).parent)))
+            if not new:
+                return None
+            replace[p] = new
+        return exclude, replace
+
     def export_project(self) -> None:
         name, _ = QtWidgets.QFileDialog.getSaveFileName(
             self, "Neuer Projektordner – kopiert vollständige Bruker-Experimente", "Projekt")
@@ -512,22 +535,11 @@ class MainWindow(QtWidgets.QMainWindow):
             return
         count, size, missing = session.project_overview(self)
         box = QtWidgets.QMessageBox
-        exclude, replace = [], {}
-        for p in missing:
-            answer = box.question(self, "Quelle fehlt", f"{p}\nwurde nicht gefunden.\n\nJa: neu zuordnen · "
-                                  "Nein: aus der Kopie ausschließen", box.StandardButton.Yes | box.StandardButton.No
-                                  | box.StandardButton.Cancel)
-            if answer == box.StandardButton.Cancel:
-                return
-            if answer == box.StandardButton.No:
-                exclude.append(p)
-                continue
-            new = (QtWidgets.QFileDialog.getOpenFileName(self, "Ersatz wählen", str(Path(p).parent))[0] if Path(p).suffix
-                   else QtWidgets.QFileDialog.getExistingDirectory(self, "Ersatz-Experiment wählen", str(Path(p).parent)))
-            if not new:
-                return
-            replace[p] = new
-            count += 1
+        choices = self._reassign(missing, "wurde nicht gefunden.", "aus der Kopie ausschließen")
+        if choices is None:
+            return
+        exclude, replace = choices
+        count += len(replace)
         text = f"{count} Messdateien oder -ordner, zusammen etwa {size / 1e6:.1f} MB, werden kopiert."
         if exclude:
             text += f"\n\nAusgeschlossen ({len(exclude)}):\n" + "\n".join(exclude)

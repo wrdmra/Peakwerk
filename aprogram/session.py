@@ -179,24 +179,48 @@ def _find(p: str, old_base: str, new_base: Path) -> Path:
         return q
 
 
-def load(window, path: Path) -> list[str]:
-    """Lädt die Auswertung in ``window``; gibt Fehlermeldungen für nicht gefundene Experimente zurück."""
-    path = Path(path)
+def _read(path: Path) -> dict:
     data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict) or not isinstance(data.get("nmr"), list):
         raise ValueError("Keine gültige aprogram-Auswertung.")
     if data.get("version", VERSION) != VERSION:
         raise ValueError("Nicht unterstützte Version der Auswertung.")
+    return data
+
+
+def external_references(path: Path) -> list[str]:
+    """Absolute Pfade in einer Projektkopie. Kopien bis 1.6.0 verwiesen so auf Reflexe und Vergleichsläufe."""
+    try:
+        data = _read(Path(path))
+    except (OSError, ValueError):
+        return []  # load() meldet den Fehler
+    if not data.get("portable"):
+        return []
+    return list(dict.fromkeys(st[k] for st, k in _sources(data) if Path(st[k]).anchor))
+
+
+def load(window, path: Path, exclude=(), replace=None) -> list[str]:
+    """Lädt die Auswertung in ``window``; gibt Fehlermeldungen für nicht gefundene Experimente zurück.
+    ``exclude``/``replace`` wie bei export_project, für externe Verweise einer Projektkopie."""
+    path = Path(path)
+    data = _read(path)
+    notes = []
     if data.get("portable"):
+        replace = {k: str(v) for k, v in (replace or {}).items()}
+        _apply_choices(data, set(exclude), replace)
         root = path.parent.resolve()
         for state, key in _sources(data):
+            if Path(state[key]).anchor:  # alte Kopie: Quelle blieb außerhalb, nicht still übernehmen
+                if state[key] not in replace.values():
+                    notes.append(f"{state[key]}: liegt außerhalb der Projektkopie")
+                continue
             source = (root / state[key]).resolve()
             if not source.is_relative_to(root / "Messdaten"):
                 raise ValueError("Messdaten liegen außerhalb des Projektordners.")
             state[key] = str(source)
         data["base"] = str(root)
     with window.session_views(int(data.get("tab", 0))):
-        return _restore(window, data, path)
+        return notes + _restore(window, data, path)
 
 
 def _restore(window, data: dict, path: Path) -> list[str]:
