@@ -170,6 +170,12 @@ class StructurePlot(pg.PlotWidget):
         self.peak_item = pg.ScatterPlotItem(symbol="d", size=12, brush="#bf2875", pen="w")
         self.peak_label = pg.TextItem(color="#bf2875", anchor=(0.5, 1))
         self.peak_index = None
+        self.surfaces: list[tuple[np.ndarray, np.ndarray, str]] = []  # Isoflächen: (kartesisch Å, Dreiecke, Farbe)
+        self.surface_opacity = .35
+        self.surface_items = [QtWidgets.QGraphicsPathItem() for _ in range(2)]
+        for it in self.surface_items:
+            it.setZValue(4)  # über den Atomen, halbtransparent
+            self.addItem(it)
         for z, it in ((-3, self.cell_item), (-2, self.hb_item), (-0.8, self.metal_item),
                       (1, self.atom_item), (5, self.peak_item), (6, self.peak_label)):
             it.setZValue(z)
@@ -273,6 +279,8 @@ class StructurePlot(pg.PlotWidget):
                 it.setData([], [])
             for it in self._axes:
                 it.setVisible(False)
+            for it in self.surface_items:
+                it.setPath(QtGui.QPainterPath())
             return
         vis = self._visible()
         self._vis = vis
@@ -360,6 +368,23 @@ class StructurePlot(pg.PlotWidget):
         self._update()
         self.fit()
 
+    def _draw_surfaces(self, centre: np.ndarray) -> None:
+        """Isoflächen als gefüllte Dreiecke mit Netzlinien in der aktuellen Drehung."""
+        for k, item in enumerate(self.surface_items):
+            if k >= len(self.surfaces):
+                item.setPath(QtGui.QPainterPath())
+                continue
+            xyz, faces, color = self.surfaces[k]
+            tri = ((xyz - centre) @ self.rot.T)[faces][:, [0, 1, 2, 0], :2].reshape(-1, 2)
+            path = pg.arrayToQPath(tri[:, 0], tri[:, 1], connect=np.tile([1, 1, 1, 0], len(faces)))
+            path.setFillRule(QtCore.Qt.FillRule.WindingFill)
+            fill, edge = QtGui.QColor(color), QtGui.QColor(color)
+            fill.setAlphaF(self.surface_opacity)
+            edge.setAlphaF(min(1.0, self.surface_opacity + .3))
+            item.setBrush(fill)
+            item.setPen(QtGui.QPen(edge, 0))  # 0 = haarfein, unabhängig vom Zoom
+            item.setPath(path)
+
     def _project(self) -> tuple[np.ndarray, np.ndarray]:
         s = self.s
         centre = s.xyz[self._vis].mean(axis=0) if self._vis.any() else np.zeros(3)
@@ -379,6 +404,7 @@ class StructurePlot(pg.PlotWidget):
             if self.peak_index is not None:
                 self.peak_label.setPos(*points[self.peak_index, :2])
                 self.peak_label.show()
+        self._draw_surfaces(centre)
         self._p = p
         self._draw_selection()
         order = self._atoms[np.argsort(p[self._atoms, 2])]  # hinten zuerst
@@ -1402,6 +1428,7 @@ class CifView(QtWidgets.QWidget):
                 "reflections": str(self.maps.path) if self.maps.path else None,
                 "map_slice": [self.maps.mode.currentIndex(), self.maps.axis.currentIndex(), self.maps.slider.value()],
                 "map_contours": [box.value() for box in self.maps.levels_sigma],
+                "map_iso": [self.maps.iso.isChecked(), self.maps.opacity.value()],
                 "cell": self.show_cell.isChecked(), "hb": self.show_hb.isChecked(), "poly": self.show_poly.isChecked(),
                 "style": self.style.currentText(), "packing": self.packing.isChecked(), "measures": self.measures()}
 
@@ -1446,6 +1473,10 @@ class CifView(QtWidgets.QWidget):
                 if isinstance(contours, list) and len(contours) == 2 and all(type(x) in (int, float) for x in contours):
                     for box, value in zip(self.maps.levels_sigma, contours):
                         box.setValue(value)  # Spinbox begrenzt auf 0 … 50 σ
+                iso = s.get("map_iso")
+                if isinstance(iso, list) and len(iso) == 2 and type(iso[0]) is bool and type(iso[1]) is int:
+                    self.maps.opacity.setValue(iso[1])  # Schieber begrenzt auf 5 … 100 %
+                    self.maps.iso.setChecked(iso[0])
             colors, offsets = s.get("colors"), s.get("offsets")
             if isinstance(colors, dict):
                 self.plot.colors = {k: v for k, v in colors.items() if isinstance(v, str)

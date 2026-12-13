@@ -223,3 +223,13 @@ def extrema(grid, count=5):
         idx = np.argwhere(peak)[np.argsort(-b[peak], kind="stable")][:count]  # argwhere und b[peak]: gleiche Reihenfolge
         out += [(f"{tag}{k}", i / np.array(a.shape), float(a[tuple(i)])) for k, i in enumerate(idx, 1)]
     return out
+
+
+def isosurface(grid, level):
+    """Isofläche der Karte über eine Elementarzelle: (Eckpunkte in Bruchkoordinaten (n, 3), Dreiecke (m, 3)).
+    shortcut: nur die Zelle 0…1, Teile des Moleküls außerhalb bleiben ohne Fläche; bei Bedarf Zellen anhängen."""
+    import pyqtgraph as pg
+
+    a = np.pad(grid.array, ((0, 1), (0, 1), (0, 1)), mode="wrap")  # periodisch: Fläche reicht bis 1,0
+    verts, faces = pg.isosurface(np.ascontiguousarray(a, np.float32), float(level))
+    return np.asarray(verts, float) / np.array(grid.array.shape), np.asarray(faces, int).reshape(-1, 3)

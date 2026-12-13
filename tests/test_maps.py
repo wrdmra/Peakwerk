@@ -291,3 +291,56 @@ def test_res_peaks_and_map_extrema_marked_and_image_export(tmp_path):
     m.mode.setCurrentIndex(1)
     assert "Fo-Karte" in m.caption()
     view.close()
+
+
+def test_isosurface_on_analytic_map(tmp_path):
+    """1.9.0: Isofläche der bekannten Karte liegt bei sin(2πx) = Schwelle, Vorzeichen getrennt."""
+    d, loops = core.read(RES)
+    loops[0]["_space_group_symop_operation_xyz"] = ["x,y,z"]
+    path = tmp_path / "test.fcf"
+    path.write_text(FCF + "1 0 0 8 2 90\n-1 0 0 10 2 -90\n")
+    grid = maps.load(path, d, loops).grid(True)  # 2 sin(2πx)/1000
+    verts, faces = maps.isosurface(grid, .002 / np.sqrt(2))
+    assert len(faces) and faces.max() < len(verts)
+    assert np.allclose(np.sort(np.unique(np.round(verts[:, 0], 2))), [.13, .37], atol=.01)  # 1/8 und 3/8
+    assert verts[:, 1:].min() >= 0 and verts[:, 1:].max() == pytest.approx(1)  # ganze Zelle, periodisch
+    neg, _ = maps.isosurface(grid, -.002 / np.sqrt(2))
+    assert np.allclose(np.unique(np.round(neg[:, 0], 2)), [.63, .87], atol=.01)
+    assert len(maps.isosurface(grid, 1)[1]) == 0
+
+
+def test_isosurfaces_in_structure_view(tmp_path):
+    """1.9.0: Isoflächen bei ±σ in der Strukturansicht, Deckkraft einstellbar, mit Sitzung gespeichert."""
+    from aprogram.cif.view import CifView, QtWidgets
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    view = CifView()
+    view.open_path(RES)
+    view.lps[0]["_space_group_symop_operation_xyz"] = ["x,y,z"]
+    path = tmp_path / "test.fcf"
+    path.write_text(FCF + "1 0 0 8 2 90\n-1 0 0 10 2 -90\n")
+    m, plot = view.maps, view.plot
+    m.load(path)
+    assert plot.surfaces == [] and all(it.path().isEmpty() for it in plot.surface_items)
+    m.levels_sigma[0].setValue(1)
+    m.levels_sigma[1].setValue(1)
+    m.iso.setChecked(True)
+    assert [c for _, _, c in plot.surfaces] == ["#1256ab", "#b21e48"]
+    xyz, faces, _ = plot.surfaces[0]
+    frac = np.linalg.solve(plot.s.cell_m, xyz.T).T
+    assert np.allclose(np.unique(np.round(frac[:, 0], 2)), [.13, .37], atol=.01)  # positive Fläche bei sin = 1/√2
+    assert not plot.surface_items[0].path().isEmpty() and not plot.surface_items[1].path().isEmpty()
+    m.opacity.setValue(60)
+    assert plot.surface_items[0].brush().color().alphaF() == pytest.approx(.6, abs=.01)
+    before = plot.surface_items[0].path().boundingRect()
+    plot._rotate(40, 25)
+    assert plot.surface_items[0].path().boundingRect() != before  # dreht mit
+    m.levels_sigma[1].setValue(0)
+    assert len(plot.surfaces) == 1 and plot.surface_items[1].path().isEmpty()
+    state = view.state()
+    assert state["map_iso"] == [True, 60]
+    m.iso.setChecked(False)
+    assert plot.surfaces == [] and plot.surface_items[0].path().isEmpty()
+    view.restore(state, RES)
+    assert m.iso.isChecked() and m.opacity.value() == 60
+    view.close()
