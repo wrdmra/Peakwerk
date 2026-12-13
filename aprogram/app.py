@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import uuid
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -123,6 +124,7 @@ class MainWindow(QtWidgets.QMainWindow):
         m.addAction("Bericht als PDF …", self.export_pdf, QtGui.QKeySequence("Ctrl+P"))
         m.addAction("Probenbericht (alle Methoden) als PDF …", self.sample_report, QtGui.QKeySequence("Ctrl+Shift+P"))
         m.addAction("Publikation und Supporting Information …", self.publish_dialog, QtGui.QKeySequence("Ctrl+Shift+E"))
+        m.addAction("Probe und Zuordnung …", self.sample_dialog)
         m.addAction("Probe gesamt prüfen …", self.crosscheck)
         m.addAction("Strukturaufklärung …", self.compare_candidates, QtGui.QKeySequence("Ctrl+Shift+K"))
         m.addAction("Substanzdatenbank und Fremdsignale …", self.substances, QtGui.QKeySequence("Ctrl+Shift+D"))
@@ -710,7 +712,55 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def sample_name(self) -> str:
         nmr = self.views[0]
-        return nmr._sample_sets()[0] or (self.session_path.stem if self.session_path else "") or "Probe"
+        return (self.sample.get("name") or nmr._sample_sets()[0] or (self.session_path.stem if self.session_path else "")
+                or "Probe")
+
+    def role(self, view) -> str:
+        """Zuordnung der Messung im Reiter. Ohne Entscheidung gehört sie zur Probe (Verhalten bis 1.7)."""
+        path, role = getattr(view, "sample_role", (None, "Probe"))
+        return role if path == view.path else "Probe"  # andere Datei geöffnet: alte Zuordnung gilt nicht
+
+    def set_role(self, view, role: str) -> None:
+        view.sample_role = (view.path, role)
+
+    def belongs(self, view) -> bool:
+        return self.role(view) == "Probe"
+
+    def excluded(self) -> list[str]:
+        """Geöffnete Messungen, die nicht in Auswertungen der Probe eingehen."""
+        return [f"{v.title}: {v.path.name if v.path else 'Eingaben'} ({self.role(v)})"
+                for i, v in enumerate(self.views) if i in session.KEYS and not self.belongs(v)]
+
+    def sample_dialog(self) -> None:
+        """Probe, Charge und Zuordnung der geöffneten Messungen festlegen."""
+        d = QtWidgets.QDialog(self, windowTitle="Probe und Zuordnung")
+        s = self.sample
+        ident = s.get("id") or uuid.uuid4().hex[:12]  # erst beim Bestätigen gespeichert
+        name = QtWidgets.QLineEdit(s.get("name", ""), placeholderText=self.sample_name())
+        batch = QtWidgets.QLineEdit(s.get("batch", ""), placeholderText="z. B. DM-123-2")
+        form = QtWidgets.QFormLayout(d)
+        form.addRow("Probe", name)
+        form.addRow("Charge", batch)
+        form.addRow("Kennung", QtWidgets.QLabel(ident, textInteractionFlags=QtCore.Qt.TextInteractionFlag.TextSelectableByMouse))
+        combos = {}
+        for i in session.KEYS:
+            v = self.views[i]
+            if v.path:
+                combos[i] = box = QtWidgets.QComboBox()
+                box.addItems(session.ROLES)
+                box.setCurrentText(self.role(v))
+                form.addRow(f"{v.title} · {v.path.name}", box)
+        form.addRow(QtWidgets.QLabel("Nur Messungen der Probe gehen in Gesamtprüfung, Strukturaufklärung, Probenbericht "
+                                     "und Supporting Information ein. NMR folgt dem gewählten Probenordner."))
+        b = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.StandardButton.Ok | QtWidgets.QDialogButtonBox.StandardButton.Cancel)
+        b.accepted.connect(d.accept)
+        b.rejected.connect(d.reject)
+        form.addRow(b)
+        if d.exec() == QtWidgets.QDialog.DialogCode.Accepted:
+            self.sample = {**s, "id": ident, "name": name.text().strip(), "batch": batch.text().strip()}
+            for i, box in combos.items():
+                self.set_role(self.views[i], box.currentText())
+        d.deleteLater()
 
     def sample_report(self, path: Path | None = None) -> bool:
         """Ein PDF für die ganze Probe: Charakterisierungsabsatz, Gesamtprüfung, dann je Methode mit Daten das Bild
@@ -722,18 +772,19 @@ class MainWindow(QtWidgets.QMainWindow):
         lines = characterisation.nmr_lines(nmr._sample_sets()[1], nmr.ds)
         if nmr.ds is not None and lines:
             sections.append(("NMR", nmr.plot, "".join(f"<p>{html.escape(x)}</p>" for x in lines)))
-        if ir.path:
+        if ir.path and self.belongs(ir):
             sections.append(("IR", ir.plot, f"<p>{html.escape(ir.exp_line())}</p>" if ir.res else ""))
         ms_text = [x for x in (ms.line(), ms.ea_line() if ms._ea_found() else "") if x]
-        if ms.path or ms_text:
+        if (ms.path or ms_text) and self.belongs(ms):
             sections.append(("MS / Elementaranalyse", ms.plot if ms.path else None,
                              "".join(f"<p>{html.escape(x)}</p>" for x in ms_text)))
         for v in rest:
-            if v.path:
+            if v.path and self.belongs(v):
                 sections.append((v.title, v.plot, (f"<p>{html.escape(v.exp_line())}</p>" if v.exp_line() else "")
                                  + (ui.html_table(v.table, 30) if v.table.rowCount() else "")))
         if not sections:
-            QtWidgets.QMessageBox.information(self, "Probenbericht", "Noch keine Messung geöffnet.")
+            QtWidgets.QMessageBox.information(self, "Probenbericht", "Keine Messung der Probe zugeordnet (Datei → Probe und "
+                                              "Zuordnung)." if self.excluded() else "Noch keine Messung geöffnet.")
             return False
         if path is None:
             f, _ = QtWidgets.QFileDialog.getSaveFileName(
@@ -744,7 +795,13 @@ class MainWindow(QtWidgets.QMainWindow):
             path = Path(f if f.lower().endswith(".pdf") else f + ".pdf")
         para = self.characterisation_text()
         check = self.crosscheck_text().splitlines()
-        intro = ((f"<h3>Charakterisierung</h3><p>{html.escape(para)}</p>" if para else "")
+        s = self.sample
+        ident = " · ".join(html.escape(x) for x in (f"Charge {s['batch']}" if s.get("batch") else "",
+                                                     f"Kennung {s['id']}" if s.get("id") else "") if x)
+        skipped = self.excluded()
+        intro = ((f"<p>{ident}</p>" if ident else "")
+                 + (f"<p>Nicht verwendet: {html.escape('; '.join(skipped))}</p>" if skipped else "")
+                 + (f"<h3>Charakterisierung</h3><p>{html.escape(para)}</p>" if para else "")
                  + "<h3>Gesamtprüfung</h3><p>" + "<br>".join(html.escape(x) for x in check if x) + "</p>")
         ui.write_report(path, f"Probenbericht – {self.sample_name()}", intro, sections)
         self.statusBar().showMessage(f"Probenbericht gespeichert: {path}", 5000)
@@ -758,16 +815,17 @@ class MainWindow(QtWidgets.QMainWindow):
         d13 = [d for d in ones if d.spec.nucleus == "13C" and d.peaks]
         d1 = [nmr.ds] if any(d is nmr.ds for d in d1) else d1
         d13 = [nmr.ds] if any(d is nmr.ds for d in d13) else d13
-        groups = ir.res["groups"] if ir.res else None
+        use = self.belongs
+        groups = ir.res["groups"] if ir.res and use(ir) else None
         smiles = nmr.smiles.text().strip() or ir.smiles.text().strip()
         return crosscheck.report(crosscheck.check(
             d1[0].mults if d1 else None, [p.ppm for p in core.drop_solvent(d13[0].spec, d13[0].peaks)] if d13 else None,
-            groups, smiles, hrms=(ms.formula.text(), ms.adduct.currentText(), ms._found()),
+            groups, smiles, hrms=(ms.formula.text(), ms.adduct.currentText(), ms._found() if use(ms) else None),
             hrms_tol=ms.tol.value(),
-            ea=(ms.formula.text(), ms._ea_found(), ms.solvate.text()),
-            tga=[(st.onset, st.loss) for st in th.result.steps] if th.path and th.kind.currentText() == "TGA" else None,
+            ea=(ms.formula.text(), ms._ea_found() if use(ms) else {}, ms.solvate.text()),
+            tga=[(st.onset, st.loss) for st in th.result.steps] if th.path and use(th) and th.kind.currentText() == "TGA" else None,
             dsc_melt=next((e.onset for e in th.result if e.kind == "endo"), None)
-            if th.path and th.kind.currentText() == "DSC" else None, mp=self.sample.get("mp", "")))
+            if th.path and use(th) and th.kind.currentText() == "DSC" else None, mp=self.sample.get("mp", "")))
 
     def _formula(self) -> dict | None:
         """Summenformel aus dem MS-Reiter, sonst aus dem SMILES des NMR-Reiters."""
@@ -807,11 +865,14 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def characterisation_text(self) -> str:
         nmr, ir, ms, uv, ch, th, xrd, pl, cv, dec, epr, ram, cd, _cif, dls = self.views
+        line = lambda v: v.exp_line() if self.belongs(v) else ""  # noqa: E731  nur Messungen der Probe
+        own_ms = self.belongs(ms)
         return characterisation.paragraph([self.sample_head()] + characterisation.nmr_lines(nmr._sample_sets()[1], nmr.ds),
-                                          "; ".join(x for x in (ir.exp_line() if ir.res else "", ram.exp_line()) if x), ms.line(), "; ".join(x for x in (uv.exp_line(), cd.exp_line(), pl.exp_line(), dec.exp_line()) if x),
-                                          ms.ea_line() if ms._ea_found() else "", ch.exp_line(),
-                                          th.exp_line() if th.path else "", "; ".join(x for x in (xrd.exp_line(), dls.exp_line()) if x),
-                                          "; ".join(x for x in (cv.exp_line(), epr.exp_line(), self._evans_line()) if x))
+                                          "; ".join(x for x in (line(ir) if ir.res else "", line(ram)) if x), ms.line() if own_ms else "",
+                                          "; ".join(x for x in (line(uv), line(cd), line(pl), line(dec)) if x),
+                                          ms.ea_line() if own_ms and ms._ea_found() else "", line(ch),
+                                          line(th) if th.path else "", "; ".join(x for x in (line(xrd), line(dls)) if x),
+                                          "; ".join(x for x in (line(cv), line(epr), self._evans_line()) if x))
 
     def _evans_line(self) -> str:
         s = self.sample
@@ -853,7 +914,7 @@ class MainWindow(QtWidgets.QMainWindow):
                                      "paramagnetische Probe; diamagnetische Korrektur aus der Molmasse")
 
         def update() -> None:
-            self.sample = {"mass": mass.value(), "theo": theo.value(), **{k: w.text() for k, w in texts.items()}}
+            self.sample = {**self.sample, "mass": mass.value(), "theo": theo.value(), **{k: w.text() for k, w in texts.items()}}
             t.setPlainText(self.characterisation_text())
 
         mass.valueChanged.connect(lambda _: update())
