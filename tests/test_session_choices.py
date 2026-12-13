@@ -24,3 +24,10 @@ def test_excluded_preferred_run_drops_mark():
     data = _data(0)  # die Struktur selbst bleibt bevorzugt
     session._apply_choices(data, {"a.res"}, {})
     assert data["cif"]["comparison"]["preferred"] == 0
+
+
+def test_excluded_run_keeps_status_in_line():
+    data = _data(None)
+    data["cif"]["comparison"]["status"] = ["", "Fehler", ""]
+    session._apply_choices(data, {"a.res"}, {})
+    assert data["cif"]["comparison"]["status"] == ["Fehler", ""]

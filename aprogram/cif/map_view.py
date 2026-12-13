@@ -329,13 +329,39 @@ class MapView(QtWidgets.QWidget):
         def done(ok):
             self.external.setEnabled(True)
             self.external.setText("SHELX starten …")
-            result = "Lauf beendet" if ok else "Lauf fehlgeschlagen"
-            QtWidgets.QMessageBox.information(self, "SHELX", f"{result}. Protokoll und Ausgaben prüfen in\n{folder}")
             job.deleteLater()
+            self.offer_result(folder, ok)
 
         job.finished.connect(lambda code, status: done(code == 0 and status == QtCore.QProcess.ExitStatus.NormalExit))
         job.errorOccurred.connect(lambda error: done(False) if error == QtCore.QProcess.ProcessError.FailedToStart else None)
         job.start(exe, ["struktur"])
+
+    def offer_result(self, folder, ok):
+        """Ergebnis nur nach Rückfrage in den Verlauf übernehmen; fehlgeschlagene Läufe bleiben erkennbar."""
+        path, error = job_result(folder, ok)
+        text = (f"Lauf fehlgeschlagen: {error}." if error else f"Lauf beendet: {path.name}.") + \
+            f"\nProtokoll und Ausgaben in\n{folder}\n\nIn den Verlauf der Läufe übernehmen?"
+        answer = QtWidgets.QMessageBox.question(self, "SHELX", text)
+        if answer == QtWidgets.QMessageBox.StandardButton.Yes:
+            self.owner.comparison.add_result(path, error)
+
+
+def job_result(folder, ok):
+    """Auswertung eines externen Laufs: (Ergebnisdatei, Fehlertext; leer = auswertbar).
+    Ohne RES-Datei steht die Eingabe für den Lauf, damit er im Verlauf als fehlgeschlagen sichtbar bleibt."""
+    folder = Path(folder)
+    res = sorted(folder.glob("struktur*.res"), key=lambda p: p.stat().st_mtime)
+    errors = [line.strip(" *") for lst in sorted(folder.glob("struktur*.lst"))
+              for line in lst.read_text(errors="replace").splitlines() if line.lstrip().startswith("**")]
+    if errors:
+        error = errors[-1]
+    elif not ok:
+        error = "Programm mit Fehler beendet"
+    elif not res:
+        error = "keine Ergebnisdatei (.res) erzeugt"
+    else:
+        error = ""
+    return (res[-1] if res else folder / "struktur.ins"), error
 
 
 def prepare_job(source, hkl):

@@ -149,6 +149,8 @@ def _apply_choices(data, exclude, replace) -> None:
         cmp["paths"] = [p for p in old if p is not None]
         keep = type(sel) is int and 0 <= sel < len(old) and old[sel] is not None
         cmp["selected"] = sum(p is not None for p in old[:sel]) if keep else (0 if cmp["paths"] else -1)
+        if isinstance(cmp.get("status"), list) and len(cmp["status"]) == len(old):  # wie paths, ohne Struktur
+            cmp["status"] = [s for s, p in zip(cmp["status"], old) if p is not None]
         kept = [True] + [p is not None for p in old]  # Notizen und Markierung nach Laufnummer, 0 = Struktur
         notes, pref = cmp.get("notes"), cmp.get("preferred")
         if isinstance(notes, list) and len(notes) == len(kept):
