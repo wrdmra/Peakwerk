@@ -168,3 +168,35 @@ def test_reference_marked_and_sample_switch_preview(tmp_path, monkeypatch):
     w._sync_nav(1)
     assert w.page_title.text() == f"{ir.title} · Referenz"
     assert f"Vergleichsdaten: {ir.title}: ir.jdx (Referenz)" in w.crosscheck_text()
+
+
+def test_nmr_folder_of_other_batch_is_not_used(tmp_path):
+    """NMR: die Zuordnung gilt für den gewählten Probenordner."""
+    import shutil
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    for batch in ("Charge 1", "Charge 2"):
+        shutil.copytree(DATA / "ibuprofen_1h", tmp_path / "DM-7" / batch / "ibuprofen_1h")
+    w = MainWindow()
+    w.sample = {"name": "DM-7", "batch": "Charge 1"}
+    nmr = w.views[0]
+    w.open_path(tmp_path / "DM-7" / "Charge 2" / "ibuprofen_1h")
+    w.open_path(tmp_path / "DM-7" / "Charge 1" / "ibuprofen_1h")
+    rows = {d.spec.path.parent.name: i for i, d in enumerate(nmr.sets)}
+    nmr.list.setCurrentRow(rows["Charge 2"])
+    assert w.role(nmr) == "unklar" and w.nmr_sets() == []
+    assert f"Nicht verwendet: {nmr.title}: Charge 2 (unklar)" in w.crosscheck_text()
+    assert not [s for s in publication.collect(w) if "NMR" in s.label]
+    dialog = CandidateDialog(w)
+    assert not dialog.use_nmr.isEnabled() and "unklar" in dialog.use_nmr.text()
+    dialog.deleteLater()
+    nmr.list.setCurrentRow(rows["Charge 1"])
+    assert w.role(nmr) == "Probe" and len(w.nmr_sets()) == 1
+    w.set_role(nmr, "Referenz")
+    saved = tmp_path / "nmr.aprog"
+    session.save(w, saved)
+    w2 = MainWindow()
+    assert session.load(w2, saved) == []
+    assert w2.decided(w2.views[0]) == "Referenz" and w2.nmr_sets() == []
+    w2.views[0].list.setCurrentRow(rows["Charge 2"])
+    assert w2.decided(w2.views[0]) is None  # anderer Ordner: Entscheidung gilt dort nicht

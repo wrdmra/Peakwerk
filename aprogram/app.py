@@ -718,24 +718,37 @@ class MainWindow(QtWidgets.QMainWindow):
         return (self.sample.get("name") or nmr._sample_sets()[0] or (self.session_path.stem if self.session_path else "")
                 or "Probe")
 
+    def _source(self, view) -> Path | None:
+        """Datei der Messung; bei NMR der Ordner der gewählten Probe."""
+        if view is self.views[0]:
+            sets = view._sample_sets()[1]
+            return sets[0].spec.path.parent if sets else None
+        return view.path
+
     def decided(self, view) -> str | None:
-        """Im Dialog getroffene Zuordnung; gilt nur für die Datei, für die sie getroffen wurde."""
+        """Im Dialog getroffene Zuordnung; gilt nur für die Datei bzw. den NMR-Ordner, für die sie getroffen wurde."""
         path, role = getattr(view, "sample_role", (None, None))
-        return role if path == view.path else None
+        return role if path == self._source(view) else None
 
     def role(self, view) -> str:
         """Zuordnung der Messung im Reiter: Entscheidung, sonst Vorschlag aus Pfad, Probe und Charge."""
-        return self.decided(view) or session.suggest(view.path, self.sample.get("name", ""), self.sample.get("batch", ""))
+        return self.decided(view) or session.suggest(self._source(view), self.sample.get("name", ""),
+                                                     self.sample.get("batch", ""))
 
     def set_role(self, view, role: str) -> None:
-        view.sample_role = (view.path, role)
+        view.sample_role = (self._source(view), role)
+
+    def nmr_sets(self) -> list:
+        """NMR-Datensätze der gewählten Probe, leer wenn der Ordner nicht zur Probe gehört."""
+        nmr = self.views[0]
+        return nmr._sample_sets()[1] if self.belongs(nmr) else []
 
     def belongs(self, view) -> bool:
         return self.role(view) == "Probe"
 
     def excluded(self) -> list[str]:
         """Geöffnete Messungen, die nicht in Auswertungen der Probe eingehen."""
-        return [f"{v.title}: {v.path.name if v.path else 'Eingaben'} ({self.role(v)})"
+        return [f"{v.title}: {self._source(v).name if self._source(v) else 'Eingaben'} ({self.role(v)})"
                 for i, v in enumerate(self.views) if i in session.KEYS and not self.belongs(v)]
 
     def sample_dialog(self) -> None:
@@ -753,22 +766,22 @@ class MainWindow(QtWidgets.QMainWindow):
         form.addRow(unclear)
         change = QtWidgets.QLabel(wordWrap=True, objectName="sampleSwitch")
         form.addRow(change)
-        before = {i: self.role(self.views[i]) for i in session.KEYS if self.views[i].path}
-        label = lambda i: f"{self.views[i].title} · {self.views[i].path.name}"  # noqa: E731
+        before = {i: self.role(self.views[i]) for i in session.KEYS if self._source(self.views[i])}
+        label = lambda i: f"{self.views[i].title} · {self._source(self.views[i]).name}"  # noqa: E731
         combos, touched = {}, set()
         for i in session.KEYS:
             v = self.views[i]
-            if v.path:
+            if self._source(v):
                 combos[i] = box = QtWidgets.QComboBox()
                 box.addItems(session.ROLES)
                 box.setCurrentText(self.role(v))
                 box.activated.connect(lambda _, i=i: (touched.add(i), refresh()))
-                form.addRow(f"{v.title} · {v.path.name}" + ("" if self.decided(v) else " (Vorschlag)"), box)
+                form.addRow(label(i) + ("" if self.decided(v) else " (Vorschlag)"), box)
 
         def refresh() -> None:
             for i, box in combos.items():  # Vorschläge folgen Probe und Charge, bis selbst entschieden
                 if i not in touched and not self.decided(self.views[i]):
-                    box.setCurrentText(session.suggest(self.views[i].path, name.text(), batch.text()))
+                    box.setCurrentText(session.suggest(self._source(self.views[i]), name.text(), batch.text()))
             names = [label(i) for i, box in combos.items() if box.currentText() == "unklar"]
             unclear.setText("Unklar, bitte zuordnen:\n" + "\n".join(names) if names else "")
             unclear.setVisible(bool(names))
@@ -789,7 +802,7 @@ class MainWindow(QtWidgets.QMainWindow):
         batch.textChanged.connect(refresh)
         refresh()
         form.addRow(QtWidgets.QLabel("Nur Messungen der Probe gehen in Gesamtprüfung, Strukturaufklärung, Probenbericht "
-                                     "und Supporting Information ein. NMR folgt dem gewählten Probenordner."))
+                                     "und Supporting Information ein. Bei NMR gilt die Zuordnung für den gewählten Probenordner."))
         b = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.StandardButton.Ok | QtWidgets.QDialogButtonBox.StandardButton.Cancel)
         b.accepted.connect(d.accept)
         b.rejected.connect(d.reject)
@@ -808,7 +821,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         nmr, ir, ms, *rest = self.views
         sections = []
-        lines = characterisation.nmr_lines(nmr._sample_sets()[1], nmr.ds)
+        lines = characterisation.nmr_lines(self.nmr_sets(), nmr.ds)
         if nmr.ds is not None and lines:
             sections.append(("NMR", nmr.plot, "".join(f"<p>{html.escape(x)}</p>" for x in lines)))
         if ir.path and self.belongs(ir):
@@ -847,7 +860,7 @@ class MainWindow(QtWidgets.QMainWindow):
     def crosscheck_text(self) -> str:
         """Befunde aus den offenen NMR-Datensätzen (1H mit Multipletts, 13C mit Peaks), IR, MS/EA und TGA/DSC."""
         nmr, ir, ms, _uv, _ch, th, *_ = self.views
-        ones = [d for d in nmr._sample_sets()[1] if hasattr(d, "mults")]
+        ones = [d for d in self.nmr_sets() if hasattr(d, "mults")]
         d1 = [d for d in ones if d.spec.nucleus == "1H" and d.mults]
         d13 = [d for d in ones if d.spec.nucleus == "13C" and d.peaks]
         d1 = [nmr.ds] if any(d is nmr.ds for d in d1) else d1
@@ -906,7 +919,7 @@ class MainWindow(QtWidgets.QMainWindow):
         nmr, ir, ms, uv, ch, th, xrd, pl, cv, dec, epr, ram, cd, _cif, dls = self.views
         line = lambda v: v.exp_line() if self.belongs(v) else ""  # noqa: E731  nur Messungen der Probe
         own_ms = self.belongs(ms)
-        return characterisation.paragraph([self.sample_head()] + characterisation.nmr_lines(nmr._sample_sets()[1], nmr.ds),
+        return characterisation.paragraph([self.sample_head()] + characterisation.nmr_lines(self.nmr_sets(), nmr.ds),
                                           "; ".join(x for x in (line(ir) if ir.res else "", line(ram)) if x), ms.line() if own_ms else "",
                                           "; ".join(x for x in (line(uv), line(cd), line(pl), line(dec)) if x),
                                           ms.ea_line() if own_ms and ms._ea_found() else "", line(ch),
