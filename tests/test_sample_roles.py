@@ -79,6 +79,22 @@ def test_sample_dialog_cancel_and_accept(monkeypatch):
     w.sample_dialog()
     assert w.sample["id"] == ident  # Kennung bleibt stabil
 
+    def other_batch(dialog):
+        dialog.findChildren(QtWidgets.QLineEdit)[0].setText("DM-7")
+        return QtWidgets.QDialog.DialogCode.Accepted
+    monkeypatch.setattr(QtWidgets.QDialog, "exec", other_batch)
+    w.sample_dialog()  # bisher ohne Namen: Name nachgetragen, gleiche Probe
+    assert w.sample["id"] == ident and w.sample["name"] == "DM-7"
+    seen = {}
+
+    def switch(dialog):
+        dialog.findChildren(QtWidgets.QLineEdit)[1].setText("Charge 3")
+        seen["id"] = next(x.text() for x in dialog.findChildren(QtWidgets.QLabel) if ident in x.text())
+        return QtWidgets.QDialog.DialogCode.Accepted
+    monkeypatch.setattr(QtWidgets.QDialog, "exec", switch)
+    w.sample_dialog()  # Chargenwechsel: neue Kennung, vorher angekündigt
+    assert seen["id"].startswith("neu") and w.sample["id"] != ident and len(w.sample["id"]) == 12
+
 
 def test_suggest_from_path():
     p = Path("D:/Messungen/DM-7/Charge 1/ir.jdx")
@@ -103,7 +119,9 @@ def test_same_name_other_batch_is_unclear(tmp_path, monkeypatch):
     w = MainWindow()
     w.sample = {"name": "DM-7", "batch": "Charge 1"}
     ir = w.views[1]
-    ir.open_path(files["Charge 2"])
+    w.open_path(files["Charge 2"])  # Hinweis gleich beim Öffnen
+    assert "passt nicht zu Probe DM-7 / Charge 1" in w.statusBar().currentMessage()
+    assert w.page_title.text() == f"{ir.title} · unklar"
     ir.analyse()
     assert w.role(ir) == "unklar" and ir.exp_line() not in w.characterisation_text()
     assert "Nicht verwendet: " in w.crosscheck_text() and "ir.jdx (unklar)" in w.crosscheck_text()

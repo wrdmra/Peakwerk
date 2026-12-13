@@ -436,6 +436,16 @@ class MainWindow(QtWidgets.QMainWindow):
             self._show(IrView).open_path(p)
         else:
             self._show(NmrView).open_path(p if p.is_dir() or core.is_nmr_jcamp(p) else p.parent)
+        self._warn_foreign(p)
+
+    def _warn_foreign(self, p: Path) -> None:
+        """Gleich beim Öffnen sagen, wenn die Datei nicht zur eingestellten Probe passt."""
+        i = self.tabs.currentIndex()
+        if i in session.KEYS and self.sample.get("name") and self.role(self.views[i]) == "unklar":
+            sample = " / ".join(x for x in (self.sample.get("name"), self.sample.get("batch")) if x)
+            self.statusBar().showMessage(f"{p.name} passt nicht zu Probe {sample}: als „unklar“ markiert, geht nicht "
+                                         "in Berichte ein. Zuordnung über Datei → Probe und Zuordnung …")
+        self._sync_nav(i)
 
     # ------------------------------------------------------------ zuletzt geöffnet
 
@@ -764,7 +774,8 @@ class MainWindow(QtWidgets.QMainWindow):
         form = QtWidgets.QFormLayout(d)
         form.addRow("Probe", name)
         form.addRow("Charge", batch)
-        form.addRow("Kennung", QtWidgets.QLabel(ident, textInteractionFlags=QtCore.Qt.TextInteractionFlag.TextSelectableByMouse))
+        id_label = QtWidgets.QLabel(ident, textInteractionFlags=QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
+        form.addRow("Kennung", id_label)
         unclear = QtWidgets.QLabel(wordWrap=True, styleSheet="color: #b9770e")
         form.addRow(unclear)
         change = QtWidgets.QLabel(wordWrap=True, objectName="sampleSwitch")
@@ -800,6 +811,8 @@ class MainWindow(QtWidgets.QMainWindow):
                     + ("\nBleibt, selbst zugeordnet – bitte prüfen:\n" + "\n".join(kept) if kept else ""))
             change.setText(text if switching else "")
             change.setVisible(switching)
+            # andere Probe oder Charge = anderes Material: eigene Kennung, damit Berichte nicht verwechselt werden
+            id_label.setText("neu, wird beim Bestätigen vergeben (bisher " + ident + ")" if switching else ident)
 
         name.textChanged.connect(refresh)
         batch.textChanged.connect(refresh)
@@ -811,7 +824,9 @@ class MainWindow(QtWidgets.QMainWindow):
         b.rejected.connect(d.reject)
         form.addRow(b)
         if d.exec() == QtWidgets.QDialog.DialogCode.Accepted:
-            self.sample = {**s, "id": ident, "name": name.text().strip(), "batch": batch.text().strip()}
+            new = (name.text().strip(), batch.text().strip())
+            fresh = bool(s.get("name")) and new != (s.get("name", ""), s.get("batch", ""))
+            self.sample = {**s, "id": uuid.uuid4().hex[:12] if fresh else ident, "name": new[0], "batch": new[1]}
             for i, box in combos.items():
                 self.set_role(self.views[i], box.currentText())
             self._sync_nav(self.tabs.currentIndex())
