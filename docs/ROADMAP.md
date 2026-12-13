@@ -18,15 +18,15 @@ Die Versionen sind Vorschläge in empfohlener Reihenfolge. Es gibt noch keine fe
 | 2.0.0 | Messreihen und Berichte | Mehrere Proben werden gemeinsam ausgewertet und einzeln freigegeben. |
 
 **Umsetzungsstand 13. Dezember 2026:** Alle Punkte bis 2.0.0 sind umgesetzt, mit Tests abgedeckt und als
-[Version 2.0.0](https://github.com/wrdmra/aprogram/releases/tag/v2.0.0) veröffentlicht. Der Windows-Build ist
-bis Januar 2027 abgeschaltet (Actions-Kontingent), das Release enthält daher noch kein Windows-Paket. Diese Abnahmeschritte brauchen
+[Version 2.0.0](https://github.com/wrdmra/aprogram/releases/tag/v2.0.0) veröffentlicht, mit Installer und portabler
+Fassung für Windows (Build von Hand gestartet; automatisch erst wieder ab Januar 2027). Die Testsuite lief unter Windows
+vollständig grün, der Heap-Fehler lag im Testaufbau (`tests/conftest.py`). Diese Abnahmeschritte brauchen
 Daten oder Programme, die nur auf dem Entwicklungsrechner vorliegen, und sind noch offen:
 
 - 1.10.0: externer Lauf mit einer installierten SHELXL-Version ([Ablauf](VALIDIERUNG.md#externer-shelxl-lauf)).
 - 1.11.0: BMRB-Vergleichsbasis erzeugen und vergleichen (p-Kresol, Leucin, Phenylalanin). IR mit echten
   ATR-, KBr-, Film- und Lösungsspektren prüfen. Zusätzliche unabhängige Spektren zurückhalten.
-- 2.0.0: Projektkopie auf einem zweiten Windows-Rechner öffnen. Die Testsuite auf Windows einmal vollständig
-  laufen lassen; die Ursache des Heap-Fehlers lag im Testaufbau (`tests/conftest.py`).
+- 2.0.0: Projektkopie auf einem zweiten Windows-Rechner öffnen. Installer und portable Fassung dort ausprobieren.
 
 ## 1.7.0 · Projektkopien, die sich unabhängig öffnen lassen
 
