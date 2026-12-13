@@ -257,6 +257,20 @@ def test_map_extrema_on_analytic_map(tmp_path):
     assert all(f[0] == pytest.approx(.75) and rho == pytest.approx(-.002, rel=1e-3) for n, f, rho in found[3:])
 
 
+def test_extrema_merge_symmetry_equivalents():
+    """Extrema, die nur über die Raumgruppe (hier P-1) auseinander hervorgehen, erscheinen einmal."""
+    grid = gemmi.FloatGrid(20, 20, 20)
+    grid.set_unit_cell(gemmi.UnitCell(10, 10, 10, 90, 90, 90))
+    grid.spacegroup = gemmi.SpaceGroup("P -1")
+    a = grid.array
+    a[4, 6, 2] = a[-4, -6, -2] = 3  # (0,2 0,3 0,1) und Inversionsbild
+    a[10, 10, 15] = 2
+    found = maps.extrema(grid, count=5)
+    assert [(n, rho) for n, _, rho in found] == [("M+1", 3), ("M+2", 2)]
+    grid.spacegroup = gemmi.SpaceGroup("P 1")
+    assert len(maps.extrema(grid, count=5)) == 3
+
+
 def test_res_peaks_and_map_extrema_marked_and_image_export(tmp_path):
     """1.9.0: RES-Peaks und Kartenextrema getrennt, Bild mit Quelle, Phasen, Skalierung und Kartenart."""
     from aprogram.cif.view import CifView, QtGui, QtWidgets
@@ -328,7 +342,16 @@ def test_isosurfaces_in_structure_view(tmp_path):
     assert [c for _, _, c in plot.surfaces] == ["#1256ab", "#b21e48"]
     xyz, faces, _ = plot.surfaces[0]
     frac = np.linalg.solve(plot.s.cell_m, xyz.T).T
-    assert np.allclose(np.unique(np.round(frac[:, 0], 2)), [.13, .37], atol=.01)  # positive Fläche bei sin = 1/√2
+    assert np.allclose(np.unique(np.round(frac[:, 0] % 1, 2)), [.13, .37], atol=.01)  # positive Fläche bei sin = 1/√2
+    atoms = np.linalg.solve(plot.s.cell_m, plot.s.xyz[plot._vis].T).T
+    # Flächen sind Ebenen x = konst.: in y und z reichen sie über das ganze Molekül, auch unter 0
+    assert (frac[:, 1:].min(axis=0) < 0).all() and (frac[:, 1:].max(axis=0) >= atoms[:, 1:].max(axis=0)).all()
+    plot.box.setRange(xRange=(0, .1), yRange=(0, .1), padding=0)
+    plot.fit()
+    shown = plot.box.viewRect()
+    for xyz_k, _, _ in plot.surfaces:  # Einpassen zeigt die Flächen ganz
+        q = ((xyz_k - plot._project()[1]) @ plot.rot.T)[:, :2]
+        assert shown.left() <= q[:, 0].min() and q[:, 0].max() <= shown.right()
     assert not plot.surface_items[0].path().isEmpty() and not plot.surface_items[1].path().isEmpty()
     m.opacity.setValue(60)
     assert plot.surface_items[0].brush().color().alphaF() == pytest.approx(.6, abs=.01)

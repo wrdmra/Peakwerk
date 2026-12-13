@@ -775,6 +775,9 @@ class StructurePlot(pg.PlotWidget):
         if self.show_cell and indices is None and self.counts != (1, 1, 1):
             corners = np.array(list(np.ndindex(2, 2, 2))) * self.counts
             q = np.vstack((q, ((corners @ self.s.cell_m.T - _c) @ self.rot.T)[:, :2]))
+        if indices is None:
+            for xyz, _faces, _color in self.surfaces:
+                q = np.vstack((q, ((xyz - _c) @ self.rot.T)[:, :2]))
         for xyz in self.focus:
             q = np.vstack((q, ((xyz - _c) @ self.rot.T)[:, :2]))
         lo, hi = q.min(axis=0) - 1.2, q.max(axis=0) + 1.2

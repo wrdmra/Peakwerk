@@ -46,7 +46,7 @@ class MapView(QtWidgets.QWidget):
             box.valueChanged.connect(lambda _: (self.draw(), self.update_surfaces()))
             self.levels_sigma.append(box)
         self.iso = QtWidgets.QCheckBox("Isoflächen im Modell")
-        self.iso.setToolTip("Dichte bei den Konturhöhen (±σ) als Fläche über eine Elementarzelle in der Strukturansicht")
+        self.iso.setToolTip("Dichte bei den Konturhöhen (±σ) als Fläche über den sichtbaren Strukturteil (2 Å Rand) in der Strukturansicht")
         self.opacity = QtWidgets.QSlider(QtCore.Qt.Orientation.Horizontal, minimum=5, maximum=100, value=35,
                                          toolTip="Deckkraft der Isoflächen")
         self.opacity.setMaximumWidth(90)
@@ -62,7 +62,7 @@ class MapView(QtWidgets.QWidget):
         self.extrema_table.setHorizontalHeaderLabels(["Kartenextremum", "x", "y", "z", "ρ / e Å⁻³", "ρ / σ"])
         self.extrema_table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
         self.extrema_table.setMaximumHeight(150)
-        self.extrema_table.setToolTip("Lokale Extrema der berechneten Karte (Kreise). Doppelklick zeigt die Stelle. "
+        self.extrema_table.setToolTip("Lokale Extrema der berechneten Karte (Kreise). Symmetrieäquivalente Stellen zählen einmal. Doppelklick zeigt die Stelle. "
                                       "Rauten sind Q-Peaks aus der RES-Datei.")
         self.extrema_table.cellDoubleClicked.connect(lambda row, _: self.show_point(*self.extrema[row][:2]))
         self.point = QtWidgets.QLabel()
@@ -222,9 +222,14 @@ class MapView(QtWidgets.QWidget):
         plot.surface_opacity = self.opacity.value() / 100
         sigma = maps.sigma(self.grid) if self.grid is not None else 0
         if self.iso.isChecked() and sigma and plot.s is not None:
+            # Fläche über den sichtbaren Teil (Molekül oder Packung) plus 2 Å Rand, nicht nur über die Zelle 0…1
+            shown = plot.s.xyz[plot._vis] if plot._vis.any() else plot.s.cell_m.T
+            frac = np.linalg.solve(plot.s.cell_m, shown.T).T
+            pad = 2 / np.linalg.norm(plot.s.cell_m, axis=0)
             for sign, box, color in zip((1, -1), self.levels_sigma, ("#1256ab", "#b21e48")):
                 if box.value():
-                    f, faces = maps.isosurface(self.grid, sign * box.value() * sigma)
+                    f, faces = maps.isosurface(self.grid, sign * box.value() * sigma,
+                                                   frac.min(axis=0) - pad, frac.max(axis=0) + pad)
                     if len(faces):
                         plot.surfaces.append((f @ plot.s.cell_m.T, faces, color))
         plot._update()
