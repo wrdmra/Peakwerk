@@ -262,6 +262,12 @@ def test_kalibrierung_bleibt_nach_auswertung_und_neuem_signal():
     v.vb.mode = "mult"  # Signal von Hand dazu: die automatische H-Zuordnung bleibt
     v._range(1.58, 1.62)
     assert [m.nh for m in v.ds.mults if abs(m.center - 1.6) > 0.05] == before
+    v.evaluate()  # von Hand gesetztes Multiplett bleibt mit seinen Grenzen (1.11.0)
+    hand = [m for m in v.ds.mults if m.manual]
+    assert len(hand) == 1 and (hand[0].lo, hand[0].hi) == pytest.approx((1.58, 1.62))
+    assert "✎" in v.sig_table.item(v.ds.mults.index(hand[0]), 1).text()
+    assert [m.nh for m in v.ds.mults if not m.manual] == pytest.approx(before, abs=0.1)
+    v.ds.mults.remove(hand[0])
     v.evaluate()
     k = min(range(len(v.ds.mults)), key=lambda i: abs(v.ds.mults[i].center - 0.9))
     v._calibrate(v.ds.mults[k].integral, 12)  # absichtlich doppelt: alle folgen
