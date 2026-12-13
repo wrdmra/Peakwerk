@@ -211,25 +211,41 @@ def sigma(grid):
 
 def extrema(grid, count=5):
     """Lokale Maxima (M+) und Minima (M−) der berechneten Karte, periodisch, stärkste zuerst:
-    [(Name, Bruchkoordinaten, Dichte e/Å³)].
-    shortcut: symmetrieäquivalente Extrema erscheinen mehrfach, bei Bedarf über die Raumgruppe zusammenfassen."""
+    [(Name, Bruchkoordinaten, Dichte e/Å³)]. Symmetrieäquivalente Stellen (Raumgruppe der Karte, Abstand
+    unter einem Gitterschritt) zählen einmal."""
     from scipy import ndimage
 
     a = grid.array
+    shape = np.array(a.shape)
+    ops = list(grid.spacegroup.operations()) if grid.spacegroup else []
+    rot = np.array([op.rot for op in ops] or [np.eye(3) * 24], float) / 24
+    tran = np.array([op.tran for op in ops] or [np.zeros(3)], float) / 24
     out = []
     for sign, tag in ((1, "M+"), (-1, "M−")):
         b = sign * a
         peak = (b == ndimage.maximum_filter(b, size=3, mode="wrap")) & (b > 0)
-        idx = np.argwhere(peak)[np.argsort(-b[peak], kind="stable")][:count]  # argwhere und b[peak]: gleiche Reihenfolge
-        out += [(f"{tag}{k}", i / np.array(a.shape), float(a[tuple(i)])) for k, i in enumerate(idx, 1)]
+        kept = []
+        for i in np.argwhere(peak)[np.argsort(-b[peak], kind="stable")]:  # argwhere und b[peak]: gleiche Reihenfolge
+            images = rot @ (i / shape) + tran
+            if not any((np.abs((images - f + .5) % 1 - .5) * shape <= 1).all(axis=1).any() for f in kept):
+                kept.append(i / shape)
+                out.append((f"{tag}{len(kept)}", i / shape, float(a[tuple(i)])))
+                if len(kept) == count:
+                    break
     return out
 
 
-def isosurface(grid, level):
-    """Isofläche der Karte über eine Elementarzelle: (Eckpunkte in Bruchkoordinaten (n, 3), Dreiecke (m, 3)).
-    shortcut: nur die Zelle 0…1, Teile des Moleküls außerhalb bleiben ohne Fläche; bei Bedarf Zellen anhängen."""
+def isosurface(grid, level, lo=(0, 0, 0), hi=(1, 1, 1)):
+    """Isofläche der Karte im Bruchkoordinaten-Quader lo…hi (Vorgabe: eine Elementarzelle), periodisch
+    fortgesetzt: (Eckpunkte in Bruchkoordinaten (n, 3), Dreiecke (m, 3)).
+    shortcut: Quader auf 8 Mio. Gitterpunkte begrenzt (sonst nur die Zelle), bei großen Packungen eigens zerlegen."""
     import pyqtgraph as pg
 
-    a = np.pad(grid.array, ((0, 1), (0, 1), (0, 1)), mode="wrap")  # periodisch: Fläche reicht bis 1,0
+    shape = np.array(grid.array.shape)
+    start, stop = np.floor(np.asarray(lo) * shape).astype(int), np.ceil(np.asarray(hi) * shape).astype(int) + 1
+    if np.prod(stop - start) > 8_000_000:
+        start, stop = np.zeros(3, int), shape + 1
+    a = grid.array.take(np.arange(start[0], stop[0]), 0, mode="wrap")
+    a = a.take(np.arange(start[1], stop[1]), 1, mode="wrap").take(np.arange(start[2], stop[2]), 2, mode="wrap")
     verts, faces = pg.isosurface(np.ascontiguousarray(a, np.float32), float(level))
-    return np.asarray(verts, float) / np.array(grid.array.shape), np.asarray(faces, int).reshape(-1, 3)
+    return (np.asarray(verts, float) + start) / shape, np.asarray(faces, int).reshape(-1, 3)
