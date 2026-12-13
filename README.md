@@ -116,6 +116,27 @@ nummerierten PNG-Abbildungen an. Der Experimentalteil steht, falls vorhanden, zu
 damit das vorhandene PDF erhalten bleibt. NMR, IR und UV/Vis werden über den vollen Messbereich
 gezeichnet. Bei weiteren Diagrammen vor dem Export den sichtbaren Ausschnitt prüfen.
 
+## Messreihe (mehrere Proben)
+
+**Menü → Messreihe** wertet Reaktionsreihen und Chargen gemeinsam aus. Zuerst **Ordner einlesen …** wählen.
+Jeder Unterordner wird zu einer Probe. Erkannt werden das erste ¹H-Experiment (Bruker), eine IR-Datei
+(JCAMP, SPA) und ein Chromatogramm (CSV/TXT mit „hplc“, „gc“ oder „lc“ im Namen). Mehrdeutige oder
+fehlende Dateien bleiben offen und lassen sich mit **Datei zuordnen …** setzen.
+
+**Vorlage aus den Reitern übernehmen** übernimmt die Einstellungen aus NMR (H-Zahl), IR (Schwelle,
+Basislinie, ATR) und HPLC/GC (Zeitfenster, Mindestfläche, S/N). **Vorschau für diese Probe** zeigt das
+Ergebnis für eine Probe, ohne etwas zu speichern. **Reihe auswerten** bearbeitet alle einbezogenen Proben.
+Nach jeder Probe wird die Auswertung gesichert, wenn sie bereits gespeichert war. Ein Abbruch lässt
+sich mit demselben Knopf fortsetzen. Unveränderte Dateien mit unveränderter Vorlage werden übersprungen.
+
+Eine Probe lässt sich als Referenz markieren, von der Auswertung ausnehmen oder mit Doppelklick zum
+Nachbearbeiten in die Reiter laden. Die Spalte „Offene Prüfungen“ nennt fehlende und fehlerhafte
+Messungen sowie Abweichungen von der Referenz: zusätzliche oder fehlende ¹H-Signale, IR-Gruppen, neue
+HPLC/GC-Peaks und einen veränderten Hauptpeak. **Berichte speichern …** legt einen neuen Ordner an. Er
+enthält je Probe einen HTML-Bericht, `vergleich.csv` und `messdateien.csv`. Das Dateiverzeichnis nennt
+Pfad, Größe, gekürzte SHA-256-Prüfsumme, Programmversion und Auswerteparameter. Die Dateien der Reihe
+gehen mit in die Projektkopie.
+
 ## Sicherungen und Projektkopien
 
 Bei Änderungen sichert aprogram die Auswertung einmal pro Minute lokal. Nach einem Absturz das Programm
