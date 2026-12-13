@@ -108,3 +108,42 @@ def test_compare_export_session_and_reset(tmp_path):
     view.open_path(DATA / "sucrose.cif")
     assert not panel.runs.count()
     view.close()
+
+
+def test_history_three_runs_gap_and_comparability(tmp_path):
+    """Abnahme 1.10.0: drei Läufe, veränderte Reflexzahl und ein fehlender Wert; die Lücke bleibt offen,
+    ein kleineres R1 wählt keinen Lauf aus."""
+    import numpy as np
+
+    from aprogram.cif.compare import history
+    from aprogram.cif.view import CifView, QtWidgets
+
+    second = _run(tmp_path)  # R1 0.0359, 1450 Reflexe
+    third = tmp_path / "lauf-c.res"
+    third.write_text("\n".join(line for line in RES.read_text().splitlines() if "R1 =" not in line))  # R1 fehlt
+    rows, notes = history([(p.name, core.read(p)) for p in (RES, second, third)])
+    table = {r[0]: r[1:] for r in rows}
+    assert table["R1 (Schwelle)"] == [.0389, .0359, None]
+    assert table["Reflexe (Verfeinerung)"] == [1500, 1450, None]
+    assert table["wR2"] == [.0987, .0987, .0987]
+    assert len(notes) == 2 and "Lauf 2 (lauf-b.res): Reflexzahl abweichend" in notes[0]
+    assert "Reflexzahl, R1-Schwelle abweichend" in notes[1]
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    view = CifView()
+    view.open_path(RES)
+    panel = view.comparison
+    panel.include([second, third])
+    panel.runs.setCurrentIndex(1)
+    assert panel.runs.currentData() == str(third)  # bleibt, obwohl Lauf 2 das kleinste R1 hat
+    h = panel.history
+    assert h.columnCount() == 4 and h.horizontalHeaderItem(2).text() == "2 · lauf-b.res"
+    r1 = next(r for r in range(h.rowCount()) if h.item(r, 0).text() == "R1 (Schwelle)")
+    assert [h.item(r1, c).text() for c in (1, 2, 3)] == ["0.03890", "0.03590", DASH]
+    curve = next(c for c in panel.trend.getPlotItem().listDataItems() if c.name() == "R1 (Schwelle)")
+    x, y = curve.getOriginalDataset()
+    assert list(x) == [1, 2, 3] and np.isnan(y[2])
+    assert "eingeschränkt" in panel.history_notes.text() and "wählen keinen Lauf aus" in panel.history_notes.text()
+    panel.remove.click()
+    assert h.columnCount() == 3
+    view.close()

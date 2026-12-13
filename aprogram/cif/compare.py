@@ -152,3 +152,30 @@ def compare(reference, candidate):
     if cell is None:
         notes.append("Kein Positionsvergleich.")
     return Comparison(metrics, _changes(_atoms(da, la), _atoms(db, lb), cell), notes)
+
+
+HISTORY = ("R1 (Schwelle)", "R1 (alle)", "wR2", "GooF", "Δρ max / e Å⁻³", "Δρ min / e Å⁻³",
+           "Reflexe (Verfeinerung)", "Parameter", "Restraints")
+CONDITIONS = (("_refine_ls_number_reflns", "Reflexzahl"), ("_reflns_threshold_expression", "R1-Schwelle"),
+              ("_refine_ls_weighting_details", "Gewichtung"))
+
+
+def history(runs):
+    """Kennzahlen mehrerer Läufe in Laufreihenfolge. ``runs``: [(Name, (d, loops))].
+    Rückgabe (Zeilen [Kennzahl, Wert je Lauf oder None], Hinweise). Fehlende Werte bleiben None, damit
+    Tabelle und Diagramm eine Lücke zeigen. Kein Lauf wird nach den Kennzahlen ausgewählt oder bewertet."""
+    values = [_values(d, loops) for _, (d, loops) in runs]
+    rows = [[name, *(v.get(key) for v in values)] for name, key, _ in METRICS
+            if name in HISTORY and any(key in v for v in values)]
+    notes = []
+    first = runs[0][1][0] if runs else {}
+    for k, (name, (d, _)) in enumerate(runs[1:], 2):
+        differ = [title for key, title in CONDITIONS if str(d.get(key, "")).strip() != str(first.get(key, "")).strip()]
+        if differ:
+            notes.append(f"Lauf {k} ({name}): {', '.join(differ)} abweichend oder unbekannt – nur eingeschränkt "
+                         "mit Lauf 1 vergleichbar.")
+    return rows, notes
+
+
+def digits(name):
+    return next(n for label, _, n in METRICS if label == name)

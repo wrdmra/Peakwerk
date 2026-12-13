@@ -3,6 +3,8 @@ import csv
 import html
 from pathlib import Path
 
+import numpy as np
+import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
 from .. import ui
@@ -46,7 +48,18 @@ class CompareView(QtWidgets.QWidget):
         split.addWidget(self.metrics)
         split.addWidget(ui.column(self.summary, self.atoms))
         split.setSizes([320, 200])
-        layout.addWidget(split, 1)
+        self.history = _table(["Kennzahl"])
+        self.history_notes = _label()
+        self.trend = pg.PlotWidget(background="w")
+        self.trend.setLabel("bottom", "Lauf (Reihenfolge der Liste, 1 = geöffnete Struktur)")
+        self.trend.setLabel("left", "R-Wert")
+        self.trend.addLegend()
+        self.trend.setMaximumHeight(220)
+        self.views = QtWidgets.QTabWidget()
+        self.views.addTab(split, "A/B")
+        self.views.addTab(ui.column(self.history_notes, self.history, self.trend), "Verlauf aller Läufe")
+        layout.addWidget(self.views, 1)
+        self.runs.model().rowsRemoved.connect(lambda *_: self.refresh_history())
         self.reset()
 
     def reset(self):
@@ -77,7 +90,37 @@ class CompareView(QtWidgets.QWidget):
                 self.runs.setCurrentIndex(last)
         self.refresh()
 
+    def refresh_history(self):
+        """Tabelle und Diagramm aller Läufe; Lücken bleiben offen, keine automatische Auswahl."""
+        runs = []
+        unreadable = []
+        if self.owner.path:
+            runs.append((self.owner.path.name, (self.owner.d, self.owner.lps)))
+        for i in range(self.runs.count()):
+            path = Path(self.runs.itemData(i))
+            try:
+                runs.append((path.name, core.read(path)))
+            except (ValueError, RuntimeError, OSError, IndexError, OverflowError) as exc:
+                runs.append((path.name, ({}, [])))
+                unreadable.append(f"Lauf {len(runs)} ({path.name}) nicht lesbar: {exc}")
+        rows, notes = compare.history(runs)
+        self.history.setColumnCount(1 + len(runs))
+        self.history.setHorizontalHeaderLabels(["Kennzahl", *(f"{k} · {name}" for k, (name, _) in enumerate(runs, 1))])
+        _fill(self.history, [[name, *(compare.DASH if v is None else f"{v:.{compare.digits(name)}f}" for v in values)]
+                             for name, *values in rows])
+        same = "Gleiche Reflexzahl, R1-Schwelle und Gewichtung in allen Läufen." if len(runs) > 1 else ""
+        self.history_notes.setText(" ".join([*(unreadable + notes or [same]),
+                                             "— bedeutet fehlend. Kleinere R-Werte wählen keinen Lauf aus."]).strip())
+        self.trend.clear()
+        x = np.arange(1, len(runs) + 1)
+        for (name, *values), color in zip((r for r in rows if r[0] in ("R1 (Schwelle)", "wR2")), ("#1256ab", "#b9770e")):
+            y = np.array([np.nan if v is None else v for v in values], float)
+            self.trend.plot(x, y, pen=pg.mkPen(color, width=2), symbol="o", symbolBrush=color, name=name,
+                            connect="finite")  # fehlender Wert: Lücke statt Verbindungslinie
+        self.trend.getAxis("bottom").setTicks([[(int(k), str(k)) for k in x]])
+
     def refresh(self):
+        self.refresh_history()
         name = self.runs.currentData()
         self.result = None
         self.remove.setEnabled(bool(name))
