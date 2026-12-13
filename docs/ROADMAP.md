@@ -17,6 +17,16 @@ Die Versionen sind Vorschläge in empfohlener Reihenfolge. Es gibt noch keine fe
 | 1.12.0 | Gemeinsame Strukturaufklärung | Kandidaten lassen sich anhand von 2D-NMR, IR, HRMS und Kristalldaten prüfen. |
 | 2.0.0 | Messreihen und Berichte | Mehrere Proben werden gemeinsam ausgewertet und einzeln freigegeben. |
 
+**Umsetzungsstand 13. Dezember 2026:** Alle Punkte bis 2.0.0 sind umgesetzt und mit Tests abgedeckt.
+Versionsnummer, Changelog und Windows-Build sind noch nicht angepasst. Diese Abnahmeschritte brauchen
+Daten oder Programme, die nur auf dem Entwicklungsrechner vorliegen, und sind noch offen:
+
+- 1.10.0: externer Lauf mit einer installierten SHELXL-Version ([Ablauf](VALIDIERUNG.md#externer-shelxl-lauf)).
+- 1.11.0: BMRB-Vergleichsbasis erzeugen und vergleichen (p-Kresol, Leucin, Phenylalanin). IR mit echten
+  ATR-, KBr-, Film- und Lösungsspektren prüfen. Zusätzliche unabhängige Spektren zurückhalten.
+- 2.0.0: Projektkopie auf einem zweiten Windows-Rechner öffnen. Die Testsuite auf Windows einmal vollständig
+  laufen lassen; die Ursache des Heap-Fehlers lag im Testaufbau (`tests/conftest.py`).
+
 ## 1.7.0 · Projektkopien, die sich unabhängig öffnen lassen
 
 **Warum zuerst?** Im Test mit 1.6.0 enthielt die exportierte Kopie nur
