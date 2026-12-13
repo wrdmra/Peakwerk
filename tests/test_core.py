@@ -472,3 +472,21 @@ def test_sichtbare_h_aus_smiles():
 
     leu = chem.parse_smiles("CC(C)CC(N)C(=O)O")
     assert chem.visible_h(leu, False) == 13 and chem.visible_h(leu, True) == 10  # NH2, COOH tauschen in D2O
+
+
+def test_bound_variants_for_overlapping_signals():
+    """1.11.0 Schritt 2: nur überlagerte Signale bekommen alternative Grenzen; die H-Zahl hängt sichtbar davon ab."""
+    import numpy as np
+    ppm = np.linspace(4.0, 0.0, 32768)
+    hz = ppm * 500
+    lor = lambda c, area, w: area * (w / 2) / np.pi / ((hz - c) ** 2 + (w / 2) ** 2)  # noqa: E731
+    y = lor(1500.0, 1, 2.0) + lor(600.0, 2, 3.0) + lor(612.0, 3, 3.0)  # 3,00 ppm 1 H; 1,20/1,224 ppm 2 H + 3 H
+    s = core.Spectrum(path=DATA / "x", complex_data=y.astype(complex), ppm=ppm, nucleus="1H", mhz=500.0,
+                      solvent=None, pulprog="", title="", from_fid=False)
+    mults = [core.analyse_multiplet(s, a, b) for a, b in ((2.99, 3.01), (1.218, 1.230), (1.194, 1.206))]
+    unit = mults[0].integral
+    v = core.bound_variants(s, mults, unit)
+    assert set(v) == {1, 2}  # das freistehende Signal bleibt ohne Alternativen
+    for k, h in ((1, 3), (2, 2)):
+        narrow, usual, wide = v[k]
+        assert narrow < usual < wide and abs(usual - h) < 0.5 and wide - narrow > 0.3

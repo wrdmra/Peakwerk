@@ -861,11 +861,12 @@ class NmrView(QtWidgets.QWidget):
         self.redraw()
 
     def _unit(self) -> float | None:
+        return self._unit_of(self.ds) if self.ds else None
+
+    @staticmethod
+    def _unit_of(ds: Dataset) -> float | None:
         """Integral pro H: die Kalibrierung von Hand, sonst die der Multiplett-Auswertung (Median, nicht ein
         gerundetes Signal), sonst die der Integraltabelle; ohne Auswertung None."""
-        ds = self.ds
-        if not ds:
-            return None
         if ds.calibrated:
             return ds.calibrated
         units = [m.integral / m.nh for m in ds.mults if m.nh and m.integral > 0]
@@ -973,6 +974,20 @@ class NmrView(QtWidgets.QWidget):
         _fill(self.sig_table, rows, {3} if ds.mults else set())
         water = core.suppressed_water(s)
         self.sig_table.blockSignals(True)  # Farbe/Tooltip sind keine Änderung der H-Zahl
+        unit = self._unit_of(ds)
+        for k, (narrow, usual, wide) in (core.bound_variants(s, ds.mults, unit) if ds.mults and unit else {}).items():
+            if wide - narrow >= 0.3:  # H-Zahl hängt merklich an der Grenze zum Nachbarsignal
+                it = self.sig_table.item(k, 3)
+                it.setBackground(QtGui.QColor("#e8eefa"))
+                it.setForeground(QtGui.QColor("#1b2a4a"))
+                it.setToolTip(f"Überlagert: {narrow:.2f} H (nur Signalbereich) · {usual:.2f} H (übliche Grenzen) · "
+                              f"{wide:.2f} H (volle Flanke, in den Nachbarn hinein). Grenzen prüfen und das "
+                              "Multiplett bei Bedarf von Hand setzen; es bleibt beim Neuauswerten erhalten.")
+        for k, m in enumerate(ds.mults):
+            if m.manual:
+                it = self.sig_table.item(k, 1)  # Spalte 0 bleibt eine reine ppm-Angabe (Zoom liest sie)
+                it.setText(it.text() + " ✎")
+                it.setToolTip("Grenzen von Hand gesetzt; bleiben beim erneuten Auswerten erhalten.")
         for k, m in enumerate(ds.mults if water is not None else []):
             if abs(m.center - water) <= core.WATER_WINDOW:  # Integral wahrscheinlich zu klein
                 it = self.sig_table.item(k, 3)
@@ -1126,6 +1141,7 @@ class NmrView(QtWidgets.QWidget):
             self.ds.integrals.sort(key=lambda r: -r[0])
         elif self.vb.mode == "mult":
             m = core.analyse_multiplet(self.ds.spec, lo, hi)
+            m.manual = True
             unit = self._unit()
             self.ds.mults.append(m)
             if unit:  # vorhandene Auswertung oder Kalibrierung gilt weiter, nur das neue Signal bekommt H
@@ -1550,13 +1566,22 @@ class NmrView(QtWidgets.QWidget):
         self.redraw()
 
     def _analyse(self, ds: Dataset) -> None:
-        """Multipletts automatisch; eine Kalibrierung von Hand gilt weiter (außer „H aus Integralen“ ist gesetzt)."""
-        ds.mults = core.auto_analyse(ds.spec, self.total_h.value() or None)
+        """Multipletts automatisch; eine Kalibrierung von Hand gilt weiter (außer „H aus Integralen“ ist gesetzt).
+        Von Hand gesetzte Multipletts bleiben mit ihren Grenzen und ersetzen überlappende automatische."""
+        manual = [core.analyse_multiplet(ds.spec, m.lo, m.hi) for m in ds.mults if m.manual]
+        ds.mults = [m for m in core.auto_analyse(ds.spec, self.total_h.value() or None)
+                    if not any(m.lo <= k.hi and m.hi >= k.lo for k in manual)]
         ds.h_user = bool(self.total_h.value())
         if ds.calibrated and not self.total_h.value():
             for m in ds.mults:
                 m.nh = round(m.integral / ds.calibrated, 2)
             ds.h_user = True
+        if manual:
+            unit = self._unit_of(ds)
+            for m in manual:
+                m.manual = True
+                m.nh = round(m.integral / unit, 2) if unit else None
+            ds.mults = sorted(ds.mults + manual, key=lambda m: -m.center)
 
     def auto_all(self, *_) -> str:
         """Komplettauswertung der Probe des gewählten Experiments: für jedes 1H- und 13C-Spektrum Phase (nur aus FID),
@@ -1596,6 +1621,11 @@ class NmrView(QtWidgets.QWidget):
             res, msg = self._struct_result(ds)
             hits = library.search(self.lib_path, s, top=1)
             hint = core.quant_hint(s)
+            if s.nucleus == "1H" and ds.mults and self._unit_of(ds):
+                spread = [f"{ds.mults[k].center:.2f} ppm {a:.1f}–{c:.1f} H"
+                          for k, (a, _, c) in core.bound_variants(s, ds.mults, self._unit_of(ds)).items() if c - a >= 0.3]
+                if spread:
+                    hint = ((hint + " ") if hint else "") + "Überlagert, H-Zahl hängt an den Grenzen: " + "; ".join(spread) + "."
             out.append(f"{s.nucleus}: {line}" + (f"\nFragmente: {'; '.join(frags) or 'keine eindeutigen erkannt'}" if s.nucleus == "1H" else "")
                        + (f"\nHinweis: {hint}" if hint else "")
                        + (f"\nStrukturabgleich: {msg}" if msg else "")

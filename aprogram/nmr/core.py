@@ -744,6 +744,7 @@ class Multiplet:
     js: list[float]  # Kopplungskonstanten in Hz, absteigend
     integral: float = 0.0
     nh: float | None = None
+    manual: bool = False  # Grenzen von Hand gesetzt: bleiben beim erneuten Auswerten erhalten
 
     def text(self) -> str:
         n = ""
@@ -1015,6 +1016,20 @@ def integration_bounds(spec: Spectrum, regions: list[tuple[float, float]]) -> li
             if c - w >= hi:
                 hi2 = min(hi2, c - w)
         out[k] = (min(lo2, lo), max(hi2, hi))
+    return out
+
+
+def bound_variants(spec: Spectrum, mults: list["Multiplet"], unit: float) -> dict[int, tuple[float, float, float]]:
+    """Überlagerte Signale (Nachbarbereich näher als 24 Hz): H-Zahl mit knappen Grenzen (nur Signalbereich),
+    üblichen Grenzen (``integration_bounds``) und vollen 12 Hz Flanke auch in den Nachbarn hinein.
+    Index des Multipletts → (knapp, üblich, voll). Die Spanne zeigt, wie stark die H-Zahl an der Grenze hängt."""
+    ext = 12 / spec.mhz
+    regions = [(m.lo, m.hi) for m in mults]
+    out = {}
+    for k, ((lo, hi), (blo, bhi)) in enumerate(zip(regions, integration_bounds(spec, regions))):
+        if unit and any(j != k and a - hi < 2 * ext and lo - b < 2 * ext for j, (a, b) in enumerate(regions)):
+            out[k] = tuple(round(signal_integral(spec, a, b) / unit, 2)
+                           for a, b in ((lo, hi), (blo, bhi), (lo - ext, hi + ext)))
     return out
 
 
