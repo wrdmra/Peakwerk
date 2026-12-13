@@ -528,6 +528,52 @@ def test_project_copy_overview_missing_sources(tmp_path, monkeypatch):
     assert data["cif"]["comparison"]["paths"][0].endswith("lauf2.res")
 
 
+def test_old_project_copy_external_references(tmp_path, monkeypatch):
+    """Roadmap 1.7.0 Schritt 4: Kopien bis 1.6.0 verweisen auf Reflexe und Läufe außerhalb des Projekts."""
+    import json
+    from aprogram import session
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    box = QtWidgets.QMessageBox
+    src = tmp_path / "quelle"
+    src.mkdir()
+    res = DATA / "cif" / "benzol.res"
+    (src / "benzol.res").write_bytes(res.read_bytes())
+    (src / "lauf.res").write_bytes(res.read_bytes())
+    fcf = src / "struktur.fcf"
+    fcf.write_text("data_x\nloop_\n_refln_index_h\n_refln_index_k\n_refln_index_l\n_refln_F_squared_meas\n"
+                   "_refln_F_calc\n_refln_phase_calc\n1 0 0 9 2 0\n0 1 0 16 3 0\n0 0 1 4 1 0\n")
+    w = MainWindow()
+    w.views[13].open_path(src / "benzol.res")
+    w.views[13].maps.load(fcf)
+    w.views[13].comparison.include([src / "lauf.res"])
+    saved = session.export_project(w, tmp_path / "Projekt")
+    data = json.loads(saved.read_text(encoding="utf-8"))
+    data["cif"]["reflections"] = str(fcf)  # so speicherte 1.6.0
+    data["cif"]["comparison"]["paths"] = [str(src / "lauf.res")]
+    saved.write_text(json.dumps(data), encoding="utf-8")
+    assert session.external_references(saved) == [str(fcf), str(src / "lauf.res")]
+    errors = session.load(w, saved)
+    assert len(errors) == 2 and all("außerhalb der Projektkopie" in e for e in errors)
+
+    src.rename(tmp_path / "weg")  # zweiter Rechner: Originale fehlen, keine Karte aus fremder Quelle
+    assert session.load(w, saved) and w.views[13].maps.grid is None
+    ersatz = tmp_path / "ersatz.fcf"
+    ersatz.write_bytes((tmp_path / "weg" / "struktur.fcf").read_bytes())
+    monkeypatch.setattr(QtWidgets.QFileDialog, "getOpenFileName", lambda *a: (str(ersatz), ""))
+    answers = iter([box.StandardButton.Yes, box.StandardButton.No])
+    monkeypatch.setattr(box, "question", lambda *a: next(answers))
+    w = MainWindow()  # ohne ungespeicherte Änderungen, sonst fragt das Fenster zuerst danach
+    assert w.load(saved)
+    assert w.views[13].maps.path == ersatz and w.views[13].maps.grid is not None
+    assert w.views[13].comparison.runs.count() == 0
+
+    data["cif"]["reflections"] = "Messdaten/../../fremd.fcf"
+    saved.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError):
+        session.load(w, saved, exclude=[str(src / "lauf.res")])
+
+
 def test_session_change_isolated_and_failed_load_keeps_original(tmp_path, monkeypatch):
     from aprogram import session
 
