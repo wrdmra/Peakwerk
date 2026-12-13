@@ -116,3 +116,64 @@ def test_job_uses_separate_files(tmp_path):
     source.write_text("+external.ins")
     with pytest.raises(ValueError):
         prepare_job(source, hkl)
+
+
+def test_density_and_section_on_analytic_map(tmp_path):
+    """Abnahme 1.9.0: bekannte Karte prüft Vorzeichen und Lage."""
+    d, loops = core.read(RES)
+    loops[0]["_space_group_symop_operation_xyz"] = ["x,y,z"]
+    path = tmp_path / "test.fcf"
+    path.write_text(FCF + "1 0 0 8 2 90\n-1 0 0 10 2 -90\n")
+    grid = maps.load(path, d, loops).grid(True)  # 2 sin(2πx)/1000
+    assert maps.density(grid, [.25, .3, .7]) == pytest.approx(.002, rel=1e-3)
+    assert maps.density(grid, [.75, 0, 0]) == pytest.approx(-.002, rel=1e-3)
+    assert maps.density(grid, [1.25, 0, 0]) == pytest.approx(.002, rel=1e-3)  # periodisch
+    n = grid.array.shape[0]
+    assert maps.section_index(grid, [.25, 0, 0], 0) == n // 4
+    assert maps.section_index(grid, [-.0001, 0, 0], 0) == 0
+
+
+def test_neighbours_oblique_cell_symmetry_and_boundary():
+    """Abnahme 1.9.0: schiefwinklige Zelle, Nachbarn über die Zellgrenze und über Symmetrie."""
+    a, b, c, beta = 10.0, 12.0, 8.0, 110.0
+    cell_m = core.to_cartesian((a, b, c, 90, beta, 90))
+    lps = [{"_atom_site_label": ["C1", "O1"], "_atom_site_type_symbol": ["C", "O"],
+            "_atom_site_fract_x": ["0.95", "0.2"], "_atom_site_fract_y": ["0.25", "0.2"],
+            "_atom_site_fract_z": ["0", "0.2"]},
+           {"_space_group_symop_operation_xyz": ["x,y,z", "-x,-y,-z"]}]
+    near = dict(maps.neighbours([.05, .25, 0], lps, cell_m))  # Inversionsbild liegt 0,5 b entfernt
+    assert near["C1"] == pytest.approx(.1 * a)  # über die Zellgrenze x = 1
+    assert maps.neighbours([.8, .8, .8], lps, cell_m)[0] == ("O1", pytest.approx(0, abs=1e-9))  # Bild −x,−y,−z
+    expected = np.sqrt((.1 * a) ** 2 + (.1 * c) ** 2 + 2 * .01 * a * c * np.cos(np.radians(beta)))
+    lps[0]["_atom_site_fract_x"][0], lps[0]["_atom_site_fract_y"][0], lps[0]["_atom_site_fract_z"][0] = "0.1", "0", "0.1"
+    assert dict(maps.neighbours([0, 0, 0], lps, cell_m))["C1"] == pytest.approx(expected)  # Bild bei −x,−y,−z gleich weit
+    assert maps.neighbours([.5, .5, .5], lps, cell_m, limit=.5) == []
+
+
+def test_q_peak_opens_map_section(tmp_path):
+    """1.9.0: Klick auf einen Q-Peak öffnet den Kartenschnitt und nennt Dichte und Nachbarn."""
+    from aprogram.cif.view import CifView, QtWidgets
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    view = CifView()
+    view.open_path(RES)
+    view._select_peak(0, 0)  # ohne Reflexe: nur Markierung im Modell
+    assert view.tabs.currentWidget() is view.plot and view.plot.peak_index == 0
+    path = tmp_path / "test.fcf"
+    path.write_text(FCF + "1 0 0 9 2 0\n0 1 0 16 3 0\n0 0 1 4 1 0\n")
+    view.maps.load(path)
+    view.maps.axis.setCurrentIndex(0)
+    view._select_peak(0, 0)
+    m = view.maps
+    assert view.tabs.currentWidget() is m and view.plot.peak_index == 0
+    assert m.slider.value() == maps.section_index(m.grid, [.3, .3, .3], 0)
+    x, y = m.marker.getData()
+    assert list(x) == pytest.approx([.3]) and list(y) == pytest.approx([.3])
+    text = m.point.text()
+    assert text.startswith("Q1 · x 0.3000") and "ρ = " in text and "Fo − Fc" in text
+    assert ("Nächste Atome: " in text) or ("Kein Atom" in text)
+    m.slider.setValue((m.slider.value() + 3) % (m.slider.maximum() + 1))
+    assert len(m.marker.getData()[0]) == 0  # anderer Schnitt: keine Markierung
+    m.mode.setCurrentIndex(1)
+    assert "(Fo," in m.point.text()
+    view.close()

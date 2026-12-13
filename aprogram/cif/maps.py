@@ -172,3 +172,33 @@ def write_grid(grid, path):
     output.grid = grid
     output.update_ccp4_header()
     output.write_ccp4_map(str(path))
+
+
+def density(grid, point):
+    """Dichte (e/Å³) an einem Bruchpunkt, trilinear interpoliert; das Gitter ist periodisch."""
+    return float(grid.interpolate_value(gemmi.Fractional(*map(float, point))))
+
+
+def section_index(grid, point, axis):
+    """Schnitt des Gitters, der dem Bruchpunkt entlang ``axis`` (0, 1, 2 = x, y, z) am nächsten liegt."""
+    n = grid.array.shape[axis]
+    return int(round(float(point[axis]) % 1.0 * n)) % n
+
+
+def neighbours(point, lps, cell_m, limit=3.5, count=6):
+    """Nächste Atome eines Bruchpunkts über alle Symmetrieoperationen und Nachbarzellen: [(Label, Abstand Å)].
+    Je Atom zählt das nächste Symmetriebild; Abstände kartesisch, also auch in schiefwinkligen Zellen richtig."""
+    sites = core._sites(lps)
+    if not sites:
+        return []
+    p = np.asarray(point, float)
+    frac = np.array([s[2] for s in sites])
+    shifts = np.array(list(np.ndindex(3, 3, 3))) - 1
+    best = np.full(len(sites), np.inf)
+    for m, t in core.symops(lps):
+        d = frac @ m.T + t - p
+        d -= np.round(d)  # nächste Zelle, danach Nachbarzellen prüfen (schiefe Zellen)
+        for sh in shifts:
+            best = np.minimum(best, np.linalg.norm((d + sh) @ cell_m.T, axis=1))
+    order = [i for i in np.argsort(best, kind="stable") if best[i] <= limit][:count]
+    return [(sites[i][0], float(best[i])) for i in order]

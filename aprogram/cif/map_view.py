@@ -8,7 +8,7 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
 from .. import ui
-from . import maps
+from . import core, maps
 
 
 class MapView(QtWidgets.QWidget):
@@ -33,6 +33,12 @@ class MapView(QtWidgets.QWidget):
         self.plot.addItem(self.image)
         colors = pg.ColorMap([0, .5, 1], ["#b21e48", "#ffffff", "#1256ab"])
         self.image.setLookupTable(colors.getLookupTable(nPts=257))
+        self.marker = pg.ScatterPlotItem(symbol="x", size=16, pen=pg.mkPen("#111111", width=2))
+        self.plot.addItem(self.marker)
+        self.point = QtWidgets.QLabel()
+        self.point.setWordWrap(True)
+        self.point.setTextFormat(QtCore.Qt.TextFormat.PlainText)
+        self.point.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
         self.export = ui.button("CCP4 speichern …", self.save)
         self.external = ui.button("SHELX starten …", self.run_external, "SHELXT oder SHELXL mit Arbeitskopien starten")
         layout = QtWidgets.QVBoxLayout(self)
@@ -45,6 +51,7 @@ class MapView(QtWidgets.QWidget):
         bottom.addWidget(self.slider, 1)
         bottom.addWidget(self.position)
         layout.addLayout(bottom)
+        layout.addWidget(self.point)
         layout.addWidget(self.status)
         self.slider.valueChanged.connect(self.draw)
         self.axis.currentIndexChanged.connect(self.plane)
@@ -52,8 +59,10 @@ class MapView(QtWidgets.QWidget):
         self.reset()
 
     def reset(self):
-        self.path = self.data = self.grid = None
+        self.path = self.data = self.grid = self.marked = None
         self.image.clear()
+        self.marker.clear()
+        self.point.clear()
         self.slider.setValue(0)
         self.position.clear()
         self.slider.setEnabled(False)
@@ -100,6 +109,7 @@ class MapView(QtWidgets.QWidget):
         self.export.setEnabled(True)
         self.slider.setEnabled(True)
         self.plane()
+        self._describe()
 
     def plane(self):
         if self.grid is None:
@@ -121,6 +131,33 @@ class MapView(QtWidgets.QWidget):
         self.position.setText(f"{'xyz'[axis]} = {n/a.shape[axis]:.4f}")
         self.image.setImage(section, autoLevels=False, levels=self.levels)
         self.image.setRect(QtCore.QRectF(-.5/section.shape[0], -.5/section.shape[1], 1, 1))
+        if self.marked is not None and maps.section_index(self.grid, self.marked[1], axis) == n:
+            u, v = (self.marked[1][i] % 1.0 for i in range(3) if i != axis)
+            self.marker.setData([u], [v])
+        else:
+            self.marker.clear()  # Stelle liegt nicht in diesem Schnitt
+
+    def show_point(self, label, frac):
+        """Schnitt durch den Bruchpunkt zeigen, Stelle markieren, Dichte und Nachbaratome nennen."""
+        if self.grid is None:
+            return False
+        self.marked = (label, np.asarray(frac, float))
+        self.owner.tabs.setCurrentWidget(self)
+        self.slider.setValue(maps.section_index(self.grid, self.marked[1], self.axis.currentIndex()))
+        self.draw()
+        self._describe()
+        return True
+
+    def _describe(self):
+        if self.marked is None or self.grid is None:
+            return
+        label, f = self.marked
+        near = maps.neighbours(f, self.owner.lps, core.to_cartesian(core.cell(self.owner.d)))
+        self.point.setText(
+            f"{label} · x {f[0]:.4f}  y {f[1]:.4f}  z {f[2]:.4f} · ρ = {maps.density(self.grid, f):.3f} e/Å³ "
+            f"({self.mode.currentText()}, interpoliert) · "
+            + ("Nächste Atome: " + ", ".join(f"{name} {r:.2f} Å" for name, r in near) if near
+               else "Kein Atom näher als 3,5 Å"))
 
     def save(self):
         path, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Volumen speichern",
