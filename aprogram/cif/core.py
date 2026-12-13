@@ -677,7 +677,8 @@ class Structure:
 
 
 # Halbachsen-Faktor des 50-%-Ellipsoids: √χ²(0,5; 3 Freiheitsgrade)
-TELP50 = 1.5382
+TELP = {30: 1.19316899, 50: 1.53817225, 70: 1.91438522, 90: 2.50027771}  # √χ²(3, p)
+TELP50 = TELP[50]
 
 
 def u_cart(u: np.ndarray, m: np.ndarray) -> np.ndarray:

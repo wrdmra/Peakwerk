@@ -477,6 +477,23 @@ Malvern Zetasizer (`Size Classes (d.nm)`, `Intensity (Percent)`, `Volume (Percen
 
 ## Kristall (CIF)
 
+### Abbildungen für Publikationen ab 1.3.0
+
+- Unter **Ansicht → Stil** stehen Ellipsoide für 30, 50, 70 und 90 % Aufenthaltswahrscheinlichkeit
+  zur Wahl. Die Halbachsen skalieren mit der Wurzel des entsprechenden χ²-Quantils für drei
+  Freiheitsgrade. Isotrope H-Atome behalten ihren festen Darstellungsradius.
+- Unter **Ansicht → Beschriftung** die Namen einblenden und direkt im Bild verschieben.
+  Die Position bleibt relativ zum Atom erhalten. Abgerückte Namen erhalten eine Hinweislinie.
+- Unter **Abbildung** die Farbe für ein Element oder für ausgewählte Atome ändern. Für eine
+  einzelne Bindung beide Enden anklicken und „Einzelne Bindung …“ wählen. Einstellungen für
+  Atomnamen und Bindungspaare gelten auch für deren Symmetriekopien. Individuelle Werte haben
+  Vorrang vor allgemeinen Vorgaben. Die Sitzung speichert auch die Blickrichtung.
+- **Bild speichern** exportiert PNG mit bis zu sechsfacher Kantenlänge (maximal 80 Megapixel),
+  SVG oder eine einseitige PDF-Abbildung. PNG und SVG sind auf Wunsch transparent. Die Abbildung
+  enthält die aktive Messung. Für ein Bild ohne Markierungen zuerst ins Leere klicken.
+- **Bildunterschrift** erstellt aus der Ansicht einen kopierbaren deutschen Text. Er steht auch
+  im Kristallbericht. Die separate Bilddatei bleibt für die freie Platzierung im Manuskript ohne Textabsatz.
+
 ### Kristallpackung und Kontakte ab 1.2.0
 
 1. **Kristallpackung** aktivieren und für a, b und c jeweils eine bis drei Zellen wählen.
