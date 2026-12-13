@@ -149,6 +149,13 @@ def _apply_choices(data, exclude, replace) -> None:
         cmp["paths"] = [p for p in old if p is not None]
         keep = type(sel) is int and 0 <= sel < len(old) and old[sel] is not None
         cmp["selected"] = sum(p is not None for p in old[:sel]) if keep else (0 if cmp["paths"] else -1)
+        kept = [True] + [p is not None for p in old]  # Notizen und Markierung nach Laufnummer, 0 = Struktur
+        notes, pref = cmp.get("notes"), cmp.get("preferred")
+        if isinstance(notes, list) and len(notes) == len(kept):
+            cmp["notes"] = [n for n, k in zip(notes, kept) if k]
+        if type(pref) is int and 0 <= pref < len(kept):
+            cmp["preferred"] = sum(kept[:pref]) if kept[pref] else None
+            cmp["reason"] = cmp.get("reason", "") if kept[pref] else ""
 
 
 def export_project(window, folder: Path, exclude=(), replace=None) -> Path:
