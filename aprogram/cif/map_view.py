@@ -54,6 +54,8 @@ class MapView(QtWidgets.QWidget):
         layout.addWidget(self.point)
         layout.addWidget(self.status)
         self.slider.valueChanged.connect(self.draw)
+        self.plot.scene().sigMouseClicked.connect(self._clicked)
+        self.plot.setToolTip("Klick in die Karte: Koordinaten, Dichte und nächste Atome an dieser Stelle")
         self.axis.currentIndexChanged.connect(self.plane)
         self.mode.currentIndexChanged.connect(self.calculate)
         self.reset()
@@ -147,6 +149,22 @@ class MapView(QtWidgets.QWidget):
         self.draw()
         self._describe()
         return True
+
+    def _clicked(self, event):
+        if self.grid is None or event.button() != QtCore.Qt.MouseButton.LeftButton:
+            return
+        p = self.plot.getViewBox().mapSceneToView(event.scenePos())
+        self.pick(p.x(), p.y())
+
+    def pick(self, u, v):
+        """Stelle im aktuellen Schnitt wählen; ``u``, ``v`` sind die Bruchkoordinaten der beiden Bildachsen."""
+        axis = self.axis.currentIndex()
+        f = np.empty(3)
+        f[axis] = self.slider.value() / self.grid.array.shape[axis]
+        f[[i for i in range(3) if i != axis]] = u % 1.0, v % 1.0
+        self.marked = ("Punkt", f)
+        self.draw()
+        self._describe()
 
     def _describe(self):
         if self.marked is None or self.grid is None:
