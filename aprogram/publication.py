@@ -46,7 +46,7 @@ def collect(window):
     evans = window._evans_line()
     if evans:
         sections.append(Section("Evans", "Charakterisierung", evans))
-    for ds in nmr._sample_sets()[1]:
+    for ds in window.nmr_sets():
         s = ds.spec
         if getattr(s, "derived", False):
             continue

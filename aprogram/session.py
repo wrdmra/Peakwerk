@@ -22,7 +22,7 @@ VERSION = 1
 METHODS = ((2, "ms", ()), (3, "uv", ()), (4, "chrom", ()), (5, "thermal", ()), (6, "xrd", ("ref",)),
            (7, "pl", ("ref", "ex")), (8, "cv", ()), (9, "decay", ("irf",)), (10, "epr", ()),
            (11, "raman", ()), (12, "cd", ()), (13, "cif", ()), (14, "dls", ()))
-KEYS = {1: "ir", **{i: key for i, key, _ in METHODS}}  # Reiter → Schlüssel; NMR ordnet über den Probenordner zu
+KEYS = {0: "nmr", 1: "ir", **{i: key for i, key, _ in METHODS}}  # Reiter → Schlüssel; NMR: gewählter Probenordner
 ROLES = ("Probe", "Referenz", "unklar")
 
 
