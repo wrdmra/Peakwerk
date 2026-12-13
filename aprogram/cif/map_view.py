@@ -5,7 +5,7 @@ import tempfile
 
 import numpy as np
 import pyqtgraph as pg
-from PySide6 import QtCore, QtWidgets
+from PySide6 import QtCore, QtGui, QtWidgets
 
 from .. import ui
 from . import core, maps
@@ -33,6 +33,18 @@ class MapView(QtWidgets.QWidget):
         self.plot.addItem(self.image)
         colors = pg.ColorMap([0, .5, 1], ["#b21e48", "#ffffff", "#1256ab"])
         self.image.setLookupTable(colors.getLookupTable(nPts=257))
+        self.contours = []
+        for color in ("#1256ab", "#b21e48"):  # positiv blau, negativ rot wie die Farbkarte
+            item = pg.IsocurveItem(pen=pg.mkPen(color, width=1.5), axisOrder="col-major")
+            self.plot.addItem(item)
+            self.contours.append(item)
+        self.levels_sigma = []
+        for tip in ("Positive Kontur in Vielfachen von σ (0 = aus)", "Negative Kontur in Vielfachen von σ (0 = aus)"):
+            box = QtWidgets.QDoubleSpinBox(decimals=1, maximum=50, singleStep=.5, value=3, toolTip=tip)
+            box.setPrefix("+" if not self.levels_sigma else "−")
+            box.setSuffix(" σ")
+            box.valueChanged.connect(lambda _: self.draw())
+            self.levels_sigma.append(box)
         self.marker = pg.ScatterPlotItem(symbol="x", size=16, pen=pg.mkPen("#111111", width=2))
         self.plot.addItem(self.marker)
         self.point = QtWidgets.QLabel()
@@ -43,7 +55,8 @@ class MapView(QtWidgets.QWidget):
         self.external = ui.button("SHELX starten …", self.run_external, "SHELXT oder SHELXL mit Arbeitskopien starten")
         layout = QtWidgets.QVBoxLayout(self)
         top = QtWidgets.QHBoxLayout()
-        for widget in (ui.button("HKL / FCF öffnen …", self.choose), self.mode, self.axis, self.export, self.external):
+        for widget in (ui.button("HKL / FCF öffnen …", self.choose), self.mode, self.axis, QtWidgets.QLabel("Konturen"),
+                       *self.levels_sigma, self.export, self.external):
             top.addWidget(widget)
         layout.addLayout(top)
         layout.addWidget(self.plot, 1)
@@ -63,6 +76,8 @@ class MapView(QtWidgets.QWidget):
     def reset(self):
         self.path = self.data = self.grid = self.marked = None
         self.image.clear()
+        for item in self.contours:
+            item.setData(None)
         self.marker.clear()
         self.point.clear()
         self.slider.setValue(0)
@@ -107,7 +122,8 @@ class MapView(QtWidgets.QWidget):
         limit = max(abs(low), abs(high), 1e-10)
         self.levels = (-limit, limit)
         self.status.setText(f"{self.path.name} · {len(self.data.indices)} unabhängige Reflexe · {self.data.source}\n"
-                            f"Minimum {low:.4g} · Maximum {high:.4g} e/Å³ · Rot negativ · Weiß null · Blau positiv")
+                            f"Minimum {low:.4g} · Maximum {high:.4g} · σ = {maps.sigma(self.grid):.4g} e/Å³ · "
+                            "Rot negativ · Weiß null · Blau positiv")
         self.export.setEnabled(True)
         self.slider.setEnabled(True)
         self.plane()
@@ -133,6 +149,14 @@ class MapView(QtWidgets.QWidget):
         self.position.setText(f"{'xyz'[axis]} = {n/a.shape[axis]:.4f}")
         self.image.setImage(section, autoLevels=False, levels=self.levels)
         self.image.setRect(QtCore.QRectF(-.5/section.shape[0], -.5/section.shape[1], 1, 1))
+        sigma = maps.sigma(self.grid)
+        wrapped = np.pad(section, ((0, 1), (0, 1)), mode="wrap")  # periodisch: Linien reichen bis 1,0
+        to_frac = QtGui.QTransform()
+        to_frac.scale(1 / section.shape[0], 1 / section.shape[1])
+        to_frac.translate(-.5, -.5)  # Isolinien liegen bei Index + ½
+        for sign, item, box in zip((1, -1), self.contours, self.levels_sigma):
+            item.setTransform(to_frac)
+            item.setData(wrapped if box.value() and sigma else None, sign * box.value() * sigma)
         if self.marked is not None and maps.section_index(self.grid, self.marked[1], axis) == n:
             u, v = (self.marked[1][i] % 1.0 for i in range(3) if i != axis)
             self.marker.setData([u], [v])

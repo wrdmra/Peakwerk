@@ -1401,6 +1401,7 @@ class CifView(QtWidgets.QWidget):
                 "comparison": self.comparison.state(),
                 "reflections": str(self.maps.path) if self.maps.path else None,
                 "map_slice": [self.maps.mode.currentIndex(), self.maps.axis.currentIndex(), self.maps.slider.value()],
+                "map_contours": [box.value() for box in self.maps.levels_sigma],
                 "cell": self.show_cell.isChecked(), "hb": self.show_hb.isChecked(), "poly": self.show_poly.isChecked(),
                 "style": self.style.currentText(), "packing": self.packing.isChecked(), "measures": self.measures()}
 
@@ -1441,6 +1442,10 @@ class CifView(QtWidgets.QWidget):
                     self.maps.mode.setCurrentIndex(settings[0])
                     self.maps.axis.setCurrentIndex(settings[1])
                     self.maps.slider.setValue(settings[2])
+                contours = s.get("map_contours")
+                if isinstance(contours, list) and len(contours) == 2 and all(type(x) in (int, float) for x in contours):
+                    for box, value in zip(self.maps.levels_sigma, contours):
+                        box.setValue(value)  # Spinbox begrenzt auf 0 … 50 σ
             colors, offsets = s.get("colors"), s.get("offsets")
             if isinstance(colors, dict):
                 self.plot.colors = {k: v for k, v in colors.items() if isinstance(v, str)

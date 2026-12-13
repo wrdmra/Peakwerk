@@ -205,3 +205,42 @@ def test_click_in_map_describes_point(tmp_path):
     m._clicked(SimpleNamespace(button=lambda: QtCore.Qt.MouseButton.RightButton, scenePos=lambda: scene))
     assert m.marked[1] is f  # rechte Taste wählt nichts
     view.close()
+
+
+def test_positive_and_negative_contours(tmp_path):
+    """1.9.0: positive und negative Konturen getrennt in Vielfachen von σ."""
+    from aprogram.cif.view import CifView, QtWidgets
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    view = CifView()
+    view.open_path(RES)
+    view.lps[0]["_space_group_symop_operation_xyz"] = ["x,y,z"]  # wie die analytische Karte oben
+    path = tmp_path / "test.fcf"
+    path.write_text(FCF + "1 0 0 8 2 90\n-1 0 0 10 2 -90\n")  # 2 sin(2πx)/1000
+    m = view.maps
+    m.load(path)
+    m.axis.setCurrentIndex(2)
+    sigma = maps.sigma(m.grid)
+    assert sigma == pytest.approx(.002 / np.sqrt(2), rel=1e-3)
+    pos, neg = m.contours
+    plus, minus = m.levels_sigma
+    plus.setValue(1)
+    minus.setValue(1.2)
+    assert pos.level == pytest.approx(sigma) and neg.level == pytest.approx(-1.2 * sigma)
+
+    def xs(item):
+        item.generatePath()
+        mapped = item.transform().map(item.path)
+        return sorted({round(mapped.elementAt(i).x, 3) for i in range(mapped.elementCount())})
+    # sin(2πx) = 1/√2 bei x = 1/8 und 3/8; = −1,2/√2 bei x = 0,5 + asin(0,8485)/2π und 1 − …
+    assert xs(pos) == pytest.approx([.125, .375], abs=.01)
+    a = np.arcsin(1.2 / np.sqrt(2)) / (2 * np.pi)
+    assert xs(neg) == pytest.approx([.5 + a, 1 - a], abs=.01)
+    minus.setValue(0)
+    assert neg.path is None or neg.data is None  # 0 = aus
+    state = view.state()
+    assert state["map_contours"] == [1, 0]
+    plus.setValue(4)
+    view.restore(state, RES)
+    assert [b.value() for b in m.levels_sigma] == [1, 0]
+    view.close()

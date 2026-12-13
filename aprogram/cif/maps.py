@@ -202,3 +202,8 @@ def neighbours(point, lps, cell_m, limit=3.5, count=6):
             best = np.minimum(best, np.linalg.norm((d + sh) @ cell_m.T, axis=1))
     order = [i for i in np.argsort(best, kind="stable") if best[i] <= limit][:count]
     return [(sites[i][0], float(best[i])) for i in order]
+
+
+def sigma(grid):
+    """Standardabweichung der Karte (e/Å³), Maßstab für Konturen in Vielfachen von σ."""
+    return float(np.std(grid.array))
