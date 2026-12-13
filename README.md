@@ -477,6 +477,28 @@ Malvern Zetasizer (`Size Classes (d.nm)`, `Intensity (Percent)`, `Volume (Percen
 
 ## Kristall (CIF)
 
+### Elektronendichte ab 1.5.0
+
+Zuerst die passende CIF-, INS- oder RES-Datei öffnen. Unter **Elektronendichte** die Reflexdatei
+laden oder sie auf das Programm ziehen. **Fo** zeigt die ungewichtete Fourier-Karte,
+**Fo − Fc** die Differenzkarte. Die Achsen zeigen Bruchkoordinaten, auch bei schiefwinkligen Zellen.
+Mit dem Schieber durch die Schnitte blättern. **CCP4 speichern** exportiert das ganze Volumen.
+Rot kennzeichnet negative, Blau positive Werte. Der Nullreflex fehlt, die Karte hat Mittelwert null.
+
+- FCF LIST 6 liefert Fo², Fc und berechnete Phasen. Bei LIST 4 ergänzt das Atommodell die Phasen.
+  Auch CIF-Reflextabellen mit der Endung .hkl werden erkannt. Die ungewichtete Karte kann von den
+  Restdichtewerten der Verfeinerung abweichen. Die FCF-Werte müssen auf gemeinsamer Skala vorliegen. Vorhandene Zellparameter werden verglichen.
+- HKLF 4 liefert Intensitäten. Das Programm berechnet Fc und Phasen mit Gemmi aus dem Modell
+  und passt die Fo-Skala durch ungewichtete kleinste Quadrate an Fc an. Äquivalente Intensitäten
+  werden gemittelt, negative Mittelwerte auf null gesetzt. Systematische Auslöschungen entfallen.
+  Zuordnung, Indizierung und Ursprung selbst prüfen. Keine Zwillings-, Extinktions- oder anomale Korrektur.
+- Grenze von 32 MB, 300 000 verwendeten Reflexen und 16 Millionen Gitterpunkten.
+  Sitzungen merken sich Reflexdatei und Schnitt. Beim Wiederöffnen muss die Datei noch verfügbar sein.
+- **SHELX starten** übergibt eine geöffnete INS/RES und eine ausgewählte HKL als
+  `struktur.ins` und `struktur.hkl` in einem neuen Unterordner an ein separat installiertes
+  SHELXT oder SHELXL. Die Steueranweisungen müssen zum gewählten Programm passen.
+  Ergebnisse und `lauf.log` dort prüfen und die gewünschte Struktur anschließend öffnen.
+
 ### Kristallprüfung ab 1.4.0
 
 Bei RES- und INS-Dateien mit Q-Peaks zeigt der Reiter **Q-Peaks** die Bruchkoordinaten und Höhen in e/Å³.

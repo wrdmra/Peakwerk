@@ -14,6 +14,7 @@ from .. import ui
 from ..ms import core as ms
 from ..nmr.view import _fill, _table
 from . import checks, contacts, core, rings
+from .map_view import MapView
 
 
 _BRUSHES: dict[str, QtGui.QBrush] = {}
@@ -941,6 +942,8 @@ class CifView(QtWidgets.QWidget):
         self.peak_table.cellDoubleClicked.connect(self._select_peak)
         self.peak_tab = self.tabs.addTab(self.peak_table, "Q-Peaks")
         self.tabs.setTabVisible(self.peak_tab, False)
+        self.maps = MapView(self)
+        self.tabs.addTab(self.maps, "Elektronendichte")
         main = ui.column(self.tabs, self.info, ui.exp_card(self.text, self.exp_line))
         split = QtWidgets.QSplitter()
         split.addWidget(main)
@@ -961,6 +964,9 @@ class CifView(QtWidgets.QWidget):
 
     def open_path(self, path: Path, auto: bool = True) -> None:
         """Struktur laden; mit ``auto`` Polyeder an, sobald Metalle darin sind (aus einer Sitzung: wie gespeichert)."""
+        if path.suffix.lower() in (".hkl", ".fcf"):
+            self.maps.load(path)
+            return
         try:
             self.d, self.lps = core.read(path)
         except (OSError, ValueError) as e:
@@ -972,6 +978,7 @@ class CifView(QtWidgets.QWidget):
             self.show_poly.blockSignals(False)
             self.plot.show_poly = self.show_poly.isChecked()  # _build zeichnet gleich neu
         self.path = path
+        self.maps.reset()
         peaks = core._loop(self.lps, "_aprogram_peak_label")
         rows = list(zip(*(peaks.get("_aprogram_peak_" + key, []) for key in ("label", "x", "y", "z", "height"))))
         _fill(self.peak_table, rows)
@@ -1383,6 +1390,8 @@ class CifView(QtWidgets.QWidget):
                 "repeats": [w.value() for w in self.repeats],
                 "network": self.network.currentIndex(),
                 "peaks": self.show_peaks.isChecked(),
+                "reflections": str(self.maps.path) if self.maps.path else None,
+                "map_slice": [self.maps.mode.currentIndex(), self.maps.axis.currentIndex(), self.maps.slider.value()],
                 "cell": self.show_cell.isChecked(), "hb": self.show_hb.isChecked(), "poly": self.show_poly.isChecked(),
                 "style": self.style.currentText(), "packing": self.packing.isChecked(), "measures": self.measures()}
 
@@ -1412,6 +1421,15 @@ class CifView(QtWidgets.QWidget):
         self._options()
         if path:
             self.open_path(path, auto=False)
+            reflections = s.get("reflections")
+            if self.path == path and isinstance(reflections, str) and Path(reflections).suffix.lower() in (".fcf", ".hkl"):
+                settings = s.get("map_slice")
+                self.maps.load(Path(reflections))
+                if (isinstance(settings, list) and len(settings) == 3 and
+                        all(type(i) is int and 0 <= i <= limit for i, limit in zip(settings, (1, 2, 2048)))):
+                    self.maps.mode.setCurrentIndex(settings[0])
+                    self.maps.axis.setCurrentIndex(settings[1])
+                    self.maps.slider.setValue(settings[2])
             colors, offsets = s.get("colors"), s.get("offsets")
             if isinstance(colors, dict):
                 self.plot.colors = {k: v for k, v in colors.items() if isinstance(v, str)

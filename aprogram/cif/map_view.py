@@ -1,0 +1,178 @@
+"""Schnitte durch die Fourier-Karte und optionaler externer SHELX-Lauf."""
+from pathlib import Path
+import shutil
+import tempfile
+
+import numpy as np
+import pyqtgraph as pg
+from PySide6 import QtCore, QtWidgets
+
+from .. import ui
+from . import maps
+
+
+class MapView(QtWidgets.QWidget):
+    def __init__(self, owner):
+        super().__init__()
+        self.owner = owner
+        self.mode = QtWidgets.QComboBox()
+        self.mode.addItems(["Fo − Fc", "Fo"])
+        self.axis = QtWidgets.QComboBox()
+        self.axis.addItems(["x konstant", "y konstant", "z konstant"])
+        self.axis.setCurrentIndex(2)
+        self.slider = QtWidgets.QSlider(QtCore.Qt.Orientation.Horizontal)
+        self.position = QtWidgets.QLabel()
+        self.status = QtWidgets.QLabel()
+        self.status.setWordWrap(True)
+        self.status.setTextFormat(QtCore.Qt.TextFormat.PlainText)
+        self.plot = pg.PlotWidget(background="w")
+        self.plot.setAspectLocked()
+        for side in ("left", "bottom"):
+            self.plot.getAxis(side).setTextPen("#34485f")
+        self.image = pg.ImageItem(axisOrder="col-major")
+        self.plot.addItem(self.image)
+        colors = pg.ColorMap([0, .5, 1], ["#b21e48", "#ffffff", "#1256ab"])
+        self.image.setLookupTable(colors.getLookupTable(nPts=257))
+        self.export = ui.button("CCP4 speichern …", self.save)
+        self.external = ui.button("SHELX starten …", self.run_external, "SHELXT oder SHELXL mit Arbeitskopien starten")
+        layout = QtWidgets.QVBoxLayout(self)
+        top = QtWidgets.QHBoxLayout()
+        for widget in (ui.button("HKL / FCF öffnen …", self.choose), self.mode, self.axis, self.export, self.external):
+            top.addWidget(widget)
+        layout.addLayout(top)
+        layout.addWidget(self.plot, 1)
+        bottom = QtWidgets.QHBoxLayout()
+        bottom.addWidget(self.slider, 1)
+        bottom.addWidget(self.position)
+        layout.addLayout(bottom)
+        layout.addWidget(self.status)
+        self.slider.valueChanged.connect(self.draw)
+        self.axis.currentIndexChanged.connect(self.plane)
+        self.mode.currentIndexChanged.connect(self.calculate)
+        self.reset()
+
+    def reset(self):
+        self.path = self.data = self.grid = None
+        self.image.clear()
+        self.slider.setValue(0)
+        self.position.clear()
+        self.slider.setEnabled(False)
+        self.export.setEnabled(False)
+        self.status.setText("Struktur öffnen und zugehörige Reflexe laden (HKLF 4 oder FCF LIST 4/6).")
+
+    def choose(self):
+        if not self.owner.path:
+            self.status.setText("Zuerst die passende CIF-, RES- oder INS-Datei öffnen.")
+            return
+        path, _ = QtWidgets.QFileDialog.getOpenFileName(self, "Reflexe öffnen", str(self.owner.path.parent),
+                                                        "Reflexe (*.fcf *.hkl)")
+        if path:
+            self.load(Path(path))
+
+    def load(self, path):
+        self.reset()
+        self.owner.tabs.setCurrentWidget(self)
+        if not self.owner.path:
+            self.status.setText("Bitte zuerst die passende Kristallstruktur öffnen.")
+            return
+        try:
+            self.data = maps.load(path, self.owner.d, self.owner.lps, self.owner.path.suffix.lower() != ".cif")
+            self.path = path
+            self.calculate()
+        except (ValueError, RuntimeError, OSError, IndexError, OverflowError) as exc:
+            self.status.setText(f"{path.name} konnte nicht ausgewertet werden. {exc}")
+
+    def calculate(self):
+        if self.data is None:
+            return
+        try:
+            self.grid = self.data.grid(self.mode.currentIndex() == 0)
+        except (ValueError, RuntimeError, MemoryError) as exc:
+            self.reset()
+            self.status.setText(f"Keine Karte berechnet. {exc}")
+            return
+        a = self.grid.array
+        low, high = float(a.min()), float(a.max())
+        limit = max(abs(low), abs(high), 1e-10)
+        self.levels = (-limit, limit)
+        self.status.setText(f"{self.path.name} · {len(self.data.indices)} unabhängige Reflexe · {self.data.source}\n"
+                            f"Minimum {low:.4g} · Maximum {high:.4g} e/Å³ · Rot negativ · Weiß null · Blau positiv")
+        self.export.setEnabled(True)
+        self.slider.setEnabled(True)
+        self.plane()
+
+    def plane(self):
+        if self.grid is None:
+            return
+        axis = self.axis.currentIndex()
+        self.slider.setRange(0, self.grid.array.shape[axis] - 1)
+        x, y = [key for i, key in enumerate("xyz") if i != axis]
+        self.plot.setLabel("bottom", x + " (fraktionell)")
+        self.plot.setLabel("left", y + " (fraktionell)")
+        self.draw()
+        self.plot.setRange(xRange=(0, 1), yRange=(0, 1), padding=.02)
+
+    def draw(self):
+        if self.grid is None:
+            return
+        axis, n = self.axis.currentIndex(), self.slider.value()
+        a = self.grid.array
+        section = np.take(a, n, axis=axis)
+        self.position.setText(f"{'xyz'[axis]} = {n/a.shape[axis]:.4f}")
+        self.image.setImage(section, autoLevels=False, levels=self.levels)
+        self.image.setRect(QtCore.QRectF(-.5/section.shape[0], -.5/section.shape[1], 1, 1))
+
+    def save(self):
+        path, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Volumen speichern",
+            str(self.path.with_suffix("")) + ("-diff.ccp4" if self.mode.currentIndex() == 0 else "-fo.ccp4"),
+            "CCP4-Karte (*.ccp4)")
+        if path:
+            try:
+                maps.write_grid(self.grid, path)
+            except (RuntimeError, OSError) as exc:
+                QtWidgets.QMessageBox.warning(self, "Export", str(exc))
+
+    def run_external(self):
+        source = self.owner.path
+        if not source or source.suffix.lower() not in (".ins", ".res"):
+            QtWidgets.QMessageBox.information(self, "SHELX", "Zuerst eine INS- oder RES-Datei öffnen.")
+            return
+        hkl, _ = QtWidgets.QFileDialog.getOpenFileName(self, "HKL-Datei auswählen", str(source.parent), "HKL (*.hkl)")
+        if not hkl:
+            return
+        exe, _ = QtWidgets.QFileDialog.getOpenFileName(self, "Lokales SHELXT oder SHELXL auswählen", "",
+                                                       "SHELX (shelxt.exe shelxl.exe)")
+        if not exe:
+            return
+        try:
+            folder = prepare_job(source, Path(hkl))
+        except (OSError, ValueError) as exc:
+            QtWidgets.QMessageBox.warning(self, "SHELX", str(exc))
+            return
+        job = QtCore.QProcess(self)
+        self.job = job
+        job.setWorkingDirectory(str(folder))
+        job.setProcessChannelMode(QtCore.QProcess.ProcessChannelMode.MergedChannels)
+        job.setStandardOutputFile(str(folder / "lauf.log"))
+        self.external.setEnabled(False)
+        self.external.setText("SHELX läuft …")
+
+        def done(ok):
+            self.external.setEnabled(True)
+            self.external.setText("SHELX starten …")
+            result = "Lauf beendet" if ok else "Lauf fehlgeschlagen"
+            QtWidgets.QMessageBox.information(self, "SHELX", f"{result}. Protokoll und Ausgaben prüfen in\n{folder}")
+            job.deleteLater()
+
+        job.finished.connect(lambda code, status: done(code == 0 and status == QtCore.QProcess.ExitStatus.NormalExit))
+        job.errorOccurred.connect(lambda error: done(False) if error == QtCore.QProcess.ProcessError.FailedToStart else None)
+        job.start(exe, ["struktur"])
+
+
+def prepare_job(source, hkl):
+    if any(line.lstrip().startswith(b"+") for line in source.read_bytes().splitlines()):
+        raise ValueError("Für Arbeitskopien bitte eingebundene Dateien zuerst in die INS-Datei übernehmen.")
+    folder = Path(tempfile.mkdtemp(prefix="SHELX-", dir=source.parent))
+    shutil.copyfile(source, folder / "struktur.ins")
+    shutil.copyfile(hkl, folder / "struktur.hkl")
+    return folder
