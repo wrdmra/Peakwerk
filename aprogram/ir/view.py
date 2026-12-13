@@ -15,7 +15,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from ..nmr.view import BLUE, PEAK_C, LEAD_C, _fill, _table
 from .. import ui
 from ..plot import label_font, make_plot, spread, text_px
-from . import irlib, library, structure
+from . import irlib, library, measurement, structure
 
 BANDS = [(3200, 3650, "O–H / N–H"), (2800, 3100, "C–H"), (2100, 2270, "Dreifachbindung"),
          (1650, 1820, "C=O"), (1450, 1650, "C=C / Aromat"), (400, 1500, "Fingerprint")]
@@ -353,6 +353,10 @@ class IrView(QtWidgets.QWidget):
             + (f"<br><i>{r['warning']}</i>" if r.get("warning") else ""))
         self.redraw()
 
+    def mode(self) -> str:
+        """Messart der Probe (JCAMP-Kopf oder gewählte ATR-Korrektur); leer = unbekannt."""
+        return measurement.mode(self.path, self.atr.isChecked()) if self.path else ""
+
     def library_search(self) -> None:
         if not self.path:
             return
@@ -392,6 +396,8 @@ class IrView(QtWidgets.QWidget):
         lay.addWidget(t)
         lay.addWidget(QtWidgets.QLabel("Score = Korrelation + 0,5 · Peak-Überlappung; ab 1,0 mit Abstand ≥ 0,2 "
                                        "zum Zweiten eindeutig (NIST-Blindtest)."))
+        if note := measurement.phase_note(self.mode(), "Gas"):  # NIST-Referenzen: Gasphase
+            lay.addWidget(QtWidgets.QLabel("NIST-Referenzen sind Gasphasenspektren. " + note))
         d.show()
 
     def add_to_library(self, name: str | None = None, smiles: str | None = None) -> None:
@@ -402,14 +408,14 @@ class IrView(QtWidgets.QWidget):
             if not ok or not name.strip():
                 return
             smiles, _ = QtWidgets.QInputDialog.getText(self, "Eigene Bibliothek", "SMILES (optional):")
-        library.add_spectrum(self.lib_path, name.strip(), data[0], data[1], (smiles or "").strip())
+        library.add_spectrum(self.lib_path, name.strip(), data[0], data[1], (smiles or "").strip(), self.mode())
         self.compare.setText(f"„{name.strip()}“ in der eigenen Bibliothek gespeichert ({self.lib_path}).")
 
     def own_search(self) -> list[dict]:
         """Eigene Bibliothek durchsuchen; Trefferliste im Dialog, Doppelklick überlagert den Treffer als Referenz."""
         if not self.path or (data := self._load()) is None:
             return []
-        hits = library.search(self.lib_path, data[0], data[1])
+        hits = library.search(self.lib_path, data[0], data[1], mode=self.mode())
         if not hits:
             QtWidgets.QMessageBox.information(self, "Eigene Bibliothek", "Die eigene Bibliothek ist leer.")
             return []
@@ -417,11 +423,15 @@ class IrView(QtWidgets.QWidget):
         d.setWindowTitle("Eigene Bibliothek")
         d.resize(600, 350)
         lay = QtWidgets.QVBoxLayout(d)
-        t = _table(["Name", "SMILES", "r"])
-        _fill(t, [[h["name"], h["smiles"], f"{h['similarity']:.2f}"] for h in hits])
+        t = _table(["Name", "SMILES", "Messart", "r"])
+        mark = {True: "", None: " (?)", False: " (andere Phase)"}
+        _fill(t, [[h["name"], h["smiles"], (h["mode"] or "unbekannt") + mark[h["comparable"]],
+                   f"{h['similarity']:.2f}"] for h in hits])
         t.cellDoubleClicked.connect(lambda row, _c: (self.overlay_entry(hits[row]["name"]), d.close()))
         lay.addWidget(t)
-        lay.addWidget(QtWidgets.QLabel("Doppelklick: als Referenz überlagern."))
+        lay.addWidget(QtWidgets.QLabel(f"Messart der Probe: {self.mode() or 'unbekannt'}. Gleiche Phase zuerst; "
+                                       "bei anderer Phase sind O–H, N–H und C=O nicht direkt vergleichbar.\n"
+                                       "Doppelklick: als Referenz überlagern."))
         d.show()
         self._own_dialog = d
         return hits
@@ -548,6 +558,10 @@ class IrView(QtWidgets.QWidget):
         _fill(self.peaks, [[str(p["cm-1"]), f"{p['rel_int']:.2f}", p["shape"],
                             p["candidates"][0]["group"] if p["candidates"] else "—"] for p in r["peaks"]])
         extra = r.get("absent", []) + r.get("notes", [])
+        for x in measurement.xh_readings(r["peaks"], self.mode()):  # alle Deutungen, keine Auswahl
+            extra.append(f"Breite Bande {x['range']}, möglich: {x['reading']}"
+                         + (f" · dafür: {', '.join(x['support'])}" if x["support"] else "")
+                         + (f" · dagegen: {', '.join(x['against'])}" if x["against"] else ""))
         if "DBE" in r:
             extra.insert(0, f"Doppelbindungsäquivalente (DBE): {r['DBE']:g}")
         self.notes.setText("<br>".join(f"• {n}" for n in extra))
