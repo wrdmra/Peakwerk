@@ -77,6 +77,10 @@ Der [Test mit vorbereiteten Dateien](../tests/test_compare.py) (`test_external_j
 
 Festzuhalten sind SHELXL-Version, Betriebssystem, verwendete Dateien und ob die Schritte 3 bis 5 wie beschrieben abliefen. Ein solcher Lauf ist noch nicht dokumentiert, weil auf dem Entwicklungsrechner kein SHELXL installiert ist.
 
+## Sitzungen früherer Versionen
+
+Am 13. Dezember 2026 wurden mit dem ausgecheckten Tag v1.6.0 eine Sitzung und eine Projektkopie gespeichert: Ibuprofen ¹H und ¹³C, `aceton.jdx` und `benzol.res`. Beide wurden mit 2.0.0 geöffnet, aus dem Quellstand und mit dem installierten Programm. Beim Öffnen erschienen keine Hinweise. Die NMR-Einträge stimmen Feld für Feld überein. Im Reiter Kristallstruktur kommen nur die neuen Felder hinzu (Konturen, Isofläche, Notizen, bevorzugter Lauf und Status der Vergleichsläufe), jeweils mit Standardwerten. Nicht geprüft wurden Sitzungen vor 1.6.0 und Sitzungen mit Vergleichsläufen oder Reflexdateien aus 1.6.0.
+
 ## Ergebnis und Wiederholung
 
 Im vollständigen Lauf bestanden 311 Tests, keiner wurde übersprungen. Sechs Warnungen betrafen ein veraltetes Qt-Testereignis und das Lesen des Pulsprogramms bei synthetischen Relaxationsdaten. Die [45 ausgewählten Prüfungen](../tests/validation.txt) bestanden auch mit den Python-Funktionen. Die acht BMRB-Fälle sind in diesen Zahlen enthalten.
