@@ -1,0 +1,71 @@
+[
+ {
+  "name": "ibuprofen_1h",
+  "mhz": 499.87,
+  "solvent": "CDCl3",
+  "unit": 1319982611.8505266,
+  "signals": [
+   {
+    "center": 7.223,
+    "lo": 7.2021,
+    "hi": 7.2739,
+    "kind": "d",
+    "integral": 2705964354.293579,
+    "nh": 2.05
+   },
+   {
+    "center": 7.1044,
+    "lo": 7.0841,
+    "hi": 7.1279,
+    "kind": "d",
+    "integral": 2621752641.0,
+    "nh": 1.99
+   },
+   {
+    "center": 3.7107,
+    "lo": 3.6814,
+    "hi": 3.7409,
+    "kind": "q",
+    "integral": 1309580062.5,
+    "nh": 0.99
+   },
+   {
+    "center": 2.4499,
+    "lo": 2.4299,
+    "hi": 2.4723,
+    "kind": "d",
+    "integral": 2607482894.5,
+    "nh": 1.98
+   },
+   {
+    "center": 1.8483,
+    "lo": 1.8026,
+    "hi": 1.8941,
+    "kind": "m",
+    "integral": 1306455990.0,
+    "nh": 0.99
+   },
+   {
+    "center": 1.5022,
+    "lo": 1.4652,
+    "hi": 1.5529,
+    "kind": "d",
+    "integral": 3953590359.5,
+    "nh": 3.0
+   },
+   {
+    "center": 0.9007,
+    "lo": 0.8492,
+    "hi": 0.991,
+    "kind": "d",
+    "integral": 7936215849.5,
+    "nh": 6.02
+   }
+  ],
+  "fragments": [
+   "CH3–CH",
+   "Isobutyl",
+   "para-disubstituierter Aromat"
+  ]
+ }
+]
