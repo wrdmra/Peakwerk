@@ -355,7 +355,10 @@ class MainWindow(QtWidgets.QMainWindow):
         for r in range(self.nav.count()):
             if self.nav.item(r).data(QtCore.Qt.ItemDataRole.UserRole) == i:
                 self.nav.setCurrentRow(r)
-        self.page_title.setText(self.views[i].title if i < len(getattr(self, "views", [])) else "")
+        title = self.views[i].title if i < len(getattr(self, "views", [])) else ""
+        if title and i in session.KEYS and hasattr(self, "sample") and not self.belongs(self.views[i]):
+            title += f" · {self.role(self.views[i])}"  # Vergleichsdaten oder unklar, nicht Teil der Probe
+        self.page_title.setText(title)
         self.page_sub.setText(self._subtitles.get(i, ""))
 
     def _show(self, cls):
@@ -748,6 +751,10 @@ class MainWindow(QtWidgets.QMainWindow):
         form.addRow("Kennung", QtWidgets.QLabel(ident, textInteractionFlags=QtCore.Qt.TextInteractionFlag.TextSelectableByMouse))
         unclear = QtWidgets.QLabel(wordWrap=True, styleSheet="color: #b9770e")
         form.addRow(unclear)
+        change = QtWidgets.QLabel(wordWrap=True, objectName="sampleSwitch")
+        form.addRow(change)
+        before = {i: self.role(self.views[i]) for i in session.KEYS if self.views[i].path}
+        label = lambda i: f"{self.views[i].title} · {self.views[i].path.name}"  # noqa: E731
         combos, touched = {}, set()
         for i in session.KEYS:
             v = self.views[i]
@@ -762,10 +769,21 @@ class MainWindow(QtWidgets.QMainWindow):
             for i, box in combos.items():  # Vorschläge folgen Probe und Charge, bis selbst entschieden
                 if i not in touched and not self.decided(self.views[i]):
                     box.setCurrentText(session.suggest(self.views[i].path, name.text(), batch.text()))
-            names = [f"{self.views[i].title} · {self.views[i].path.name}" for i, box in combos.items()
-                     if box.currentText() == "unklar"]
+            names = [label(i) for i, box in combos.items() if box.currentText() == "unklar"]
             unclear.setText("Unklar, bitte zuordnen:\n" + "\n".join(names) if names else "")
             unclear.setVisible(bool(names))
+            new = (name.text().strip(), batch.text().strip())
+            switching = bool(s.get("name")) and new != (s.get("name", ""), s.get("batch", ""))
+            moved = [f"{label(i)}: {before[i]} → {box.currentText()}" for i, box in combos.items()
+                     if box.currentText() != before[i]]
+            kept = [f"{label(i)}: {self.decided(self.views[i])}" for i in combos
+                    if self.decided(self.views[i]) and i not in touched]
+            text = (f"Wechsel von {' / '.join(x for x in (s.get('name', ''), s.get('batch', '')) if x)} "
+                    f"zu {' / '.join(x for x in new if x) or 'ohne Probenname'}.\n"
+                    + ("Ändert sich:\n" + "\n".join(moved) if moved else "Keine Messung wechselt die Zuordnung.")
+                    + ("\nBleibt, selbst zugeordnet – bitte prüfen:\n" + "\n".join(kept) if kept else ""))
+            change.setText(text if switching else "")
+            change.setVisible(switching)
 
         name.textChanged.connect(refresh)
         batch.textChanged.connect(refresh)
@@ -780,6 +798,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.sample = {**s, "id": ident, "name": name.text().strip(), "batch": batch.text().strip()}
             for i, box in combos.items():
                 self.set_role(self.views[i], box.currentText())
+            self._sync_nav(self.tabs.currentIndex())
         d.deleteLater()
 
     def sample_report(self, path: Path | None = None) -> bool:
@@ -836,7 +855,8 @@ class MainWindow(QtWidgets.QMainWindow):
         use = self.belongs
         groups = ir.res["groups"] if ir.res and use(ir) else None
         smiles = nmr.smiles.text().strip() or ir.smiles.text().strip()
-        skipped = "".join(f"\nNicht verwendet: {x}" for x in self.excluded())
+        skipped = "".join(f"\n{'Vergleichsdaten' if x.endswith('(Referenz)') else 'Nicht verwendet'}: {x}"
+                          for x in self.excluded())
         return crosscheck.report(crosscheck.check(
             d1[0].mults if d1 else None, [p.ppm for p in core.drop_solvent(d13[0].spec, d13[0].peaks)] if d13 else None,
             groups, smiles, hrms=(ms.formula.text(), ms.adduct.currentText(), ms._found() if use(ms) else None),
