@@ -78,14 +78,21 @@ def save(window, path: Path) -> None:
 
 
 def _sources(data):
+    """Alle Messpfade als (Behälter, Schlüssel); gemeinsam für Kopie, Pfadauflösung und Wiederherstellung."""
     for experiment in data["nmr"]:
         yield experiment, "path"
-    if data["ir"]["path"]:
+    if (data.get("ir") or {}).get("path"):
         yield data["ir"], "path"
     for _, method, extras in METHODS:
         for key in ("path", *extras):
-            if data[method].get(key):
+            if (data.get(method) or {}).get(key):
                 yield data[method], key
+    cif = data.get("cif") or {}
+    if cif.get("reflections"):
+        yield cif, "reflections"
+    runs = (cif.get("comparison") or {}).get("paths")
+    if isinstance(runs, list):
+        yield from ((runs, i) for i, p in enumerate(runs) if isinstance(p, str) and p)
 
 
 def _reject_links(directory, names):
@@ -159,6 +166,8 @@ def load(window, path: Path) -> list[str]:
 
 def _restore(window, data: dict, path: Path) -> list[str]:
     old_base = data.get("base", str(path.parent))
+    for state, key in _sources(data):  # verschobene Ordner: auch Reflexe und Vergleichsläufe wiederfinden
+        state[key] = str(_find(state[key], old_base, path.parent))
     v = window.views[0]
     errors = []
     for e in data["nmr"]:

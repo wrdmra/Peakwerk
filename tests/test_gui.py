@@ -442,6 +442,45 @@ def test_portable_project(tmp_path):
     assert not (tmp_path / "unvollständig").exists()
 
 
+def test_portable_project_keeps_reflections_and_comparison_runs(tmp_path):
+    """Roadmap 1.7.0: Reflexe und gleichnamige Vergleichsläufe gehören in die Kopie."""
+    from aprogram import session
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    src = tmp_path / "quelle"
+    runs = [src / name / "lauf.res" for name in ("a", "b")]
+    res = DATA / "cif" / "benzol.res"
+    for i, run in enumerate(runs):
+        run.parent.mkdir(parents=True)
+        run.write_text(res.read_text().replace("0.0389", f"0.03{i}9"))
+    (src / "benzol.res").write_bytes(res.read_bytes())
+    fcf = src / "struktur.fcf"
+    fcf.write_text("data_x\nloop_\n_refln_index_h\n_refln_index_k\n_refln_index_l\n_refln_F_squared_meas\n"
+                   "_refln_F_calc\n_refln_phase_calc\n1 0 0 9 2 0\n0 1 0 16 3 0\n0 0 1 4 1 0\n")
+    w = MainWindow()
+    view = w.views[13]
+    view.open_path(src / "benzol.res")
+    view.maps.load(fcf)
+    view.comparison.include(runs)
+    view.comparison.runs.setCurrentIndex(1)
+    view.maps.mode.setCurrentIndex(1)
+    view.maps.axis.setCurrentIndex(2)
+    view.maps.slider.setValue(1)
+    before = view.state()
+    project = tmp_path / "Projekt"
+    saved = session.export_project(w, project)
+    assert len(list((project / "Messdaten").rglob("lauf.res"))) == 2
+    src.rename(tmp_path / "unerreichbar")
+    assert session.load(w, saved) == []
+    after = w.views[13].state()
+    assert after["map_slice"] == before["map_slice"] == [1, 2, 1]
+    assert after["comparison"]["selected"] == 1
+    paths = [Path(after["path"]), Path(after["reflections"]), *map(Path, after["comparison"]["paths"])]
+    assert all(p.is_relative_to(project) and p.is_file() for p in paths)
+    assert "0.0319" in paths[-1].read_text()  # der zweite Lauf, nicht der gleichnamige erste
+    assert str(tmp_path / "quelle") not in saved.read_text(encoding="utf-8")
+
+
 def test_session_change_isolated_and_failed_load_keeps_original(tmp_path, monkeypatch):
     from aprogram import session
 
