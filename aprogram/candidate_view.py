@@ -70,6 +70,15 @@ class CandidateDialog(W.QDialog):
         bar.addWidget(self.use_nmr)
         bar.addWidget(self.use_ir)
         bar.addWidget(self.use_ms)
+        from .cif.view import CifView
+        self.cif = next((v for v in window.views if isinstance(v, CifView)), None)
+        own_cif = bool(self.cif and self.cif.d) and window.belongs(self.cif)
+        self.use_cif = W.QCheckBox(f"Kristall  {self.cif.path.name if self.cif and self.cif.path else 'keine Struktur'}"
+                                   + (note(self.cif, own_cif) if self.cif and self.cif.d else ""), checked=own_cif)
+        self.use_cif.setEnabled(own_cif)
+        self.use_cif.setToolTip("Schweratomformel, Konnektivität und H-Zahl des Moleküls im Kristall; Salz oder Solvat "
+                                "werden genannt. Zählt nicht für die Reihenfolge.")
+        bar.addWidget(self.use_cif)
         layout.addLayout(bar)
         layout.addWidget(W.QLabel("Nur Messungen derselben Probe kombinieren. Eigene Kandidaten je Zeile als SMILES, optional mit Namen."))
         self.editor = W.QPlainTextEdit(placeholderText="CCO Ethanol\nCOC Dimethylether")
@@ -95,9 +104,9 @@ class CandidateDialog(W.QDialog):
         layout.addLayout(actions)
         self.summary = W.QLabel(wordWrap=True, textFormat=QtCore.Qt.TextFormat.PlainText)
         layout.addWidget(self.summary)
-        self.table = W.QTableWidget(0, 9)
-        self.table.setHorizontalHeaderLabels(["Kandidat", "Formel", "¹H", "¹³C", "2D", "IR", "HRMS", "Abweichung",
-                                              "ohne 2D"])
+        self.table = W.QTableWidget(0, 10)
+        self.table.setHorizontalHeaderLabels(["Kandidat", "Formel", "¹H", "¹³C", "2D", "IR", "HRMS", "Kristall",
+                                              "Abweichung", "ohne 2D"])
         self.table.setEditTriggers(W.QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(W.QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(W.QAbstractItemView.SelectionMode.SingleSelection)
@@ -130,7 +139,8 @@ class CandidateDialog(W.QDialog):
         self.copy.clicked.connect(self.copy_report)
         layout.addWidget(footer)
         self.editor.textChanged.connect(self.clear)
-        for option in (self.examples, self.library, self.generate, self.use_nmr, self.use_ir, self.use_ms, self.use_2d):
+        for option in (self.examples, self.library, self.generate, self.use_nmr, self.use_ir, self.use_ms, self.use_2d,
+                       self.use_cif):
             option.toggled.connect(self.clear)
         self.clear()
         self.evaluate()
@@ -196,6 +206,13 @@ class CandidateDialog(W.QDialog):
                 if self.ms.found.text().strip() and data.found is None:
                     raise ValueError("Ungültiges m/z im MS-Reiter.")
                 data.adduct, data.tolerance = self.ms.adduct.currentText(), self.ms.tol.value()
+            if self.use_cif.isChecked():
+                from .cif import core as cif_core, molecules
+
+                struct = cif_core.structure(self.cif.d, self.cif.lps)
+                data.crystal = molecules.components(struct) if struct else []
+                notes.append(f"Kristall  {self.cif.path} ({len(data.crystal)} verschiedene Moleküle). "
+                             "Die Spezies im Kristall muss nicht die in Lösung sein.")
             entries = self.entries(notes)
             self.results, errors = candidates.rank(entries, data, generate_isomers=self.generate.isChecked(),
                                                    use_2d=self.use_2d.isChecked())
@@ -216,7 +233,7 @@ class CandidateDialog(W.QDialog):
         self.notes = "\n".join(notes + errors)
         self.table.setRowCount(len(self.results))
         for i, r in enumerate(self.results):
-            values = [r.name, r.formula, *(r.cells.get(k, "–") for k in ("1H", "13C", "2D", "IR", "HRMS")),
+            values = [r.name, r.formula, *(r.cells.get(k, "–") for k in ("1H", "13C", "2D", "IR", "HRMS", "Kristall")),
                       ", ".join(r.conflicts) or "–", str(r.position)]
             for j, text in enumerate(values):
                 item = W.QTableWidgetItem(text)
