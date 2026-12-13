@@ -130,3 +130,41 @@ def test_same_name_other_batch_is_unclear(tmp_path, monkeypatch):
     monkeypatch.setattr(QtWidgets.QDialog, "exec", edit)
     w.sample_dialog()
     assert w.decided(ir) == "Referenz" and w.sample["batch"] == "Charge 1"
+
+
+def test_reference_marked_and_sample_switch_preview(tmp_path, monkeypatch):
+    """1.8.0 Schritt 3: Vergleichsdaten kenntlich, Probenwechsel zeigt, was mitwechselt."""
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    folder = tmp_path / "DM-7" / "Charge 1"
+    folder.mkdir(parents=True)
+    (folder / "ir.jdx").write_bytes((DATA / "ir" / "aceton.jdx").read_bytes())
+    (folder / "benzol.res").write_bytes((DATA / "cif" / "benzol.res").read_bytes())
+    w = MainWindow()
+    w.sample = {"name": "DM-7", "batch": "Charge 1"}
+    ir, cif = w.views[1], w.views[13]
+    ir.open_path(folder / "ir.jdx")
+    cif.open_path(folder / "benzol.res")
+    w.set_role(cif, "Probe")  # selbst entschieden
+    w.tabs.setCurrentIndex(1)
+    w._sync_nav(1)
+    assert w.page_title.text() == ir.title
+
+    seen = {}
+
+    def switch(dialog):
+        change = dialog.findChild(QtWidgets.QLabel, "sampleSwitch")
+        assert not change.text()  # ohne Wechsel keine Vorschau
+        dialog.findChildren(QtWidgets.QLineEdit)[1].setText("Charge 2")
+        seen["text"] = change.text()
+        return QtWidgets.QDialog.DialogCode.Accepted
+    monkeypatch.setattr(QtWidgets.QDialog, "exec", switch)
+    w.sample_dialog()
+    text = seen["text"]
+    assert text.startswith("Wechsel von DM-7 / Charge 1 zu DM-7 / Charge 2.")
+    assert f"{ir.title} · ir.jdx: Probe → unklar" in text
+    assert "Bleibt, selbst zugeordnet" in text and f"{cif.title} · benzol.res: Probe" in text
+    assert w.page_title.text() == f"{ir.title} · unklar"
+    w.set_role(ir, "Referenz")
+    w._sync_nav(1)
+    assert w.page_title.text() == f"{ir.title} · Referenz"
+    assert f"Vergleichsdaten: {ir.title}: ir.jdx (Referenz)" in w.crosscheck_text()
