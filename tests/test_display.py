@@ -116,14 +116,24 @@ def test_mausrad_verkleinert_spektrum_und_holt_es_zurueck():
                                QtCore.Qt.ScrollPhase.NoScrollPhase, False)
         QtWidgets.QApplication.sendEvent(vp, ev)
 
+    def settle():  # Gleiten zu Ende laufen lassen
+        v._glide.setCurrentTime(v._glide.duration())
+        _app().processEvents()
+
     wheel(-12)  # Touchpad: kleiner Schritt, kein Sprung
+    settle()
     assert before - v.vsplit.sizes()[0] == 8
     assert v.curve.opts["autoDownsample"] and v.curve.opts["clipToView"]  # sonst ruckelt das Verkleinern
-    for _ in range(10):
+    wheel(-120)
+    assert v._glide.state() == QtCore.QAbstractAnimation.State.Running and v.vsplit.sizes()[0] > before - 88
+    for _ in range(9):  # schnelle Rasten während des Gleitens: Ziel wandert weiter
         wheel(-120)
+    settle()
     small = v.vsplit.sizes()[0]
-    assert small == v.SPEC_MIN < before
+    assert small == v.SPEC_MIN < before and v._ann  # danach wieder beschriftet
+    assert v.curve.opts["pen"].widthF() == display.get("nmr")["width"]  # beim Gleiten 1 px, danach wie eingestellt
     for _ in range(10):
         wheel(120)
+    settle()
     assert v.vsplit.sizes()[0] == before
     w.hide()

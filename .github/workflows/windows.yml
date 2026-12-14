@@ -1,8 +1,8 @@
 name: Windows-Build
 
 on:
-  push: {branches: [main], tags: ["v*"]}
-  pull_request:
+  # nur bei Versions-Tags (großer Schritt fertig) oder von Hand; sonst wird lokal gebaut und installiert
+  push: {tags: ["v*"]}
   workflow_dispatch:
     inputs:
       release:
