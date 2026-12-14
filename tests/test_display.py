@@ -9,6 +9,7 @@ import pyqtgraph as pg  # noqa: E402
 from PySide6 import QtCore, QtGui, QtWidgets  # noqa: E402
 
 from aprogram import display, ui  # noqa: E402
+from aprogram.nmr.view import HL_C, MULT_C  # noqa: E402
 
 DATA = Path(__file__).parent / "data"
 
@@ -77,6 +78,11 @@ def test_nmr_schalter_und_gruppennamen_im_ganzen_spektrum():
     v._annotate()
     full = _texts(v)
     assert {"Isobutyl", "para-disubstituierter Aromat"} <= set(full)  # ganzes Spektrum: ein Name je Gruppe
+    for it in v._ann:  # keine schrägen Linien von „δ Typ“ zur Klammer quer durch die Namenszeile
+        if isinstance(it, pg.PlotCurveItem) and it.opts["pen"].color().name() in (MULT_C, HL_C):
+            x, y = it.getData()
+            conn = it.opts["connect"]
+            assert not any(conn[i] and x[i] != x[i + 1] and y[i] != y[i + 1] for i in range(len(x) - 1))
 
     def numbers(texts):
         return [t for t in texts if t.replace(".", "", 1).isdigit()]
@@ -110,6 +116,9 @@ def test_mausrad_verkleinert_spektrum_und_holt_es_zurueck():
                                QtCore.Qt.ScrollPhase.NoScrollPhase, False)
         QtWidgets.QApplication.sendEvent(vp, ev)
 
+    wheel(-12)  # Touchpad: kleiner Schritt, kein Sprung
+    assert before - v.vsplit.sizes()[0] == 8
+    assert v.curve.opts["autoDownsample"] and v.curve.opts["clipToView"]  # sonst ruckelt das Verkleinern
     for _ in range(10):
         wheel(-120)
     small = v.vsplit.sizes()[0]
