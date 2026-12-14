@@ -10,7 +10,7 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from .. import chem, ui
+from .. import chem, display, ui
 from ..plot import label_font, make_plot, spread, text_px
 from . import core
 from . import assign2d, core2d, fragments, library, purity, relax, structure
@@ -92,6 +92,7 @@ class NmrView(QtWidgets.QWidget):
         self._ann: list[pg.GraphicsObject] = []  # Beschriftung, nach jedem Zoom in Pixeln neu gesetzt
         self._ann_timer = QtCore.QTimer(self, singleShot=True, interval=0)
         self._ann_timer.timeout.connect(self._annotate)
+        self.disp = display.get("nmr")  # Anzeigeeinstellungen (Menü „Anzeige dieser Methode“)
 
         # links: Proben und Experimente; leer: große Ablagefläche für Bruker-Ordner
         self.list = QtWidgets.QListWidget()
@@ -182,13 +183,15 @@ class NmrView(QtWidgets.QWidget):
             t.cellDoubleClicked.connect(lambda r, c, t=t, col=col, ed=editable: c not in ed and self._zoom_row(t, r, col))
             t.setToolTip("Doppelklick: zum Signal springen")
 
-        vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
+        vsplit = self.vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
         vsplit.addWidget(page1d)
         vsplit.addWidget(self.tabs)
         vsplit.setStretchFactor(0, 5)  # Spektrum groß wie in den anderen Reitern; Tabellen darunter ziehbar
         vsplit.setStretchFactor(1, 2)
         vsplit.setSizes([640, 260])
         vsplit.setChildrenCollapsible(False)  # Spektrum klein ziehen, um die Gruppen zu sehen – nie ganz weg
+        self._spec_h = 0  # Spektrumhöhe vor dem Verkleinern per Mausrad
+        self.sig_table.viewport().installEventFilter(self)
 
         # rechts: schmaler Inspektor
         self.right_1d = ui.inspector(
@@ -217,6 +220,26 @@ class NmrView(QtWidgets.QWidget):
         lay.setContentsMargins(0, 0, 0, 0)
         lay.addWidget(split)
         self.setEnabled(True)
+
+    SPEC_MIN = 180  # so klein wird das Spektrum beim Scrollen in der Signaltabelle höchstens
+
+    def eventFilter(self, obj, ev) -> bool:  # noqa: N802
+        """Mausrad über der Signaltabelle: erst das Spektrum verkleinern (mehr Signale sichtbar), dann scrollen;
+        zurück nach oben wächst das Spektrum wieder auf die alte Höhe."""
+        if ev.type() == QtCore.QEvent.Type.Wheel and obj is self.sig_table.viewport():
+            spec, rest = self.vsplit.sizes()
+            dy = ev.angleDelta().y()
+            bar = self.sig_table.verticalScrollBar()
+            if dy < 0 and spec > self.SPEC_MIN:
+                self._spec_h = max(self._spec_h, spec)
+                step = min(spec - self.SPEC_MIN, 80)
+                self.vsplit.setSizes([spec - step, rest + step])
+                return True
+            if dy > 0 and bar.value() == bar.minimum() and spec < self._spec_h:
+                step = min(self._spec_h - spec, 80)
+                self.vsplit.setSizes([spec + step, rest - step])
+                return True
+        return super().eventFilter(obj, ev)
 
     def _cmd_done(self, text: str) -> None:
         """Antwort im Tooltip der Befehlszeile und in der Statuszeile."""
@@ -660,11 +683,21 @@ class NmrView(QtWidgets.QWidget):
 
     PEAK_H, MULT_H, INT_H = 60, 40, 36  # Höhe der Beschriftungszeilen in Pixeln
 
+    def apply_display(self, values: dict) -> None:
+        self.disp = values
+        self._last_strips = None  # Zeilen können wegfallen: Höhe neu einpassen
+        self.redraw()
+
+    def _rows(self) -> tuple[bool, bool, bool]:
+        """Welche Beschriftungszeilen gezeigt werden: Peakwerte, Multipletts/Gruppen, Integrale."""
+        ds, d = self.ds, self.disp
+        return (bool(ds and ds.peaks and d["peaks"]), bool(ds and ds.mults and (d["mults"] or d["groups"])),
+                bool(ds and (ds.integrals or ds.mults) and d["int_values"]))
+
     def _strips(self) -> tuple[int, int]:
         """Platz oben (Peak- und Multiplettzeile) und unten (Integralzeile) in Pixeln."""
-        ds = self.ds
-        top = 10 + (self.PEAK_H if ds and ds.peaks else 0) + (self.MULT_H if ds and ds.mults else 0)
-        return top, 6 + (self.INT_H if ds and (ds.integrals or ds.mults) else 0)
+        peaks, mults, ints = self._rows()
+        return 10 + (self.PEAK_H if peaks else 0) + (self.MULT_H if mults else 0), 6 + (self.INT_H if ints else 0)
 
     def _fit_y(self) -> None:
         """Höhe nach dem Zoomen wie in TopSpin: größtes sichtbares Signal reicht bis unter die Beschriftung,
@@ -728,8 +761,11 @@ class NmrView(QtWidgets.QWidget):
             us = spread([(hi - x) / px for x in xs], gap)
             return [hi - u * px for u in us]
 
+        d = self.disp
+        show_peaks, show_mults, show_ints = self._rows()
+        peak_c, int_c = d["peak_color"], d["int_color"]
         row = y1 - 4 * py
-        if ds.peaks:
+        if show_peaks:
             vis = sorted((p for p in ds.peaks if lo <= p.ppm <= hi), key=lambda p: -p.ppm)
             room = int((hi - lo) / px / 12)
             if len(vis) > room:  # zu viele: die höchsten beschriften
@@ -739,48 +775,68 @@ class NmrView(QtWidgets.QWidget):
             # die Multiplettzeile darunter bleibt frei: Führungslinie dort unterbrochen
             gap_top, gap_bot = row - self.PEAK_H * py, row - (self.PEAK_H + self.MULT_H) * py
             for p, x in zip(vis, place([p.ppm for p in vis], 12)):
-                text(f"{p.ppm:.{3 if s.nucleus == '1H' else 1}f}", PEAK_C, x, row, (1, 0.5), 90)
+                text(f"{p.ppm:.{3 if s.nucleus == '1H' else 1}f}", peak_c, x, row, (1, 0.5), 90)
                 knee = foot - 12 * py
                 end = p.height + 3 * py if 0 < p.height < knee else knee
-                if not ds.mults or end >= gap_top:
+                if not show_mults or end >= gap_top:
                     line(LEAD_C, [x, x, p.ppm, p.ppm], [foot, foot - 4 * py, knee, end])
                     continue
                 line(LEAD_C, [x, x, p.ppm, p.ppm], [foot, foot - 4 * py, knee, gap_top])
                 if end < gap_bot:
                     line(LEAD_C, [p.ppm, p.ppm], [gap_bot, end])
             row -= self.PEAK_H * py
-        if ds.mults:
+        if show_mults:
+            frags = self._fragments()
             names: dict[int, list[str]] = {}
-            for f in self._fragments():
+            for f in frags:
                 for i in f.mult_indices:
                     names.setdefault(i, []).append(f.name)
             ks = sorted((k for k in range(len(ds.mults)) if ds.mults[k].lo <= hi and ds.mults[k].hi >= lo),
                         key=lambda k: -ds.mults[k].center)
-            labels = [f"{ds.mults[k].center:.2f} {ds.mults[k].kind}" + "".join(f"\n{n}" for n in names.get(k, []))
-                      for k in ks]
-            gap = 10 + max((text_px(t) for t in labels), default=20)
-            if len(ks) * gap > 0.8 * (hi - lo) / px:  # zu eng: Fragmentnamen erst beim Hineinzoomen zeigen
-                labels = [t.split("\n")[0] for t in labels]
-                gap = 10 + max((text_px(t) for t in labels), default=20)
             ybr = row - (self.MULT_H - 6) * py
-            for k, t, x in zip(ks, labels, place([ds.mults[k].center for k in ks], gap)):
-                m, c = ds.mults[k], HL_C if k in ds.frag_hl else MULT_C
-                text(t, c, x, row, (0.5, 0))
-                bracket(c, m.lo, m.hi, ybr, False)
-                tb = row - (14 * (1 + t.count("\n")) + 1) * py
-                if abs(x - m.center) > 3 * px and tb > ybr:
-                    line(c, [x, m.center], [tb, ybr])
+            tight = False
+            if d["mults"]:
+                labels = [f"{ds.mults[k].center:.2f} {ds.mults[k].kind}"
+                          + ("".join(f"\n{n}" for n in names.get(k, [])) if d["groups"] else "") for k in ks]
+                gap = 10 + max((text_px(t) for t in labels), default=20)
+                if len(ks) * gap > 0.8 * (hi - lo) / px:  # zu eng: Gruppennamen je Fragment statt je Signal
+                    labels = [t.split("\n")[0] for t in labels]
+                    gap = 10 + max((text_px(t) for t in labels), default=20)
+                    tight = True
+                for k, t, x in zip(ks, labels, place([ds.mults[k].center for k in ks], gap)):
+                    m, c = ds.mults[k], HL_C if k in ds.frag_hl else MULT_C
+                    text(t, c, x, row, (0.5, 0))
+                    bracket(c, m.lo, m.hi, ybr, False)
+                    tb = row - (14 * (1 + t.count("\n")) + 1) * py
+                    if abs(x - m.center) > 3 * px and tb > ybr:
+                        line(c, [x, m.center], [tb, ybr])
+            if d["groups"] and (tight or not d["mults"]):
+                # im ganzen Spektrum: ein Name je Fragment über allen seinen Signalen, wie die Gruppen im IR
+                spans = []
+                for f in frags:
+                    ms = [ds.mults[i] for i in f.mult_indices if i < len(ds.mults)]
+                    ms = [m for m in ms if m.lo <= hi and m.hi >= lo]
+                    if ms:
+                        spans.append((f.name, min(m.lo for m in ms), max(m.hi for m in ms)))
+                spans.sort(key=lambda g: -(g[1] + g[2]))
+                if spans:
+                    y = row - (15 if d["mults"] else 0) * py  # unter den Werten „δ Typ“
+                    gap = 10 + max(text_px(n) for n, _a, _b in spans)
+                    for (n, a, b), x in zip(spans, place([(a + b) / 2 for _n, a, b in spans], gap)):
+                        text(n, MULT_C, x, y, (0.5, 0))
+                        if not d["mults"]:
+                            bracket(MULT_C, a, b, ybr, False)
         regs = ([(lo_, hi_, self._int_text(raw)) for lo_, hi_, raw in ds.integrals] if ds.integrals else
                 [(m.lo, m.hi, f"{m.nh:.1f} H" if m.nh is not None else "") for m in ds.mults])
         regs = sorted((r for r in regs if r[0] <= hi and r[1] >= lo), key=lambda r: -(r[0] + r[1]))
-        if regs:
+        if regs and show_ints:
             ybr = y0 + (self.INT_H - 2) * py
             gap = 10 + max(text_px(r[2]) for r in regs)
             for (a, b, t), x in zip(regs, place([(r[0] + r[1]) / 2 for r in regs], gap)):
-                bracket(INT_C, a, b, ybr, True)
-                text(t, INT_C, x, ybr - 3 * py, (0.5, 0))
+                bracket(int_c, a, b, ybr, True)
+                text(t, int_c, x, ybr - 3 * py, (0.5, 0))
                 if abs(x - (a + b) / 2) > 3 * px:
-                    line(INT_C, [x, (a + b) / 2], [ybr - 3 * py, ybr])
+                    line(int_c, [x, (a + b) / 2], [ybr - 3 * py, ybr])
         # Integralkurven wie in TopSpin: laufende Summe über jedem Bereich, knapp über dem Signal; gemeinsamer
         # Maßstab, damit die Stufenhöhen die Flächen vergleichbar zeigen
         cums = []
@@ -790,12 +846,12 @@ class NmrView(QtWidgets.QWidget):
             if len(x) > 1:
                 order = np.argsort(-x)  # von hohem zu niedrigem δ, wie gelesen
                 cums.append((x[order], np.cumsum(y[order]), float(y.max())))
-        if cums:
+        if cums and d["int_curves"]:
             big = max(c[-1] for _x, c, _m in cums) or 1.0
             step = 0.25 * (y1 - y0)  # größte Stufe: ein Viertel der Höhe
             for x, c, peak in cums:
                 base = min(peak + 0.04 * (y1 - y0), y1 - step - (self._strips()[0] + 4) * py)  # unter den Namen
-                add(pg.PlotCurveItem(x, base + c / big * step, pen=pg.mkPen(INT_C, width=1.3)))
+                add(pg.PlotCurveItem(x, base + c / big * step, pen=pg.mkPen(int_c, width=1.3)))
         for k in ds.frag_hl:  # markierte Signale (Tabelle/Fragment): Fläche unter dem Signal
             if k < len(ds.mults):
                 sl = s.window(ds.mults[k].lo, ds.mults[k].hi)
