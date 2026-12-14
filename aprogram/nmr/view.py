@@ -707,7 +707,7 @@ class NmrView(QtWidgets.QWidget):
         self._ann_timer.start()
         self._tables()
 
-    PEAK_H, MULT_H, INT_H = 60, 40, 36  # Höhe der Beschriftungszeilen in Pixeln
+    PEAK_H, MULT_H, INT_H = 60, 44, 36  # Höhe der Beschriftungszeilen in Pixeln
 
     def apply_display(self, values: dict) -> None:
         self.disp = values
@@ -790,6 +790,14 @@ class NmrView(QtWidgets.QWidget):
             us = spread([(hi - x) / px for x in xs], gap)
             return [hi - u * px for u in us]
 
+        def place_w(xs, widths):  # wie place, aber Abstand nach der eigenen Breite jeder Beschriftung (Pixel)
+            offs, o = [], 0.0
+            for i, w_ in enumerate(widths):
+                o += (widths[i - 1] + w_) / 2 + 10 if i else 0
+                offs.append(o)
+            us = spread([(hi - x) / px - o_ for x, o_ in zip(xs, offs)], 0)  # Abstand steckt in offs
+            return [hi - (u + o_) * px for u, o_ in zip(us, offs)]
+
         d = self.disp
         show_peaks, show_mults, show_ints = self._rows()
         peak_c, int_c = d["peak_color"], d["int_color"]
@@ -841,20 +849,22 @@ class NmrView(QtWidgets.QWidget):
                     if abs(x - m.center) > 3 * px and tb > ybr and not (tight and d["groups"]):
                         line(c, [x, m.center], [tb, ybr])
             if d["groups"] and (tight or not d["mults"]):
-                # im ganzen Spektrum: ein Name je Fragment über allen seinen Signalen, wie die Gruppen im IR
-                spans = []
-                for f in frags:
-                    ms = [ds.mults[i] for i in f.mult_indices if i < len(ds.mults)]
-                    ms = [m for m in ms if m.lo <= hi and m.hi >= lo]
-                    if ms:
-                        spans.append((f.name, min(m.lo for m in ms), max(m.hi for m in ms)))
-                spans.sort(key=lambda g: -(g[1] + g[2]))
+                # im ganzen Spektrum: ein Name je Block benachbarter Signale derselben Gruppe, wie die Gruppen im IR.
+                # Nicht je Fragment über alle Signale: liegen andere dazwischen, stünde der Name über fremden Signalen
+                spans, last = [], None
+                for k in ks:
+                    n, m = (names.get(k) or [None])[0], ds.mults[k]
+                    if n is not None and n == last:
+                        spans[-1] = (n, min(spans[-1][1], m.lo), max(spans[-1][2], m.hi), spans[-1][3] + 1)
+                    elif n is not None:
+                        spans.append((n, m.lo, m.hi, 1))
+                    last = n
                 if spans:
                     y = row - (15 if d["mults"] else 0) * py  # unter den Werten „δ Typ“
-                    gap = 10 + max(text_px(n) for n, _a, _b in spans)
-                    for (n, a, b), x in zip(spans, place([(a + b) / 2 for _n, a, b in spans], gap)):
+                    xs = place_w([(a + b) / 2 for _n, a, b, _c in spans], [text_px(n) for n, *_ in spans])
+                    for (n, a, b, count), x in zip(spans, xs):
                         text(n, MULT_C, x, y, (0.5, 0))
-                        if not d["mults"]:
+                        if not d["mults"] or count > 1:  # eine Klammer über den ganzen Block: gehört zusammen
                             bracket(MULT_C, a, b, ybr, False)
         regs = ([(lo_, hi_, self._int_text(raw)) for lo_, hi_, raw in ds.integrals] if ds.integrals else
                 [(m.lo, m.hi, f"{m.nh:.1f} H" if m.nh is not None else "") for m in ds.mults])

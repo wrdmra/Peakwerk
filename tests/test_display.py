@@ -77,7 +77,14 @@ def test_nmr_schalter_und_gruppennamen_im_ganzen_spektrum():
     v.vb.autoRange()
     v._annotate()
     full = _texts(v)
-    assert {"Isobutyl", "para-disubstituierter Aromat"} <= set(full)  # ganzes Spektrum: ein Name je Gruppe
+    assert {"Isobutyl", "para-disubstituierter Aromat"} <= set(full)  # ganzes Spektrum: Namen der Gruppen
+    # Name über seinen eigenen Signalen: Isobutyl (2.45, 1.85 | 0.90) wird von CH3–CH (1.50) unterbrochen
+    pos = {}
+    for it in v._ann:
+        if isinstance(it, pg.TextItem) and it.toPlainText() in ("Isobutyl", "CH3–CH"):
+            pos.setdefault(it.toPlainText(), []).append(it.pos().x())
+    assert len(pos["Isobutyl"]) == 2 and len(pos["CH3–CH"]) == 2
+    assert min(pos["Isobutyl"]) < min(pos["CH3–CH"]) < max(pos["Isobutyl"]) < max(pos["CH3–CH"])
     for it in v._ann:  # keine schrägen Linien von „δ Typ“ zur Klammer quer durch die Namenszeile
         if isinstance(it, pg.PlotCurveItem) and it.opts["pen"].color().name() in (MULT_C, HL_C):
             x, y = it.getData()
