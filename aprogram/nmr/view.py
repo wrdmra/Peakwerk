@@ -121,6 +121,7 @@ class NmrView(QtWidgets.QWidget):
         # nur so viele Punkte wie Pixel zeichnen („peak“ behält jede Spitze): sonst ~0,5 s je Bild beim Größeändern
         self.curve.setDownsampling(auto=True, method="peak")
         self.curve.setClipToView(True)
+        self.curve.opts["autoDownsampleFactor"] = 1.0  # ein Bereich je Pixel (Vorgabe 5 lässt bei 1,3 px ~40 ms je Bild)
         self.vb.on_range = self._range
         self.vb.on_click = self._click
         self.vb.sigRangeChanged.connect(self._ann_timer.start)
@@ -194,6 +195,9 @@ class NmrView(QtWidgets.QWidget):
         vsplit.setSizes([640, 260])
         vsplit.setChildrenCollapsible(False)  # Spektrum klein ziehen, um die Gruppen zu sehen – nie ganz weg
         self._spec_h = 0  # Spektrumhöhe vor dem Verkleinern per Mausrad
+        self._glide = QtCore.QVariantAnimation(self, duration=150, easingCurve=QtCore.QEasingCurve.Type.OutCubic)
+        self._glide.valueChanged.connect(self._glide_step)
+        self._glide.finished.connect(self._glide_done)
         self.sig_table.viewport().installEventFilter(self)
 
         # rechts: schmaler Inspektor
@@ -226,22 +230,40 @@ class NmrView(QtWidgets.QWidget):
 
     SPEC_MIN = 180  # so klein wird das Spektrum beim Scrollen in der Signaltabelle höchstens
 
+    def _slide(self, height: int) -> None:
+        """Spektrumhöhe weich zum Ziel gleiten lassen; ein neuer Radschritt setzt das Ziel einfach weiter."""
+        if self._glide.state() != QtCore.QAbstractAnimation.State.Running:
+            # breite Linien zeichnet Qt ~10 ms langsamer je Bild: beim Gleiten 1 px, am Ende wieder wie eingestellt
+            self._pen = self.curve.opts["pen"]
+            self.curve.setPen(pg.mkPen(self._pen.color(), width=1))
+        self._glide.stop()
+        self._glide.setStartValue(self.vsplit.sizes()[0])
+        self._glide.setEndValue(int(height))
+        self._glide.start()
+
+    def _glide_done(self) -> None:
+        self.curve.setPen(self._pen)
+        self._ann_timer.start()  # Beschriftung erst am Ende neu setzen
+
+    def _glide_step(self, height) -> None:
+        total = sum(self.vsplit.sizes())
+        self.vsplit.setSizes([int(height), total - int(height)])
+
     def eventFilter(self, obj, ev) -> bool:  # noqa: N802
         """Mausrad über der Signaltabelle: erst das Spektrum verkleinern (mehr Signale sichtbar), dann scrollen;
         zurück nach oben wächst das Spektrum wieder auf die alte Höhe."""
         if ev.type() == QtCore.QEvent.Type.Wheel and obj is self.sig_table.viewport():
-            spec, rest = self.vsplit.sizes()
+            gliding = self._glide.state() == QtCore.QAbstractAnimation.State.Running
+            spec = self._glide.endValue() if gliding else self.vsplit.sizes()[0]  # Ziel zählt, nicht Zwischenstand
             dy = ev.angleDelta().y()
             bar = self.sig_table.verticalScrollBar()
             move = max(1, abs(dy) * 2 // 3)  # eine Raste (120) = 80 px; Touchpad: viele kleine Schritte statt Sprünge
             if dy < 0 and spec > self.SPEC_MIN:
                 self._spec_h = max(self._spec_h, spec)
-                step = min(spec - self.SPEC_MIN, move)
-                self.vsplit.setSizes([spec - step, rest + step])
+                self._slide(max(self.SPEC_MIN, spec - move))
                 return True
             if dy > 0 and bar.value() == bar.minimum() and spec < self._spec_h:
-                step = min(self._spec_h - spec, move)
-                self.vsplit.setSizes([spec + step, rest - step])
+                self._slide(min(self._spec_h, spec + move))
                 return True
         return super().eventFilter(obj, ev)
 
@@ -729,6 +751,9 @@ class NmrView(QtWidgets.QWidget):
         for it in self._ann:
             self.plot.removeItem(it)
         self._ann = []
+        glide = getattr(self, "_glide", None)
+        if glide is not None and glide.state() == QtCore.QAbstractAnimation.State.Running:
+            return  # während des Gleitens nicht neu beschriften (~20 ms je Bild); danach einmal
         ds = self.ds
         if ds is None:
             return
