@@ -118,6 +118,9 @@ class NmrView(QtWidgets.QWidget):
         # Mitte oben: Werkzeugleiste, Spektrum, Befehlszeile
         self.plot, self.vb = make_plot("δ / ppm")
         self.curve = self.plot.plot([], [], pen=pg.mkPen(BLUE, width=1))
+        # nur so viele Punkte wie Pixel zeichnen („peak“ behält jede Spitze): sonst ~0,5 s je Bild beim Größeändern
+        self.curve.setDownsampling(auto=True, method="peak")
+        self.curve.setClipToView(True)
         self.vb.on_range = self._range
         self.vb.on_click = self._click
         self.vb.sigRangeChanged.connect(self._ann_timer.start)
@@ -230,13 +233,14 @@ class NmrView(QtWidgets.QWidget):
             spec, rest = self.vsplit.sizes()
             dy = ev.angleDelta().y()
             bar = self.sig_table.verticalScrollBar()
+            move = max(1, abs(dy) * 2 // 3)  # eine Raste (120) = 80 px; Touchpad: viele kleine Schritte statt Sprünge
             if dy < 0 and spec > self.SPEC_MIN:
                 self._spec_h = max(self._spec_h, spec)
-                step = min(spec - self.SPEC_MIN, 80)
+                step = min(spec - self.SPEC_MIN, move)
                 self.vsplit.setSizes([spec - step, rest + step])
                 return True
             if dy > 0 and bar.value() == bar.minimum() and spec < self._spec_h:
-                step = min(self._spec_h - spec, 80)
+                step = min(self._spec_h - spec, move)
                 self.vsplit.setSizes([spec + step, rest - step])
                 return True
         return super().eventFilter(obj, ev)
@@ -808,7 +812,8 @@ class NmrView(QtWidgets.QWidget):
                     text(t, c, x, row, (0.5, 0))
                     bracket(c, m.lo, m.hi, ybr, False)
                     tb = row - (14 * (1 + t.count("\n")) + 1) * py
-                    if abs(x - m.center) > 3 * px and tb > ybr:
+                    # bei der Namenszeile darunter keine Schräglinie, sie liefe quer durch die Namen
+                    if abs(x - m.center) > 3 * px and tb > ybr and not (tight and d["groups"]):
                         line(c, [x, m.center], [tb, ybr])
             if d["groups"] and (tight or not d["mults"]):
                 # im ganzen Spektrum: ein Name je Fragment über allen seinen Signalen, wie die Gruppen im IR
