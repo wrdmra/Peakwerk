@@ -643,3 +643,29 @@ def test_aenderung_in_jedem_reiter_und_fehlermeldung(tmp_path, monkeypatch):
     except PermissionError as e:
         appmod.show_error(type(e), e, e.__traceback__)
     assert shown and "gesperrt" in shown[0]
+
+
+def test_strukturaufklaerung_kuerzel_im_messreihenfenster(monkeypatch):
+    """Strg+Umschalt+K öffnet die Strukturaufklärung auch, wenn das Fenster „Messreihe“ aktiv ist."""
+    from PySide6 import QtCore, QtTest
+
+    from aprogram import candidate_view
+
+    opened = []
+    monkeypatch.setattr(candidate_view.CandidateDialog, "exec", lambda self: opened.append(1) or 0)
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = MainWindow()
+    w.show()
+    series = w.series_dialog()
+    series.activateWindow()
+    series.setFocus()
+    QtWidgets.QApplication.processEvents()
+    QtTest.QTest.keyClick(series, QtCore.Qt.Key.Key_K,
+                          QtCore.Qt.KeyboardModifier.ControlModifier | QtCore.Qt.KeyboardModifier.ShiftModifier)
+    assert opened == [1]
+    for key in (QtCore.Qt.Key.Key_Shift, QtCore.Qt.Key.Key_Control):  # sonst bleibt Umschalt für spätere Tests gedrückt
+        QtTest.QTest.keyRelease(w, key)
+    assert QtWidgets.QApplication.keyboardModifiers() == QtCore.Qt.KeyboardModifier.NoModifier
+    series.close()
+    series.deleteLater()
+    w.hide()

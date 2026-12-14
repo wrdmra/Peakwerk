@@ -1366,7 +1366,7 @@ class NmrView(QtWidgets.QWidget):
         ds = self.ds
         s = ds.spec
         e = ex.ImageExporter(self.plot.getPlotItem())
-        e.parameters()["width"] = 1800
+        e.parameters()["width"] = 3000  # rund 450 dpi im PDF, scharf auch beim Hineinzoomen
         img = e.export(toBytes=True)
         doc = QtGui.QTextDocument()
         doc.addResource(QtGui.QTextDocument.ResourceType.ImageResource, QtCore.QUrl("spektrum.png"), img)
