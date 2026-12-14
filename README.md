@@ -174,6 +174,13 @@ Im NMR-Bereich:
 - **IR** gleich aufgebaut: Spektrum, darunter „Analysieren“ mit SMILES und die Ergebnisse (funktionelle Gruppen,
   Struktur, Banden, Hinweise), rechts Öffnen/Einfügen, Einstellungen und Vergleich & Bibliothek.
 
+## Anzeige anpassen
+
+**Menü → Anzeige dieser Methode …** gilt für die gerade gezeigte Methode und bleibt nach dem Neustart erhalten:
+Farbe und Breite der Messkurve, Gitterlinien und ob Werte und Beschriftungen im Diagramm erscheinen. Im NMR
+zusätzlich einzeln: Peakwerte, Multipletts, Gruppennamen im ganzen Spektrum, Integralklammern mit Werten,
+Integralkurven sowie die Farben von Peakwerten und Integralen. „Standardwerte“ stellt die Vorgaben wieder her, „Übernehmen“ speichert.
+
 ## NMR
 
 - **Öffnen:** Probenordner (mit den Experimentnummern 1, 2, …) oder einzelnes Experiment wählen bzw. ins Fenster ziehen.
@@ -190,9 +197,14 @@ Im NMR-Bereich:
   Doppelklick = ganzes Spektrum; Mausrad = Intensität (Basislinie bleibt stehen); Strg+Mausrad = Zoom in x;
   Esc = zurück zum Zoom. Integral und Multiplett: Bereiche nacheinander ziehen, der Mauszeiger zeigt das Werkzeug.
 - **Beschriftung (wie MestReNova):** in festen Zeilen statt über den Signalen – oben die Peak-Werte (senkrecht, mit
-  Führungslinien), darunter die Multipletts (Klammer, „δ Typ“, Fragment beim Hineinzoomen), unter der Basislinie
-  die Integrale (Klammer und Wert, ohne Integralkurven). Überlappende Beschriftungen werden seitlich verteilt und
-  nach jedem Zoom neu gesetzt. Im IR stehen die Bandenwerte ebenso in einer eigenen Zeile mit Führungslinie.
+  Führungslinien), darunter die Multipletts (Klammer, „δ Typ“, beim Hineinzoomen das Fragment je Signal), unter der
+  Basislinie die Integrale (Klammer und Wert), über den Signalen die Integralkurven. Im ganzen Spektrum steht je
+  Fragment ein Gruppenname über allen seinen Signalen (z. B. „para-disubstituierter Aromat“, „Isobutyl“).
+  Überlappende Beschriftungen werden seitlich verteilt und nach jedem Zoom neu gesetzt. Im IR stehen die
+  Bandenwerte ebenso in einer eigenen Zeile mit Führungslinie. Was davon erscheint, stellt **Menü → Anzeige dieser
+  Methode …** ein.
+- **Signaltabelle mit dem Mausrad:** über der Tabelle nach unten drehen verkleinert zuerst das Spektrum, damit mehr
+  Signale sichtbar werden, danach scrollt die Tabelle. Zurück nach oben wächst das Spektrum wieder.
 - **Verarbeitung:** Phase 0./1. Ordnung von Hand (Pivot: größter Peak) oder automatisch, Basislinie, Referenz
   (Klick auf Peak oder automatisch auf die Mitte des Lösungsmittelsignals, Werte nach Fulmer 2010, CDCl3 = 7.26/77.16).
   Eine Referenzänderung gilt für alle Spektren der Probe mit diesem Kern (auch DEPT und 2D-Achsen).
@@ -681,7 +693,8 @@ Im Charakterisierungsdialog (Zeile „Evans“): Verschiebung Δδ des Referenzs
 **Menü → Probenbericht (alle Methoden) als PDF …** (Strg+Umschalt+P): ein PDF für die ganze Probe – vorn der
 Charakterisierungsabsatz und die Befunde der Gesamtprüfung, danach je Methode mit Daten (NMR, IR, MS/EA, UV/Vis,
 HPLC/GC, TGA/DSC, PXRD, Fluoreszenz, CV, Lebensdauer, EPR, Raman, CD, CIF, DLS) eine Seite mit Spektrum/Kurve, Experimentalzeile und Ergebnistabelle.
-Dateiname-Vorschlag ist der Probenname.
+Dateiname-Vorschlag ist der Probenname. Diagramme stehen in allen PDF-Berichten verlustfrei und mit rund 450 dpi
+im Dokument, damit Linien und Multipletts auch beim Hineinzoomen scharf bleiben.
 
 ## Probe gesamt prüfen (alle Methoden)
 

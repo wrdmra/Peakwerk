@@ -11,7 +11,7 @@ from pathlib import Path
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from . import __version__, characterisation, crosscheck, series, session, style
+from . import __version__, characterisation, crosscheck, display, series, session, style
 from . import ui
 from .ui import row as ui_row
 from .ir.view import IrView
@@ -86,6 +86,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self.views = [cls() for cls in MODULES]
         for v in self.views:
             self.tabs.addTab(v, v.title)
+            if display.method_of(v) in display.NAMES:
+                display.apply(v)
         self.setCentralWidget(self._frame())
         self._connect_views()
         self.session_path: Path | None = None
@@ -136,6 +138,7 @@ class MainWindow(QtWidgets.QMainWindow):
         m.addAction("NMR-Datenordner stapelweise auswerten …", self.batch)
         m.addAction("Charakterisierung für den Experimentalteil …", self.characterisation, QtGui.QKeySequence("Ctrl+K"))
         m.addSeparator()
+        m.addAction("Anzeige dieser Methode …", self.display_dialog)
         self.left_action = m.addAction("Seitenleiste links", lambda: self._show_left(self.left_action.isChecked()), QtGui.QKeySequence("Ctrl+B"))
         self.right_action = m.addAction("Seitenleiste rechts", lambda: self._show_right(self.right_action.isChecked()),
                                         QtGui.QKeySequence("Ctrl+Shift+B"))
@@ -1011,6 +1014,19 @@ class MainWindow(QtWidgets.QMainWindow):
 
         dialog = SubstanceDialog(self)
         dialog.exec()
+        dialog.deleteLater()
+
+    def display_dialog(self) -> None:
+        """Farben, Linien und Beschriftungen der gerade gezeigten Methode; dauerhaft gespeichert."""
+        v = self.tabs.currentWidget()
+        method = display.method_of(v)
+        if method not in display.NAMES:
+            QtWidgets.QMessageBox.information(self, "Anzeige", "Für diese Seite gibt es keine Anzeigeeinstellungen. "
+                                              "Das Kristallbild hat eigene Schalter in der Seitenleiste.")
+            return
+        dialog = display.DisplayDialog(method, self)
+        if dialog.exec():
+            display.apply(v)
         dialog.deleteLater()
 
     def compare_candidates(self) -> None:
