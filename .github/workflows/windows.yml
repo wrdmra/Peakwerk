@@ -1,9 +1,8 @@
 name: Windows-Build
 
 on:
-  # Automatischer Build bis Januar 2027 aus (Actions-Kontingent aufgebraucht); dann push/pull_request wieder eintragen:
-  #   push: {branches: [main], tags: ["v*"]}
-  #   pull_request:
+  push: {branches: [main], tags: ["v*"]}
+  pull_request:
   workflow_dispatch:
     inputs:
       release:
