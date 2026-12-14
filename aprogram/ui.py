@@ -179,7 +179,7 @@ def write_report(path, title: str, intro: str, sections: list[tuple[str, object,
         img = ""
         if plot is not None:
             e = ex.ImageExporter(plot.getPlotItem())
-            e.parameters()["width"] = 1800
+            e.parameters()["width"] = 3000  # rund 450 dpi im PDF, scharf auch beim Hineinzoomen
             doc.addResource(QtGui.QTextDocument.ResourceType.ImageResource, QtCore.QUrl(f"plot{k}.png"),
                             e.export(toBytes=True))
             img = f"<p><img src='plot{k}.png' width='1000'></p>"
@@ -199,8 +199,23 @@ def save_pdf(doc: QtGui.QTextDocument, path) -> None:
     w.setPageSize(QtGui.QPageSize(QtGui.QPageSize.PageSizeId.A4))
     w.setResolution(150)
     w.setPageMargins(QtCore.QMarginsF(15, 15, 15, 15), QtGui.QPageLayout.Unit.Millimeter)
+    # Selbst zeichnen statt doc.print_: nur so speichert Qt Diagramme verlustfrei statt als JPEG (unscharfe Linien)
     doc.setPageSize(QtCore.QSizeF(w.width(), w.height()))
-    doc.print_(w)
+    painter = QtGui.QPainter(w)
+    painter.setRenderHint(QtGui.QPainter.RenderHint.LosslessImageRendering)
+    ctx = QtGui.QAbstractTextDocumentLayout.PaintContext()
+    ctx.palette.setColor(QtGui.QPalette.ColorRole.Text, QtGui.QColor("black"))  # wie print_, auch im dunklen Modus
+    for page in range(doc.pageCount()):
+        if page:
+            w.newPage()
+        top = page * w.height()
+        painter.save()
+        painter.translate(0, -top)
+        ctx.clip = QtCore.QRectF(0, top, w.width(), w.height())
+        painter.setClipRect(ctx.clip)
+        doc.documentLayout().draw(painter, ctx)
+        painter.restore()
+    painter.end()
     del w
     if not out.pos() or not out.commit():
         raise OSError(f"{path}: {out.errorString()}")

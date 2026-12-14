@@ -514,7 +514,7 @@ class IrView(QtWidgets.QWidget):
         import pyqtgraph.exporters as ex
 
         e = ex.ImageExporter(self.plot.getPlotItem())
-        e.parameters()["width"] = 1800
+        e.parameters()["width"] = 3000  # rund 450 dpi im PDF, scharf auch beim Hineinzoomen
         doc = QtGui.QTextDocument()
         doc.addResource(QtGui.QTextDocument.ResourceType.ImageResource, QtCore.QUrl("spektrum.png"), e.export(toBytes=True))
 

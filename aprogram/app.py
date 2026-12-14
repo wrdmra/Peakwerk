@@ -128,7 +128,9 @@ class MainWindow(QtWidgets.QMainWindow):
         m.addAction("Publikation und Supporting Information …", self.publish_dialog, QtGui.QKeySequence("Ctrl+Shift+E"))
         m.addAction("Probe und Zuordnung …", self.sample_dialog)
         m.addAction("Probe gesamt prüfen …", self.crosscheck)
-        m.addAction("Strukturaufklärung …", self.compare_candidates, QtGui.QKeySequence("Ctrl+Shift+K"))
+        # Programmweit, damit das Kürzel auch im Fenster „Messreihe“ und anderen eigenen Fenstern wirkt
+        m.addAction("Strukturaufklärung …", self.compare_candidates, QtGui.QKeySequence("Ctrl+Shift+K")
+                    ).setShortcutContext(QtCore.Qt.ShortcutContext.ApplicationShortcut)
         m.addAction("Messreihe (mehrere Proben) …", self.series_dialog)
         m.addAction("Substanzdatenbank und Fremdsignale …", self.substances, QtGui.QKeySequence("Ctrl+Shift+D"))
         m.addAction("NMR-Datenordner stapelweise auswerten …", self.batch)
