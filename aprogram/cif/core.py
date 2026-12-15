@@ -895,16 +895,14 @@ def hbonds(s: Structure, lps: list[dict[str, list[str]]], max_da: float = 3.2,
     return sorted(out, key=lambda b: b.d_da)
 
 
-def geometry(s: Structure) -> tuple[list[tuple[str, str, float]], list[tuple[str, str, str, float]]]:
-    """Bindungslängen (Å) und Winkel (°) ohne H, nur mit mindestens einem Atom der asymmetrischen Einheit.
-    shortcut: ohne Standardabweichungen (die braucht die Kovarianzmatrix der Verfeinerung) – für die Publikation die
-    _geom-Tabellen der CIF aus SHELXL verwenden."""
+def _geometry_idx(s: Structure):
+    """Wie :func:`geometry`, aber mit Atomindizes statt Namen: ([(i, j, d)], [(a, c, b, Winkel)])."""
     heavy = {i for i, e in enumerate(s.elements) if e != "H"}
     nb: dict[int, list[int]] = {i: [] for i in heavy}
     bonds = []
     for i, j in s.bonds:
         if i in heavy and j in heavy and (s.asym[i] or s.asym[j]):
-            bonds.append((s.labels[i], s.labels[j], float(np.linalg.norm(s.xyz[i] - s.xyz[j]))))
+            bonds.append((i, j, float(np.linalg.norm(s.xyz[i] - s.xyz[j]))))
         if i in heavy and j in heavy:
             nb[i].append(j)
             nb[j].append(i)
@@ -916,8 +914,91 @@ def geometry(s: Structure) -> tuple[list[tuple[str, str, float]], list[tuple[str
             for b in nb[c][k + 1:]:
                 u, v = s.xyz[a] - s.xyz[c], s.xyz[b] - s.xyz[c]
                 ang = float(np.degrees(np.arccos(np.clip(u @ v / np.linalg.norm(u) / np.linalg.norm(v), -1, 1))))
-                angles.append((s.labels[a], s.labels[c], s.labels[b], ang))
+                angles.append((a, c, b, ang))
     return bonds, angles
+
+
+def geometry(s: Structure) -> tuple[list[tuple[str, str, float]], list[tuple[str, str, str, float]]]:
+    """Bindungslängen (Å) und Winkel (°) ohne H, nur mit mindestens einem Atom der asymmetrischen Einheit.
+    Ohne Standardabweichungen; mit s.u. liefert :func:`geometry_text` die Tabellentexte."""
+    bonds, angles = _geometry_idx(s)
+    lab = s.labels
+    return ([(lab[i], lab[j], x) for i, j, x in bonds], [(lab[a], lab[c], lab[b], x) for a, c, b, x in angles])
+
+
+def su(v: str) -> float:
+    """Standardabweichung in Einheiten des Werts: '1.523(3)' → 0.003; ohne Klammer 0."""
+    m = re.match(r"\s*[-+]?\d*\.?(\d*)(?:[eE][-+]?\d+)?\((\d+)\)", v)
+    return int(m.group(2)) * 10.0 ** -len(m.group(1)) if m else 0.0
+
+
+def fmt_su(x: float, s: float) -> str:
+    """Wert mit s.u. in Klammern, IUCr-Regel 19: s.u. mit 1 oder 2 Stellen (2, wenn die erste Stelle 1 ist):
+    (1.5234, 0.0030) → '1.523(3)', (1.5234, 0.0012) → '1.5234(12)'."""
+    if not s > 0:
+        return f"{x:g}"
+    e = int(np.floor(np.log10(s)))
+    dec = max(0, -e + (1 if s / 10.0 ** e < 1.95 else 0))
+    return f"{x:.{dec}f}({round(s * 10 ** dec)})"
+
+
+def _coord_su(lps: list[dict[str, list[str]]]) -> dict[str, np.ndarray]:
+    lp = _loop(lps, "_atom_site_label")
+    cols = [lp.get(f"_atom_site_fract_{c}", []) for c in "xyz"]
+    return {lab: np.array([su(c[k]) if k < len(c) else 0.0 for c in cols])
+            for k, lab in enumerate(lp.get("_atom_site_label", []))}
+
+
+def _calc_su(s: Structure, d: dict[str, str], sig: dict[str, np.ndarray], idx: list[int]) -> float:
+    """s.u. eines Abstands (2 Atome) oder Winkels (3 Atome) aus den s.u. der Atomlagen und der Zelle.
+    shortcut: Fehlerfortpflanzung ohne Kovarianzen (wie PLATON-Näherung) – bei korrelierten Lagen etwas zu groß
+    oder zu klein; für die Publikation die _geom-Werte aus SHELXL, bei .fcf/Kovarianz-Lesen hier nachrüsten."""
+    base = {l: i for i, l in enumerate(s.labels) if s.asym[i]}
+    ops = s.operations or [(np.eye(3), np.zeros(3))] * len(s.labels)
+    minv = np.linalg.inv(s.cell_m)
+    names = [s.labels[i].rstrip("'") for i in idx]
+    if any(n not in base or n not in sig for n in names):
+        return 0.0
+    f0 = [minv @ s.xyz[base[n]] for n in names]
+    c0 = np.array(cell(d))
+    cs = np.array([su(get(d, [k])) for k in ("_cell_length_a", "_cell_length_b", "_cell_length_c",
+                                              "_cell_angle_alpha", "_cell_angle_beta", "_cell_angle_gamma")])
+    p0 = np.concatenate([np.ravel(f0), c0])
+    sp = np.concatenate([np.concatenate([sig[n] for n in names]), cs])
+
+    def value(p):
+        m = to_cartesian(tuple(p[-6:]))
+        x = [m @ (ops[i][0] @ p[3 * k:3 * k + 3] + ops[i][1]) for k, i in enumerate(idx)]
+        if len(x) == 2:
+            return float(np.linalg.norm(x[0] - x[1]))
+        u, v = x[0] - x[1], x[2] - x[1]
+        return float(np.degrees(np.arccos(np.clip(u @ v / np.linalg.norm(u) / np.linalg.norm(v), -1, 1))))
+
+    var = 0.0
+    for k in np.flatnonzero(sp > 0):
+        h = np.zeros_like(p0)
+        h[k] = 1e-6
+        var += ((value(p0 + h) - value(p0 - h)) / 2e-6 * sp[k]) ** 2
+    return float(np.sqrt(var))
+
+
+def geometry_text(s: Structure, d: dict[str, str], lps: list[dict[str, list[str]]],
+                  esd: dict[tuple[str, ...], str] | None = None):
+    """Tabellentexte zu :func:`geometry` mit s.u.: bevorzugt der _geom-Wert der CIF (``esd`` aus :func:`geom_esd`),
+    sonst berechnet (:func:`_calc_su`), sonst ohne s.u. Zeilen: (Atom, Atom, 'Wert') und (Atom, Atom, Atom, 'Wert')."""
+    esd = esd if esd is not None else geom_esd(lps)
+    sig = _coord_su(lps)
+    bonds, angles = _geometry_idx(s)
+
+    def text(idx, x, tol, dec):
+        labs = [s.labels[i] for i in idx]
+        if (t := with_esd(esd, labs, x, tol)) is not None:
+            return t
+        e = _calc_su(s, d, sig, idx)
+        return fmt_su(x, e) if e > 0 else f"{x:.{dec}f}"
+
+    return ([(s.labels[i], s.labels[j], text([i, j], x, 0.01, 3)) for i, j, x in bonds],
+            [(s.labels[a], s.labels[c], s.labels[b], text([a, c, b], x, 0.2, 1)) for a, c, b, x in angles])
 
 
 def torsion(a: np.ndarray, b: np.ndarray, c: np.ndarray, d: np.ndarray) -> float:
