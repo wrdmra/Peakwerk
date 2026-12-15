@@ -1190,7 +1190,7 @@ class NmrView(QtWidgets.QWidget):
                 else:
                     msg = "Strukturabgleich nur für 1H und 13C."
                 if res:
-                    msg = f"{chem.formula(mol)}, DBE {chem.dbe(mol):g}. {res.summary()}"
+                    msg = f"{chem.formula(mol)}, DBE {chem.dbe(mol):g}. {res.summary()}" + "".join(f" · {h}" for h in mol.hints)
             except ValueError as e:
                 msg = str(e)
         return res, msg

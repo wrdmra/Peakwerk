@@ -13,7 +13,7 @@ def test_ibuprofen_formula_dbe():
 
 @pytest.mark.parametrize("smi,f,d", [("CCO", "C2H6O", 0), ("CC(=O)O", "C2H4O2", 1), ("c1ccccc1", "C6H6", 4),
                                       ("C1=CC=CC=C1", "C6H6", 4), ("CC#N", "C2H3N", 2), ("ClCCl", "CH2Cl2", 0),
-                                      ("c1ccncc1", "C5H5N", 4), ("c1cc[nH]c1", "C4H5N", 3), ("[Na]", None, None)])
+                                      ("c1ccncc1", "C5H5N", 4), ("c1cc[nH]c1", "C4H5N", 3), ("[Na", None, None)])
 def test_formula(smi, f, d):
     if f is None:
         with pytest.raises(ValueError):

@@ -62,7 +62,7 @@ def test_cosy_checks_neighbors_and_ignores_diagonal():
 
 
 def test_invalid_smiles_do_not_remove_good_candidates():
-    bad = ["C)", "C=", "C()", "C1C1", "C(C)(C)(C)(C)C", "foo", "[Na+]", "C.O"]
+    bad = ["C)", "C=", "C()", "C1C1", "C(C)(C)(C)(C)C", "foo", "[Hg]"]
     results, errors = ca.rank(dict.fromkeys([*bad, "CO"], ""), ca.Measurements(formula="CH4O"))
     assert len(errors) == len(bad) and [r.smiles for r in results] == ["CO"]
 
@@ -214,5 +214,6 @@ def test_smiles_aus_chemdraw_mit_stereo_und_ladung():
     mol = ca.parse_candidate("C[C@@H]1CC[C@@H](C(C)C)[C@H](OS(=O)(c2ccc(C)cc2)=O)C1")
     assert ca.chem.formula(mol) == "C17H26O3S"
     assert ca.chem.formula(ca.parse_candidate("O=[N+]([O-])c1ccccc1")) == "C6H5NO2"
-    with pytest.raises(ValueError):
-        ca.parse_candidate("C[NH3+].[Cl-]")
+    # Salze mit „.“ seit 2.5.0 erlaubt: der organische Hauptteil zählt, das Gegenion steht in den Hinweisen
+    salt = ca.parse_candidate("C[NH3+].[Cl-]")
+    assert ca.chem.formula(salt) == "CH6ClN" and ca.chem.formula_main(salt) == "CH6N"
