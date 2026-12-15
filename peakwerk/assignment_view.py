@@ -183,7 +183,8 @@ class AssignmentDialog(W.QDialog):
         self.resize(1060, 715)
         layout = W.QVBoxLayout(self)
         top = W.QHBoxLayout()
-        title = W.QLabel(f"{chem.formula(self.mol)}   ·   {smiles}", textFormat=C.Qt.TextFormat.PlainText)
+        title = W.QLabel("\n".join([f"{chem.formula(self.mol)}   ·   {smiles}", *self.mol.hints]),
+                         textFormat=C.Qt.TextFormat.PlainText)
         title.setWordWrap(True)
         title.setTextInteractionFlags(C.Qt.TextInteractionFlag.TextSelectableByMouse)
         top.addWidget(title, 1)

@@ -196,10 +196,12 @@ def _contacts(result, mol, contacts, h, c):
 
 def parse_candidate(smiles):
     # Klammeratome (Stereo wie ChemDraw sie schreibt, explizite H, Ladungen) liest chem.parse_smiles selbst
-    if len(smiles) > 300 or "." in smiles:
-        raise ValueError("Nur eine einzelne Struktur ohne Gegenion („.“), bis 300 Zeichen.")
-    mol = chem.parse_smiles(smiles)
-    if any(sum(o for _, o in a.nbrs) > max(chem._VALENCE[a.el]) for a in mol.atoms if not a.arom):
+    if len(smiles) > 300:
+        raise ValueError("SMILES zu lang (bis 300 Zeichen).")
+    mol = chem.parse_smiles(smiles)  # bei Salzen/Gemischen („.“) nur der Hauptteil, der Rest steht in mol.hints
+    # Metalle haben keine Wertigkeit; eine Ladung erlaubt eine Bindung mehr (z. B. [N+], [O+])
+    if any(a.el in chem._VALENCE and sum(o for _, o in a.nbrs) > max(chem._VALENCE[a.el]) + abs(a.charge)
+           for a in mol.atoms if not a.arom):
         raise ValueError("Unzulässige Bindungszahl.")
     return mol
 

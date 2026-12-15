@@ -165,7 +165,7 @@ Die nächsten Schritte setzen dort an, wo der Code heute bewusst vereinfacht (`s
 | 2.2.0 | Kristallstruktur für die Publikation | Abstände und Winkel mit Standardabweichung, Prüfung nach checkCIF-Art. |
 | 2.3.0 | Gerätedateien aus dem Labor | Echte Exporte der Laborgeräte lassen sich ohne Umwandeln öffnen. |
 | 2.4.0 | Messreihen für alle Methoden | Auch UV-, Thermo- und PXRD-Reihen mit Trend über die Reihe. |
-| **2.5.0 (als Nächstes)** | Mehr Elemente in „Molekül und Signale“ | SMILES mit Se, Si, Sn, Metallen, Klammeratomen, Stereo und Ladungen lassen sich prüfen. |
+| 2.5.0 | Mehr Elemente in „Molekül und Signale“ | SMILES mit Se, Si, Sn, Metallen, Klammeratomen, Stereo und Ladungen lassen sich prüfen. |
 
 Bewusst weggelassen: Code-Signierung (kostet etwa 200–400 € im Jahr) und ein Update-Hinweis im
 Programm (2026-12-15 noch nicht umgesetzt; seit das Repo öffentlich ist, wäre er ohne Token möglich).
@@ -248,7 +248,7 @@ Geprüft ist alles mit nachgebauten Dateien. Jede Stelle trägt im Code `shortcu
 - NMR-Differenzspektren werden als Rezept in der Sitzung gespeichert: Quellen, Faktor und Auswertung. Beim Öffnen
   werden sie neu gebildet.
 
-## 2.5.0 · Mehr Elemente in NMR „Molekül und Signale“ (als Nächstes)
+## 2.5.0 · Mehr Elemente in NMR „Molekül und Signale“
 
 **Warum?** Ein Diselenid mit Stereozentren aus dem Labor wird abgelehnt:
 `CCN([C@@H](C)C1=CC=CC=C1[Se][Se]C2=C([C@@H2]N(CC)CC)C=CC=C2)CC` (15.12.2026). Zwei Sperren greifen nacheinander.
@@ -273,6 +273,16 @@ B, C, N, O, P, S und die Halogene. Se wird deshalb mit „Element nicht unterst�
 **Abnahme** — Das Diselenid oben, ein TMS-geschütztes Molekül, ein Stannan, ein Ammoniumsalz mit Gegenion und ein
 deuteriertes Molekül lassen sich prüfen. Summenformel und Masse stimmen mit einer unabhängigen Rechnung überein. Die
 bisherigen Kandidaten- und Strukturtests bleiben unverändert grün.
+
+**Umgesetzt (15. Dezember 2026):** Si, Ge, Sn, Pb, As, Sb, Se, Te und die Metalle Li, Na, K, Mg, Zn, Cu, Fe, Pd (Metalle
+nur als Klammeratom, ohne H-Auffüllung). `[H]`, `[2H]` und `[13C]`, `[15N]`, `[18O]`: D wird in der Summenformel als „D“
+geführt (Hill: C, H, D, dann alphabetisch) und zählt in der ¹H-Zuordnung nicht als H; die Masse nutzt die Isotopenmasse.
+Ladungen werden gespeichert (Hinweis bei Nettoladung ≠ 0, DBE mit Ladung). Salze und Gemische mit „.“: Hauptteil = meiste C
+für die Zuordnung, Gesamtformel in `chem.formula`, Hauptteil in `chem.formula_main`, die übrigen Teile als Hinweis in
+„Molekül und Signale“ und der Strukturzeile. `[C@@H2]` ergibt nur einen Hinweis. Verschiebungs-Richtwerte für Si, Ge, Sn,
+Se, Te; As, Sb, Pb und Metalle am Nachbarn: breiter Bereich, „(unsicher)“ in der Bezeichnung. Heterokerne ⁷⁷Se, ²⁹Si,
+¹¹⁹Sn, ¹²⁵Te, ²⁰⁷Pb werden als Hinweis genannt, ohne Satelliten. Tests: `tests/test_chem_elements.py`. Das Diselenid hat
+laut Auszählung C23H34N2Se2, nicht C24H36N2Se2.
 
 ## Für jede Veröffentlichung
 

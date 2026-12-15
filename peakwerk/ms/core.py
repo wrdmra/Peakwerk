@@ -27,9 +27,38 @@ ISOTOPES: dict[str, list[tuple[float, float]]] = {
     "K": [(38.96370668, 0.932581), (40.96182576, 0.067302)],
     "Br": [(78.9183371, 0.5069), (80.9162906, 0.4931)],
     "I": [(126.904473, 1.0)],
+    # Erstes Isotop = häufigstes („monoisotopische“ Masse wie bei Cl, Br und in ChemDraw/HRMS-Tabellen üblich).
+    # Werte nach IUPAC/NIST (AME2016, Häufigkeiten in %/100); für Organometalle und Salze.
+    "Li": [(7.0160034366, 0.9241), (6.0151228874, 0.0759)],
+    "Mg": [(23.985041697, 0.7899), (24.985836976, 0.1000), (25.982592968, 0.1101)],
+    "Fe": [(55.93493633, 0.91754), (53.93960899, 0.05845), (56.93539284, 0.02119), (57.93327443, 0.00282)],
+    "Cu": [(62.92959772, 0.6915), (64.92778970, 0.3085)],
+    "Zn": [(63.92914201, 0.4917), (65.92603381, 0.2773), (66.92712775, 0.0404), (67.92484455, 0.1845),
+           (69.9253192, 0.0061)],
+    "Ge": [(73.921177761, 0.3650), (69.92424875, 0.2057), (71.922075826, 0.2745), (72.923458956, 0.0775),
+           (75.921402726, 0.0773)],
+    "As": [(74.92159457, 1.0)],
+    "Se": [(79.9165218, 0.4961), (73.922475934, 0.0089), (75.919213704, 0.0937), (76.919914154, 0.0763),
+           (77.91730928, 0.2377), (81.9166995, 0.0873)],
+    "Pd": [(105.9034804, 0.2733), (101.9056022, 0.0102), (103.9040305, 0.1114), (104.9050796, 0.2233),
+           (107.9038916, 0.2646), (109.9051722, 0.1172)],
+    "Sn": [(119.90220163, 0.3258), (111.90482387, 0.0097), (113.9027827, 0.0066), (114.903344699, 0.0034),
+           (115.90174280, 0.1454), (116.90295398, 0.0768), (117.90160657, 0.2422), (118.90331117, 0.0859),
+           (121.9034438, 0.0463), (123.9052766, 0.0579)],
+    "Sb": [(120.903812, 0.5721), (122.9042132, 0.4279)],
+    "Te": [(129.9062227, 0.3408), (119.9040593, 0.0009), (121.9030435, 0.0255), (122.9042698, 0.0089),
+           (123.9028171, 0.0474), (124.9044299, 0.0707), (125.9033109, 0.1884), (127.9044613, 0.3174)],
+    "Pb": [(207.9766521, 0.524), (203.9730436, 0.014), (205.9744653, 0.241), (206.9758969, 0.221)],
+    # Markierte Atome (SMILES [2H], [13C], [15N], [18O]); in Formeln als D bzw. [13C], [15N], [18O]
+    "D": [(2.01410177812, 1.0)],
+    "13C": [(13.0033548378, 1.0)],
+    "15N": [(15.0001088982, 1.0)],
+    "18O": [(17.9991610, 1.0)],
 }
 MONO = {el: iso[0][0] for el, iso in ISOTOPES.items()}
-VALENCE = {"H": 1, "F": 1, "Cl": 1, "Br": 1, "I": 1, "Na": 1, "K": 1, "C": 4, "Si": 4, "N": 3, "P": 3, "O": 2, "S": 2}
+VALENCE = {"H": 1, "F": 1, "Cl": 1, "Br": 1, "I": 1, "Na": 1, "K": 1, "C": 4, "Si": 4, "N": 3, "P": 3, "O": 2, "S": 2,
+           "D": 1, "Li": 1, "Mg": 2, "Fe": 2, "Cu": 2, "Zn": 2, "Pd": 2, "Ge": 4, "Sn": 4, "Pb": 4, "As": 3, "Sb": 3,
+           "Se": 2, "Te": 2}
 
 # Name, Formeländerung gegenüber M, Ladung
 ADDUCTS: list[tuple[str, dict[str, int], int]] = [
@@ -44,10 +73,11 @@ def parse_formula(text: str) -> dict[str, int]:
     s = text.replace(" ", "")
     n: dict[str, int] = {}
     pos = 0
-    for m in re.finditer(r"([A-Z][a-z]?)(\d*)", s):
-        if m.start() != pos or m.group(1) not in ISOTOPES:
+    for m in re.finditer(r"(\[\d+[A-Z][a-z]?\]|[A-Z][a-z]?)(\d*)", s):  # [13C] = markiertes Atom
+        el = m.group(1).strip("[]")
+        if m.start() != pos or el not in ISOTOPES:
             raise ValueError(f"Summenformel nicht lesbar: {text!r}")
-        n[m.group(1)] = n.get(m.group(1), 0) + int(m.group(2) or 1)
+        n[el] = n.get(el, 0) + int(m.group(2) or 1)
         pos = m.end()
     if pos != len(s) or not n:
         raise ValueError(f"Summenformel nicht lesbar: {text!r}")
@@ -56,8 +86,9 @@ def parse_formula(text: str) -> dict[str, int]:
 
 def hill(f: dict[str, int]) -> str:
     keys = [k for k in f if f[k]]
-    order = (["C", "H"] if "C" in keys else []) + sorted(k for k in keys if k not in ("C", "H") or "C" not in keys)
-    return "".join(f"{k}{f[k] if f[k] != 1 else ''}" for k in order if f.get(k))
+    first = [k for k in ("C", "13C", "H", "D") if k in keys] if "C" in keys or "13C" in keys else []
+    order = first + sorted(k for k in keys if k not in first)
+    return "".join(f"{k if k[0].isalpha() else f'[{k}]'}{f[k] if f[k] != 1 else ''}" for k in order if f.get(k))
 
 
 def mass(f: dict[str, int]) -> float:
@@ -70,7 +101,7 @@ def average_mass(f: dict[str, int]) -> float:
 
 
 def dbe(f: dict[str, int]) -> float:
-    return 1 + sum(k * (VALENCE[el] - 2) for el, k in f.items()) / 2
+    return 1 + sum(k * (VALENCE[el.lstrip("0123456789")] - 2) for el, k in f.items()) / 2
 
 
 def adduct(name: str) -> tuple[dict[str, int], int]:
