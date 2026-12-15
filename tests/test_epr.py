@@ -73,3 +73,22 @@ def test_verrauschtes_triplett():
     y = _deriv(b, [bc - 1.57, bc, bc + 1.57], w=0.15) + np.random.default_rng(2).normal(0, 0.2, len(b))  # S/N ≈ 40
     ls = core.lines(b, y, NU)
     assert len(ls) == 3 and core.hyperfine(ls, NU).g_iso == pytest.approx(2.0057, abs=3e-4)
+
+
+@pytest.mark.parametrize("head, factor", [("Field [mT]\tIntensity", 1), ("Magnetic Field (G)\tI", 0.1),
+                                          ("B [mT];Signal", 1), ("Field [T]\tI", 1000), ("Feld\tSignal", None)])
+def test_load_feldeinheit_aus_kopf(tmp_path, head, factor):
+    sep = ";" if ";" in head else "\t"
+    f = tmp_path / "e.txt"
+    vals = np.linspace(3300, 3400, 20) if factor is None or factor == 0.1 else np.linspace(330, 340, 20)
+    if factor == 1000:
+        vals = vals / 1000
+    f.write_text(head + "\n" + "\n".join(f"{v:.6f}{sep}{i}" for i, v in enumerate(vals)))
+    b, _ = core.load(f)
+    assert b.min() == pytest.approx(330, rel=1e-4) and b.max() == pytest.approx(340, rel=1e-4)
+
+
+def test_load_mt_ueber_1000_bei_q_band(tmp_path):
+    f = tmp_path / "q.txt"  # 1200 mT: mit Einheit im Kopf kein Raten als Gauß
+    f.write_text("Field [mT]\tI\n" + "\n".join(f"{v}\t{i}" for i, v in enumerate(np.linspace(1200, 1250, 10))))
+    assert core.load(f)[0].min() == pytest.approx(1200)

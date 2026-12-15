@@ -100,3 +100,20 @@ def test_enantiomere_ee_und_aufloesung():
     assert line.startswith("HPLC (Chiralpak AD-H, hexane/iPrOH 90:10, 220 nm): tR (major) = 12.30 min, tR (minor) = 14.1")
     assert line.endswith(" min, 95% ee")
     assert cc.enantiomers(pk[:1]) is None
+
+
+@pytest.mark.parametrize("head, scale", [("Time (s)\tSignal", 60), ("Time [min]\tSignal", 1), ("RT sec,Signal", 60),
+                                         ("Zeit [min];Signal", 1), ("Time\tSignal", 1)])
+def test_load_zeiteinheit_aus_kopf(tmp_path, head, scale):
+    sep = ";" if ";" in head else "," if "," in head else "\t"
+    t_min = np.linspace(0, 10, 50)  # Ende 10 min = 600 s: ohne Kopf käme „min“ (Rückfall), mit „s“ wird geteilt
+    f = tmp_path / "c.txt"
+    f.write_text(head + "\n" + "\n".join(f"{x * scale if scale != 1 else x:.4f}{sep}{x:.3f}" for x in t_min))
+    t, _ = core.load(f)
+    assert t.max() == pytest.approx(10, rel=1e-3)
+
+
+def test_load_rueckfall_sekunden_ohne_kopf(tmp_path):
+    f = tmp_path / "c.txt"
+    f.write_text("\n".join(f"{x}\t{x}" for x in np.linspace(0, 600, 30)))
+    assert core.load(f)[0].max() == pytest.approx(10)

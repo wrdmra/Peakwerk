@@ -74,3 +74,82 @@ def test_reiter_sitzung_charakterisierung(tmp_path):
     w2 = MainWindow()
     assert session.load(w2, tmp_path / "s.aprog") == []
     assert w2.views[5].state() == v.state() and w2.views[5].exp_line() == v.exp_line()
+
+
+def _program(parts, step=0.5, noise=0.0, seed=3):
+    """Temperaturprogramm aus (Start, Ende) je Segment, Halten als (T, T, Dauer-Punkte); Zeit in min bei 10 K/min."""
+    ts = []
+    for a, b, *n in parts:
+        ts.append(np.linspace(a, b, n[0] if n else int(abs(b - a) / step) + 1))
+    t = np.concatenate(ts) + np.random.default_rng(seed).normal(0, noise, sum(len(x) for x in ts))
+    return t, np.arange(len(t)) * step / 10
+
+
+def _write(p, t, tm, extra=None):
+    q = -np.exp(-0.5 * ((t - 150) / 4) ** 2) - 0.02
+    head = "Time/min;Temp./°C;DSC/mW" + (";Segment" if extra is not None else "")
+    p.write_text(head + "\n" + "\n".join(f"{a:.4f};{b:.3f};{c:.5f}" + (f";{int(e)}" if extra is not None else "")
+                                        for a, b, c, e in zip(tm, t, q, extra if extra is not None else t)))
+    return p
+
+
+def test_segmente_heat_cool_heat(tmp_path):
+    t, tm = _program([(25, 250), (250, 25), (25, 250)])
+    p = _write(tmp_path / "hch.csv", t, tm)
+    a, kind, segs = core.read(p)
+    assert [s.kind for s in segs] == ["heizen", "kühlen", "heizen"] and kind == "DSC"
+    assert segs[2].t_from == pytest.approx(25, abs=8) and segs[2].t_to == pytest.approx(250)
+    assert all(s.rate == pytest.approx(10, rel=0.02) for s in segs)
+    assert core.default_segment(segs) == 0
+    n = len(t) // 3
+    assert abs(len(core.load(p)[0]) - n) < 5 and abs(len(core.load(p, 2)[0]) - n) < 5  # erstes bzw. zweites Heizen
+    t2, y2, _ = core.load(p, 1)
+    assert t2[0] < t2[-1] and t2[-1] == pytest.approx(250, abs=8)  # Kühlen aufsteigend sortiert
+
+
+def test_segmente_heat_isotherm_heat_und_rauschen(tmp_path):
+    t, tm = _program([(25, 200), (200, 200, 200), (200, 300)], noise=0.05)
+    p = _write(tmp_path / "hih.csv", t, tm)
+    segs = core.read(p)[2]
+    assert [s.kind for s in segs] == ["heizen", "isotherm", "heizen"]
+    assert segs[1].t_from == pytest.approx(200, abs=0.5)
+    # ohne Zeitspalte (nur Index) und mit Rauschzacke mitten im Heizen
+    t[100:103] -= 3.0
+    q = np.zeros(len(t))
+    p2 = tmp_path / "ohne_zeit.txt"
+    p2.write_text("Temperature (°C)\tHeat Flow (mW)\n" + "\n".join(f"{a}\t{b}" for a, b in zip(t, q)))
+    assert [s.kind for s in core.read(p2)[2]] == ["heizen", "isotherm", "heizen"]
+
+
+def test_segmente_spalte_und_einsegment(tmp_path):
+    t, tm = _program([(25, 250), (250, 25)])
+    seg = np.where(np.arange(len(t)) < len(t) // 2, 1, 2)
+    segs = core.read(_write(tmp_path / "seg.csv", t, tm, seg))[2]
+    assert [s.kind for s in segs] == ["heizen", "kühlen"]
+    t1, tm1 = _program([(25, 250)])
+    one = core.read(_write(tmp_path / "eins.csv", t1, tm1))[2]
+    assert len(one) == 1 and one[0].kind == "heizen"
+
+
+def test_segment_auswahl_gui_sitzung(tmp_path):
+    import os
+
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6 import QtWidgets
+
+    from aprogram.thermal.view import ThermalView
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    t, tm = _program([(25, 250), (250, 25), (25, 250)])
+    p = _write(tmp_path / "hch.csv", t, tm)
+    v = ThermalView()
+    v.open_path(p)
+    assert v.segment.count() == 3 and v.segment.currentIndex() == 0
+    v.segment.setCurrentIndex(2)
+    assert v.state()["segment"] == 2 and v.table.rowCount() == 1
+    v2 = ThermalView()
+    v2.restore(v.state(), p)
+    assert v2.segment.currentIndex() == 2 and v2.state() == v.state()
+    t1, tm1 = _program([(25, 250)])
+    v2.open_path(_write(tmp_path / "eins.csv", t1, tm1))
+    assert v2.segment.count() == 1

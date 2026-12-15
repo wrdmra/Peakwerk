@@ -219,6 +219,16 @@ Lohnt sich nur mit echten Exporten der Laborgeräte.
 
 **Abnahme** — Je Gerät mindestens eine echte Datei öffnen und mit der Geräte-Software vergleichen.
 
+**Umgesetzt (15. Dezember 2026), ohne echte Gerätedateien:**
+- DLS liest den zeilenweisen Zetasizer-Export, mit Auswahl der Messzeile.
+- EPR erkennt die Feldeinheit (mT, G, T) aus dem Kopf.
+- NMR liest intrng-Dateien in Hz.
+- Chromatographie liest die Zeiteinheit aus dem Kopf.
+- Die Thermoanalyse teilt Temperaturprogramme in Segmente (heizen, kühlen, isotherm). Das Segment ist in der Ansicht wählbar.
+
+Geprüft ist alles mit nachgebauten Dateien. Jede Stelle trägt im Code `shortcut: … mit echter Gerätedatei prüfen`.
+- [ ] Je Gerät eine echte Exportdatei öffnen (offen, braucht Dateien aus dem Labor).
+
 ## 2.4.0 · Messreihen für alle Methoden
 
 - Messreihen ([series.py](../aprogram/series.py)) neben NMR, IR und HPLC/GC auch für UV,
@@ -227,6 +237,15 @@ Lohnt sich nur mit echten Exporten der Laborgeräte.
 - Differenzspektren in der Sitzung speichern ([session.py](../aprogram/session.py)).
 
 **Abnahme** — Je neue Methode eine Reihe mit fehlender Messung verarbeiten, speichern und wieder öffnen.
+
+**Umgesetzt (15. Dezember 2026):**
+- Messreihen erkennen und vergleichen jetzt auch UV/Vis, Thermoanalyse und PXRD. Die Toleranzen sind 3 nm, 10 °C
+  mit 2 Gew.-%-Punkten und 0,2° 2θ.
+- Ein Trenddiagramm im Messreihen-Dialog zeigt einen wählbaren Kennwert über die Proben. Fehlende Werte bleiben als
+  Lücke.
+- Projektkopien nehmen die Dateien aller Methoden mit.
+- NMR-Differenzspektren werden als Rezept in der Sitzung gespeichert: Quellen, Faktor und Auswertung. Beim Öffnen
+  werden sie neu gebildet.
 
 ## Für jede Veröffentlichung
 

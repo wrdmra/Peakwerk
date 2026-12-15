@@ -680,20 +680,34 @@ def _quiet_window(real: np.ndarray, top: int) -> tuple[int, int] | None:
     return best[1:] if best else None
 
 
-def read_intrng(path: Path) -> list[tuple[float, float]]:
+def read_intrng(path: Path, mhz: float | None = None) -> list[tuple[float, float]]:
     """Integralbereiche (lo, hi in ppm) aus TopSpins pdata/1/intrng; leer, wenn es keine gibt.
-    shortcut: nur ppm-Bereiche (Kopfzeile „P …“ oder „A …“); Hz-Dateien („H …“) erst, wenn welche auftauchen."""
+    Kopfzeile „P …“ oder „A …“: ppm. Kopfzeile „H …“: Hz auf der Achse des Spektrums, ppm = Hz / SF; SF aus ``mhz``
+    oder aus der Datei ``procs`` neben intrng (Schlüssel ##$SF=). Ohne SF (oder SF ≤ 0) bleibt die Liste leer
+    statt zu raten. Unbekannte Kopfzeile: leer.
+    shortcut: Hz-Format nur aus der Beschreibung bekannt, Einheit nach der Kopfzeile ohne Skalierungsfaktor;
+    mit echter Hz-Gerätedatei prüfen."""
     path = Path(path)
     f = path if path.is_file() else path / "pdata" / "1" / "intrng"
     if not f.is_file():
         return []
     lines = f.read_text(errors="replace").split("\n")
-    if not lines or lines[0][:1] not in ("P", "A"):
+    kind = lines[0][:1] if lines else ""
+    if kind not in ("P", "A", "H"):
         return []
+    scale = 1.0
+    if kind == "H":
+        if mhz is None:
+            m = re.search(r"##\$SF=\s*([-+0-9.eE]+)", (f.parent / "procs").read_text(errors="replace")
+                          if (f.parent / "procs").is_file() else "")
+            mhz = float(m.group(1)) if m else None
+        if not mhz or mhz <= 0:
+            return []
+        scale = 1 / mhz
     out = []
     for line in lines[1:]:
         try:
-            a, b = (float(x) for x in line.split()[:2])
+            a, b = (float(x) * scale for x in line.split()[:2])
         except ValueError:
             continue  # Leer- oder Zusatzzeilen
         out.append((min(a, b), max(a, b)))

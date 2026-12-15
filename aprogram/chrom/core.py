@@ -3,6 +3,7 @@ Reinheit des Hauptpeaks, Zeile für den Experimentalteil."""
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -11,11 +12,28 @@ import numpy as np
 from ..ms.core import read_spectrum
 
 
+def _time_unit(path: Path) -> str | None:
+    """„s“ oder „min“ aus der ersten Spalte der Kopfzeilen („Time (s)“, „[min]“, „Zeit/sec“, „Retention Time min“)."""
+    for ln in reversed(Path(path).read_text(encoding="utf-8-sig", errors="replace").splitlines()):
+        if re.match(r"^\s*[-+]?\.?\d", ln):
+            continue  # Zahlenzeile
+        cell = re.split(r"[\t;,]", ln)[0].strip().strip('"').lower()
+        m = re.search(r"(?<![a-zäöüµ])(min(?:ute[ns]?)?|s|sec|secs|sek|seconds?|sekunden?)(?![a-zäöüµ])", cell)
+        if m:
+            return "min" if m.group(1).startswith("min") else "s"
+    return None
+
+
 def load(path: Path) -> tuple[np.ndarray, np.ndarray]:
-    """Zeit (min, aufsteigend) und Signal. Zeit in s (Ende > 200) wird in min umgerechnet."""
+    """Zeit (min, aufsteigend) und Signal. Einheit der Zeitspalte aus dem Kopf („Time (s)“, „[sec]“, „min“); s wird
+    in min umgerechnet. Ohne Einheitsangabe: Ende > 200 gilt als Sekunden.
+    shortcut: Rückfall rät nach der Länge (> 200 „min“ ist für HPLC/GC unüblich); Einheit im Kopf angeben, wenn die
+    Datei keine hat. Kopfformate nur aus der Beschreibung bekannt, mit echter Gerätedatei prüfen."""
     t, y = read_spectrum(path)
-    # shortcut: Sekunden an der Länge erkannt (> 200 „min“ ist für HPLC/GC unüblich); sonst Datei vorher umrechnen
-    return (t / 60 if t.max() > 200 else t), y
+    unit = _time_unit(path)
+    if unit is None:
+        unit = "s" if t.max() > 200 else "min"
+    return (t / 60 if unit == "s" else t), y
 
 
 def noise(y: np.ndarray) -> float:

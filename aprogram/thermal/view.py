@@ -51,7 +51,14 @@ class ThermalView(QtWidgets.QWidget):
         self.endo_up.toggled.connect(lambda _: self.analyse())
         self.atmosphere.currentTextChanged.connect(lambda _: self._line())
         f = QtWidgets.QFormLayout()
+        self.segment = QtWidgets.QComboBox()
+        self.segment.setToolTip("Temperaturprogramm mit mehreren Segmenten: welches Segment ausgewertet wird "
+                                "(DSC heat/cool/heat: meist das zweite Aufheizen)")
+        self.segment.currentIndexChanged.connect(self._pick)
+        self.segs: list[core.Segment] = []
+        self._raw = np.zeros((0, 2))
         f.addRow("Art", self.kind)
+        f.addRow("Segment", self.segment)
         f.addRow("Atmosphäre", self.atmosphere)
         f.addRow("Heizrate", self.rate)
         f.addRow("min. Stufe", self.min_loss)
@@ -59,6 +66,7 @@ class ThermalView(QtWidgets.QWidget):
         f.addRow(self.endo_up)
         f.addRow("Peakhöhe", self.rel)
         self.form = f
+        f.setRowVisible(self.segment, False)  # nur bei Mehrsegment-Programmen
         side = ui.inspector(
             ui.column(ui.button("TGA/DSC-Messung öffnen …", self.open_dialog,
                                 "CSV/TXT: Temperatur und Masse bzw. Wärmestrom (Spalten über die Kopfzeile)",
@@ -90,17 +98,43 @@ class ThermalView(QtWidgets.QWidget):
         if f:
             self.open_path(Path(f))
 
-    def open_path(self, path: Path) -> None:
+    def open_path(self, path: Path, segment: int | None = None) -> None:
         try:
-            self.t, self.y, kind = core.load(path)
+            raw, kind, segs = core.read(path)
+            i = core.default_segment(segs) if segment is None or not 0 <= segment < len(segs) else segment
+            self.t, self.y = core.cut(raw, segs[i])
+            if len(self.t) < 10:
+                raise ValueError(f"Segment zu kurz in {path}")
         except (OSError, ValueError) as e:
             QtWidgets.QMessageBox.warning(self, "TGA/DSC", str(e))
             return
-        self.path = path
-        self.name.setText(f"<b>{path.name}</b><br>{self.t.min():.0f}–{self.t.max():.0f} °C, {len(self.t)} Punkte")
+        self.path, self._raw, self.segs = path, raw, segs
+        self.segment.blockSignals(True)
+        self.segment.clear()
+        self.segment.addItems([f"{k + 1}: {s.label()}" for k, s in enumerate(segs)])
+        self.segment.setCurrentIndex(i)
+        self.segment.blockSignals(False)
+        self.form.setRowVisible(self.segment, len(segs) > 1)
+        self._name()
         self.kind.blockSignals(True)
         self.kind.setCurrentText(kind or core.guess_kind(self.y))
         self.kind.blockSignals(False)
+        self.analyse()
+        self.vb.autoRange()
+
+    def _name(self) -> None:
+        seg = f", Segment {self.segment.currentIndex() + 1}/{len(self.segs)}" if len(self.segs) > 1 else ""
+        self.name.setText(f"<b>{self.path.name}</b><br>{self.t.min():.0f}–{self.t.max():.0f} °C, "
+                          f"{len(self.t)} Punkte{seg}")
+
+    def _pick(self, i: int) -> None:
+        if i < 0 or i >= len(self.segs):
+            return
+        t, y = core.cut(self._raw, self.segs[i])
+        if len(t) < 10:
+            return
+        self.t, self.y = t, y
+        self._name()
         self.analyse()
         self.vb.autoRange()
 
@@ -202,6 +236,7 @@ class ThermalView(QtWidgets.QWidget):
 
     def state(self) -> dict:
         return {"path": str(self.path) if self.path else None, "kind": self.kind.currentText(),
+                "segment": self.segment.currentIndex(),
                 "atmosphere": self.atmosphere.currentText(), "rate": self.rate.value(), "mass": self.mass.value(),
                 "endo_up": self.endo_up.isChecked(), "min_loss": self.min_loss.value(), "rel": self.rel.value()}
 
@@ -216,5 +251,5 @@ class ThermalView(QtWidgets.QWidget):
         self.endo_up.blockSignals(False)
         self.atmosphere.setCurrentText(s.get("atmosphere", "N2"))
         if path:
-            self.open_path(path)
+            self.open_path(path, s.get("segment"))
             self.kind.setCurrentText(s.get("kind", self.kind.currentText()))

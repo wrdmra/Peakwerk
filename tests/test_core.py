@@ -490,3 +490,14 @@ def test_bound_variants_for_overlapping_signals():
     for k, h in ((1, 3), (2, 2)):
         narrow, usual, wide = v[k]
         assert narrow < usual < wide and abs(usual - h) < 0.5 and wide - narrow > 0.3
+
+
+def test_intrng_hz(tmp_path):
+    f = tmp_path / "intrng"
+    f.write_text("H 0\n3000.0   2000.0\n 500.0    250.0\n")
+    assert core.read_intrng(f) == []  # ohne SF nicht raten
+    (tmp_path / "procs").write_text("##$SF= 500.0\n")
+    assert core.read_intrng(f) == [(4.0, 6.0), (0.5, 1.0)]  # SF aus procs neben der Datei
+    assert core.read_intrng(f, mhz=250.0) == [(8.0, 12.0), (1.0, 2.0)]  # explizit
+    f.write_text("X 0\n1 2\n")
+    assert core.read_intrng(f) == []  # unbekannte Kopfzeile
