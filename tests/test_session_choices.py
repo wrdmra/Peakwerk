@@ -1,5 +1,5 @@
 """Ausschließen von Vergleichsläufen beim Projektkopieren hält Notizen und Markierung passend."""
-from aprogram import session
+from peakwerk import session
 
 
 def _data(preferred):

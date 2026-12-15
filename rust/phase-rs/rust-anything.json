@@ -1,14 +1,14 @@
 {
   "schema": "rust-anything/bridge@1",
   "root": "../..",
-  "unit": "aprogram/nmr/phase/",
+  "unit": "peakwerk/nmr/phase/",
   "language": "python",
   "kind": "pyo3",
   "crate_name": "phase-rs",
   "exports": [
     {
       "name": "acme",
-      "file": "aprogram/nmr/phase/acme.py",
+      "file": "peakwerk/nmr/phase/acme.py",
       "line": 27,
       "params": [
         {

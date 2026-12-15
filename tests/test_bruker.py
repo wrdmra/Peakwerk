@@ -6,7 +6,7 @@ import nmrglue as ng
 import numpy as np
 import pytest
 
-from aprogram.nmr import bruker
+from peakwerk.nmr import bruker
 
 DATA = Path(__file__).parent / "data"
 SER = [p for p in sorted(p.parent for p in DATA.glob("*/acqus")) if (p / "ser").is_file()]

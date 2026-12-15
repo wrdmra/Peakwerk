@@ -7,7 +7,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import numpy as np  # noqa: E402
 from PySide6 import QtWidgets  # noqa: E402
 
-from aprogram.ir import irlib, library, measurement  # noqa: E402
+from peakwerk.ir import irlib, library, measurement  # noqa: E402
 
 DATA = Path(__file__).parent / "data" / "ir"
 XS = [400.0 + 2 * i for i in range(1800)]
@@ -55,7 +55,7 @@ def test_broad_band_lists_competing_readings(tmp_path):
     assert "nicht direkt vergleichbar" in measurement.phase_note("ATR", "Gas")
     assert measurement.phase_note("ATR", "KBr") == ""
 
-    from aprogram.ir.view import IrView
+    from peakwerk.ir.view import IrView
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     v = IrView()
     v.open_path(f)

@@ -4,7 +4,7 @@ import gemmi
 import numpy as np
 import pytest
 
-from aprogram.cif import core, maps
+from peakwerk.cif import core, maps
 
 RES = Path(__file__).parent / "data" / "cif" / "benzol.res"
 FCF = """data_example
@@ -78,7 +78,7 @@ def test_bad_input(tmp_path, name, text):
 
 
 def test_view_and_session(tmp_path):
-    from aprogram.cif.view import CifView, QtWidgets
+    from peakwerk.cif.view import CifView, QtWidgets
 
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     view = CifView()
@@ -104,7 +104,7 @@ def test_view_and_session(tmp_path):
 
 
 def test_job_uses_separate_files(tmp_path):
-    from aprogram.cif.map_view import prepare_job
+    from peakwerk.cif.map_view import prepare_job
 
     source, hkl = tmp_path / "x.res", tmp_path / "x.hkl"
     source.write_bytes(RES.read_bytes())
@@ -152,7 +152,7 @@ def test_neighbours_oblique_cell_symmetry_and_boundary():
 
 def test_q_peak_opens_map_section(tmp_path):
     """1.9.0: Klick auf einen Q-Peak öffnet den Kartenschnitt und nennt Dichte und Nachbarn."""
-    from aprogram.cif.view import CifView, QtWidgets
+    from peakwerk.cif.view import CifView, QtWidgets
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     view = CifView()
@@ -183,7 +183,7 @@ def test_click_in_map_describes_point(tmp_path):
     """1.9.0: Klick in die Karte nennt Koordinaten, Dichte und Nachbarn der Stelle."""
     from types import SimpleNamespace
 
-    from aprogram.cif.view import CifView, QtCore, QtWidgets
+    from peakwerk.cif.view import CifView, QtCore, QtWidgets
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     view = CifView()
@@ -209,7 +209,7 @@ def test_click_in_map_describes_point(tmp_path):
 
 def test_positive_and_negative_contours(tmp_path):
     """1.9.0: positive und negative Konturen getrennt in Vielfachen von σ."""
-    from aprogram.cif.view import CifView, QtWidgets
+    from peakwerk.cif.view import CifView, QtWidgets
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     view = CifView()
@@ -273,7 +273,7 @@ def test_extrema_merge_symmetry_equivalents():
 
 def test_res_peaks_and_map_extrema_marked_and_image_export(tmp_path):
     """1.9.0: RES-Peaks und Kartenextrema getrennt, Bild mit Quelle, Phasen, Skalierung und Kartenart."""
-    from aprogram.cif.view import CifView, QtGui, QtWidgets
+    from peakwerk.cif.view import CifView, QtGui, QtWidgets
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     view = CifView()
@@ -325,7 +325,7 @@ def test_isosurface_on_analytic_map(tmp_path):
 
 def test_isosurfaces_in_structure_view(tmp_path):
     """1.9.0: Isoflächen bei ±σ in der Strukturansicht, Deckkraft einstellbar, mit Sitzung gespeichert."""
-    from aprogram.cif.view import CifView, QtWidgets
+    from peakwerk.cif.view import CifView, QtWidgets
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     view = CifView()

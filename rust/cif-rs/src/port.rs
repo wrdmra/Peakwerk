@@ -1,9 +1,9 @@
-//! Rust-Port der Textteile von `aprogram/cif/core.py`: CIF und SHELX lesen, Schleifen, Absatz für den
+//! Rust-Port der Textteile von `peakwerk/cif/core.py`: CIF und SHELX lesen, Schleifen, Absatz für den
 //! Experimentalteil und das berechnete Pulverdiagramm. Strukturen mit numpy-Feldern bleiben in Python (ADR-011).
 
 #![forbid(unsafe_code)]
 
-use aprogram_common::{fmt, iterate, operand, py_str, py_strip, truthy, type_name};
+use peakwerk_common::{fmt, iterate, operand, py_str, py_strip, truthy, type_name};
 use regex::Regex;
 use serde_json::{Map, Value, json};
 use std::f64::consts::PI;
@@ -398,7 +398,7 @@ fn get_str(d: &Value, names: &[&str]) -> Result<String, String> {
     get(d.clone(), json!(names))
 }
 
-/// Port of `get` (`aprogram/cif/core.py:99`).
+/// Port of `get` (`peakwerk/cif/core.py:99`).
 pub fn get(d: Value, names: Value) -> Result<String, String> {
     for n in iterate(&names)? {
         let v = match dget(&d, &n)? {
@@ -420,19 +420,19 @@ fn number_of(v: &str) -> Option<f64> {
         .and_then(|g| ascii_digits(g.as_str()).parse::<f64>().ok())
 }
 
-/// Port of `number` (`aprogram/cif/core.py:114`).
+/// Port of `number` (`peakwerk/cif/core.py:114`).
 pub fn number(v: String) -> Result<Option<f64>, String> {
     Ok(number_of(&v))
 }
 
-/// Port of `formula` (`aprogram/cif/core.py:120`).
+/// Port of `formula` (`peakwerk/cif/core.py:120`).
 pub fn formula(d: Value) -> Result<String, String> {
     Ok(get_str(&d, &["_chemical_formula_sum"])?.replace(' ', ""))
 }
 
 // ------------------------------------------------------------------ CIF lesen
 
-/// Port of `parse` (`aprogram/cif/core.py:33`).
+/// Port of `parse` (`peakwerk/cif/core.py:33`).
 pub fn parse(text: String) -> Result<Value, String> {
     let lines = splitlines(&text);
     let mut blocks: Vec<Map<String, Value>> = vec![];
@@ -513,7 +513,7 @@ pub fn parse(text: String) -> Result<Value, String> {
     ))
 }
 
-/// Port of `loops` (`aprogram/cif/core.py:278`).
+/// Port of `loops` (`peakwerk/cif/core.py:278`).
 pub fn loops(text: String) -> Result<Vec<Value>, String> {
     let blocks: Vec<&str> = DATA.split(&text).collect();
     let block = blocks
@@ -563,7 +563,7 @@ pub fn loops(text: String) -> Result<Vec<Value>, String> {
 
 // ------------------------------------------------------------------ Absatz
 
-/// Port of `paragraph` (`aprogram/cif/core.py:130`).
+/// Port of `paragraph` (`peakwerk/cif/core.py:130`).
 pub fn paragraph(d: Value, name: Option<Value>) -> Result<String, String> {
     let name = name.unwrap_or(json!(""));
     let g = |n: &[&str]| get_str(&d, n);
@@ -730,7 +730,7 @@ fn cell_of(d: &Value) -> Result<[f64; 6], String> {
     Ok(out)
 }
 
-/// Port of `cell` (`aprogram/cif/core.py:375`).
+/// Port of `cell` (`peakwerk/cif/core.py:375`).
 pub fn cell(d: Value) -> Result<Value, String> {
     Ok(json!({"$tuple": cell_of(&d)?.iter().map(|&x| float_val(x)).collect::<Vec<_>>()}))
 }
@@ -740,7 +740,7 @@ fn float_val(x: f64) -> Value {
     if x.is_finite() && !(x == 0.0 && x.is_sign_negative()) {
         json!({"$float": py_repr(x)})
     } else {
-        aprogram_common::num(x)
+        peakwerk_common::num(x)
     }
 }
 
@@ -967,7 +967,7 @@ fn ceil_int(x: f64) -> Result<i64, String> {
     Ok(int_of(x.ceil())? as i64)
 }
 
-/// Port of `powder` (`aprogram/cif/core.py:380`).
+/// Port of `powder` (`peakwerk/cif/core.py:380`).
 pub fn powder(
     d: Value,
     lps: Value,
@@ -1155,7 +1155,7 @@ fn xyz_op(m: &[[f64; 3]; 3], t: &[f64; 3]) -> String {
 /// SFAC-Nummer, Lage, Besetzung und U-Werte einer Atomzeile.
 type AtomLine = (i128, [f64; 3], f64, Vec<f64>);
 
-/// Port of `shelx` (`aprogram/cif/core.py:471`).
+/// Port of `shelx` (`peakwerk/cif/core.py:471`).
 pub fn shelx(text: String) -> Result<Value, String> {
     let mut lines: Vec<String> = vec![];
     for ln in splitlines(&text) {
@@ -1393,12 +1393,12 @@ pub fn shelx(text: String) -> Result<Value, String> {
     Ok(json!({"$tuple": [Value::Object(d), [sym, atm, ani]]}))
 }
 
-/// Port of `major` (`aprogram/cif/core.py:667`).
+/// Port of `major` (`peakwerk/cif/core.py:667`).
 pub fn major(occ: f64, part: i64) -> Result<bool, String> {
     Ok(part == 0 || occ > 0.5 + 1e-6 || ((occ - 0.5).abs() < 1e-6 && part.rem_euclid(2) == 1))
 }
 
-/// Port of `pretty` (`aprogram/cif/core.py:910`).
+/// Port of `pretty` (`peakwerk/cif/core.py:910`).
 pub fn pretty(label: String, el: String) -> Result<String, String> {
     let n = el.chars().count();
     let head: String = label.chars().take(n).collect();

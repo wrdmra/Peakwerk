@@ -6,7 +6,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import numpy as np
 import pytest
 
-from aprogram.ms import core as ms
+from peakwerk.ms import core as ms
 
 
 def test_masses_and_line():
@@ -54,9 +54,9 @@ def test_ms_view_and_session(tmp_path):
     from PySide6 import QtWidgets
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
-    from aprogram import session
-    from aprogram.app import MainWindow
-    from aprogram.ms.view import MsView
+    from peakwerk import session
+    from peakwerk.app import MainWindow
+    from peakwerk.ms.view import MsView
 
     w = MainWindow()
     v = w.views[2]

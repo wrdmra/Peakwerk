@@ -9,10 +9,10 @@ from pathlib import Path  # noqa: E402
 import pytest  # noqa: E402
 from PySide6 import QtWidgets  # noqa: E402
 
-from aprogram import crosscheck  # noqa: E402
-from aprogram.ir import irlib, library  # noqa: E402
-from aprogram.ir import structure as irs  # noqa: E402
-from aprogram.ir.view import IrView  # noqa: E402
+from peakwerk import crosscheck  # noqa: E402
+from peakwerk.ir import irlib, library  # noqa: E402
+from peakwerk.ir import structure as irs  # noqa: E402
+from peakwerk.ir.view import IrView  # noqa: E402
 
 IR = Path(__file__).parent / "data" / "ir"
 CASES = {"essigsaeure": "CC(=O)O", "ethanol": "CCO", "aceton": "CC(C)=O", "toluol": "Cc1ccccc1",

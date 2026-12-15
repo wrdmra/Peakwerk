@@ -7,10 +7,10 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import pytest  # noqa: E402
 from PySide6 import QtWidgets  # noqa: E402
 
-from aprogram import session  # noqa: E402
-from aprogram.app import MainWindow  # noqa: E402
-from aprogram.ir import structure  # noqa: E402
-from aprogram.ir.view import IrView  # noqa: E402
+from peakwerk import session  # noqa: E402
+from peakwerk.app import MainWindow  # noqa: E402
+from peakwerk.ir import structure  # noqa: E402
+from peakwerk.ir.view import IrView  # noqa: E402
 
 
 def _acid():

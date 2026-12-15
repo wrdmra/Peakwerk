@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from aprogram.thermal import core
+from peakwerk.thermal import core
 
 T = np.arange(25, 600.01, 0.5)
 
@@ -51,8 +51,8 @@ def test_reiter_sitzung_charakterisierung(tmp_path):
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6 import QtWidgets
 
-    from aprogram import session
-    from aprogram.app import MainWindow
+    from peakwerk import session
+    from peakwerk.app import MainWindow
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     q = -np.exp(-0.5 * ((T - 150) / 4) ** 2) - 0.02
@@ -137,7 +137,7 @@ def test_segment_auswahl_gui_sitzung(tmp_path):
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6 import QtWidgets
 
-    from aprogram.thermal.view import ThermalView
+    from peakwerk.thermal.view import ThermalView
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     t, tm = _program([(25, 250), (250, 25), (25, 250)])

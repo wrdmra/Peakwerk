@@ -5,7 +5,7 @@ from PySide6 import QtCore, QtWidgets
 QtCore.QStandardPaths.setTestModeEnabled(True)
 
 # Einstellungen (zuletzt geöffnet, Seitenleisten) in eine Wegwerfdatei statt in die Registry des Nutzers
-_ini = __import__("tempfile").mkdtemp(prefix="aprogram_settings_")
+_ini = __import__("tempfile").mkdtemp(prefix="peakwerk_settings_")
 QtCore.QSettings.setDefaultFormat(QtCore.QSettings.Format.IniFormat)
 QtCore.QSettings.setPath(QtCore.QSettings.Format.IniFormat, QtCore.QSettings.Scope.UserScope, _ini)
 
@@ -27,7 +27,7 @@ def cleanup_windows(monkeypatch):
     pyqtgraph), und PySide stürzt beim Einpacken ab (0xc0000374 unter Windows, SIGSEGV unter Linux)."""
     from shiboken6 import isValid
 
-    from aprogram.app import MainWindow
+    from peakwerk.app import MainWindow
 
     monkeypatch.setattr(MainWindow, "__init__", _track(MainWindow.__init__))
     yield

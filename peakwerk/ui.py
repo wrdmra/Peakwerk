@@ -8,7 +8,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 def settings() -> QtCore.QSettings:
     """Einstellungen (zuletzt geöffnet, Ordner, Seitenleisten). Format über QSettings.setDefaultFormat: im Programm
     die Registry, in den Tests eine Datei im Testordner (tests/conftest.py), damit Tests nichts Echtes ändern."""
-    return QtCore.QSettings(QtCore.QSettings.defaultFormat(), QtCore.QSettings.Scope.UserScope, "aprogram", "aprogram")
+    return QtCore.QSettings(QtCore.QSettings.defaultFormat(), QtCore.QSettings.Scope.UserScope, "peakwerk", "peakwerk")
 
 
 class Section(QtWidgets.QWidget):
@@ -173,7 +173,7 @@ def write_report(path, title: str, intro: str, sections: list[tuple[str, object,
     import pyqtgraph.exporters as ex
 
     doc = QtGui.QTextDocument()
-    parts = [f"<h2>{html.escape(title)}</h2><p>Erstellt {datetime.datetime.now():%d.%m.%Y %H:%M} mit aprogram</p>",
+    parts = [f"<h2>{html.escape(title)}</h2><p>Erstellt {datetime.datetime.now():%d.%m.%Y %H:%M} mit Peakwerk</p>",
              intro]
     for k, (head, plot, body) in enumerate(sections):
         img = ""

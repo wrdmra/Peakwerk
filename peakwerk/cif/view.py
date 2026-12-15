@@ -1013,8 +1013,8 @@ class CifView(QtWidgets.QWidget):
         self.path = path
         self.maps.reset()
         self.comparison.reset()
-        peaks = core._loop(self.lps, "_aprogram_peak_label")
-        rows = list(zip(*(peaks.get("_aprogram_peak_" + key, []) for key in ("label", "x", "y", "z", "height"))))
+        peaks = core._loop(self.lps, "_peakwerk_peak_label")
+        rows = list(zip(*(peaks.get("_peakwerk_peak_" + key, []) for key in ("label", "x", "y", "z", "height"))))
         _fill(self.peak_table, rows)
         self.plot.peak_index = None
         self.plot.peaks = np.array([row[1:4] for row in rows], float).reshape(-1, 3)

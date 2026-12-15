@@ -13,7 +13,7 @@ Dieser Plan ergänzt nur, was fehlt.
 
 - Es gibt zwei **Spuren**: Spur NMR (N…) und Spur IR (I…). Innerhalb einer Spur geht die Arbeit der Reihe nach.
   Eine NMR- und eine IR-Aufgabe dürfen gleichzeitig laufen, sofern ihre Dateien sich nicht überschneiden.
-- **Gemeinsame Dateien** darf immer nur ein Worker zur selben Zeit ändern: `aprogram/app.py`, `aprogram/session.py`,
+- **Gemeinsame Dateien** darf immer nur ein Worker zur selben Zeit ändern: `peakwerk/app.py`, `peakwerk/session.py`,
   `pyproject.toml`, `.github/workflows/*`.
   Der Orchestrator hält Aufgaben zurück, die eine dieser Dateien brauchen, solange eine andere Aufgabe sie bearbeitet.
 - `README.md` und dieser Plan werden **nur vom Orchestrator** gepflegt. Die Worker schreiben in ihren Bericht,
@@ -28,12 +28,12 @@ Dieser Plan ergänzt nur, was fehlt.
   5. Er pusht nach `origin/main` und hakt die Aufgabe hier ab.
 - Schlägt ein Test fehl, geht die Aufgabe mit der Fehlermeldung an denselben Worker zurück.
   Nach zwei Fehlversuchen wird sie übersprungen und unten unter „Offen“ mit Grund notiert.
-- Rechenkerne kommen ohne GUI in eigene Module (`aprogram/nmr/*.py`, `aprogram/ir/*.py`, außerhalb von `vendor/`)
+- Rechenkerne kommen ohne GUI in eigene Module (`peakwerk/nmr/*.py`, `peakwerk/ir/*.py`, außerhalb von `vendor/`)
   und werden mit echten Testdaten aus `tests/data` getestet. Die Oberfläche bekommt einen kurzen Offscreen-Test.
 
 ## Spur NMR
 
-- [x] **N1 – Fragmente aus Kopplungspartnern (1H).** Neues Modul `aprogram/nmr/fragments.py`.
+- [x] **N1 – Fragmente aus Kopplungspartnern (1H).** Neues Modul `peakwerk/nmr/fragments.py`.
   - **Eingabe:** die Multipletts (δ, Typ, J, H-Zahl), z. B. aus `core.auto_analyse`.
   - **Kopplungspartner:** Multipletts mit gleicher Kopplung (±0,4 Hz), deren Aufspaltung zur H-Zahl des Partners passt
     (n+1-Regel).
@@ -53,9 +53,9 @@ Dieser Plan ergänzt nur, was fehlt.
     Die Fragmentnamen werden an die Multiplett-Beschriftung geschrieben.
   - **Abnahme:** Im Ibuprofen-1H (`tests/data/ibuprofen_1h`) werden Isobutyl, CH3–CH und der
     para-disubstituierte Aromat gefunden. Es gibt keine falschen Fragmente.
-  - Dateien: `aprogram/nmr/fragments.py`, `aprogram/nmr/view.py`, `tests/test_fragments.py`.
+  - Dateien: `peakwerk/nmr/fragments.py`, `peakwerk/nmr/view.py`, `tests/test_fragments.py`.
 
-- [x] **N2 – Strukturabgleich mit SMILES.** Neues gemeinsames Modul `aprogram/chem.py`.
+- [x] **N2 – Strukturabgleich mit SMILES.** Neues gemeinsames Modul `peakwerk/chem.py`.
   - **SMILES lesen:**
     - Bevorzugt mit RDKit, aber nur wenn `pip install rdkit` unter Python 3.14 in `.venv` klappt und PyInstaller es
       bündeln kann (`.github/workflows/windows.yml` prüfen).
@@ -75,10 +75,10 @@ Dieser Plan ergänzt nur, was fehlt.
   - **Abnahme:** Ibuprofen `CC(C)Cc1ccc(cc1)C(C)C(=O)O` gegen das 1H und das 13C:
     - alle Signale zugeordnet, H-Bilanz 18 bzw. 17 sichtbar plus COOH
     - 13C: 11 Umgebungen erwartet
-  - Dateien: `aprogram/chem.py`, `aprogram/nmr/structure.py`, `aprogram/nmr/view.py`, `aprogram/session.py`,
+  - Dateien: `peakwerk/chem.py`, `peakwerk/nmr/structure.py`, `peakwerk/nmr/view.py`, `peakwerk/session.py`,
     ggf. `pyproject.toml`, `tests/test_chem.py`, `tests/test_structure.py`.
 
-- [x] **N3 – Eigene NMR-Vergleichsbibliothek.** Neues Modul `aprogram/nmr/library.py`.
+- [x] **N3 – Eigene NMR-Vergleichsbibliothek.** Neues Modul `peakwerk/nmr/library.py`.
   - Speicherort: JSON-Datei im Benutzerdatenordner. Den Pfad gibt die Oberfläche vor
     (`QStandardPaths.AppDataLocation`), der Kern bekommt ihn als Argument.
   - **„In Bibliothek aufnehmen“:** Name, Lösungsmittel, Kern, Signale (Multipletts bzw. 13C-Liste), optional SMILES.
@@ -87,7 +87,7 @@ Dieser Plan ergänzt nur, was fehlt.
     Ein Doppelklick lädt den Eintrag als Literaturtext.
   - **Import:** mehrere Literaturzeilen aus einer Textdatei (eine Verbindung pro Absatz, erste Zeile = Name).
   - **Abnahme:** Ibuprofen aufnehmen und danach suchen ergibt Platz 1 „bestätigt“. Ein falscher Eintrag landet dahinter.
-  - Dateien: `aprogram/nmr/library.py`, `aprogram/nmr/view.py`, `tests/test_nmr_library.py`.
+  - Dateien: `peakwerk/nmr/library.py`, `peakwerk/nmr/view.py`, `tests/test_nmr_library.py`.
 
 - [x] **N4 – Komplettauswertung mit einem Klick.** Knopf „Alles automatisch“ in der Werkzeugleiste.
   - **Ablauf:**
@@ -100,7 +100,7 @@ Dieser Plan ergänzt nur, was fehlt.
   - Bei Proben mit 1H und 13C werden beide ausgewertet.
   - **Abnahme:** Für den Ordner `tests/data` liefert ein Klick die Ibuprofen-Zeile, die drei Fragmente und ein PDF
     mit den neuen Abschnitten.
-  - Dateien: `aprogram/nmr/view.py`, `tests/test_auto_all.py`.
+  - Dateien: `peakwerk/nmr/view.py`, `tests/test_auto_all.py`.
 
 ## Spur IR
 
@@ -113,15 +113,15 @@ Dieser Plan ergänzt nur, was fehlt.
     Die Daten werden in eine temporäre CSV geschrieben und dann wie gewohnt geöffnet.
   - **Abnahme:** Offscreen-Test mit einer synthetischen CSV sowie Einfügen aus der Zwischenablage mit Semikolon und
     Komma.
-  - Dateien: `aprogram/ir/view.py`, `tests/test_ir_view.py`.
+  - Dateien: `peakwerk/ir/view.py`, `tests/test_ir_view.py`.
 
-- [x] **I2 – Eigene IR-Bibliothek.** Neues Modul `aprogram/ir/library.py`.
+- [x] **I2 – Eigene IR-Bibliothek.** Neues Modul `peakwerk/ir/library.py`.
   - Speichert Spektren als Raster (`irlib.to_grid`) mit Namen und optional SMILES im Benutzerdatenordner.
   - Suche über `irlib.similarity`, Ergebnis als Rangliste.
   - „Als Referenz überlagern“ für einen Treffer.
   - **Abnahme:** Zwei synthetische Spektren aufnehmen; die Suche mit einem leicht verrauschten ersten Spektrum
     liefert es auf Platz 1.
-  - Dateien: `aprogram/ir/library.py`, `aprogram/ir/view.py`, `tests/test_ir_library.py`.
+  - Dateien: `peakwerk/ir/library.py`, `peakwerk/ir/view.py`, `tests/test_ir_library.py`.
 
 - [x] **I3 – IR-Bericht und Export.**
   - PDF-Bericht für das IR-Spektrum mit Bild, Peaks, Gruppen und Hinweisen. Er hängt sich an den bestehenden Eintrag
@@ -129,9 +129,9 @@ Dieser Plan ergänzt nur, was fehlt.
   - Die Peak-Tabelle lässt sich als CSV exportieren und kopieren.
   - Eine Zeile für den Experimentalteil: `IR (ATR): ν̃ = 2955 (m), 1710 (s), … cm⁻¹`.
   - **Abnahme:** PDF beginnt mit `%PDF-` und ist größer als 20 kB; die Experimentalzeile enthält die Hauptbanden.
-  - Dateien: `aprogram/ir/view.py`, `aprogram/app.py`, `tests/test_ir_report.py`.
+  - Dateien: `peakwerk/ir/view.py`, `peakwerk/app.py`, `tests/test_ir_report.py`.
 
-- [x] **I4 – Strukturabgleich IR mit SMILES** (erst nach N2, nutzt `aprogram/chem.py`).
+- [x] **I4 – Strukturabgleich IR mit SMILES** (erst nach N2, nutzt `peakwerk/chem.py`).
   - Aus dem SMILES werden die erwarteten funktionellen Gruppen bestimmt: C=O (Säure, Ester, Keton, Aldehyd, Amid),
     O–H, N–H, C≡N, C≡C, Aromat, C–O, NO2.
   - Abgleich mit den gefundenen Gruppen (`res["groups"]`, p ≥ 0,5) in einer Tabelle:
@@ -139,11 +139,11 @@ Dieser Plan ergänzt nur, was fehlt.
   - Das SMILES-Feld des IR-Tabs wird in der Auswertung gespeichert.
   - **Abnahme:** Eine synthetische Säure-CSV (breit 2500–3300, 1710) passt zum SMILES `CC(=O)O` und meldet beim
     SMILES `CCO` „C=O unerwartet“.
-  - Dateien: `aprogram/ir/structure.py`, `aprogram/ir/view.py`, `aprogram/session.py`, `tests/test_ir_structure.py`.
+  - Dateien: `peakwerk/ir/structure.py`, `peakwerk/ir/view.py`, `peakwerk/session.py`, `tests/test_ir_structure.py`.
 
 ## Gemeinsam
 
-- [x] **X1 – Probe gesamt prüfen (NMR + IR)** (erst nach N1, N2, I4). Neues Modul `aprogram/crosscheck.py` und ein
+- [x] **X1 – Probe gesamt prüfen (NMR + IR)** (erst nach N1, N2, I4). Neues Modul `peakwerk/crosscheck.py` und ein
   Menüpunkt „Probe gesamt prüfen …“.
   - **Prüfungen:**
     - C=O im IR ↔ 13C 160–220 ppm
@@ -153,7 +153,7 @@ Dieser Plan ergänzt nur, was fehlt.
     - Summenformel/DBE aus dem SMILES ↔ NMR-H-Bilanz
   - **Ausgabe:** Liste von Befunden mit „stimmt überein“ oder „Widerspruch“.
   - **Abnahme:** Ibuprofen-NMR plus synthetisches Säure-IR ohne Widerspruch; mit IR ohne C=O ein Widerspruch.
-  - Dateien: `aprogram/crosscheck.py`, `aprogram/app.py`, `tests/test_crosscheck.py`.
+  - Dateien: `peakwerk/crosscheck.py`, `peakwerk/app.py`, `tests/test_crosscheck.py`.
 
 ## Offen
 

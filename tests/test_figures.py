@@ -6,7 +6,7 @@ import pytest
 from PySide6 import QtCore, QtGui, QtTest, QtWidgets
 from scipy.special import chdtr
 
-from aprogram.cif.view import CifView
+from peakwerk.cif.view import CifView
 
 CIF = Path(__file__).parent / "data" / "cif" / "sucrose.cif"
 

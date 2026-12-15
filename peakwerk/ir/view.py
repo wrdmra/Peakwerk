@@ -439,7 +439,7 @@ class IrView(QtWidgets.QWidget):
     def overlay_entry(self, name: str) -> None:
         """Bibliothekseintrag als temporäre CSV (System-Temp) schreiben und als Referenz überlagern."""
         xs, ys = library.entry_xy(self.lib_path, name)
-        f = Path(tempfile.mkdtemp(prefix="aprogram_ir_")) / (re.sub(r'[\\/:*?"<>|]', "_", name) + ".csv")
+        f = Path(tempfile.mkdtemp(prefix="peakwerk_ir_")) / (re.sub(r'[\\/:*?"<>|]', "_", name) + ".csv")
         f.write_text("cm-1,Absorbance\n" + "\n".join(f"{a},{b}" for a, b in zip(xs, ys)), encoding="utf-8")
         self.set_reference(f)
 
@@ -527,7 +527,7 @@ class IrView(QtWidgets.QWidget):
         notes = [html.escape(n) for n in (self.res or {}).get("absent", []) + (self.res or {}).get("notes", [])]
         doc.setHtml("".join([
             f"<h2>{html.escape(self.path.name if self.path else 'IR')}</h2>",
-            f"<p>Erstellt {datetime.datetime.now():%d.%m.%Y %H:%M} mit aprogram</p>",
+            f"<p>Erstellt {datetime.datetime.now():%d.%m.%Y %H:%M} mit Peakwerk</p>",
             "<p><img src='spektrum.png' width='1000'></p>",
             f"<h3>Experimentalteil</h3><p>{html.escape(self.exp_line())}</p>" if self.res else "",
             "<h3>Funktionelle Gruppen</h3>" + table(["Gruppe", "p", "Belegbanden (cm⁻¹)"], g) if g else "",

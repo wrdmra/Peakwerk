@@ -11,7 +11,7 @@ import numpy as np
 
 from ..ms.core import read_spectrum
 
-try:  # Fit-Löser aus rust/fit-rs; ohne Build oder mit APROGRAM_PYTHON_ONLY rechnet scipy
+try:  # Fit-Löser aus rust/fit-rs; ohne Build oder mit PEAKWERK_PYTHON_ONLY rechnet scipy
     import fit_rs as _fit_rs
 except ImportError:
     _fit_rs = None
@@ -107,7 +107,7 @@ def fit(t: np.ndarray, y: np.ndarray, n: int = 1, irf: np.ndarray | None = None,
     lo_b = np.r_[[0.0] * n, [dt / 20] * n, -np.inf] if tail else np.r_[[0.0] * n, [dt / 20] * n, -np.inf, -20 * dt]
     hi_b = np.r_[[np.inf] * n, [np.inf] * n, np.inf] if tail else np.r_[[np.inf] * n, [np.inf] * n, np.inf, 20 * dt]
     p0 = np.clip(p0, lo_b + 1e-12, hi_b - 1e-12)
-    if _fit_rs is not None and not os.environ.get("APROGRAM_PYTHON_ONLY"):
+    if _fit_rs is not None and not os.environ.get("PEAKWERK_PYTHON_ONLY"):
         # eigener Levenberg-Marquardt mit Grenzen, läuft bis zum Optimum; geprüft in tests/test_fit.py
         p = _fit_rs.decay(t, y, w, m, n, float(t_ref), p0, lo_b, hi_b, None if tail else np.asarray(irf, float))
     else:

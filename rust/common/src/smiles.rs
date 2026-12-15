@@ -1,4 +1,4 @@
-//! Port von `aprogram/chem.py::parse_smiles` (ohne Äquivalenzklassen): gleiche Zerlegung per Regex, gleiche
+//! Port von `peakwerk/chem.py::parse_smiles` (ohne Äquivalenzklassen): gleiche Zerlegung per Regex, gleiche
 //! Fehler, negative Indizes wie Python-Listen.
 
 use regex::Regex;

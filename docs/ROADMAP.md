@@ -1,4 +1,4 @@
-# aprogram ab Version 1.7.0
+# Peakwerk ab Version 1.7.0
 
 Planungsstand 13. Dezember 2026 · Ausgangspunkt [Version 1.6.0](https://github.com/wrdmra/aprogram/releases/tag/v1.6.0)
 
@@ -23,7 +23,7 @@ Fassung für Windows (Build von Hand gestartet; automatisch erst wieder ab Janua
 vollständig grün, der Heap-Fehler lag im Testaufbau (`tests/conftest.py`). Die folgenden Abnahmeschritte
 brauchen Daten oder Programme, die nur auf dem Entwicklungsrechner vorliegen. Stand 13. Dezember 2026:
 
-- [x] 1.11.0: BMRB-Vergleichsbasis erzeugt (`APROGRAM_REFDATA/basis.json`, zehn Fälle). Die Auswertung vor
+- [x] 1.11.0: BMRB-Vergleichsbasis erzeugt (`PEAKWERK_REFDATA/basis.json`, zehn Fälle). Die Auswertung vor
   den Änderungen von 1.11.0 (bc64cbc) und die von 2.0.0 liefern bei allen zehn Fällen dieselben Integrale,
   Signale und Fragmente ([Prüfbericht](VALIDIERUNG.md#grenzen-der-nmr-fragmenterkennung)).
 - [x] 2.0.0, auf dem Entwicklungsrechner: Installer und portable Fassung des Releases heruntergeladen
@@ -49,7 +49,7 @@ Auf diesem Rechner konnte die Kopie dadurch vollständig wirken.
 1. **Fehler als Test festhalten.** Eine RES-Struktur, eine Reflexdatei und zwei
    gleichnamige Vergleichsläufe aus unterschiedlichen Ordnern laden. Den zweiten Lauf
    auswählen, einen Kartenschnitt einstellen und eine Projektkopie erzeugen.
-2. **Alle Quellen erfassen.** Die gemeinsame Dateiliste in [session.py](../aprogram/session.py)
+2. **Alle Quellen erfassen.** Die gemeinsame Dateiliste in [session.py](../peakwerk/session.py)
    um `cif.reflections` und jedes Element von `cif.comparison.paths` erweitern.
    Dieselbe Liste für Kopie, Pfadauflösung und Wiederherstellung verwenden.
    Mehrfach verwendete Dateien nur einmal kopieren, gleichnamige Quellen getrennt halten.
@@ -173,7 +173,7 @@ Programm (das Repo ist privat, Releases sind ohne Token nicht abrufbar).
 
 **Warum?** Bei Leucin wird der Bereich um 0,95 ppm (zwei Dubletts der Isopropylgruppe) als ein
 Triplett mit 6 H erkannt, bei Phenylalanin ergibt der aromatische Bereich 3,7 H statt 5 H. Die
-Multiplett-Erkennung kennt nur Spektren 1. Ordnung ([core.py](../aprogram/nmr/core.py)).
+Multiplett-Erkennung kennt nur Spektren 1. Ordnung ([core.py](../peakwerk/nmr/core.py)).
 
 - Überlagerte Linien eines Bereichs mit einem Linienform-Fit (Lorentz/Gauß) zerlegen und daraus
   getrennte Multipletts bilden.
@@ -192,7 +192,7 @@ Strukturkandidaten entscheiden.
 ## 2.2.0 · Kristallstruktur für die Publikation
 
 - Abstände und Winkel mit Standardabweichungen aus den Koordinaten- und Zellfehlern angeben
-  ([cif/core.py](../aprogram/cif/core.py)).
+  ([cif/core.py](../peakwerk/cif/core.py)).
 - Die Vorprüfung mit festen Faustgrenzen durch Regeln nach Art von checkCIF ersetzen.
 - Den Atomformfaktor für das berechnete Pulverdiffraktogramm mit Cromer-Mann-Koeffizienten
   bestimmen.
@@ -231,10 +231,10 @@ Geprüft ist alles mit nachgebauten Dateien. Jede Stelle trägt im Code `shortcu
 
 ## 2.4.0 · Messreihen für alle Methoden
 
-- Messreihen ([series.py](../aprogram/series.py)) neben NMR, IR und HPLC/GC auch für UV,
+- Messreihen ([series.py](../peakwerk/series.py)) neben NMR, IR und HPLC/GC auch für UV,
   Thermoanalyse und PXRD anbieten.
 - Ein Trenddiagramm zeigt einen gewählten Kennwert über die Reihe.
-- Differenzspektren in der Sitzung speichern ([session.py](../aprogram/session.py)).
+- Differenzspektren in der Sitzung speichern ([session.py](../peakwerk/session.py)).
 
 **Abnahme** — Je neue Methode eine Reihe mit fehlender Messung verarbeiten, speichern und wieder öffnen.
 

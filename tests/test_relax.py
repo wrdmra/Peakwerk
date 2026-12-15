@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from aprogram.nmr import core, relax
+from peakwerk.nmr import core, relax
 
 DATA = Path(__file__).parent / "data"
 T1_HIGH, T1_LOW = 0.8, 2.5  # Signale über bzw. unter der Trägerfrequenz (≈ 4.9 ppm)
@@ -79,7 +79,7 @@ def test_t1_in_app(tmp_path):
     import os
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6 import QtWidgets
-    from aprogram.app import MainWindow
+    from peakwerk.app import MainWindow
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     make_t1_series(tmp_path)
     w = MainWindow()
@@ -114,7 +114,7 @@ def test_t2_in_app(tmp_path):
     import os
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6 import QtWidgets
-    from aprogram.app import MainWindow
+    from peakwerk.app import MainWindow
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     make_t1_series(tmp_path, t2=True)
     w = MainWindow()

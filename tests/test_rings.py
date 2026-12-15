@@ -4,8 +4,8 @@ import numpy as np
 import pytest
 from PySide6 import QtCore, QtWidgets
 
-from aprogram.cif import core, rings
-from aprogram.cif.view import CifView
+from peakwerk.cif import core, rings
+from peakwerk.cif.view import CifView
 
 RES = Path(__file__).parent / "data" / "cif" / "benzol.res"
 

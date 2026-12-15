@@ -1,6 +1,6 @@
 import pytest
 
-from aprogram import fileio
+from peakwerk import fileio
 
 
 def test_existing_neighbour_survives_save(tmp_path):

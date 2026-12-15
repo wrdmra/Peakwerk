@@ -26,7 +26,7 @@ jobs:
       - name: Rust-Module bauen (rust/<teil>-rs, je Teil ein Modul)
         shell: pwsh
         run: |
-          # shortcut: je Teil ein eigenes Modul; ADR-009 (ein gemeinsames aprogram_rs) folgt, sobald mehr Teile da sind
+          # shortcut: je Teil ein eigenes Modul; ADR-009 (ein gemeinsames peakwerk_rs) folgt, sobald mehr Teile da sind
           foreach ($m in "phase", "ms", "cif", "fit") {
             cargo build --release --manifest-path rust/$m-rs/Cargo.toml
             if ($LASTEXITCODE -ne 0) { throw "cargo build fehlgeschlagen: $m" }
@@ -40,26 +40,26 @@ jobs:
         run: pytest -q
       - name: Programm bauen
         run: >
-          pyinstaller --noconfirm --windowed --name aprogram --paths . --copy-metadata gemmi
+          pyinstaller --noconfirm --windowed --name peakwerk --paths . --copy-metadata gemmi
           --paths rust/phase-rs/python --paths rust/ms-rs/python --paths rust/cif-rs/python --paths rust/fit-rs/python
           --hidden-import phase_rs --hidden-import ms_rs --hidden-import cif_rs --hidden-import fit_rs
-          --add-data "aprogram/ir/vendor;aprogram/ir/vendor"
-          --add-data "aprogram/icon.png;aprogram" --icon tools/icon.ico
-          aprogram/__main__.py
+          --add-data "peakwerk/ir/vendor;peakwerk/ir/vendor"
+          --add-data "peakwerk/icon.png;peakwerk" --icon tools/icon.ico
+          peakwerk/__main__.py
       - name: Gebautes Programm starten (Rauchtest)
         timeout-minutes: 3  # eine Fehlermeldung (Dialog) würde sonst ewig warten
         shell: pwsh
         run: |
-          $env:APROGRAM_SMOKE = "1"
-          $p = Start-Process dist/aprogram/aprogram.exe -ArgumentList "tests/data","tests/data/ir/aceton.jdx" -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "aprogram.exe endete mit $($p.ExitCode)" }
+          $env:PEAKWERK_SMOKE = "1"
+          $p = Start-Process dist/peakwerk/peakwerk.exe -ArgumentList "tests/data","tests/data/ir/aceton.jdx" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "peakwerk.exe endete mit $($p.ExitCode)" }
       - name: Zip
         shell: pwsh
-        run: Compress-Archive -Path dist/aprogram -DestinationPath aprogram-windows.zip
+        run: Compress-Archive -Path dist/peakwerk -DestinationPath peakwerk-windows.zip
       - name: Installer (Inno Setup)
         shell: pwsh
         run: |
-          $v = python -c "import aprogram; print(aprogram.__version__)"
+          $v = python -c "import peakwerk; print(peakwerk.__version__)"
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\iscc.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
           & $iscc /DVersion=$v tools\installer.iss
@@ -67,16 +67,16 @@ jobs:
       - uses: actions/upload-artifact@v4
         continue-on-error: true  # Artefakt-Speicher voll darf den Release-Schritt nicht verhindern
         with:
-          name: aprogram-windows
+          name: peakwerk-windows
           retention-days: 7  # Speicherplatz: jeder Build ~170 MB
           path: |
-            aprogram-windows.zip
-            dist/aprogram-setup.exe
+            peakwerk-windows.zip
+            dist/peakwerk-setup.exe
       - name: Release (bei Tag v* oder Eingabe release)
         if: startsWith(github.ref, 'refs/tags/v') || inputs.release != ''
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.release || github.ref_name }}
           files: |
-            aprogram-windows.zip
-            dist/aprogram-setup.exe
+            peakwerk-windows.zip
+            dist/peakwerk-setup.exe

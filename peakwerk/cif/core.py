@@ -376,6 +376,9 @@ def _loop(lps: list[dict[str, list[str]]], key: str) -> dict[str, list[str]]:
 def loops(text: str, d: dict[str, str] | None = None) -> list[dict[str, list[str]]]:
     """CIF-Schleifen mit gemeinsamer Symmetrie für Struktur, Kontakte und beide PXRD-Kerne."""
     lps = _raw_loops(text)
+    for lp in lps:  # Restdichte-Peaks aus Exporten vor 2.1.0 (damals „aprogram“)
+        for k in [k for k in lp if k.startswith("_aprogram_peak_")]:
+            lp["_peakwerk_peak_" + k[len("_aprogram_peak_"):]] = lp.pop(k)
     key = "_space_group_symop_operation_xyz"
     for tag in (key, "_symmetry_equiv_pos_as_xyz"):
         lp = _loop(lps, tag)
@@ -725,7 +728,7 @@ def read(path) -> tuple[dict[str, str], list[dict[str, list[str]]]]:
                 peaks.append((fields[0], *values[1:4], values[-1]))
         if peaks:
             peaks.sort(key=lambda row: -row[-1])
-            lps.append({"_aprogram_peak_" + key: list(map(str, column))
+            lps.append({"_peakwerk_peak_" + key: list(map(str, column))
                         for key, column in zip(("label", "x", "y", "z", "height"), zip(*peaks))})
         if not any(cell(d)[:3]):
             raise ValueError(f"{Path(path).name}: keine CELL-Zeile – keine SHELX-Datei?")
@@ -1264,11 +1267,11 @@ def measure(s: Structure, sel: list[int], esd: dict[tuple[str, ...], str] | None
 
 # Rust-Port aus rust/cif-rs (alle aufgezeichneten Fälle gleich, ADR-006); ohne Build gelten die Fassungen oben.
 # Auch die Python-Funktionen oben rufen dann die Rust-Fassungen (gleiche Namen im Modul).
-try:  # APROGRAM_PYTHON_ONLY=1: nur Python, z. B. zum Aufzeichnen des Originals für rust-anything
+try:  # PEAKWERK_PYTHON_ONLY=1: nur Python, z. B. zum Aufzeichnen des Originals für rust-anything
     import cif_rs as _rs
 except ImportError:
     _rs = None
-if _rs is not None and not os.environ.get("APROGRAM_PYTHON_ONLY"):
+if _rs is not None and not os.environ.get("PEAKWERK_PYTHON_ONLY"):
     # nur parse und loops spürbar schneller (87 ms bei einer 500-KB-CIF); number, powder, shelx, major
     # sparen unter 20 ms (major ist gar nicht schneller) und bleiben Python
     parse, _raw_loops = _rs.parse, _rs.loops  # noqa: F811

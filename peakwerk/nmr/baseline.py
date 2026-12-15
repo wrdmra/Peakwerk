@@ -2,8 +2,8 @@
 eines Datensatzes festhalten und zwei Stände vergleichen. Abweichungen der Integrale, fehlende und zusätzliche
 Fragmente werden getrennt berichtet.
 
-    python -m aprogram.nmr.baseline ORDNER ... > basis.json
-    python -m aprogram.nmr.baseline --vergleich basis.json ORDNER ...
+    python -m peakwerk.nmr.baseline ORDNER ... > basis.json
+    python -m peakwerk.nmr.baseline --vergleich basis.json ORDNER ...
 """
 import json
 import sys

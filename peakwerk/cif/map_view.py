@@ -266,7 +266,7 @@ class MapView(QtWidgets.QWidget):
         painter.drawText(QtCore.QRect(10, pix.height() + 10, width - 20, box.height()), flags, text)
         painter.end()
         img.setText("Description", text)
-        img.setText("Software", "aprogram")
+        img.setText("Software", "Peakwerk")
         return img.save(str(path), "PNG")
 
     def _clicked(self, event):

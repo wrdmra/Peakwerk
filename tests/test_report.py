@@ -9,7 +9,7 @@ DATA = Path(__file__).parent / "data"
 
 def test_pdf_reports_failed_write_and_preserves_existing_file(tmp_path, monkeypatch):
     from PySide6 import QtCore, QtGui, QtWidgets
-    from aprogram import ui
+    from peakwerk import ui
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     doc = QtGui.QTextDocument("Probe")
@@ -27,7 +27,7 @@ def test_probenbericht_alle_methoden(tmp_path):
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6 import QtWidgets
 
-    from aprogram.app import MainWindow
+    from peakwerk.app import MainWindow
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()
@@ -50,7 +50,7 @@ def test_pdf_diagramm_verlustfrei_und_text_auf_allen_seiten(tmp_path):
 
     from PySide6 import QtCore, QtGui, QtPdf, QtWidgets
 
-    from aprogram import ui
+    from peakwerk import ui
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     image = QtGui.QImage(1200, 600, QtGui.QImage.Format.Format_RGB32)

@@ -8,9 +8,9 @@ from pathlib import Path  # noqa: E402
 
 from PySide6 import QtWidgets  # noqa: E402
 
-from aprogram import publication, session  # noqa: E402
-from aprogram.app import MainWindow  # noqa: E402
-from aprogram.candidate_view import CandidateDialog  # noqa: E402
+from peakwerk import publication, session  # noqa: E402
+from peakwerk.app import MainWindow  # noqa: E402
+from peakwerk.candidate_view import CandidateDialog  # noqa: E402
 
 DATA = Path(__file__).parent / "data"
 

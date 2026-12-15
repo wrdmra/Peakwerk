@@ -1,4 +1,4 @@
-# aprogram – Spektrenauswertung für den Laboralltag
+# Peakwerk – Spektrenauswertung für den Laboralltag
 
 Desktop-Programm (Windows) für NMR-, IR-, UV/Vis-, Fluoreszenz- und Massenspektren, Chromatogramme (HPLC/GC), Thermoanalyse (TGA/DSC), Pulverdiffraktogramme (PXRD), Cyclovoltammogramme (CV) Lumineszenz-Abklingkurven (Lebensdauer), EPR-, Raman- und CD-Spektren, DLS-Messungen (Partikelgröße) sowie Einkristallstrukturen (CIF). Baut auf [wrdmra/nmr](https://github.com/wrdmra/nmr)
 (Bruker-Verarbeitung) und [wrdmra/ir](https://github.com/wrdmra/ir) (IR-Analyse) auf.
@@ -12,8 +12,8 @@ Die [Roadmap ab Version 1.7.0](docs/ROADMAP.md) beschreibt die geplanten Verbess
 
 Für Windows stehen [Installer und portable ZIP-Datei im neuesten Release](https://github.com/wrdmra/aprogram/releases/latest) bereit.
 
-- `aprogram-setup.exe` – Installer (ohne Administratorrechte, Startmenü, optional Desktop-Symbol, öffnet `.aprog`-Dateien per Doppelklick),
-- `aprogram-windows.zip` – portable Version: entpacken, `aprogram\aprogram.exe` starten.
+- `peakwerk-setup.exe` – Installer (ohne Administratorrechte, Startmenü, optional Desktop-Symbol, öffnet `.aprog`-Dateien per Doppelklick),
+- `peakwerk-windows.zip` – portable Version: entpacken, `peakwerk\peakwerk.exe` starten.
 
 ## Strukturaufklärung (Strg+Umschalt+K)
 
@@ -139,7 +139,7 @@ gehen mit in die Projektkopie.
 
 ## Sicherungen und Projektkopien
 
-Bei Änderungen sichert aprogram die Auswertung einmal pro Minute lokal. Nach einem Absturz das Programm
+Bei Änderungen sichert Peakwerk die Auswertung einmal pro Minute lokal. Nach einem Absturz das Programm
 ohne Datei starten, die Sicherung wiederherstellen und unter einem eigenen Namen speichern. **Abbrechen**
 behält die Sicherung für später. **Verwerfen** löscht sie. Die Sicherung verweist auf die ursprünglichen
 Messdaten. Änderungen seit der letzten Sicherung können verloren gehen.
@@ -278,7 +278,7 @@ Integralkurven sowie die Farben von Peakwerten und Integralen. „Standardwerte�
   Signale erkannt: Ethyl, Isopropyl, Isobutyl, CH3–CH, tert-Butyl, OCH3, Acetyl/Ar-CH3, para-Aromat, Phenyl, Vinyl,
   Aldehyd, COOH/OH/NH. Doppelklick markiert die Signale, die Namen stehen an den Multiplett-Beschriftungen.
 - **Strukturabgleich (SMILES, Tab Zuordnung):** Summenformel, DBE und Gruppen gleichwertiger H/C aus dem SMILES
-  (eigener Parser in `aprogram/chem.py`, ohne RDKit). Multipletts bzw. 13C-Peaks werden den Umgebungen zugeordnet;
+  (eigener Parser in `peakwerk/chem.py`, ohne RDKit). Multipletts bzw. 13C-Peaks werden den Umgebungen zugeordnet;
   Tabelle mit erwartetem Bereich, Messwert und „passt“, dazu die H-Bilanz. Das SMILES wird in der Auswertung gespeichert.
 
 ## 2D-NMR
@@ -327,7 +327,7 @@ Probe bzw. Referenz vorkommen. **NIST-Bibliothek:** beim ersten Mal im Hintergru
 **Darstellung:** Bandenbereiche (O–H/N–H, C–H, Dreifachbindung, C=O, C=C/Aromat, Fingerprint) sind schattiert und
 abschaltbar; dicht liegende Beschriftungen werden gestaffelt, Doppelklick auf eine Peak-Zeile zoomt zur Bande.
 **Einfügen:** zwei Spalten aus Excel (Tab, `;` oder `,`, auch Dezimalkomma) per Strg+V oder Knopf; sie werden als
-CSV im Benutzerdatenordner (`%APPDATA%\aprogram\aprogram\eingefuegt`) abgelegt, damit die Auswertung sie wiederfindet.
+CSV im Benutzerdatenordner (`%APPDATA%\peakwerk\peakwerk\eingefuegt`) abgelegt, damit die Auswertung sie wiederfindet.
 Ergebnisse stehen in Reitern (Gruppen, Struktur, Peaks, Hinweise).
 **Eigene IR-Bibliothek:** „Zur eigenen Bibliothek …“ speichert das Spektrum mit Name und optional SMILES im
 Benutzerdatenordner (`ir_bibliothek.json`). „In eigener Bibliothek suchen“ liefert eine Rangliste nach Korrelation,
@@ -341,7 +341,7 @@ C–O, NO2) bestimmt und mit den gefundenen (p ≥ 0,5) verglichen: „erwartet 
 
 ## MS (HRMS)
 
-Reiter **MS** (`aprogram/ms/`), auch ohne Spektrum nutzbar:
+Reiter **MS** (`peakwerk/ms/`), auch ohne Spektrum nutzbar:
 - **Exakte Masse & HRMS:** Summenformel oder SMILES, Ion ([M+H]+, [M+Na]+, [M+K]+, [M+NH4]+, [M]+, [M+2H]2+, [M−H]−,
   [M+Cl]−, [M]−), Methode und gemessenes m/z → berechnetes m/z (Elektronenmasse berücksichtigt), Abweichung in ppm
   (grün innerhalb der eingestellten Toleranz, standardmäßig ±5 ppm) und die Zeile für den Experimentalteil:
@@ -361,7 +361,7 @@ Reiter **MS** (`aprogram/ms/`), auch ohne Spektrum nutzbar:
 
 ## UV/Vis
 
-Reiter **UV/Vis** (`aprogram/uv/`): Spektrum als CSV/TXT (Wellenlänge in nm oder Wellenzahl in cm⁻¹, Extinktion oder
+Reiter **UV/Vis** (`peakwerk/uv/`): Spektrum als CSV/TXT (Wellenlänge in nm oder Wellenzahl in cm⁻¹, Extinktion oder
 %T – wird erkannt und umgerechnet; Tab, `;` oder `,`, auch Dezimalkomma).
 - **λmax** ab einer wählbaren Wellenlänge (Vorgabe 200 nm: darunter absorbieren Lösungsmittel und Küvette), mit
   Mindest-Prominenz; Werte im Spektrum beschriftet, Doppelklick in der Tabelle zoomt zur Bande.
@@ -396,7 +396,7 @@ Reiter **UV/Vis** (`aprogram/uv/`): Spektrum als CSV/TXT (Wellenlänge in nm ode
 
 ## HPLC/GC
 
-Reiter **HPLC/GC** (`aprogram/chrom/`): Chromatogramm als CSV/TXT/ASC (Zeit in min oder s – wird erkannt –, Signal;
+Reiter **HPLC/GC** (`peakwerk/chrom/`): Chromatogramm als CSV/TXT/ASC (Zeit in min oder s – wird erkannt –, Signal;
 Tab, `;` oder `,`, auch Dezimalkomma).
 - **Peaks** ab S/N 10 (einstellbar); Grenzen vom Maximum abwärts bis auf Rauschniveau oder bis zum Tal zum Nachbarn
   (Lotfällung), Fläche über der Geraden zwischen den Grenzpunkten (eingezeichnet und schattiert).
@@ -450,7 +450,7 @@ Tab, `;` oder `,`, auch Dezimalkomma).
 
 ## Charakterisierung für den Experimentalteil
 
-**Menü → Charakterisierung für den Experimentalteil …** (Strg+K, `aprogram/characterisation.py`) setzt alle fertigen
+**Menü → Charakterisierung für den Experimentalteil …** (Strg+K, `peakwerk/characterisation.py`) setzt alle fertigen
 Zeilen der offenen Auswertungen zu einem Absatz zusammen, in der üblichen Reihenfolge Probe, ¹H, ¹³C, ¹⁹F, ³¹P, IR,
 UV/Vis, HRMS, Elementaranalyse, HPLC/GC (je Kern das gewählte Spektrum, DEPT/APT und Differenzspektren nicht). Oben im Fenster
 stehen die Probenangaben: **Ausbeute** (Masse und theoretische Stoffmenge; Molmasse aus der Formel im MS-Reiter oder
@@ -461,7 +461,7 @@ dem Kopieren bearbeitbar:
 
 ## Lebensdauer
 
-Reiter **Lebensdauer** (`aprogram/decay/`): Abklingkurve (TCSPC, Zeit/Counts als CSV/TXT; Sekunden werden in ns
+Reiter **Lebensdauer** (`peakwerk/decay/`): Abklingkurve (TCSPC, Zeit/Counts als CSV/TXT; Sekunden werden in ns
 umgerechnet, µs/ms für Phosphoreszenz wählbar), logarithmisch mit Residuen.
 - **Fit** mit 1–3 Exponentialtermen, Poisson-gewichtet, χ²; ohne IRF als Tail-Fit ab dem Maximum, mit IRF
   (Streulicht-Messung) als Reconvolution mit IRF-Verschiebung. Fitbereich über Felder oder durch Ziehen.
@@ -475,7 +475,7 @@ umgerechnet, µs/ms für Phosphoreszenz wählbar), logarithmisch mit Residuen.
 
 ## EPR
 
-Reiter **EPR** (`aprogram/epr/`): Ableitungsspektrum als CSV/TXT (Feld in mT oder G – Werte über 1000 gelten als G –,
+Reiter **EPR** (`peakwerk/epr/`): Ableitungsspektrum als CSV/TXT (Feld in mT oder G – Werte über 1000 gelten als G –,
 Signal).
 - **Linien** aus Maximum/Minimum-Paaren (Schwelle mindestens 6× Rauschen), Mitte am Nulldurchgang,
   g = 71,4477 · ν(GHz) / B(mT), Linienbreite ΔBpp; Mikrowellenfrequenz aus dem Messprotokoll eintragen.
@@ -486,7 +486,7 @@ Signal).
 
 ## Raman
 
-Reiter **Raman** (`aprogram/raman/`): Spektrum als CSV/TXT (Raman-Verschiebung in cm⁻¹, Intensität).
+Reiter **Raman** (`peakwerk/raman/`): Spektrum als CSV/TXT (Raman-Verschiebung in cm⁻¹, Intensität).
 - **Basislinie** (SNIP, gegen Fluoreszenzuntergrund; Fensterbreite einstellbar), Rohspektrum und Basislinie blass.
 - **Banden** mit relativer Intensität (vs/s/m/w), Halbwertsbreite und typischer Zuordnung (S–S, C–S, C≡C/C≡N, C=C,
   Ringatmung, M–O/M–N, Gitterschwingungen …); Doppelklick zoomt.
@@ -498,7 +498,7 @@ Reiter **Raman** (`aprogram/raman/`): Spektrum als CSV/TXT (Raman-Verschiebung i
 
 ## CD
 
-Reiter **CD** (`aprogram/cd/`): Circulardichroismus als CSV/TXT (nm, CD in mdeg, ΔA oder Δε).
+Reiter **CD** (`peakwerk/cd/`): Circulardichroismus als CSV/TXT (nm, CD in mdeg, ΔA oder Δε).
 - **Umrechnung** in Δε = θ/(32 980·c·d) bzw. ΔA/(c·d) mit Konzentration (µmol/L) und Schichtdicke; molare
   Elliptizität [θ] = 3298,2·Δε.
 - **Cotton-Effekte** (positive und negative Extrema) und **Nulldurchgänge** (Exziton-Couplet).
@@ -507,7 +507,7 @@ Reiter **CD** (`aprogram/cd/`): Circulardichroismus als CSV/TXT (nm, CD in mdeg,
 
 ## DLS (Partikelgröße)
 
-Reiter **DLS** (`aprogram/dls/`): Export der dynamischen Lichtstreuung als CSV/TXT mit Spaltenköpfen wie beim
+Reiter **DLS** (`peakwerk/dls/`): Export der dynamischen Lichtstreuung als CSV/TXT mit Spaltenköpfen wie beim
 Malvern Zetasizer (`Size Classes (d.nm)`, `Intensity (Percent)`, `Volume (Percent)`, `Number (Percent)`,
 `Correlation Delay Times (µs)`, `Correlation Data`); Verteilung und Korrelogramm dürfen in einer Datei stehen.
 - **Histogramm** der Größenverteilung über logarithmischer Durchmesserachse, wählbar nach Intensität, Volumen oder
@@ -600,7 +600,7 @@ Kleine Ringe oder Mehrfachbindungen können solche Werte erklären.
 
 1. **Kristallpackung** aktivieren und für a, b und c jeweils eine bis drei Zellen wählen.
    „Elementarzelle“ blendet das Gitter ein. Die Größenbegrenzung für Wiederholungen liegt bei
-   4000 Atomen. Bei Überschreitung zeigt aprogram eine Zelle und einen Hinweis. Beim Überfahren
+   4000 Atomen. Bei Überschreitung zeigt Peakwerk eine Zelle und einen Hinweis. Beim Überfahren
    eines Atoms erscheint die Symmetrieoperation einschließlich Zellverschiebung.
 2. **Kontakte und H-Brückennetze** öffnen. Ein Doppelklick zeigt den Kontakt vergrößert.
    In der Liste lässt sich ein Netz auswählen. „Netz anzeigen“ markiert dessen Brücken im Bild.
@@ -626,20 +626,20 @@ einmal unter ihrem eigenen Typ. Die Auswahl der Grenzwerte ist eine Suchheuristi
 
 ### Strukturansicht und Auswertung
 
-Reiter **Kristall (CIF)** (`aprogram/cif/`): CIF aus SHELXL/Olex2 oder SHELX-Datei `.res`/`.ins` öffnen oder
+Reiter **Kristall (CIF)** (`peakwerk/cif/`): CIF aus SHELXL/Olex2 oder SHELX-Datei `.res`/`.ins` öffnen oder
 ablegen (`.cif`, `.res` und `.ins` landen immer hier).
-- **Symmetrie ab 1.0.1** · Operationen aus der CIF haben Vorrang. Fehlen sie, verwendet aprogram
+- **Symmetrie ab 1.0.1** · Operationen aus der CIF haben Vorrang. Fehlen sie, verwendet Peakwerk
   [Gemmi](https://github.com/project-gemmi/gemmi) für das Hall-Symbol, den Hermann-Mauguin-Namen
   oder die IT-Nummer. Bei alleiniger Nummer gilt die Referenzaufstellung. Die Kristall- und PXRD-Ansicht
   nennen die abgeleitete Aufstellung. Prüfe sie bei alternativer Achsenwahl oder verschobenem Ursprung.
-  Fehlen sämtliche Angaben, zeigt aprogram einen Hinweis und verwendet nur die Identität.
+  Fehlen sämtliche Angaben, zeigt Peakwerk einen Hinweis und verwendet nur die Identität.
 - **Besetzung** · Plätze mit Besetzung null bleiben beim Einlesen erhalten und werden in Struktur,
   Kontakten und PXRD ausgelassen. Bei fehlender Besetzung gilt weiterhin 1. Ein explizites Uiso von null bleibt null.
 - **Ringe und π–π** · Ab Version 1.1.0 listet der Reiter Ringe mit drei bis acht Atomen ohne innere
   Querbindung aus B, C, N, O, Si, P, S und Se. Er zeigt das kartesische Zentrum sowie die mittlere
   quadratische Abweichung (RMS) und die größte Abweichung von der Ausgleichsebene. Bei Ringen auf
   Symmetrieelementen zuerst „Moleküle vervollständigen“ aktivieren. Doppelklick markiert Ring oder Kontakt.
-- **Kontaktvorschläge** · Für kohlenstoffhaltige Ringe ab fünf Atomen mit RMS ≤ 0,10 Å prüft aprogram
+- **Kontaktvorschläge** · Für kohlenstoffhaltige Ringe ab fünf Atomen mit RMS ≤ 0,10 Å prüft Peakwerk
   Symmetriebilder einschließlich benachbarter Zellen (bis zwei Zellen je Richtung um das nächste Bild).
   Die geometrischen Suchgrenzen sind 2,8–4,2 Å Höhe, maximal 2,5 Å seitlicher Versatz, 5 Å Zentrumsabstand,
   30° Ebenenwinkel und mindestens 2 Å zwischen den Ringatomen beider Ringe. Höhe und Versatz beziehen
@@ -659,7 +659,7 @@ ablegen (`.cif`, `.res` und `.ins` landen immer hier).
   (Cordero 2008, + 0,45 Å), Elementarzelle mit a, b, c; Ziehen dreht, Mausrad zoomt, Doppelklick zeigt alles.
   „Moleküle vervollständigen“ ergänzt über die Symmetrie fortgesetzte Molekülteile (z. B. Molekül auf einem
   Inversionszentrum, ergänzte Atome heller umrandet und mit ' benannt). Erreicht ein Bindungsweg dasselbe
-  Atom in einer Nachbarzelle, begrenzt aprogram das periodische Netz auf eine Zelle. Bindungen über den
+  Atom in einer Nachbarzelle, begrenzt Peakwerk das periodische Netz auf eine Zelle. Bindungen über den
   Rand dieser Ansicht hinaus sind darin nicht dargestellt. Wasserstoff, Beschriftung und Zelle
   abschaltbar. Das Bild steht im PDF und im Probenbericht.
 - **Bindungen & Winkel** ohne H (mit mindestens einem Atom der asymmetrischen Einheit), ohne Standardabweichungen –
@@ -698,7 +698,7 @@ im Dokument, damit Linien und Multipletts auch beim Hineinzoomen scharf bleiben.
 
 ## Probe gesamt prüfen (alle Methoden)
 
-**Menü → Probe gesamt prüfen …** (`aprogram/crosscheck.py`) prüft die offenen NMR-Daten gegen die IR-Gruppen:
+**Menü → Probe gesamt prüfen …** (`peakwerk/crosscheck.py`) prüft die offenen NMR-Daten gegen die IR-Gruppen:
 C=O ↔ 13C 160–220 ppm, C≡N ↔ 115–125 ppm, breite O–H/N–H ↔ austauschbares 1H, Aromat ↔ 1H 6,5–8,5 ppm. Mit SMILES
 kommen Summenformel/DBE, H-Bilanz und IR-Strukturabgleich dazu; ist im MS-Reiter ein m/z eingetragen, wird die
 HRMS-Abweichung gegen die Toleranz des MS-Reiters geprüft und eine dort eingetragene Formel mit der aus dem SMILES verglichen. Eingegebene
@@ -717,10 +717,10 @@ Start beim Import von `QtCore`. Nach dem Build die gepackte EXE wie im [Windows-
 pip install -e .[dev]
 pytest                    # alles (gut 10 Minuten)
 pytest -m "not slow"      # ohne die Tests mit dem ganzen Hauptfenster
-python -m aprogram
+python -m peakwerk
 ```
 
-**Rust-Teil:** Die automatische Phasenkorrektur (ACME, `aprogram/nmr/phase/acme.py`) gibt es auch als Rust-Port
+**Rust-Teil:** Die automatische Phasenkorrektur (ACME, `peakwerk/nmr/phase/acme.py`) gibt es auch als Rust-Port
 in `rust/phase-rs` (PyO3, mit [rust-anything](https://crates.io/crates/rust-anything) übertragen und gegen das
 Python-Original geprüft: bitgleiche Phasen, etwa 2–3x schneller). Bauen (Rust und die Visual Studio Build Tools
 mit Windows SDK nötig):
@@ -730,16 +730,16 @@ cargo build --release --manifest-path rust/phase-rs/Cargo.toml
 Copy-Item rust/phase-rs/target/release/phase_rs.dll rust/phase-rs/python/phase_rs/_native.pyd
 ```
 
-Ist `rust/phase-rs/python` im Suchpfad (pytest setzt ihn, für `python -m aprogram` eine `.pth`-Datei in der venv),
+Ist `rust/phase-rs/python` im Suchpfad (pytest setzt ihn, für `python -m peakwerk` eine `.pth`-Datei in der venv),
 nimmt das Programm den Rust-Port, sonst die Python-Fassung. Neu aufzeichnen und prüfen nach Änderungen am
 Original: `rust-anything record rust/phase-rs`, dann `rust-anything gate rust/phase-rs`.
 
 `tests/test_refdata.py` prüft die Fragmenterkennung an sauberen Literaturspektren aus der
 [BMRB-Metabolomics-Datenbank](https://bmrb.io/metabolomics/) (Ethanol, Alanin, Valin, p-Kresol, Acetophenon …).
 Die Daten liegen nicht im Repository: die BMRB-Einträge (im Test aufgeführt) als ZIP laden, je in einen Ordner
-`../aprogram_refdata/<name>` entpacken oder `APROGRAM_REFDATA` setzen; ohne die Daten wird der Test übersprungen.
+`../aprogram_refdata/<name>` (bzw. `../peakwerk_refdata`) entpacken oder `PEAKWERK_REFDATA` (oder `APROGRAM_REFDATA`) setzen; ohne die Daten wird der Test übersprungen.
 
-Aufbau: `aprogram/nmr/core.py`, `core2d.py` und `literature.py` rechnen (ohne GUI, getestet), `aprogram/nmr/view.py` (mit `view2d.py`) und
-`aprogram/ir/view.py` sind die Oberflächen, `aprogram/app.py` das Hauptfenster.
+Aufbau: `peakwerk/nmr/core.py`, `core2d.py` und `literature.py` rechnen (ohne GUI, getestet), `peakwerk/nmr/view.py` (mit `view2d.py`) und
+`peakwerk/ir/view.py` sind die Oberflächen, `peakwerk/app.py` das Hauptfenster.
 **Neue Analysemethode:** Widget mit `title` und `open_path(path)` schreiben und in `MODULES` in `app.py` eintragen.
-`aprogram/ir/vendor/` ist eine unveränderte Kopie aus wrdmra/ir (siehe README dort).
+`peakwerk/ir/vendor/` ist eine unveränderte Kopie aus wrdmra/ir (siehe README dort).

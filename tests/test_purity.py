@@ -2,8 +2,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from aprogram.nmr import purity
-from aprogram.nmr.core import Multiplet
+from peakwerk.nmr import purity
+from peakwerk.nmr.core import Multiplet
 
 
 def _m(c, kind, nh, integral, w=0.02):
@@ -32,7 +32,7 @@ def test_knopf_im_nmr_reiter():
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6 import QtWidgets
 
-    from aprogram.app import MainWindow
+    from peakwerk.app import MainWindow
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()

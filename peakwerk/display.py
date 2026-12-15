@@ -43,7 +43,7 @@ def save(method: str, values: dict) -> None:
 
 
 def method_of(view) -> str:
-    """Methodenkürzel aus dem Modul der Ansicht, z. B. aprogram.ir.view → ir."""
+    """Methodenkürzel aus dem Modul der Ansicht, z. B. peakwerk.ir.view → ir."""
     return type(view).__module__.split(".")[1]
 
 

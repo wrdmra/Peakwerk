@@ -1483,7 +1483,7 @@ class NmrView(QtWidgets.QWidget):
             f"<h2>{html.escape(ds.name)}</h2>",
             f"<p>{html.escape(s.nucleus)}, {s.mhz:.2f} MHz, {html.escape(s.solvent or 'Lösungsmittel unbekannt')}, "
             f"Pulsprogramm {html.escape(s.pulprog)}<br>" + (f"{html.escape(s.title)}<br>" if s.title else "")
-            + f"Erstellt {datetime.datetime.now():%d.%m.%Y %H:%M} mit aprogram</p>",
+            + f"Erstellt {datetime.datetime.now():%d.%m.%Y %H:%M} mit Peakwerk</p>",
             "<p><img src='spektrum.png' width='1000'></p>",
             f"<h3>Experimentalteil</h3><p>{html.escape(line)}</p>" if line else "",
             "<h3>Integrale</h3>" + table(["von", "bis", "Integral"],

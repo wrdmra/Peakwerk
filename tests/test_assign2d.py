@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from aprogram.nmr import assign2d, core, core2d
+from peakwerk.nmr import assign2d, core, core2d
 
 DATA = Path(__file__).parent / "data"
 

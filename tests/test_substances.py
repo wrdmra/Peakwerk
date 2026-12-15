@@ -6,11 +6,11 @@ from types import SimpleNamespace
 import pytest
 from PySide6 import QtWidgets as W
 
-from aprogram import candidates, chem, substances as db
-from aprogram.app import MainWindow
-from aprogram.candidate_view import CandidateDialog
-from aprogram.nmr import core, library
-from aprogram.substance_view import SubstanceDialog
+from peakwerk import candidates, chem, substances as db
+from peakwerk.app import MainWindow
+from peakwerk.candidate_view import CandidateDialog
+from peakwerk.nmr import core, library
+from peakwerk.substance_view import SubstanceDialog
 
 DATA = Path(__file__).parent / "data"
 IBU = "CC(C)Cc1ccc(cc1)C(C)C(=O)O"

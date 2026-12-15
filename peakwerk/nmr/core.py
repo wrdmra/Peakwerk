@@ -255,7 +255,7 @@ def write_jcamp(spec: Spectrum, path: Path) -> None:
     nuc = "^" + spec.nucleus
     head = [
         f"##TITLE={spec.title or f'{spec.path.parent.name} / {spec.path.name}'}",
-        "##JCAMP-DX=5.01", "##DATA TYPE=NMR SPECTRUM", "##DATA CLASS=XYDATA", "##ORIGIN=aprogram", "##OWNER=-",
+        "##JCAMP-DX=5.01", "##DATA TYPE=NMR SPECTRUM", "##DATA CLASS=XYDATA", "##ORIGIN=Peakwerk", "##OWNER=-",
         f"##.OBSERVE FREQUENCY={spec.mhz:.6f}", f"##.OBSERVE NUCLEUS={nuc}",
         f"##.SOLVENT NAME={spec.solvent or ''}", f"##$PULPROG={spec.pulprog}",
         "##XUNITS=HZ", "##YUNITS=ARBITRARY UNITS", "##XFACTOR=1.0", f"##YFACTOR={yf:.10g}",
@@ -579,7 +579,7 @@ def write_peaklist(spec: Spectrum, peaks: list[Peak], path: Path) -> None:
     p = spec.path
     root = ET.Element("PeakList")
     lst = ET.SubElement(root, "PeakList1D")
-    ET.SubElement(lst, "PeakList1DHeader", creator="aprogram", date=str(datetime.datetime.now()),
+    ET.SubElement(lst, "PeakList1DHeader", creator="Peakwerk", date=str(datetime.datetime.now()),
                   expNo=p.name if p.name.isdigit() else "1", name=p.parent.name, owner="", procNo="1",
                   source=str(p.parent.parent))
     for pk in sorted(peaks, key=lambda q: -q.ppm):

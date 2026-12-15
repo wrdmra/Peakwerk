@@ -9,8 +9,8 @@ from pathlib import Path  # noqa: E402
 
 from PySide6 import QtWidgets  # noqa: E402
 
-from aprogram import characterisation  # noqa: E402
-from aprogram.app import MainWindow  # noqa: E402
+from peakwerk import characterisation  # noqa: E402
+from peakwerk.app import MainWindow  # noqa: E402
 
 DATA = Path(__file__).parent / "data"
 
@@ -41,7 +41,7 @@ def test_charakterisierung_ibuprofen(tmp_path):
 
 
 def test_elementaranalyse_im_ms_reiter(tmp_path):
-    from aprogram import session
+    from peakwerk import session
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()
@@ -63,7 +63,7 @@ def test_elementaranalyse_im_ms_reiter(tmp_path):
 
 
 def test_probe_kopf(tmp_path):
-    from aprogram import session
+    from peakwerk import session
 
     assert characterisation.sample_line(175, 206.28, 1.0, "colourless solid", "75-77", "0,30", "PE/EtOAc 4:1") == \
         "Yield: 85% (175 mg, 0.85 mmol); colourless solid; mp 75–77 °C; Rf = 0.30 (PE/EtOAc 4:1)"

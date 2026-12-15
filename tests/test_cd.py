@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from aprogram.cd import core
+from peakwerk.cd import core
 
 X = np.arange(200, 450, 0.5)
 
@@ -34,8 +34,8 @@ def test_umrechnung_cotton_couplet_g(tmp_path):
 def test_ansicht_mit_uv_und_sitzung(tmp_path):
     from PySide6 import QtWidgets
 
-    from aprogram import session
-    from aprogram.app import MainWindow
+    from peakwerk import session
+    from peakwerk.app import MainWindow
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     c = 1e-4

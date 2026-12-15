@@ -47,7 +47,7 @@ def _values(d, loops):
             if value is not None and np.isfinite(value):
                 values[key] = value
     values["sites"] = len(core._sites(loops))
-    key = "_aprogram_peak_height"
+    key = "_peakwerk_peak_height"
     heights = core._loop(loops, key).get(key)
     if heights:
         values.update(peaks=len(heights), highest=max(map(float, heights)))

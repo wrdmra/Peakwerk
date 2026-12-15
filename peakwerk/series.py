@@ -429,7 +429,7 @@ def files(series: dict) -> list[list[str]]:
                 digest.update(q.relative_to(p).as_posix().encode() if p.is_dir() else b"")
                 digest.update(q.read_bytes())
             rows.append([s["name"], LABELS[m], str(p), str(sum(q.stat().st_size for q in parts)) if parts else "fehlt",
-                         digest.hexdigest()[:16] if parts else "", f"aprogram {__version__}",
+                         digest.hexdigest()[:16] if parts else "", f"Peakwerk {__version__}",
                          json.dumps(series["template"].get(m, {}), ensure_ascii=False, sort_keys=True),
                          s.get("status", {}).get(m, "nicht ausgewertet")])
     return rows
@@ -449,7 +449,7 @@ def sample_report(series: dict, sample: dict) -> str:
     esc = html.escape
     r = sample.get("results", {})
     body = [f"<h2>{esc(sample['name'])}</h2>",
-            f"<p>Referenz der Reihe: {esc(series.get('reference') or 'keine')}. Programm aprogram {__version__}.</p>"]
+            f"<p>Referenz der Reihe: {esc(series.get('reference') or 'keine')}. Programm Peakwerk {__version__}.</p>"]
     if sample.get("excluded"):
         body.append("<p><b>Von der Auswertung der Reihe ausgenommen.</b></p>")
     for m in active(series):

@@ -3,7 +3,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from aprogram.cif import core
+from peakwerk.cif import core
 
 CIF = Path(__file__).parent / "data" / "cif" / "test.cif"
 
@@ -34,8 +34,8 @@ def test_lesen_absatz_pruefung(tmp_path):
 def test_ansicht_formel_bericht_sitzung(tmp_path):
     from PySide6 import QtWidgets
 
-    from aprogram import session
-    from aprogram.app import MainWindow
+    from peakwerk import session
+    from peakwerk.app import MainWindow
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()
@@ -188,8 +188,8 @@ def test_pulverdiagramm_p21c_symmetrie():
 def test_cif_als_pxrd_referenz(tmp_path):
     from PySide6 import QtWidgets
 
-    from aprogram.app import MainWindow
-    from aprogram.xrd import core as xrd
+    from peakwerk.app import MainWindow
+    from peakwerk.xrd import core as xrd
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     nacl = tmp_path / "nacl.cif"
@@ -257,8 +257,8 @@ def test_struktur_vervollstaendigen_und_geometrie():
 def test_res_in_der_ansicht(tmp_path):
     from PySide6 import QtWidgets
 
-    from aprogram import session
-    from aprogram.app import MainWindow
+    from peakwerk import session
+    from peakwerk.app import MainWindow
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()
@@ -321,8 +321,8 @@ def test_wasserstoffbruecken_saccharose():
 def test_ellipsoide_und_bruecken_in_der_ansicht(tmp_path):
     from PySide6 import QtWidgets
 
-    from aprogram import session
-    from aprogram.app import MainWindow
+    from peakwerk import session
+    from peakwerk.app import MainWindow
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()
@@ -365,7 +365,7 @@ def test_dichte_torsionen_packung():
 def test_packung_und_torsionen_in_der_ansicht():
     from PySide6 import QtWidgets
 
-    from aprogram.app import MainWindow
+    from peakwerk.app import MainWindow
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()
@@ -402,7 +402,7 @@ def test_vervollstaendigen_ueber_die_zellgrenze():
 def test_beschriftung_und_molekuelauswahl_in_der_ansicht():
     from PySide6 import QtWidgets
 
-    from aprogram.app import MainWindow
+    from peakwerk.app import MainWindow
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()
@@ -429,8 +429,8 @@ def test_atominfo_messen_und_stile():
     """Überfahren zeigt Lage, Besetzung, Ueq und Bindungen; Klicks messen; alle Stile zeichnen."""
     from PySide6 import QtCore, QtWidgets
 
-    from aprogram.app import MainWindow
-    from aprogram.cif.view import StructurePlot
+    from peakwerk.app import MainWindow
+    from peakwerk.cif.view import StructurePlot
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     s = core.structure(*core.read(SUCROSE))
@@ -460,7 +460,7 @@ def test_namen_ueberlappen_nicht():
     """Namen werden ohne Kasten so verteilt, dass sich keine zwei überdecken (Saccharose, alle Namen)."""
     from PySide6 import QtWidgets
 
-    from aprogram.app import MainWindow
+    from peakwerk.app import MainWindow
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()
@@ -484,7 +484,7 @@ def test_bindung_unter_der_maus_und_ringgrenze():
     """Die Mitte einer Bindung trifft genau diese Bindung; über RIM_MAX sichtbaren Atomen keine Hauptachsen-Ringe."""
     from PySide6 import QtCore, QtWidgets
 
-    from aprogram.app import MainWindow
+    from peakwerk.app import MainWindow
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()
@@ -504,7 +504,7 @@ def test_polyeder_messliste_und_bildexport(tmp_path):
     """Polyeder um Metalle (NaCl-artige Testzelle hat keine → leer bei Saccharose), Messung merken, Export."""
     from PySide6 import QtCore, QtGui, QtWidgets
 
-    from aprogram.app import MainWindow
+    from peakwerk.app import MainWindow
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()
@@ -534,7 +534,7 @@ def test_polyeder_um_metall():
     """Ni mit vier O (Tetraeder) ergibt ein Polyeder aus vier Dreiecken; H und Metall-Metall zählen nicht."""
     from PySide6 import QtWidgets
 
-    from aprogram.cif.view import StructurePlot
+    from peakwerk.cif.view import StructurePlot
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     xyz = np.array([[0, 0, 0], [1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]], float) * [1, 1, 1]
@@ -573,7 +573,7 @@ def test_polyeder_automatisch_nur_bei_metallen(tmp_path):
     """Struktur mit Metall: Polyeder an; ohne Metall: aus; aus einer Sitzung: wie gespeichert."""
     from PySide6 import QtWidgets
 
-    from aprogram.app import MainWindow
+    from peakwerk.app import MainWindow
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()
@@ -595,7 +595,7 @@ def test_blick_entlang_der_achsen():
     """a, b, c zeigen nach dem Knopf genau in den Bildschirm; die Drehung bleibt eine echte Drehung."""
     from PySide6 import QtWidgets
 
-    from aprogram.cif.view import StructurePlot
+    from peakwerk.cif.view import StructurePlot
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     s = core.structure(*core.read(SUCROSE))
@@ -734,3 +734,10 @@ def test_pulverdiagramm_nacl_intensitaeten():
     assert r[(2, 0, 0)] == pytest.approx(100)
     assert r[(2, 2, 0)] == pytest.approx(55, rel=0.1)
     assert 5 < r[(1, 1, 1)] < 15 and 12 < r[(2, 2, 2)] < 19
+
+
+def test_alte_restdichte_peaks_aus_aprogram_lesbar():
+    # Exporte vor 2.1.0 schrieben _aprogram_peak_*; sie sollen nach der Umbenennung weiter erscheinen
+    text = "data_x\n_cell_length_a 5\nloop_\n_aprogram_peak_label\n_aprogram_peak_height\nQ1 0.5\nQ2 0.3\n"
+    lp = core._loop(core.loops(text), "_peakwerk_peak_label")
+    assert lp["_peakwerk_peak_label"] == ["Q1", "Q2"] and lp["_peakwerk_peak_height"] == ["0.5", "0.3"]

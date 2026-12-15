@@ -6,9 +6,9 @@ from pathlib import Path  # noqa: E402
 
 from PySide6 import QtWidgets  # noqa: E402
 
-from aprogram import chem, session  # noqa: E402
-from aprogram.app import MainWindow  # noqa: E402
-from aprogram.nmr import core, structure  # noqa: E402
+from peakwerk import chem, session  # noqa: E402
+from peakwerk.app import MainWindow  # noqa: E402
+from peakwerk.nmr import core, structure  # noqa: E402
 
 DATA = Path(__file__).parent / "data"
 IBU = "CC(C)Cc1ccc(cc1)C(C)C(=O)O"

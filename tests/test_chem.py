@@ -1,6 +1,6 @@
 import pytest
 
-from aprogram import chem
+from peakwerk import chem
 
 IBU = "CC(C)Cc1ccc(cc1)C(C)C(=O)O"
 

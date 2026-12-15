@@ -313,11 +313,11 @@ def pick(x: np.ndarray, y: np.ndarray, rel: float = 0.01) -> list[tuple[float, f
 
 
 # Rust-Port aus rust/ms-rs (alle aufgezeichneten Fälle gleich, ADR-006); ohne Build gelten die Fassungen oben.
-try:  # APROGRAM_PYTHON_ONLY=1: nur Python, z. B. zum Aufzeichnen des Originals für rust-anything
+try:  # PEAKWERK_PYTHON_ONLY=1: nur Python, z. B. zum Aufzeichnen des Originals für rust-anything
     import ms_rs as _rs
 except ImportError:
     _rs = None
-if _rs is not None and not os.environ.get("APROGRAM_PYTHON_ONLY"):
+if _rs is not None and not os.environ.get("PEAKWERK_PYTHON_ONLY"):
     # nur pick spürbar schneller (spart ca. 500 ms bei Profilen mit 200000 Punkten); parse_formula,
     # isotope_pattern und search bringen im Alltag nichts und bleiben Python
     def pick(x, y, rel: float = 0.01) -> list[tuple[float, float]]:  # noqa: F811

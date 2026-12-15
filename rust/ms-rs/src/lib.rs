@@ -1,4 +1,4 @@
-//! Python bindings for `aprogram/ms/`: generated from the signatures in `port.rs` by rust-anything.
+//! Python bindings for `peakwerk/ms/`: generated from the signatures in `port.rs` by rust-anything.
 //! Regenerate with `rust-anything refresh` after changing them.
 
 #![allow(clippy::too_many_arguments)]
@@ -17,7 +17,7 @@ use pynum::Num;
 
 fn error(message: String) -> PyErr {
     use pyo3::exceptions as e;
-    const ORIGINAL_PACKAGES: &[&str] = &["aprogram"];
+    const ORIGINAL_PACKAGES: &[&str] = &["peakwerk"];
     /// The subclass that prints the message, made once per original class and kept, so every raise
     /// of the class gives the same type. It pickles through `_unpickled_error`, since pickle looks the
     /// name up and finds the original.

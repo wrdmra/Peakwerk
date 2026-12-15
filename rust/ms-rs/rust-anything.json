@@ -1,14 +1,14 @@
 {
   "schema": "rust-anything/bridge@1",
   "root": "../..",
-  "unit": "aprogram/ms/",
+  "unit": "peakwerk/ms/",
   "language": "python",
   "kind": "pyo3",
   "crate_name": "ms-rs",
   "exports": [
     {
       "name": "parse_formula",
-      "file": "aprogram/ms/core.py",
+      "file": "peakwerk/ms/core.py",
       "line": 41,
       "params": [
         {
@@ -26,7 +26,7 @@
     },
     {
       "name": "hill",
-      "file": "aprogram/ms/core.py",
+      "file": "peakwerk/ms/core.py",
       "line": 56,
       "params": [
         {
@@ -44,7 +44,7 @@
     },
     {
       "name": "mass",
-      "file": "aprogram/ms/core.py",
+      "file": "peakwerk/ms/core.py",
       "line": 62,
       "params": [
         {
@@ -62,7 +62,7 @@
     },
     {
       "name": "average_mass",
-      "file": "aprogram/ms/core.py",
+      "file": "peakwerk/ms/core.py",
       "line": 66,
       "params": [
         {
@@ -80,7 +80,7 @@
     },
     {
       "name": "dbe",
-      "file": "aprogram/ms/core.py",
+      "file": "peakwerk/ms/core.py",
       "line": 71,
       "params": [
         {
@@ -98,7 +98,7 @@
     },
     {
       "name": "adduct",
-      "file": "aprogram/ms/core.py",
+      "file": "peakwerk/ms/core.py",
       "line": 75,
       "params": [
         {
@@ -116,7 +116,7 @@
     },
     {
       "name": "ion",
-      "file": "aprogram/ms/core.py",
+      "file": "peakwerk/ms/core.py",
       "line": 82,
       "params": [
         {
@@ -140,7 +140,7 @@
     },
     {
       "name": "mz",
-      "file": "aprogram/ms/core.py",
+      "file": "peakwerk/ms/core.py",
       "line": 92,
       "params": [
         {
@@ -164,7 +164,7 @@
     },
     {
       "name": "ppm",
-      "file": "aprogram/ms/core.py",
+      "file": "peakwerk/ms/core.py",
       "line": 98,
       "params": [
         {
@@ -188,7 +188,7 @@
     },
     {
       "name": "hrms_line",
-      "file": "aprogram/ms/core.py",
+      "file": "peakwerk/ms/core.py",
       "line": 102,
       "params": [
         {
@@ -225,7 +225,7 @@
     },
     {
       "name": "with_solvate",
-      "file": "aprogram/ms/core.py",
+      "file": "peakwerk/ms/core.py",
       "line": 113,
       "params": [
         {
@@ -250,7 +250,7 @@
     },
     {
       "name": "composition",
-      "file": "aprogram/ms/core.py",
+      "file": "peakwerk/ms/core.py",
       "line": 129,
       "params": [
         {
@@ -268,7 +268,7 @@
     },
     {
       "name": "ea_line",
-      "file": "aprogram/ms/core.py",
+      "file": "peakwerk/ms/core.py",
       "line": 136,
       "params": [
         {
@@ -299,7 +299,7 @@
     },
     {
       "name": "ea_check",
-      "file": "aprogram/ms/core.py",
+      "file": "peakwerk/ms/core.py",
       "line": 149,
       "params": [
         {
@@ -330,7 +330,7 @@
     },
     {
       "name": "isotope_pattern",
-      "file": "aprogram/ms/core.py",
+      "file": "peakwerk/ms/core.py",
       "line": 155,
       "params": [
         {
@@ -369,7 +369,7 @@
     },
     {
       "name": "search",
-      "file": "aprogram/ms/core.py",
+      "file": "peakwerk/ms/core.py",
       "line": 203,
       "params": [
         {
@@ -428,7 +428,7 @@
     },
     {
       "name": "is_centroid",
-      "file": "aprogram/ms/core.py",
+      "file": "peakwerk/ms/core.py",
       "line": 286,
       "params": [
         {
@@ -446,7 +446,7 @@
     },
     {
       "name": "pick",
-      "file": "aprogram/ms/core.py",
+      "file": "peakwerk/ms/core.py",
       "line": 294,
       "params": [
         {
@@ -480,19 +480,19 @@
   "js_only": [
     {
       "name": "read_spectrum",
-      "file": "aprogram/ms/core.py",
+      "file": "peakwerk/ms/core.py",
       "line": 267,
       "reason": "liest Dateien und gibt numpy-Felder zurück (ADR-011)"
     },
     {
       "name": "Candidate",
-      "file": "aprogram/ms/core.py",
+      "file": "peakwerk/ms/core.py",
       "line": 191,
       "reason": "class: `@property` method `text`, decorated with `@dataclass`, public class attribute `dbe`, public class attribute `formula`, public class attribute `iso`, public class attribute `mz`, public class attribute `ppm`"
     },
     {
       "name": "MsView",
-      "file": "aprogram/ms/view.py",
+      "file": "peakwerk/ms/view.py",
       "line": 19,
       "reason": "class: inherits from QtWidgets.QWidget, public attribute `adduct`, public attribute `cand_t`, public attribute `cands`, public attribute `curve`, public attribute `ea_result`, public attribute `ea`, public attribute `elements`, public attribute `formula`, public attribute `found`, public attribute `iso_t`, public attribute `method`, public attribute `metrics`, public attribute `name`, public attribute `path`, public attribute `peak_t`, public attribute `peaks`, public attribute `result`, public attribute `results`, public attribute `solvate`, public attribute `sticks`, public attribute `tol`, public attribute `x`, public attribute `y`, public class attribute `title`"
     }

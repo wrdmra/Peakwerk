@@ -5,7 +5,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import numpy as np  # noqa: E402
 import pytest  # noqa: E402
 
-from aprogram.uv import core  # noqa: E402
+from peakwerk.uv import core  # noqa: E402
 
 X = np.arange(190, 700.5, 0.5)
 # zwei Banden (254 nm A 0,8; 310 nm A 0,25) und die Lösungsmittelkante unter 200 nm
@@ -82,9 +82,9 @@ def test_tauc_direkt_indirekt_kubelka_munk(tmp_path):
 def test_view_session_pdf(tmp_path):
     from PySide6 import QtWidgets
 
-    from aprogram import session
-    from aprogram.app import MainWindow
-    from aprogram.uv.view import UvView
+    from peakwerk import session
+    from peakwerk.app import MainWindow
+    from peakwerk.uv.view import UvView
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()
@@ -111,8 +111,8 @@ def test_view_session_pdf(tmp_path):
 def test_tauc_in_der_ansicht(tmp_path):
     from PySide6 import QtWidgets
 
-    from aprogram import session
-    from aprogram.app import MainWindow
+    from peakwerk import session
+    from peakwerk.app import MainWindow
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     x = np.arange(250, 800, 0.5)

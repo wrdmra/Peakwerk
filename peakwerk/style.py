@@ -132,7 +132,7 @@ QTabWidget#bottomTabs::pane {{ border: none; border-top: 1px solid {LINE}; backg
 def _arrows() -> tuple[str, ...]:
     """Pfeile für Zahlenfelder und Auswahllisten, Häkchen und Teilungsgriffe als kleine SVG-Dateien (Qt-Stylesheets
     brauchen Dateien): up, down, check, grip_h, grip_v."""
-    d = Path(tempfile.gettempdir()) / "aprogram_style"
+    d = Path(tempfile.gettempdir()) / "peakwerk_style"
     d.mkdir(exist_ok=True)
     out = []
     for name, pts in (("up", "0,5 4,0 8,5"), ("down", "0,0 4,5 8,0")):

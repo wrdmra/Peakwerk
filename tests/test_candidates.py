@@ -5,12 +5,12 @@ from types import SimpleNamespace
 import pytest
 from PySide6 import QtWidgets as W
 
-from aprogram import candidates as ca
-from aprogram import session
-from aprogram.app import MainWindow
-from aprogram.candidate_view import CandidateDialog, spectra
-from aprogram.ms import core as ms
-from aprogram.nmr.core import Multiplet
+from peakwerk import candidates as ca
+from peakwerk import session
+from peakwerk.app import MainWindow
+from peakwerk.candidate_view import CandidateDialog, spectra
+from peakwerk.ms import core as ms
+from peakwerk.nmr.core import Multiplet
 
 DATA = Path(__file__).parent / "data"
 
@@ -173,8 +173,8 @@ def test_goto_cross_peak():
 
 def test_crystal_formula_connectivity_salt_and_solvate():
     """1.12.0 Teil 3: Kristallstruktur gegen Kandidaten; Salz und Solvat werden genannt, nicht gewertet."""
-    from aprogram import chem
-    from aprogram.cif import core as cif_core, molecules
+    from peakwerk import chem
+    from peakwerk.cif import core as cif_core, molecules
 
     comps = molecules.components(cif_core.structure(*cif_core.read(DATA / "cif" / "benzol.res")))
     assert [(molecules._hill(e), nh) for e, _, nh in comps] == [("C6", 6)]

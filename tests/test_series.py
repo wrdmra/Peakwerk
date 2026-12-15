@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from aprogram import series
+from peakwerk import series
 
 DATA = Path(__file__).parent / "data"
 
@@ -81,8 +81,8 @@ def test_mixed_series_abort_resume_and_reports(tmp_path):
 def test_project_copy_reopens_series_and_rebuilds_reports(tmp_path):
     from PySide6 import QtWidgets
 
-    from aprogram import session
-    from aprogram.app import MainWindow
+    from peakwerk import session
+    from peakwerk.app import MainWindow
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     ser = series.new()
@@ -112,7 +112,7 @@ def test_dialog_preview_run_and_reports(tmp_path, monkeypatch):
     monkeypatch.setattr("PySide6.QtWidgets.QMessageBox.warning", lambda *a: None)
     from PySide6 import QtWidgets
 
-    from aprogram.app import MainWindow
+    from peakwerk.app import MainWindow
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     root = tmp_path / "reihe"
@@ -251,7 +251,7 @@ def test_old_series_without_new_methods_still_works(tmp_path):
 def test_dialog_trend_and_new_columns(tmp_path):
     from PySide6 import QtWidgets
 
-    from aprogram.app import MainWindow
+    from peakwerk.app import MainWindow
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     _neue_reihe(tmp_path / "reihe")

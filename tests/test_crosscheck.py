@@ -9,9 +9,9 @@ from pathlib import Path  # noqa: E402
 import pytest  # noqa: E402
 from PySide6 import QtWidgets  # noqa: E402
 
-from aprogram import crosscheck  # noqa: E402
-from aprogram.app import MainWindow  # noqa: E402
-from aprogram.nmr import core  # noqa: E402
+from peakwerk import crosscheck  # noqa: E402
+from peakwerk.app import MainWindow  # noqa: E402
+from peakwerk.nmr import core  # noqa: E402
 
 DATA = Path(__file__).parent / "data"
 IBU = "CC(C)Cc1ccc(cc1)C(C)C(=O)O"
@@ -116,7 +116,7 @@ def test_ea_in_crosscheck():
 
 
 def test_tga_solvat_und_dsc_smp():
-    from aprogram import crosscheck as cc
+    from peakwerk import crosscheck as cc
 
     # C13H18O2 (206,28) · 0,5 H2O: 9,01/(206,28+9,01) = 4,18 % Verlust
     f = cc.check(tga=[(95.0, 4.3), (300.0, 90.0)], ea=("C13H18O2", {"C": 72.5}, "0.5 H2O"))

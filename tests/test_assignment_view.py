@@ -6,11 +6,11 @@ import pytest
 from PySide6 import QtCore as C, QtWidgets as W
 from PySide6.QtTest import QTest
 
-from aprogram import candidates as ca
-from aprogram.app import MainWindow
-from aprogram.assignment_view import AssignmentDialog, positions
-from aprogram.candidate_view import CandidateDialog, spectra
-from aprogram.nmr.core import Multiplet
+from peakwerk import candidates as ca
+from peakwerk.app import MainWindow
+from peakwerk.assignment_view import AssignmentDialog, positions
+from peakwerk.candidate_view import CandidateDialog, spectra
+from peakwerk.nmr.core import Multiplet
 
 DATA = Path(__file__).parent / "data"
 IBU = "CC(C)Cc1ccc(cc1)C(C)C(=O)O"

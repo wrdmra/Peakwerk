@@ -8,12 +8,12 @@ import numpy as np
 import pytest
 from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
 
-from aprogram import publication as pub
-from aprogram import publication_export as output
-from aprogram import session
-from aprogram.app import MainWindow
-from aprogram.nmr import core
-from aprogram.publication_view import PublicationDialog
+from peakwerk import publication as pub
+from peakwerk import publication_export as output
+from peakwerk import session
+from peakwerk.app import MainWindow
+from peakwerk.nmr import core
+from peakwerk.publication_view import PublicationDialog
 
 DATA = Path(__file__).parent / "data"
 

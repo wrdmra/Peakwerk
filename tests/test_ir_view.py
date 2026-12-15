@@ -9,7 +9,7 @@ from tempfile import gettempdir  # noqa: E402
 import pyqtgraph as pg  # noqa: E402
 from PySide6 import QtWidgets  # noqa: E402
 
-from aprogram.ir.view import BANDS, IrView  # noqa: E402
+from peakwerk.ir.view import BANDS, IrView  # noqa: E402
 
 PTS = [(400 + 2 * i, 1.0 if abs(400 + 2 * i - 1715) > 10 else 0.2) for i in range(1800)]
 
@@ -29,7 +29,7 @@ def test_new_sample_clears_previous_analysis_and_invalid_input(tmp_path, monkeyp
     assert v.res is None and not v._rows() and not v.groups.rowCount()
     assert not v.notes.text() and not v.line_edit.text() and not v._labels
     reports = []
-    monkeypatch.setattr("aprogram.ui.save_pdf", lambda doc, path: reports.append(doc.toPlainText()))
+    monkeypatch.setattr("peakwerk.ui.save_pdf", lambda doc, path: reports.append(doc.toPlainText()))
     v.write_pdf(tmp_path / "ethanol.pdf")
     assert "ethanol.jdx" in reports[0] and "1738" not in reports[0] and "Keton" not in reports[0]
     v.analyse()

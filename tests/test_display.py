@@ -8,8 +8,8 @@ from pathlib import Path  # noqa: E402
 import pyqtgraph as pg  # noqa: E402
 from PySide6 import QtCore, QtGui, QtWidgets  # noqa: E402
 
-from aprogram import display, ui  # noqa: E402
-from aprogram.nmr.view import HL_C, MULT_C  # noqa: E402
+from peakwerk import display, ui  # noqa: E402
+from peakwerk.nmr.view import HL_C, MULT_C  # noqa: E402
 
 DATA = Path(__file__).parent / "data"
 
@@ -37,7 +37,7 @@ def test_einstellungen_dauerhaft_und_ungueltiges_faellt_zurueck():
 
 
 def test_allgemein_auf_ir_angewandt():
-    from aprogram.ir.view import IrView
+    from peakwerk.ir.view import IrView
 
     _app()
     _reset("ir")
@@ -55,7 +55,7 @@ def test_allgemein_auf_ir_angewandt():
 
 
 def _nmr():
-    from aprogram.app import MainWindow
+    from peakwerk.app import MainWindow
 
     _app()
     _reset("nmr")

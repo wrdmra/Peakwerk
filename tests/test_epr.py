@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from aprogram.epr import core
+from peakwerk.epr import core
 
 NU = 9.43  # GHz
 
@@ -44,8 +44,8 @@ def test_triplett_stickstoff():
 def test_ansicht_und_sitzung(tmp_path):
     from PySide6 import QtWidgets
 
-    from aprogram import session
-    from aprogram.app import MainWindow
+    from peakwerk import session
+    from peakwerk.app import MainWindow
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     bc = core.H_MUB * NU / 2.0057
