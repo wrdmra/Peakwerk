@@ -99,7 +99,7 @@ def geometry(s, bonds, angles):
 
 
 def report(d, lps, s, bonds, angles):
-    rows = core.quality(d, s)
+    rows = core.quality(d, s, lps)
     rows.extend(symmetry(d, lps))
     rows.extend(disorder(lps))
     if s is not None:

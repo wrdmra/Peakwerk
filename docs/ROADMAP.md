@@ -182,6 +182,13 @@ Multiplett-Erkennung kennt nur Spektren 1. Ordnung ([core.py](../aprogram/nmr/co
 **Abnahme** — Die BMRB-Fälle gegen `basis.json` auswerten. Leucin und Phenylalanin verbessern sich,
 die übrigen Fälle bleiben gleich. Abweichungen im Prüfbericht festhalten.
 
+**Zurückgestellt (15. Dezember 2026):** Eine Messung zeigt, dass beide Anlässe nicht an der Linienform liegen.
+Leucin zeigt drei Linien im Verhältnis 1 : 2 : 1 mit je 5,7 Hz Abstand. Das sind zwei CH₃-Dubletts, deren
+Verschiebung genau ihrer Kopplung entspricht. Bei 500 MHz sind sie von einem Triplett nicht zu unterscheiden. Die
+H-Zahl 6 stimmt. Phenylalanin verliert etwa 26 % durch Sättigung (90°-Puls alle 3,5 s). `quant_hint` warnt davor
+bereits. Ein Linienform-Fit löst keinen der beiden Fälle. Sinnvoll wäre: „t oder 2 × d“ anzeigen und mit einem
+Strukturkandidaten entscheiden.
+
 ## 2.2.0 · Kristallstruktur für die Publikation
 
 - Abstände und Winkel mit Standardabweichungen aus den Koordinaten- und Zellfehlern angeben
@@ -191,6 +198,14 @@ die übrigen Fälle bleiben gleich. Abweichungen im Prüfbericht festhalten.
   bestimmen.
 
 **Abnahme** — Werte gegen eine veröffentlichte CIF-Datei mit Standardabweichungen prüfen.
+
+**Umgesetzt (15. Dezember 2026):** Abstände und Winkel tragen s.u., aus den `_geom`-Tabellen der CIF oder per
+Fehlerfortpflanzung ohne Kovarianzen. Gegen COD 2242624 liegen die gerechneten Werte bei Faktor 0,65–1,3 der
+SHELXL-Werte. Die Kurzprüfung folgt den Grenzen der
+[IUCr-Testliste](https://journals.iucr.org/services/cif/checking/validlist.html) (RFACG01, RFACR01, RINTA01,
+GOODF01, THETM01, REFNR01, SHFSU01, DIFMX01, DIFMN01/02, STRVA01). Weitere Prüfungen sind als „Eigenregel“
+gekennzeichnet. Der PXRD-Formfaktor nutzt Cromer-Mann. NaCl stimmt mit ICDD 05-0628 auf etwa 16 % überein, die
+Abweichung kommt von den neutralen Atomen.
 
 ## 2.3.0 · Gerätedateien aus dem Labor
 

@@ -210,55 +210,120 @@ def checks(d: dict[str, str]) -> list[str]:
     return out
 
 
-def _level(x: float, green: float, yellow: float) -> int:
-    """0 grün, 1 gelb, 2 rot: je größer x, desto schlechter."""
-    return 0 if x <= green else 1 if x <= yellow else 2
+_STUFE = {"A": 2, "B": 2, "C": 1, None: 0}  # Ampel: A und B rot, C gelb
 
 
-def quality(d: dict[str, str], s: Structure | None) -> list[tuple[str, str, int, str]]:
-    """Kurzprüfung wie checkCIF mit Ampel: (Größe, Wert, 0 grün / 1 gelb / 2 rot, Hinweis). Fehlt ein Wert in der
-    Datei, fehlt die Zeile. shortcut: feste Faustgrenzen (Δρ nur grob nach Schweratomen), kein echtes checkCIF;
-    für die Veröffentlichung weiter checkCIF der IUCr verwenden."""
+def _centro(d: dict[str, str], lps: list[dict[str, list[str]]] | None) -> bool:
+    """Zentrosymmetrisch: Inversion −x,−y,−z unter den Symmetrieoperationen, sonst über den Raumgruppennamen.
+    shortcut: ohne Schleife und ohne lesbaren Namen gilt zentrosymmetrisch (mildere Grenzen), bei Bedarf prüfen."""
+    if lps is not None and (_loop(lps, "_space_group_symop_operation_xyz") or _loop(lps, "_symmetry_equiv_pos_as_xyz")):
+        return any(np.allclose(m, -np.eye(3)) for m, _t in symops(lps))
+    hm = get(d, ["_space_group_name_h-m_alt", "_symmetry_space_group_name_h-m", "_space_group_name_h-m_ref"])
+    try:
+        import gemmi
+
+        return bool(hm and gemmi.find_spacegroup_by_name(hm).is_centrosymmetric())
+    except (ImportError, ValueError, AttributeError, RuntimeError):
+        return True
+
+
+def quality(d: dict[str, str], s: Structure | None,
+            lps: list[dict[str, list[str]]] | None = None) -> list[tuple[str, str, int, str]]:
+    """Kurzprüfung nach Art von checkCIF: (Größe, Wert, 0 grün / 1 gelb / 2 rot, Hinweis). Der Hinweis nennt bei
+    Alerts die Stufe (A/B/C wie checkCIF) und die Test-Kennung; „Eigenregel“ = kein Test der IUCr-Liste. Fehlt ein
+    Wert in der Datei, fehlt die Zeile. Kennungen und Grenzen: https://journals.iucr.org/services/cif/checking/validlist.html
+    (Stand 15.12.2026). shortcut: nur Auswahl der checkCIF-Tests (R1, wR2, Rint, GooF, θmax, Reflexe/Parameter,
+    shift/s.u., Δρ, Flack), kein vollständiges checkCIF; für die Veröffentlichung weiter checkCIF der IUCr."""
     out = []
 
     def val(key: str) -> float | None:
         v = get(d, [key])
         return number(v) if v else None
 
-    for name, key, green, yellow, hint in (
-            ("R1 (I > 2σ)", "_refine_ls_r_factor_gt", 0.07, 0.10, "Anteil nicht erklärter Messdaten; gut unter 0,07"),
-            ("wR2 (alle Daten)", "_refine_ls_wr_factor_ref", 0.15, 0.25, "gewichtet, alle Reflexe; gut unter 0,15"),
-            ("Rint", "_diffrn_reflns_av_r_equivalents", 0.08, 0.15, "Übereinstimmung gleichwertiger Reflexe")):
-        if (x := val(key)) is not None:
-            out.append((name, f"{x:.4f}", _level(x, green, yellow), hint))
+    def worst(*found: tuple[str | None, str]) -> tuple[str | None, str]:
+        """Schlimmste Stufe (A vor B vor C) mit ihrer Kennung."""
+        hit = [f for f in found if f[0]]
+        return min(hit) if hit else (None, found[0][1])
+
+    def add(name: str, value: str, found: tuple[str | None, str], text: str) -> None:
+        alert, kennung = found
+        out.append((name, value, _STUFE[alert], (f"{kennung} ({alert}): " if alert else "") + text))
+
+    def over(x: float, kennung: str, a: float, b: float, c: float) -> tuple[str | None, str]:
+        return next(((k, kennung) for k, lim in (("A", a), ("B", b), ("C", c)) if x > lim), (None, kennung))
+
+    def under(x: float, kennung: str, a: float, b: float, c: float) -> tuple[str | None, str]:
+        return over(-x, kennung, -a, -b, -c)
+
+    if (x := val("_refine_ls_r_factor_gt")) is not None:
+        add("R1 (I > 2σ)", f"{x:.4f}", over(x, "RFACG01", 0.20, 0.15, 0.10), "R1 über 0,10 gilt als hoch")
+    if (x := val("_refine_ls_wr_factor_ref")) is not None:
+        add("wR2 (alle Daten)", f"{x:.4f}", over(x, "RFACR01", 0.45, 0.35, 0.25), "wR2 über 0,25 gilt als hoch")
+    if (x := val("_diffrn_reflns_av_r_equivalents")) is not None:
+        add("Rint", f"{x:.4f}", worst(over(x, "RINTA01", 0.20, 0.15, 0.10), ("A" if x < 0 else None, "RINTA01")),
+            "Übereinstimmung gleichwertiger Reflexe; über 0,10 hoch")
     if (g := val("_refine_ls_goodness_of_fit_ref")) is not None:
-        out.append(("GooF", f"{g:.3f}", _level(abs(g - 1), 0.2, 0.5), "sollte nahe 1 liegen (Gewichtung passt)"))
+        add("GooF", f"{g:.3f}", worst(over(g, "GOODF01", 6.0, 4.0, 2.0), under(g, "GOODF01", 0.4, 0.6, 0.8)),
+            "sollte nahe 1 liegen (Gewichtung passt); unter 0,8 oder über 2,0 auffällig")
     if (c := val("_diffrn_measured_fraction_theta_full")) is not None:
-        out.append(("Vollständigkeit", f"{100 * c:.1f} %", _level(1 - c, 0.02, 0.05), "gemessene Reflexe bis θ(full)"))
-    heavy = s is not None and any(e in ELEMENTS and ELEMENTS.index(e) >= 36 for e in s.elements)  # ab Rb
-    lim = 2.0 if heavy else 1.0  # Schweratome hinterlassen größere Restdichte
+        al = "B" if 1 - c > 0.05 else "C" if 1 - c > 0.02 else None
+        out.append(("Vollständigkeit", f"{100 * c:.1f} %", _STUFE[al],
+                    (f"Eigenregel ({al}): " if al else "") + "gemessene Reflexe bis θ(full)"))
+    wl = val("_diffrn_radiation_wavelength")
+    if wl is None:
+        wl = {"MoKα": 0.71073, "CuKα": 1.54184}.get(_radiation(get(d, ["_diffrn_radiation_type"])))
+    sl = None
+    if (th := val("_diffrn_reflns_theta_max")) is not None and wl:
+        sl = np.sin(np.radians(th)) / wl
+        add("sin θmax/λ", f"{sl:.3f} Å⁻¹ (θmax {th:g}°)", under(sl, "THETM01", 0.55, 0.575, 0.59),
+            "unter 0,59 Å⁻¹ ist der Datensatz klein (Mo: θmax ≥ 24,8°; Cu: ≥ 63,6°)")
+    n, p, tot = val("_refine_ls_number_reflns"), val("_refine_ls_number_parameters"), val("_reflns_number_total")
+    if n and p and ((sl is not None and sl < 0.59) or (tot and n / tot < 0.95)):  # REFNR01 nur bei kleinem Datensatz
+        zmax = max((ELEMENTS.index(e) + 1 for e in re.findall(r"[A-Z][a-z]?", formula(d)) if e in ELEMENTS), default=0)
+        lim = (10, 8, 6) if _centro(d, lps) or zmax > 18 else (8, 6, 4)
+        add("Reflexe/Parameter", f"{n / p:.1f}", under(n / p, "REFNR01", lim[2], lim[1], lim[0]),
+            f"unter {lim[0]} ist das Verhältnis klein ({'zentrosymmetrisch oder Z > 18' if lim[0] == 10 else 'nicht-zentrosymmetrisch, Z ≤ 18'})")
+    if (x := val("_refine_ls_shift/su_max")) is not None:
+        add("max. shift/s.u.", f"{x:.3f}", over(abs(x), "SHFSU01", 0.20, 0.10, 0.05), "nicht konvergiert: Verfeinerung fortsetzen")
     hi, lo = val("_refine_diff_density_max"), val("_refine_diff_density_min")
     if hi is not None or lo is not None:
-        m = max(abs(hi or 0), abs(lo or 0))
-        out.append(("Restelektronendichte", f"{hi or 0:+.2f} / {lo or 0:+.2f} e/Å³", _level(m, lim, 2 * lim),
-                    f"größter Rest; bis {lim:g} e/Å³ unauffällig" + (" (Schweratome)" if heavy else "")))
-    if (f := val("_refine_ls_abs_structure_flack")) is not None:
-        out.append(("Flack-Parameter", get(d, ["_refine_ls_abs_structure_flack"]), _level(abs(f), 0.1, 0.3),
-                    "nahe 0: absolute Konfiguration richtig; nahe 1: invertiert"))
+        zmax = max((ELEMENTS.index(e) + 1 for e in re.findall(r"[A-Z][a-z]?", formula(d)) if e in ELEMENTS), default=0)
+        if s is not None:
+            zmax = max([zmax] + [ELEMENTS.index(e) + 1 for e in s.elements if e in ELEMENTS])
+        dt = 0.1 * zmax  # DTEST
+        found = [(None, "DIFMX01")]
+        if zmax:
+            if hi is not None:
+                found.append(over(hi, "DIFMX01", 2 * dt, dt, 0.75 * dt))
+            if lo is not None:
+                found.append(under(lo, "DIFMN02", -2 * dt, -dt, -0.75 * dt))
+        if hi is not None and lo is not None and lo >= hi:
+            found.append(("A", "DIFMN01"))
+        add("Restelektronendichte", f"{hi or 0:+.2f} / {lo or 0:+.2f} e/Å³", worst(*found),
+            f"Rest über 0,75·DTEST = {0.75 * dt:.2f} e/Å³ auffällig (DTEST = 0,1·Z, Z = {zmax} des schwersten Atoms)")
+    if (f := val("_refine_ls_abs_structure_flack")) is not None:  # nur nicht-zentrosymmetrisch vorhanden
+        raw = get(d, ["_refine_ls_abs_structure_flack"])
+        found = ("C", "STRVA01") if f > 0.7 else ("C", "Eigenregel") if su(raw) >= 0.3 else (None, "STRVA01")
+        add("Flack-Parameter", raw, found,
+            "über 0,7: Chiralität invertiert?" if found[1] == "STRVA01" else
+            "s.u. ab 0,3: absolute Struktur nicht sicher bestimmbar" if found[0] else
+            "nahe 0: absolute Konfiguration richtig; nahe 1: invertiert")
     if s is not None:
         asym = np.flatnonzero(s.asym & s.aniso)
         ev = np.linalg.eigvalsh(s.u[asym]) if len(asym) else np.zeros((0, 3))
         npd = [s.labels[i] for i, e in zip(asym, ev) if e[0] <= 0]
         out.append(("Ellipsoide (Modell)", f"{len(npd)} NPD" if npd else ("positiv definit" if len(asym) else "keine ADP"), 2 if npd else 0,
-                    ", ".join(npd[:8]) + (" …" if len(npd) > 8 else "") if npd else ("Positive Hauptwerte" if len(asym) else "Keine anisotropen Atome im Modell")))
+                    "Eigenregel (B): " + ", ".join(npd[:8]) + (" …" if len(npd) > 8 else "") if npd else ("Positive Hauptwerte" if len(asym) else "Keine anisotropen Atome im Modell")))
         ok = [(lab, e[2] / e[0]) for lab, e in zip((s.labels[i] for i in asym), ev) if e[0] > 0]
         long = sorted((r, lab) for lab, r in ok if r > 4)[::-1]
         if ok:
-            out.append(("Ellipsoidform (Umax/Umin)", f"max. {max(r for _, r in ok):.1f}", _level(max(r for _, r in ok), 4, 8),
-                        ("lang gestreckt: " + ", ".join(lab for _, lab in long[:6])) if long else
-                        "größter/kleinster Hauptwert von U; ab 4 auf Fehlordnung prüfen (wie checkCIF)"))
+            r = max(r for _, r in ok)
+            al = "B" if r > 8 else "C" if r > 4 else None
+            out.append(("Ellipsoidform (Umax/Umin)", f"max. {r:.1f}", _STUFE[al],
+                        (f"Eigenregel ({al}): " if al else "") + (("lang gestreckt: " + ", ".join(lab for _, lab in long[:6])) if long else
+                        "größter/kleinster Hauptwert von U; ab 4 auf Fehlordnung prüfen")))
         if re.search(r"H(?![a-z])", formula(d)) and "H" not in s.elements:  # H, nicht Hf/Hg/Ho/He
-            out.append(("H-Atome", "fehlen im Modell", 1, "die Summenformel enthält H, die Struktur keine H-Atome"))
+            out.append(("H-Atome", "fehlen im Modell", 1, "Eigenregel (C): die Summenformel enthält H, die Struktur keine H-Atome"))
     return out
 
 
