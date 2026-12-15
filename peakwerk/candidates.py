@@ -195,8 +195,9 @@ def _contacts(result, mol, contacts, h, c):
 
 
 def parse_candidate(smiles):
-    if len(smiles) > 300 or any(x in smiles for x in ".[+]"):
-        raise ValueError("Nur einzelne neutrale organische Strukturen ohne Klammeratome, bis 300 Zeichen.")
+    # Klammeratome (Stereo wie ChemDraw sie schreibt, explizite H, Ladungen) liest chem.parse_smiles selbst
+    if len(smiles) > 300 or "." in smiles:
+        raise ValueError("Nur eine einzelne Struktur ohne Gegenion („.“), bis 300 Zeichen.")
     mol = chem.parse_smiles(smiles)
     if any(sum(o for _, o in a.nbrs) > max(chem._VALENCE[a.el]) for a in mol.atoms if not a.arom):
         raise ValueError("Unzulässige Bindungszahl.")

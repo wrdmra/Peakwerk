@@ -207,3 +207,12 @@ def test_crystal_in_dialog():
     assert sorted(d.table.item(i, col).text() for i in range(d.table.rowCount())) == ["abweichend", "passt"]
     assert "muss nicht die in Lösung sein" in d.report_text()
     d.close()
+
+
+def test_smiles_aus_chemdraw_mit_stereo_und_ladung():
+    # ChemDraw schreibt Stereozentren immer als Klammeratom; früher wurde jedes „[“ abgelehnt
+    mol = ca.parse_candidate("C[C@@H]1CC[C@@H](C(C)C)[C@H](OS(=O)(c2ccc(C)cc2)=O)C1")
+    assert ca.chem.formula(mol) == "C17H26O3S"
+    assert ca.chem.formula(ca.parse_candidate("O=[N+]([O-])c1ccccc1")) == "C6H5NO2"
+    with pytest.raises(ValueError):
+        ca.parse_candidate("C[NH3+].[Cl-]")
