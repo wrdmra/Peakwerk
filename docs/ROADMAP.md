@@ -165,9 +165,10 @@ Die nächsten Schritte setzen dort an, wo der Code heute bewusst vereinfacht (`s
 | 2.2.0 | Kristallstruktur für die Publikation | Abstände und Winkel mit Standardabweichung, Prüfung nach checkCIF-Art. |
 | 2.3.0 | Gerätedateien aus dem Labor | Echte Exporte der Laborgeräte lassen sich ohne Umwandeln öffnen. |
 | 2.4.0 | Messreihen für alle Methoden | Auch UV-, Thermo- und PXRD-Reihen mit Trend über die Reihe. |
+| **2.5.0 (als Nächstes)** | Mehr Elemente in „Molekül und Signale“ | SMILES mit Se, Si, Sn, Metallen, Klammeratomen, Stereo und Ladungen lassen sich prüfen. |
 
 Bewusst weggelassen: Code-Signierung (kostet etwa 200–400 € im Jahr) und ein Update-Hinweis im
-Programm (das Repo ist privat, Releases sind ohne Token nicht abrufbar).
+Programm (2026-12-15 noch nicht umgesetzt; seit das Repo öffentlich ist, wäre er ohne Token möglich).
 
 ## 2.1.0 · Überlagerte NMR-Signale
 
@@ -246,6 +247,32 @@ Geprüft ist alles mit nachgebauten Dateien. Jede Stelle trägt im Code `shortcu
 - Projektkopien nehmen die Dateien aller Methoden mit.
 - NMR-Differenzspektren werden als Rezept in der Sitzung gespeichert: Quellen, Faktor und Auswertung. Beim Öffnen
   werden sie neu gebildet.
+
+## 2.5.0 · Mehr Elemente in NMR „Molekül und Signale“ (als Nächstes)
+
+**Warum?** Ein Diselenid mit Stereozentren aus dem Labor wird abgelehnt:
+`CCN([C@@H](C)C1=CC=CC=C1[Se][Se]C2=C([C@@H2]N(CC)CC)C=CC=C2)CC` (15.12.2026). Zwei Sperren greifen nacheinander.
+Erstens lehnt `parse_candidate` ([candidates.py](../peakwerk/candidates.py)) jedes `[`, `.` und `+` ab, also alle
+Klammeratome, Ladungen und Salze. Zweitens kennt der SMILES-Parser ([chem.py](../peakwerk/chem.py), `_VALENCE`) nur
+B, C, N, O, P, S und die Halogene. Se wird deshalb mit „Element nicht unterstützt“ abgewiesen.
+
+- **Klammeratome erlauben:** Stereo (`@`, `@@`, wird gelesen und nicht ausgewertet), explizite H, Ladungen, Isotope
+  wie `[2H]` und `[13C]`. Unsinnige Angaben wie `[C@@H2]` (CH₂ kann kein Stereozentrum sein) nehmen und nur einen
+  Hinweis zeigen.
+- **Elemente erweitern:** Si, Ge, Sn, Pb, As, Sb, Se und Te mit ihren üblichen Wertigkeiten. Dazu Li, Na, K, Mg, Zn,
+  Cu, Fe und Pd als Metalle in Organometallen oder Gegenionen. Summenformel, Masse, DBE und Isotopenmuster für alle
+  Elemente.
+- **Salze und Gemische (`.`):** Gegenionen und Lösungsmittel als eigene Teile erkennen. Für die NMR-Zuordnung zählt
+  der organische Hauptteil, die übrigen Teile werden angezeigt.
+- **Verschiebungen:** Bereiche für H und C neben den neuen Heteroatomen, z. B. Si–CH₃ bei etwa 0 ppm, Se–CH₂ bei
+  2,5–3,1 ppm, Sn–CH₃ und Aryl–Se. Die Quelle steht je Eintrag im Code. Für ein Element ohne Tabelle gilt ein breiter
+  Bereich mit dem Hinweis „unsicher“, ohne Fehlermeldung.
+- **NMR-aktive Heterokerne:** ⁷⁷Se, ²⁹Si und ¹¹⁹Sn mindestens als Kern erkennen und benennen. Satelliten sind
+  optional.
+
+**Abnahme** — Das Diselenid oben, ein TMS-geschütztes Molekül, ein Stannan, ein Ammoniumsalz mit Gegenion und ein
+deuteriertes Molekül lassen sich prüfen. Summenformel und Masse stimmen mit einer unabhängigen Rechnung überein. Die
+bisherigen Kandidaten- und Strukturtests bleiben unverändert grün.
 
 ## Für jede Veröffentlichung
 
