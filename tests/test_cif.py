@@ -619,3 +619,49 @@ def test_kurzpruefung_mit_ampel():
                         np.array([0.02 * np.eye(3)]), np.ones(1, bool), np.zeros(1, int))
     q = {name: lv for name, _v, lv, _h in core.quality(bad, nh)}
     assert q["R1 (I > 2σ)"] == 2 and q["GooF"] == 1 and q["H-Atome"] == 1
+
+
+def test_klammerwerte_und_fmt_su():
+    assert core.su("1.523(3)") == pytest.approx(0.003) and core.su("10(2)") == 2 and core.su("1.5") == 0
+    assert core.fmt_su(1.5234, 0.0030) == "1.523(3)"
+    assert core.fmt_su(1.5234, 0.0012) == "1.5234(12)"  # erste Stelle 1 → zwei Stellen (IUCr-Regel 19)
+    assert core.fmt_su(109.47, 0.19) == "109.47(19)" and core.fmt_su(109.47, 0.27) == "109.5(3)" and core.fmt_su(90.0, 0.3438) == "90.0(3)"
+
+
+def test_su_fehlerfortpflanzung_von_hand():
+    """Würfelzelle a = 10 Å, Atome mit s.u. 0,0003 je Koordinate, ohne Zell-s.u.
+    Abstand entlang x: σ = 10·√2·0,0003 = 0,0042 Å; rechter Winkel: 4 gleiche Beiträge zu 0,003 rad → 0,34°."""
+    d = {"_cell_length_a": "10", "_cell_length_b": "10", "_cell_length_c": "10", "_cell_angle_alpha": "90",
+         "_cell_angle_beta": "90", "_cell_angle_gamma": "90"}
+    lps = [{"_atom_site_label": ["C1", "C2", "C3"], "_atom_site_fract_x": ["0.1000(3)", "0.2000(3)", "0.1000(3)"],
+            "_atom_site_fract_y": ["0.0000(3)", "0.0000(3)", "0.1000(3)"], "_atom_site_fract_z": ["0.0000(3)"] * 3}]
+    xyz = np.array([[1.0, 0, 0], [2.0, 0, 0], [1.0, 1.0, 0]])
+    s = core.Structure(["C1", "C2", "C3"], ["C"] * 3, xyz, np.ones(3, bool), [(0, 1), (0, 2)], 10 * np.eye(3),
+                       np.array([0.02 * np.eye(3)] * 3), np.zeros(3, bool), np.zeros(3, int))
+    bonds, angles = core.geometry_text(s, d, lps, {})
+    assert bonds[0] == ("C1", "C2", "1.000(4)") and bonds[1][2] == "1.000(4)"
+    assert angles[0][3] == "90.0(3)"
+    # reitende H ohne s.u. → keine Angabe
+    lps[0]["_atom_site_fract_x"][1] = "0.2000"
+    lps[0]["_atom_site_fract_y"][1] = "0.0000"
+    lps[0]["_atom_site_fract_z"][1] = "0.0000"
+    assert core.geometry_text(s, d, lps, {})[0][0][2] == "1.000(3)"  # nur C1 trägt noch 3·√(0,0003²)·10 = 0,003
+
+
+def test_geometrie_su_aus_geom_schleife_und_berechnet():
+    """COD 2242624 (SHELXL, CC0): _geom-Werte werden übernommen; berechnete s.u. liegen im Faktor 3 darum."""
+    d, lps = core.read(Path(__file__).parent / "data" / "cif" / "2242624.cif")
+    s = core.structure(d, lps)
+    esd, sig = core.geom_esd(lps), core._coord_su(lps)
+    bonds, angles = core.geometry_text(s, d, lps, esd)
+    assert ("Fe", "N1", "1.707(10)") in bonds and ("N1", "N2", "1.298(8)") in bonds
+    assert ("Fe", "N1", "N2", "129.4(9)") in angles
+    n = 0
+    for i, j, x in core._geometry_idx(s)[0]:
+        if (t := core.with_esd(esd, [s.labels[i], s.labels[j]], x, 0.01)) and (c := core._calc_su(s, d, sig, [i, j])):
+            assert 1 / 3 < core.su(t) / c < 3
+            n += 1
+    assert n >= 2
+    # ohne _geom-Schleifen: berechnet, Format Wert(s.u.)
+    ohne = core.geometry_text(s, d, lps, {})[0]
+    assert ohne[0][2].startswith("1.7") and "(" in ohne[0][2]

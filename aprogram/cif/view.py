@@ -1147,9 +1147,9 @@ class CifView(QtWidgets.QWidget):
         bonds, angles = core.geometry(self.struct) if self.struct else ([], [])
         self._geometry = bonds, angles
         self.analyse()
-        _fill(self.bond_table, [[a, b, core.with_esd(self.plot.esd, [a, b], x, 0.01) or f"{x:.3f}"] for a, b, x in bonds])
-        _fill(self.angle_table, [[a, b, c, core.with_esd(self.plot.esd, [a, b, c], x, 0.2) or f"{x:.1f}"]
-                                 for a, b, c, x in angles])
+        brows, arows = core.geometry_text(self.struct, self.d, self.lps, self.plot.esd) if self.struct else ([], [])
+        _fill(self.bond_table, [list(r) for r in brows])
+        _fill(self.angle_table, [list(r) for r in arows])
 
     def _neighbors(self, s):
         self.neighbors, groups = contacts.analyze(s) if s else ([], [])
