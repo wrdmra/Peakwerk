@@ -20,11 +20,11 @@ def test_lesen_absatz_pruefung(tmp_path):
                  "(Rint = 0.0345). Final R1 = 0.0412 (I > 2σ(I)), wR2 = 0.1023 (all data), GooF = 1.045. CCDC 2345678.")
     assert core.paragraph(d, "1").startswith("Crystal data for 1 (C20H24N2O2, M = 324.41 g/mol): monoclinic")
     assert core.checks(d) == []
-    bad = dict(d, _refine_ls_r_factor_gt="0.152", _refine_ls_abs_structure_flack="0.6(1)")
+    bad = dict(d, _refine_ls_r_factor_gt="0.152", _refine_ls_abs_structure_flack="0.8(1)")
     del bad["_database_code_depnum_ccdc_archive"]
     assert core.checks(bad) == ["keine CCDC-Nummer eingetragen"]  # R1 und Flack bewertet die Ampel
     lv = {name: lv for name, _v, lv, _h in core.quality(bad, None)}
-    assert lv["R1 (I > 2σ)"] == 2 and lv["Flack-Parameter"] == 2
+    assert lv["R1 (I > 2σ)"] == 2 and lv["Flack-Parameter"] == 1  # RFACG01 B (>0,15), STRVA01 C (>0,7)
     f = tmp_path / "x.cif"
     f.write_text("data_x\n_chemical_formula_sum 'C H4'\n")
     with pytest.raises(ValueError):
@@ -107,7 +107,7 @@ def test_zero_occupancy():
 
 
 @pytest.mark.parametrize("tag", ["_space_group_IT_number 14", "_symmetry_Int_Tables_number 14",
-                                 "_space_group_name_H-M_alt 'P 21/c'", "_symmetry_space_group_name_H-M 'P 21/c'",
+                                 "_space_group_name_h-m_alt 'P 21/c'", "_symmetry_space_group_name_H-M 'P 21/c'",
                                  "_space_group_name_Hall '-P 2ybc'"])
 def test_missing_symmetry_loop(tmp_path, tag):
     text = CIF.read_text()
@@ -139,7 +139,7 @@ def test_symmetry_precedence_and_errors():
     assert len(core.symops(core.loops(NACL.replace("loop_", "_space_group_IT_number 225\nloop_", 1)))) == 1
     assert len(core.symops(core.loops(header + "_space_group_IT_number 225"))) == 192
     for setting, count in (("R 3:H", 9), ("R 3:R", 3)):
-        assert len(core.symops(core.loops(header + f"_space_group_name_H-M_alt '{setting}'"))) == count
+        assert len(core.symops(core.loops(header + f"_space_group_name_h-m_alt '{setting}'"))) == count
     d = core.parse(header)
     assert not core.loops(header, d) and "Identität" in d["symmetry_note"]
     missing = header + "_space_group_IT_number 14\nloop_\n_space_group_symop_operation_xyz\n?\n"
@@ -147,9 +147,9 @@ def test_symmetry_precedence_and_errors():
     with pytest.raises(ValueError, match="Unvollständige"):
         core.loops(missing + "'x,y,z'\n")
     with pytest.raises(ValueError, match="unbekannt"):
-        core.loops(header + "_space_group_name_H-M_alt 'unbekannt'")
+        core.loops(header + "_space_group_name_h-m_alt 'unbekannt'")
     with pytest.raises(ValueError, match="widersprechen"):
-        core.loops(header + "_space_group_IT_number 14\n_space_group_name_H-M_alt 'P 1'")
+        core.loops(header + "_space_group_IT_number 14\n_space_group_name_h-m_alt 'P 1'")
 
 
 def test_periodic_salt_growth_stops_at_one_cell():
@@ -614,11 +614,65 @@ def test_kurzpruefung_mit_ampel():
     s = core.structure(d, lps)
     q = {name: (value, lv) for name, value, lv, _h in core.quality(d, s)}
     assert q["R1 (I > 2σ)"] == ("0.0280", 0) and all(lv == 0 for _v, lv in q.values())
-    bad = dict(d, _refine_ls_r_factor_gt="0.12", _refine_ls_goodness_of_fit_ref="1.35")
+    bad = dict(d, _refine_ls_r_factor_gt="0.16", _refine_ls_goodness_of_fit_ref="2.5")
     nh = core.Structure(["C1"], ["C"], np.zeros((1, 3)), np.ones(1, bool), [], np.eye(3),
                         np.array([0.02 * np.eye(3)]), np.ones(1, bool), np.zeros(1, int))
     q = {name: lv for name, _v, lv, _h in core.quality(bad, nh)}
-    assert q["R1 (I > 2σ)"] == 2 and q["GooF"] == 1 and q["H-Atome"] == 1
+    assert q["R1 (I > 2σ)"] == 2 and q["GooF"] == 1 and q["H-Atome"] == 1  # RFACG01 B, GOODF01 C
+
+
+def test_kurzpruefung_stufen_a_b_c():
+    """Je Test Stufen A/B/C mit Wert knapp darunter und darüber; die Kennung steht im Hinweis."""
+    base = {"_chemical_formula_sum": "C12 H22 O11", "_diffrn_radiation_wavelength": "0.71073",
+            "_space_group_name_h-m_alt": "P -1"}
+
+    def q(**kw):
+        d = dict(base, **{"_" + k.replace("__", "/"): str(v) for k, v in kw.items()})
+        return {n: (lv, h) for n, _v, lv, h in core.quality(d, None)}
+
+    def stufen(name, key, grenzen, unter=False):
+        """Wert knapp vor jeder Grenze: grün, knapp dahinter: C gelb, B rot, A rot."""
+        e = 1e-3
+        sg = -1 if unter else 1
+        for (lim, buchst, lv) in zip(grenzen, "CBA", (1, 2, 2)):
+            lvl, h = q(**{key: lim + sg * e})[name]
+            assert (lvl, h[h.index("(") + 1]) == (lv, buchst), (name, lim, h)
+        assert q(**{key: grenzen[0] - sg * e})[name][0] == 0
+
+    stufen("R1 (I > 2σ)", "refine_ls_r_factor_gt", (0.10, 0.15, 0.20))
+    assert q(refine_ls_r_factor_gt=0.12)["R1 (I > 2σ)"][1].startswith("RFACG01 (C)")
+    stufen("wR2 (alle Daten)", "refine_ls_wr_factor_ref", (0.25, 0.35, 0.45))
+    stufen("Rint", "diffrn_reflns_av_r_equivalents", (0.10, 0.15, 0.20))
+    assert q(diffrn_reflns_av_r_equivalents=-0.01)["Rint"][1].startswith("RINTA01 (A)")
+    stufen("GooF", "refine_ls_goodness_of_fit_ref", (2.0, 4.0, 6.0))
+    stufen("GooF", "refine_ls_goodness_of_fit_ref", (0.8, 0.6, 0.4), unter=True)
+    assert q(refine_ls_goodness_of_fit_ref=1.35)["GooF"][0] == 0
+    stufen("max. shift/s.u.", "refine_ls_shift__su_max", (0.05, 0.10, 0.20))
+    # sin θ/λ = 0,59 / 0,575 / 0,55 bei Mo-Kα: θ = 24,8° / 24,1° / 23,0°
+    th = [float(np.degrees(np.arcsin(s * 0.71073))) for s in (0.59, 0.575, 0.55)]
+    for key, (lim, b) in zip(th, (("C", 1), ("B", 2), ("A", 2))):
+        lvl, h = q(diffrn_reflns_theta_max=key - 0.01)["sin θmax/λ"]
+        assert (lvl, h[h.index("(") + 1]) == (b, lim)
+    assert q(diffrn_reflns_theta_max=th[0] + 0.01)["sin θmax/λ"][0] == 0
+    # REFNR01: nur bei kleinem Datensatz (S < 0,59 oder Reflexe/total < 0,95); P -1 zentrosymmetrisch: 10 / 8 / 6
+    klein = dict(diffrn_reflns_theta_max=20, refine_ls_number_parameters=10)
+    for n, lv, buchst in ((100, 0, None), (99, 1, "C"), (79, 2, "B"), (59, 2, "A")):
+        lvl, h = q(refine_ls_number_reflns=n, **klein)["Reflexe/Parameter"]
+        assert lvl == lv and (buchst is None or h.startswith(f"REFNR01 ({buchst})")), (n, h)
+    assert q(refine_ls_number_reflns=50, refine_ls_number_parameters=10, diffrn_reflns_theta_max=30)["sin θmax/λ"][0] == 0
+    assert "Reflexe/Parameter" not in q(refine_ls_number_reflns=50, refine_ls_number_parameters=10, diffrn_reflns_theta_max=30)
+    # nicht-zentrosymmetrisch, Z ≤ 18: 8 / 6 / 4
+    d = {**base, "_space_group_name_h-m_alt": "P 21", "_refine_ls_number_parameters": "10", "_diffrn_reflns_theta_max": "20"}
+    assert core.quality(dict(d, _refine_ls_number_reflns="79"), None)[-1][2:] == (1, "REFNR01 (C): unter 8 ist das Verhältnis klein (nicht-zentrosymmetrisch, Z ≤ 18)")
+    # Z(O) = 8: DTEST = 0,8 → C ab 0,6, B ab 0,8, A ab 1,6 e/Å3; Δρmin symmetrisch
+    stufen("Restelektronendichte", "refine_diff_density_max", (0.6, 0.8, 1.6))
+    assert q(refine_diff_density_min=-0.61)["Restelektronendichte"][1].startswith("DIFMN02 (C)")
+    assert q(refine_diff_density_min=-1.61)["Restelektronendichte"][1].startswith("DIFMN02 (A)")
+    assert q(refine_diff_density_max=0.1, refine_diff_density_min=0.2)["Restelektronendichte"][1].startswith("DIFMN01 (A)")
+    assert q(refine_ls_abs_structure_flack="0.7(1)")["Flack-Parameter"][0] == 0
+    assert q(refine_ls_abs_structure_flack="0.71(1)")["Flack-Parameter"][1].startswith("STRVA01 (C)")
+    assert q(refine_ls_abs_structure_flack="0.05(29)")["Flack-Parameter"][0] == 0
+    assert q(refine_ls_abs_structure_flack="0.05(30)")["Flack-Parameter"][1].startswith("Eigenregel (C)")
 
 
 def test_klammerwerte_und_fmt_su():
