@@ -1,8 +1,8 @@
-"""Messreihen (Roadmap 2.0.0): mehrere Proben mit NMR, IR und HPLC/GC nach einer gemeinsamen Vorlage auswerten,
+"""Messreihen (Roadmap 2.0.0): mehrere Proben mit NMR, IR, HPLC/GC, UV/Vis, Thermoanalyse und PXRD nach einer gemeinsamen Vorlage auswerten,
 gegen eine frei wählbare Referenz vergleichen und berichten. Rechenkern ohne Oberfläche.
 
 Die Reihe ist ein JSON-fähiges dict und wird mit der Auswertung (.aprog) gespeichert:
-``{"samples": [{"name", "files": {"nmr", "ir", "chrom"}, "excluded", "note", "status", "results", "stamp"}],
+``{"samples": [{"name", "files": {Methode: Pfad}, "excluded", "note", "status", "results", "stamp"}],
 "reference": Name oder "", "template": {Methode: Parameter}}``. Nach jeder Probe ruft ``run`` ``save`` auf;
 ein abgebrochener Lauf setzt fort und überspringt Methoden, deren Datei und Vorlage unverändert ausgewertet sind.
 """
@@ -18,13 +18,28 @@ from pathlib import Path
 
 from . import __version__
 
-METHODS = ("nmr", "ir", "chrom")
-LABELS = {"nmr": "¹H-NMR", "ir": "IR", "chrom": "HPLC/GC"}
+METHODS = ("nmr", "ir", "chrom", "uv", "thermal", "xrd")
+LABELS = {"nmr": "¹H-NMR", "ir": "IR", "chrom": "HPLC/GC", "uv": "UV/Vis", "thermal": "Thermoanalyse", "xrd": "PXRD"}
 TEMPLATE = {"nmr": {"total_h": 0}, "ir": {"prom": 0.05, "baseline": False, "atr": False},
-            "chrom": {"t_from": 0.0, "t_to": 0.0, "min_pct": 0.05, "snr": 10.0}}  # t_to 0 = bis zum Ende
+            "chrom": {"t_from": 0.0, "t_to": 0.0, "min_pct": 0.05, "snr": 10.0},  # t_to 0 = bis zum Ende
+            "uv": {"lo": 200.0, "rel": 0.05},
+            "thermal": {"kind": "auto", "min_loss": 0.5, "rate": 10.0, "mass": 0.0, "endo_up": False, "rel": 0.1},
+            "xrd": {"anode": "Cu Kα", "min_rel": 2.0, "instr": 0.0, "k": 0.9}}
 IR_EXT = {".jdx", ".dx", ".jcamp", ".spa"}
-TABLE_EXT = {".csv", ".txt", ".asc", ".tsv"}
+TABLE_EXT = {".csv", ".txt", ".asc", ".tsv", ".xy", ".dat"}
+KEYWORDS = {"chrom": {"hplc", "gc", "lc", "uplc", "chrom"}, "ir": {"ir", "ftir", "atr"}, "uv": {"uv", "vis", "uvvis"},
+            "thermal": {"tga", "dsc", "sta", "dta"}, "xrd": {"xrd", "pxrd", "xrpd"}}
 SHIFT_TOL, RT_TOL, PCT_TOL = 0.03, 0.1, 0.5  # ppm, min, Flächen-%-Punkte
+UV_TOL, T_TOL, TT_TOL, LOSS_TOL, XRD_REL = 3.0, 10.0, 0.2, 2.0, 10.0  # nm, °C, ° 2θ, Gew.-%-Punkte, % Intensität
+
+
+def fill(series: dict) -> dict:
+    """Alte Sitzungen (vor 2.4) kennen UV, Thermo und PXRD nicht: fehlende Vorlagenschlüssel mit Standard füllen."""
+    tpl = series.setdefault("template", {})
+    for m, defaults in TEMPLATE.items():
+        for k, v in defaults.items():
+            tpl.setdefault(m, {}).setdefault(k, v)
+    return series
 
 
 def new() -> dict:
@@ -32,16 +47,13 @@ def new() -> dict:
 
 
 def _kind(path: Path) -> str | None:
-    """IR oder Chromatogramm an Endung und Namen. shortcut: CSV/TXT nur mit „ir“ bzw. „hplc“/„gc“/„chrom“ im
-    Namen; sonst in der Liste von Hand zuordnen."""
+    """Methode an Endung und Namen. shortcut: Tabellen (CSV/TXT/XY) nur mit Schlüsselwort im Namen („ir“, „hplc“,
+    „uv“, „tga“/„dsc“, „xrd“ …); sonst in der Liste von Hand zuordnen."""
     words = set(re.split(r"[^a-z0-9]+", path.stem.lower()))
     if path.suffix.lower() in IR_EXT:
         return "ir"
     if path.suffix.lower() in TABLE_EXT:
-        if words & {"hplc", "gc", "lc", "uplc", "chrom"}:
-            return "chrom"
-        if words & {"ir", "ftir", "atr"}:
-            return "ir"
+        return next((m for m, kw in KEYWORDS.items() if words & kw), None)
     return None
 
 
@@ -116,13 +128,50 @@ def _chrom(path: str, p: dict) -> dict:
             "main": [round(main.rt, 3), round(main.pct, 2)] if main else None}
 
 
-EVALUATE = {"nmr": _nmr, "ir": _ir, "chrom": _chrom}
+def _uv(path: str, p: dict) -> dict:
+    from .uv import core
+
+    # shortcut: Extinktion/%T wie in der Oberfläche; Kubelka-Munk und Tauc nur dort, Kante als Wendetangente
+    x, y = core.load(Path(path))
+    bands = core.bands(x, y, p.get("lo", 200.0), p.get("rel", 0.05))
+    gap = core.band_gap(x, y, bands[-1].nm) if bands else None  # langwelligste Bande
+    return {"bands": [[round(b.nm, 1), round(b.a, 4)] for b in bands], "gap": None if gap is None else round(gap, 3)}
 
 
-def evaluate(sample: dict, template: dict) -> tuple[dict, dict]:
-    """Vorschau oder Einzelauswertung einer Probe: (Ergebnisse, Status je Methode). Ändert ``sample`` nicht."""
+def _thermal(path: str, p: dict) -> dict:
+    from .thermal import core
+
+    t, y, kind = core.load(Path(path))
+    kind = p.get("kind") if p.get("kind") in ("TGA", "DSC") else kind or core.guess_kind(y)
+    if kind == "TGA":
+        r = core.tga(t, y, p.get("min_loss", 0.5))
+        return {"kind": "TGA", "steps": [[round(s.start, 1), round(s.end, 1), round(s.onset, 1), round(s.dtg_peak, 1),
+                                          round(s.loss, 2)] for s in r.steps],
+                "td5": None if r.td5 is None else round(r.td5, 1), "residue": round(r.residue, 2),
+                "t_end": round(r.t_end, 1)}
+    ev = core.dsc(t, y, p.get("rate", 10.0), p.get("mass", 0.0), bool(p.get("endo_up")), p.get("rel", 0.1))
+    return {"kind": "DSC", "events": [[e.kind, round(e.onset, 1), round(e.peak, 1), round(e.end, 1),
+                                       None if e.enthalpy is None else round(e.enthalpy, 1)] for e in ev]}
+
+
+def _xrd(path: str, p: dict) -> dict:
+    from .xrd import core
+
+    tt, y = core.load(Path(path))
+    lam = core.ANODES.get(p.get("anode", "Cu Kα"), core.ANODES["Cu Kα"])
+    refl = core.reflexes(tt, y, lam, p.get("min_rel", 2.0), p.get("instr", 0.0), p.get("k", 0.9))
+    return {"reflexes": [[round(r.two_theta, 3), round(r.d, 4), round(r.rel, 1), round(r.fwhm, 3)] for r in refl]}
+
+
+EVALUATE = {"nmr": _nmr, "ir": _ir, "chrom": _chrom, "uv": _uv, "thermal": _thermal, "xrd": _xrd}
+
+
+def evaluate(sample: dict, template: dict, methods: tuple[str, ...] | None = None) -> tuple[dict, dict]:
+    """Vorschau oder Einzelauswertung einer Probe: (Ergebnisse, Status je Methode). Ändert ``sample`` nicht.
+    Ohne ``methods``: NMR, IR, HPLC/GC und jede Methode mit Datei."""
     results, status = {}, {}
-    for m in METHODS:
+    template = fill({"template": dict(template)})["template"]
+    for m in methods or tuple(m for m in METHODS if m in METHODS[:3] or sample["files"].get(m)):
         path = sample["files"].get(m)
         if not path:
             status[m] = "fehlt"
@@ -130,7 +179,7 @@ def evaluate(sample: dict, template: dict) -> tuple[dict, dict]:
             status[m] = "Datei nicht gefunden"
         else:
             try:
-                results[m] = EVALUATE[m](path, template.get(m, {}))
+                results[m] = EVALUATE[m](path, template[m])
                 status[m] = "ok"
             except (Exception, SystemExit) as exc:  # defekte Messungen sollen die Reihe nicht abbrechen
                 status[m] = f"Fehler: {exc}"
@@ -142,12 +191,13 @@ def run(series: dict, progress: Callable[[int, int, str], bool] | None = None,
     """Alle einbezogenen Proben (oder ``only``) auswerten; unveränderte, bereits ausgewertete Methoden werden
     übersprungen. ``progress(i, n, name)`` gibt False zurück, um abzubrechen; ``save`` sichert nach jeder Probe.
     Gibt die Zahl der neu ausgewerteten Methoden zurück."""
+    fill(series)
     todo = [s for s in series["samples"] if not s.get("excluded") and (only is None or s["name"] in only)]
     done = 0
     for i, s in enumerate(todo):
         if progress and progress(i, len(todo), s["name"]) is False:
             break
-        for m in METHODS:
+        for m in active(series):
             path = s["files"].get(m)
             try:
                 stamp = _stamp(m, path, series["template"]) if path and Path(path).exists() else ""
@@ -155,7 +205,7 @@ def run(series: dict, progress: Callable[[int, int, str], bool] | None = None,
                 stamp = ""
             if stamp and s.get("stamp", {}).get(m) == stamp and m in s.get("status", {}):
                 continue  # Fortsetzen: gleiche Datei, gleiche Vorlage, schon ausgewertet (auch mit Fehler)
-            results, status = evaluate({"files": {m: path}}, series["template"])
+            results, status = evaluate({"files": {m: path}}, series["template"], (m,))
             s.setdefault("results", {}).pop(m, None)
             s["results"].update(results)
             s.setdefault("status", {})[m] = status[m]
@@ -164,6 +214,32 @@ def run(series: dict, progress: Callable[[int, int, str], bool] | None = None,
         if save:
             save()
     return done
+
+
+def active(series: dict) -> tuple[str, ...]:
+    """Methoden der Reihe: NMR, IR, HPLC/GC immer, UV/Thermo/PXRD nur, wenn eine Probe eine Datei dafür hat."""
+    return tuple(m for m in METHODS if m in METHODS[:3] or any(s["files"].get(m) for s in series["samples"]))
+
+
+def _unmatched(a: list[float], b: list[float], tol: float) -> list[float]:
+    return [x for x in a if all(abs(x - y) > tol for y in b)]
+
+
+def line(m: str, r: dict) -> str:
+    """Kurzfassung eines UV-, Thermo- oder PXRD-Ergebnisses für Tabelle, Bericht und Vorschau."""
+    if m == "uv":
+        gap = f"; Kante {r['gap']:.2f} eV" if r["gap"] else ""
+        return "λmax " + (", ".join(f"{nm:.0f}" for nm, _ in r["bands"]) or "keine") + " nm" + gap
+    if m == "thermal" and r["kind"] == "TGA":
+        td5 = f"Td5 {r['td5']:.0f} °C; " if r["td5"] else ""
+        return (f"TGA: {td5}" + ", ".join(f"−{s[4]:.1f} % bei {s[3]:.0f} °C" for s in r["steps"])
+                + f"; Rest {r['residue']:.1f} % bei {r['t_end']:.0f} °C")
+    if m == "thermal":
+        return "DSC: " + (", ".join(f"{'endo' if e[0] == 'endo' else 'exo'} {e[2]:.1f} °C" for e in r["events"]) or "keine")
+    if m == "xrd":
+        top = sorted(r["reflexes"], key=lambda q: -q[2])[:8]
+        return f"{len(r['reflexes'])} Reflexe, stärkste 2θ: " + ", ".join(f"{q[0]:.2f}°" for q in top)
+    return ""
 
 
 def _reference(series: dict) -> dict | None:
@@ -175,7 +251,7 @@ def checks(series: dict, sample: dict) -> list[str]:
     out = [sample["note"]] if sample.get("note") else []
     if sample.get("excluded"):
         return out + ["ausgenommen"]
-    for m in METHODS:
+    for m in active(series):
         st = sample.get("status", {}).get(m)
         if st is None:
             out.append(f"{LABELS[m]}: " + ("noch nicht ausgewertet" if sample["files"].get(m) else "fehlt"))
@@ -205,11 +281,120 @@ def checks(series: dict, sample: dict) -> list[str]:
             out.append("HPLC/GC: neue Peaks " + ", ".join(f"{rt:.2f} min ({pct:.1f} %)" for rt, pct in new))
         if a["chrom"]["main"] and b["chrom"]["main"] and abs(a["chrom"]["main"][1] - b["chrom"]["main"][1]) >= PCT_TOL:
             out.append(f"HPLC/GC: Hauptpeak {b['chrom']['main'][1]:.1f} % statt {a['chrom']['main'][1]:.1f} %")
+    if "uv" in a and "uv" in b:
+        pa, pb = [x for x, _ in a["uv"]["bands"]], [x for x, _ in b["uv"]["bands"]]
+        if extra := _unmatched(pb, pa, UV_TOL):
+            out.append("UV/Vis: zusätzliche Banden " + ", ".join(f"{x:.0f}" for x in extra) + " nm")
+        if lost := _unmatched(pa, pb, UV_TOL):
+            out.append("UV/Vis: fehlende Banden " + ", ".join(f"{x:.0f}" for x in lost) + " nm")
+    if "thermal" in a and "thermal" in b:
+        out += _thermal_checks(a["thermal"], b["thermal"])
+    if "xrd" in a and "xrd" in b:
+        ra = [x for x, _, rel, _ in a["xrd"]["reflexes"] if rel >= XRD_REL]
+        rb = [x for x, _, rel, _ in b["xrd"]["reflexes"] if rel >= XRD_REL]
+        if extra := _unmatched(rb, ra, TT_TOL):
+            out.append("PXRD: zusätzliche Reflexe " + ", ".join(f"{x:.2f}" for x in extra) + "° 2θ")
+        if lost := _unmatched(ra, rb, TT_TOL):
+            out.append("PXRD: fehlende Reflexe " + ", ".join(f"{x:.2f}" for x in lost) + "° 2θ")
+    return out
+
+
+def _thermal_checks(a: dict, b: dict) -> list[str]:
+    if a["kind"] != b["kind"]:
+        return [f"Thermoanalyse: {b['kind']} statt {a['kind']}"]
+    out = []
+    if a["kind"] == "TGA":  # Stufen über die Temperatur des DTG-Maximums zuordnen
+        sa, sb = {x[3]: x[4] for x in a["steps"]}, {x[3]: x[4] for x in b["steps"]}
+        if extra := _unmatched(list(sb), list(sa), T_TOL):
+            out.append("TGA: zusätzliche Stufen bei " + ", ".join(f"{x:.0f}" for x in extra) + " °C")
+        if lost := _unmatched(list(sa), list(sb), T_TOL):
+            out.append("TGA: fehlende Stufen bei " + ", ".join(f"{x:.0f}" for x in lost) + " °C")
+        for t, loss in sa.items():
+            near = [(abs(t - u), v) for u, v in sb.items() if abs(t - u) <= T_TOL]
+            if near and abs(min(near)[1] - loss) >= LOSS_TOL:
+                out.append(f"TGA: Stufe {t:.0f} °C verliert {min(near)[1]:.1f} % statt {loss:.1f} %")
+    else:
+        pa, pb = [(e[0], e[2]) for e in a["events"]], [(e[0], e[2]) for e in b["events"]]
+        for k, label in (("endo", "endotherme"), ("exo", "exotherme")):
+            ta, tb = [t for kk, t in pa if kk == k], [t for kk, t in pb if kk == k]
+            if extra := _unmatched(tb, ta, T_TOL):
+                out.append(f"DSC: zusätzliche {label} Signale " + ", ".join(f"{x:.0f}" for x in extra) + " °C")
+            if lost := _unmatched(ta, tb, T_TOL):
+                out.append(f"DSC: fehlende {label} Signale " + ", ".join(f"{x:.0f}" for x in lost) + " °C")
+    return out
+
+
+# ------------------------------------------------------------------ Trend über die Reihe
+
+# Kennwerte je Methode: (Toleranz für „gleiche Stelle“, Funktion Ergebnis → [(Lage, {Kennwert: Wert})]) und
+# Kennwerte ohne Lage (Ergebnis → {Kennwert: Wert}). Ein Trend-Schlüssel ist "methode:kennwert" oder "methode:kennwert@lage".
+POSITIONAL = {
+    "nmr": (SHIFT_TOL, lambda r: [(c, {"integral": nh}) for c, _, nh in r["signals"]]),
+    "chrom": (RT_TOL, lambda r: [(rt, {"pct": pct}) for rt, pct in r["peaks"]]),
+    "uv": (UV_TOL, lambda r: [(nm, {"lmax": nm, "abs": a}) for nm, a in r["bands"]]),
+    "thermal": (T_TOL, lambda r: [(s[3], {"loss": s[4], "onset": s[2]}) for s in r.get("steps", [])]
+                + [(e[2], {"peak": e[2], "onset": e[1], "dh": e[4]}) for e in r.get("events", [])]),
+    "xrd": (TT_TOL, lambda r: [(x, {"2theta": x, "rel": rel, "fwhm": w}) for x, _, rel, w in r["reflexes"]]),
+}
+GLOBAL = {
+    "chrom": lambda r: {"main_pct": r["main"][1], "main_rt": r["main"][0]} if r["main"] else {},
+    "uv": lambda r: {"gap": r["gap"]},
+    "thermal": lambda r: {"td5": r["td5"], "residue": r["residue"]} if r["kind"] == "TGA" else {},
+}
+WHAT = {"integral": "Integral (H)", "pct": "Fläche (%)", "main_pct": "Hauptpeak (%)", "main_rt": "Hauptpeak (min)",
+        "lmax": "λmax (nm)", "abs": "Extinktion", "gap": "Bandlücke (eV)", "loss": "Masseverlust (%)",
+        "onset": "Onset (°C)", "peak": "Peak (°C)", "dh": "ΔH (J/g)", "td5": "Td5 (°C)", "residue": "Rückstand (%)",
+        "2theta": "2θ (°)", "rel": "rel. Intensität (%)", "fwhm": "Halbwertsbreite (°)"}
+UNIT_POS = {"nmr": "ppm", "chrom": "min", "uv": "nm", "thermal": "°C", "xrd": "° 2θ"}
+
+
+def trend_keys(series: dict) -> list[tuple[str, str]]:
+    """Alle Kennwerte, die die ausgewerteten Proben hergeben: (Schlüssel, Anzeigename). Lagen aller Proben werden
+    innerhalb der Toleranz zusammengefasst."""
+    keys: dict[str, str] = {}
+    for m in METHODS:
+        tol, pos = POSITIONAL.get(m, (0, None))
+        found: dict[str, list[float]] = {}
+        for s in series["samples"]:
+            if s.get("excluded") or m not in s.get("results", {}):
+                continue
+            r = s["results"][m]
+            for what in (GLOBAL.get(m, lambda _: {})(r)):
+                keys[f"{m}:{what}"] = f"{LABELS[m]}: {WHAT[what]}"
+            for x, vals in pos(r) if pos else []:
+                for what in vals:
+                    found.setdefault(what, []).append(x)
+        for what, xs in found.items():
+            centers: list[float] = []
+            for x in sorted(xs):
+                if not centers or x - centers[-1] > tol:
+                    centers.append(x)
+            for c in centers:
+                keys[f"{m}:{what}@{c:.2f}"] = f"{LABELS[m]}: {WHAT[what]} bei {c:.2f} {UNIT_POS[m]}"
+    return sorted(keys.items())
+
+
+def trend(series: dict, key: str) -> list[tuple[str, float | None]]:
+    """Wert des Kennwerts ``key`` je Probe in Listenreihenfolge; ``None`` bei ausgenommener Probe, fehlender
+    Messung oder wenn die Stelle (±Toleranz) in der Probe nicht vorkommt."""
+    head, _, at = key.partition("@")
+    m, _, what = head.partition(":")
+    out = []
+    for s in series["samples"]:
+        r = None if s.get("excluded") else s.get("results", {}).get(m)
+        val = None
+        if r is not None and at:
+            tol, pos = POSITIONAL[m]
+            near = [(abs(x - float(at)), vals[what]) for x, vals in pos(r) if what in vals and abs(x - float(at)) <= tol]
+            val = min(near, key=lambda q: q[0])[1] if near else None
+        elif r is not None and m in GLOBAL:
+            val = GLOBAL[m](r).get(what)
+        out.append((s["name"], None if val is None else float(val)))
     return out
 
 
 TABLE_HEAD = ["Probe", "Referenz", "¹H-NMR", "Signale", "IR-Gruppen", "Hauptpeak (min)", "Hauptpeak (%)", "Peaks",
-              "Offene Prüfungen"]
+              "UV/Vis", "Thermoanalyse", "PXRD", "Offene Prüfungen"]
 
 
 def table(series: dict) -> list[list[str]]:
@@ -224,6 +409,7 @@ def table(series: dict) -> list[list[str]]:
                      cell("chrom", f"{ch['main'][0]:.2f}" if ch and ch["main"] else "–"),
                      cell("chrom", f"{ch['main'][1]:.1f}" if ch and ch["main"] else "–"),
                      cell("chrom", str(len(ch["peaks"])) if ch else ""),
+                     *(cell(m, line(m, r[m]) if m in r else "") for m in ("uv", "thermal", "xrd")),
                      "; ".join(checks(series, s)) or "keine"])
     return rows
 
@@ -266,7 +452,7 @@ def sample_report(series: dict, sample: dict) -> str:
             f"<p>Referenz der Reihe: {esc(series.get('reference') or 'keine')}. Programm aprogram {__version__}.</p>"]
     if sample.get("excluded"):
         body.append("<p><b>Von der Auswertung der Reihe ausgenommen.</b></p>")
-    for m in METHODS:
+    for m in active(series):
         st = sample.get("status", {}).get(m, "nicht ausgewertet" if sample["files"].get(m) else "fehlt")
         body.append(f"<h3>{LABELS[m]}</h3><p>Datei: {esc(sample['files'].get(m) or '—')} · Status: {esc(st)}</p>")
         if m == "nmr" and "nmr" in r:
@@ -276,6 +462,8 @@ def sample_report(series: dict, sample: dict) -> str:
                         + "<br>Stärkste Banden: " + esc(", ".join(map(str, r["ir"]["bands"]))) + " cm⁻¹</p>")
         elif m == "chrom" and "chrom" in r:
             body.append("<p>" + esc(", ".join(f"{rt:.2f} min {pct:.1f} %" for rt, pct in r["chrom"]["peaks"])) + "</p>")
+        elif m in r:
+            body.append(f"<p>{esc(line(m, r[m]))}</p>")
         body.append(f"<p><small>Parameter: {esc(json.dumps(series['template'].get(m, {}), ensure_ascii=False))}</small></p>")
     body.append("<h3>Offene Prüfungen</h3><ul>" + "".join(f"<li>{esc(c)}</li>" for c in checks(series, sample))
                 + "</ul>" if checks(series, sample) else "<h3>Offene Prüfungen</h3><p>keine</p>")
@@ -284,6 +472,7 @@ def sample_report(series: dict, sample: dict) -> str:
 
 def write_reports(series: dict, folder: Path) -> list[Path]:
     """Probenberichte (HTML), Vergleichstabelle und Dateiverzeichnis (CSV) in einen neuen Ordner schreiben."""
+    fill(series)
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=False)
     out = []

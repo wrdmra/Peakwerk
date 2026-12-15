@@ -3,11 +3,12 @@ Vorschau für eine Probe, fortsetzbare Auswertung der Reihe und Berichte."""
 import json
 from pathlib import Path
 
+import numpy as np
+import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets as W
 
 from . import series, session, ui
-
-COLS = ["Probe", "¹H-NMR", "IR", "HPLC/GC", "Offene Prüfungen"]
+from .nmr.view import BLUE
 
 
 class SeriesDialog(W.QDialog):
@@ -23,8 +24,7 @@ class SeriesDialog(W.QDialog):
         lay.addLayout(top)
         self.template = W.QLabel(wordWrap=True, textFormat=QtCore.Qt.TextFormat.PlainText)
         lay.addWidget(self.template)
-        self.table = W.QTableWidget(0, len(COLS))
-        self.table.setHorizontalHeaderLabels(COLS)
+        self.table = W.QTableWidget(0, 0)
         self.table.setEditTriggers(W.QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(W.QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(W.QAbstractItemView.SelectionMode.SingleSelection)
@@ -42,8 +42,21 @@ class SeriesDialog(W.QDialog):
         row.addWidget(self.run_button)
         row.addWidget(ui.button("Berichte speichern …", self.save_reports))
         lay.addLayout(row)
+        low = W.QHBoxLayout()
         self.output = W.QPlainTextEdit(readOnly=True)
-        lay.addWidget(self.output, 2)
+        low.addWidget(self.output, 2)
+        trend = W.QVBoxLayout()  # Trenddiagramm: ein Kennwert über die Proben der Reihe
+        self.trend_key = W.QComboBox()
+        self.trend_key.setToolTip("Kennwert über die Proben der Reihe auftragen (nur ausgewertete, einbezogene Proben)")
+        self.trend_key.currentIndexChanged.connect(lambda _: self.draw_trend())
+        trend.addWidget(self.trend_key)
+        self.trend_plot = pg.PlotWidget()
+        self.trend_plot.setBackground(None)
+        self.trend_curve = self.trend_plot.plot([], [], pen=pg.mkPen(BLUE, width=1.4), symbol="o", symbolSize=7,
+                                                symbolBrush=BLUE, connect="finite")
+        trend.addWidget(self.trend_plot, 1)
+        low.addLayout(trend, 3)
+        lay.addLayout(low, 2)
         self.refresh()
 
     @property
@@ -57,17 +70,21 @@ class SeriesDialog(W.QDialog):
         return self.ser["samples"][r] if 0 <= r < len(self.ser["samples"]) else None
 
     def refresh(self):
+        series.fill(self.ser)  # alte Sitzungen: Vorlage für neue Methoden ergänzen
+        ms = series.active(self.ser)
         self.template.setText("Vorlage: " + " · ".join(
-            f"{series.LABELS[m]} {json.dumps(self.ser['template'].get(m, {}), ensure_ascii=False)}" for m in series.METHODS)
+            f"{series.LABELS[m]} {json.dumps(self.ser['template'].get(m, {}), ensure_ascii=False)}" for m in ms)
             + f"\nReferenz: {self.ser.get('reference') or 'keine (in der Liste wählen)'}")
         row = self.table.currentRow()
+        self.table.setColumnCount(len(ms) + 2)
+        self.table.setHorizontalHeaderLabels(["Probe", *(series.LABELS[m] for m in ms), "Offene Prüfungen"])
         self.table.setRowCount(len(self.ser["samples"]))
         colors = {"ok": "#1e7b34", "fehlt": "#7a7a7a"}
         for i, s in enumerate(self.ser["samples"]):
             name = s["name"] + (" ★" if s["name"] == self.ser.get("reference") else "") + \
                 (" (ausgenommen)" if s.get("excluded") else "")
             cells = [name]
-            for m in series.METHODS:
+            for m in ms:
                 f = s["files"].get(m)
                 st = s.get("status", {}).get(m, "nicht ausgewertet" if f else "fehlt")
                 cells.append((Path(f).name + " · " if f else "") + st)
@@ -75,16 +92,37 @@ class SeriesDialog(W.QDialog):
             cells.append("; ".join(checks) or "keine")
             for j, text in enumerate(cells):
                 item = W.QTableWidgetItem(text)
-                if 1 <= j <= 3:
-                    st = s.get("status", {}).get(series.METHODS[j - 1], "")
+                if 1 <= j <= len(ms):
+                    st = s.get("status", {}).get(ms[j - 1], "")
                     item.setForeground(QtGui.QColor(colors.get(st, "#b03a2e" if st.startswith(("Fehler", "Datei"))
                                                                else "#4a4a4a")))
-                    item.setToolTip(s["files"].get(series.METHODS[j - 1]) or "keine Datei")
-                if j == 4 and checks:
+                    item.setToolTip(s["files"].get(ms[j - 1]) or "keine Datei")
+                if j == len(ms) + 1 and checks:
                     item.setToolTip("\n".join(checks))
                 self.table.setItem(i, j, item)
         if self.ser["samples"]:
             self.table.selectRow(min(max(row, 0), len(self.ser["samples"]) - 1))
+        self.update_trend_keys()
+
+    def update_trend_keys(self):
+        """Kennwertliste nach Auswertung oder Dateiwechsel neu füllen; die Auswahl bleibt, solange es sie gibt."""
+        old = self.trend_key.currentData()
+        self.trend_key.blockSignals(True)
+        self.trend_key.clear()
+        for key, label in series.trend_keys(self.ser):
+            self.trend_key.addItem(label, key)
+        i = self.trend_key.findData(old)
+        self.trend_key.setCurrentIndex(max(i, 0) if self.trend_key.count() else -1)
+        self.trend_key.blockSignals(False)
+        self.draw_trend()
+
+    def draw_trend(self):
+        key = self.trend_key.currentData()
+        vals = series.trend(self.ser, key) if key else []
+        self.trend_curve.setData(np.arange(1, len(vals) + 1, dtype=float),
+                                 np.array([np.nan if v is None else v for _, v in vals], dtype=float))
+        self.trend_plot.getAxis("bottom").setTicks([[(i, n) for i, (n, _) in enumerate(vals, 1)]])
+        self.trend_plot.setLabel("left", self.trend_key.currentText().split(": ", 1)[-1] if key else "")
 
     # ------------------------------------------------------------------ Aktionen
 
@@ -102,12 +140,17 @@ class SeriesDialog(W.QDialog):
         self.refresh()
 
     def take_template(self):
-        nmr, ir = self.window.views[0], self.window.views[1]
-        chrom = self.window.views[4]
+        nmr, ir, uv, chrom, thermal, xrd = (self.window.views[i] for i in (0, 1, 3, 4, 5, 6))
         self.ser["template"] = {"nmr": {"total_h": nmr.total_h.value()},
                                 "ir": {"prom": ir.prom.value(), "baseline": ir.base.isChecked(), "atr": ir.atr.isChecked()},
                                 "chrom": {"t_from": chrom.t_from.value(), "t_to": chrom.t_to.value(),
-                                          "min_pct": chrom.min_pct.value(), "snr": chrom.snr.value()}}
+                                          "min_pct": chrom.min_pct.value(), "snr": chrom.snr.value()},
+                              "uv": {"lo": uv.lo.value(), "rel": uv.rel.value()},
+                              "thermal": {"kind": "auto", "min_loss": thermal.min_loss.value(),
+                                          "rate": thermal.rate.value(), "mass": thermal.mass.value(),
+                                          "endo_up": thermal.endo_up.isChecked(), "rel": thermal.rel.value()},
+                              "xrd": {"anode": xrd.anode.currentText(), "min_rel": xrd.min_rel.value(),
+                                      "instr": xrd.instr.value(), "k": xrd.k.value()}}
         self.output.setPlainText("Vorlage aus den Reitern übernommen. Vor dem Auswerten mit „Vorschau“ an einer "
                                  "Probe prüfen. Geänderte Parameter werten die betroffenen Methoden neu aus.")
         self.refresh()
@@ -148,10 +191,14 @@ class SeriesDialog(W.QDialog):
         from .chrom.view import ChromView
         from .ir.view import IrView
         from .nmr.view import NmrView
+        from .thermal.view import ThermalView
+        from .uv.view import UvView
+        from .xrd.view import XrdView
 
         s = self.current()
         if s:
-            for m, cls in (("nmr", NmrView), ("ir", IrView), ("chrom", ChromView)):  # CSV ist mehrdeutig
+            for m, cls in (("nmr", NmrView), ("ir", IrView), ("chrom", ChromView), ("uv", UvView),
+                           ("thermal", ThermalView), ("xrd", XrdView)):  # CSV ist mehrdeutig
                 if s["files"].get(m) and Path(s["files"][m]).exists():
                     self.window._show(cls).open_path(Path(s["files"][m]))
 
@@ -161,7 +208,7 @@ class SeriesDialog(W.QDialog):
             return
         results, status = series.evaluate(s, self.ser["template"])
         lines = [f"Vorschau für {s['name']} mit der aktuellen Vorlage (nicht gespeichert):"]
-        for m in series.METHODS:
+        for m in series.active(self.ser):
             lines.append(f"\n{series.LABELS[m]}: {status[m]}")
             r = results.get(m)
             if m == "nmr" and r:
@@ -170,6 +217,8 @@ class SeriesDialog(W.QDialog):
                 lines.append("Gruppen: " + (", ".join(f"{g} ({p:.2f})" for g, p in r["groups"]) or "keine"))
             elif m == "chrom" and r:
                 lines.append(", ".join(f"{rt:.2f} min {pct:.1f} %" for rt, pct in r["peaks"]))
+            elif r:
+                lines.append(series.line(m, r))
         self.output.setPlainText("\n".join(lines))
 
     def _save(self):

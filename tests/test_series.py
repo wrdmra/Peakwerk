@@ -87,6 +87,9 @@ def test_project_copy_reopens_series_and_rebuilds_reports(tmp_path):
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     ser = series.new()
     ser["samples"] = series.scan(_reihe(tmp_path / "reihe"))[:4] + series.scan(tmp_path / "reihe")[8:9]
+    uv = tmp_path / "reihe" / ser["samples"][0]["name"] / "probe_uv.csv"
+    _uv(uv)
+    ser["samples"][0]["files"]["uv"] = str(uv)  # neue Methoden (2.4.0) müssen mit in die Kopie
     ser["reference"] = "P01"
     series.run(ser)
     w = MainWindow()
@@ -142,4 +145,130 @@ def test_dialog_preview_run_and_reports(tmp_path, monkeypatch):
     d.save_reports(str(tmp_path / "berichte"))
     assert (tmp_path / "berichte" / "vergleich.csv").exists()
     d.save_reports(str(tmp_path / "berichte"))  # existiert schon: Warnung statt Überschreiben
+    d.close()
+
+
+# ------------------------------------------------------------------ 2.4.0: UV/Vis, Thermoanalyse, PXRD, Trend
+
+def _uv(path, nm=254.0, a=0.8):
+    x = np.arange(200, 500.5, 0.5)
+    y = a * np.exp(-((x - nm) / 12) ** 2) + np.random.default_rng(2).normal(0, 1e-4, len(x))
+    path.write_text("nm;A\n" + "\n".join(f"{p:.1f};{q:.5f}" for p, q in zip(x, y)))
+
+
+def _tga(path, loss1=0.10, step2=True):
+    t = np.arange(25, 600.01, 0.5)
+    sig = lambda t0, w: 1 / (1 + np.exp(-(t - t0) / w))  # noqa: E731
+    m = 12.0 * (1 - loss1 * sig(120, 6) - (0.60 * sig(350, 10) if step2 else 0))
+    m += np.random.default_rng(1).normal(0, 0.002, len(t))
+    path.write_text("Time/min;Temp./°C;Mass/mg\n" + "\n".join(f"{i * 0.05:.2f};{a:.2f};{b:.5f}".replace(".", ",")
+                                                              for i, (a, b) in enumerate(zip(t, m))))
+
+
+def _xrd(path, peaks):
+    tt = np.arange(5, 80, 0.02)
+    y = 50 + sum(h * np.exp(-0.5 * ((tt - x) / 0.085) ** 2) for x, h in peaks)
+    y = y + np.random.default_rng(0).normal(0, 2, len(tt))
+    path.write_text("\n".join(f"{a} {b}" for a, b in zip(tt, y)))
+
+
+def _neue_reihe(root: Path) -> dict:
+    for k, (nm, loss, peaks) in enumerate([(254, 0.10, [(28.4, 1000), (47.3, 600)]),
+                                           (256, 0.12, [(28.5, 1000), (47.3, 580)]),
+                                           (254, 0.10, [(28.4, 1000), (47.3, 600)]),
+                                           (290, 0.10, [(28.4, 1000), (47.3, 600), (33.0, 500)])], 1):
+        d = root / f"P{k}"
+        d.mkdir(parents=True)
+        _uv(d / f"P{k}_uv.csv", nm)
+        _tga(d / f"P{k}_tga.csv", loss, step2=k != 4)
+        if k != 3:  # Probe 3: keine PXRD-Messung
+            _xrd(d / f"P{k}_pxrd.xy", peaks)
+    ser = series.new()
+    ser["samples"] = series.scan(root)
+    ser["reference"] = "P1"
+    return ser
+
+
+def test_kind_detection_for_new_methods(tmp_path):
+    for name, kind in (("a_uv.csv", "uv"), ("a_vis.txt", "uv"), ("x_dsc.csv", "thermal"), ("x_sta.csv", "thermal"),
+                       ("p_pxrd.xy", "xrd"), ("p_xrd.dat", "xrd"), ("plain.csv", None), ("a_ir.csv", "ir")):
+        assert series._kind(Path(name)) == kind
+
+
+def test_uv_thermal_xrd_series_compare_trend_reports(tmp_path):
+    ser = _neue_reihe(tmp_path / "reihe")
+    assert ser["samples"][2]["files"].keys() == {"uv", "thermal"}
+    assert series.run(ser) == 11  # 4 UV + 4 TGA + 3 PXRD
+    st = [s["status"] for s in ser["samples"]]
+    assert all(x["uv"] == x["thermal"] == "ok" for x in st) and "xrd" not in st[2] or st[2]["xrd"] == "fehlt"
+    assert series.active(ser) == series.METHODS
+    r1 = ser["samples"][0]["results"]
+    assert r1["uv"]["bands"][0][0] == 254.0 and r1["thermal"]["kind"] == "TGA" and len(r1["thermal"]["steps"]) == 2
+    assert abs(r1["thermal"]["steps"][0][4] - 10) < 0.5 and abs(r1["xrd"]["reflexes"][0][0] - 28.4) < 0.1
+
+    checks = {s["name"]: series.checks(ser, s) for s in ser["samples"]}
+    assert not any("UV/Vis" in c or "TGA" in c or "PXRD" in c for c in checks["P1"] + checks["P3"][:1])
+    assert "PXRD: fehlt" in checks["P3"] and not any("UV/Vis:" in c and "Banden" in c for c in checks["P2"])  # 2 nm < Toleranz
+    assert any("TGA: Stufe 120 °C verliert 12" in c for c in checks["P2"])
+    assert any("UV/Vis: zusätzliche Banden 290" in c for c in checks["P4"])
+    assert any("TGA: fehlende Stufen bei 350" in c for c in checks["P4"])
+    assert any("PXRD: zusätzliche Reflexe 33.0" in c for c in checks["P4"])
+
+    keys = dict(series.trend_keys(ser))
+    assert "uv:gap" in keys and "thermal:td5" in keys and "thermal:residue" in keys
+    xk = next(k for k in keys if k.startswith("xrd:2theta@28"))
+    tt = series.trend(ser, xk)
+    assert [n for n, _ in tt] == ["P1", "P2", "P3", "P4"] and tt[2][1] is None and abs(tt[1][1] - 28.5) < 0.1
+    lk = next(k for k in keys if k.startswith("thermal:loss@119"))
+    assert [round(v) if v else v for _, v in series.trend(ser, lk)] == [10, 12, 10, 10]
+    assert series.trend(ser, next(k for k in keys if k.startswith("thermal:loss@350")))[3][1] is None
+    uk = next(k for k in keys if k.startswith("uv:lmax"))
+    ser["samples"][1]["excluded"] = True  # ausgenommen: kein Wert
+    assert series.trend(ser, uk)[1][1] is None and series.trend(ser, "uv:gap")[0][1] is not None
+    assert series.trend(ser, "chrom:main_pct") == [(n, None) for n in ("P1", "P2", "P3", "P4")]
+
+    out = series.write_reports(ser, tmp_path / "berichte")
+    assert "λmax" in out[0].read_text(encoding="utf-8") and "Reflexe" in out[0].read_text(encoding="utf-8")
+    with open(tmp_path / "berichte" / "vergleich.csv", encoding="utf-8-sig") as f:
+        rows = list(csv.reader(f, delimiter=";"))
+    assert rows[0] == series.TABLE_HEAD and rows[1][8].startswith("λmax 254") and rows[1][9].startswith("TGA")
+    assert all(len(r) == len(series.TABLE_HEAD) for r in rows)
+
+
+def test_old_series_without_new_methods_still_works(tmp_path):
+    ser = {"samples": [{"name": "A", "files": {"chrom": str(tmp_path / "A_hplc.csv")}, "excluded": False, "note": "",
+                        "status": {}, "results": {}, "stamp": {}}],
+           "reference": "", "template": {"nmr": {"total_h": 0}, "ir": {"prom": 0.05, "baseline": False, "atr": False},
+                                         "chrom": {"t_from": 0.0, "t_to": 0.0, "min_pct": 0.05, "snr": 10.0}}}
+    _chrom(tmp_path / "A_hplc.csv")
+    assert series.active(ser) == ("nmr", "ir", "chrom")
+    assert series.run(ser) == 1 and ser["template"]["uv"]["lo"] == 200.0 and ser["template"]["xrd"]["k"] == 0.9
+    assert ser["samples"][0]["status"]["chrom"] == "ok" and series.checks(ser, ser["samples"][0]) == [
+        "¹H-NMR: fehlt", "IR: fehlt"]
+    assert series.trend_keys(ser) and len(series.table(ser)[0]) == len(series.TABLE_HEAD)
+
+
+def test_dialog_trend_and_new_columns(tmp_path):
+    from PySide6 import QtWidgets
+
+    from aprogram.app import MainWindow
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    _neue_reihe(tmp_path / "reihe")
+    w = MainWindow()
+    d = w.series_dialog()
+    d.scan(tmp_path / "reihe")
+    w.series["reference"] = "P1"
+    d.take_template()
+    assert w.series["template"]["xrd"]["anode"] == "Cu Kα" and d.table.columnCount() == 8  # Probe, sechs Methoden, Prüfungen
+    d.run()
+    assert d.trend_key.count() > 5
+    d.trend_key.setCurrentIndex(d.trend_key.findData("uv:gap"))
+    x, y = d.trend_curve.getData()
+    assert len(x) == 4 and not np.isnan(y).any()
+    d.trend_key.setCurrentIndex(next(i for i in range(d.trend_key.count()) if d.trend_key.itemData(i).startswith("xrd:2theta@28")))
+    assert np.isnan(d.trend_curve.getData()[1][2])
+    d.table.selectRow(0)
+    d.preview()
+    assert "Thermoanalyse" in d.output.toPlainText() and "PXRD" in d.output.toPlainText()
     d.close()
