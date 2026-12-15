@@ -3,7 +3,6 @@ Reinheit des Hauptpeaks, Zeile für den Experimentalteil."""
 
 from __future__ import annotations
 
-import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -21,7 +20,7 @@ def load(path: Path) -> tuple[np.ndarray, np.ndarray]:
 
 def noise(y: np.ndarray) -> float:
     """Rauschen aus Punktdifferenzen (robust, Peaks stören kaum): 1,4826 · median|Δy| / √2."""
-    y = np.asarray(y, dtype=float)  # auch Listen (Rust-Port: rust/chrom-rs zeichnet mit Listen auf)
+    y = np.asarray(y, dtype=float)
     return float(1.4826 * np.median(np.abs(np.diff(y))) / np.sqrt(2)) or 1e-12
 
 
@@ -42,7 +41,7 @@ def find(t: np.ndarray, y: np.ndarray, t_from: float = 0.0, t_to: float | None =
     Peaks unter ``min_pct`` Flächen-% werden verworfen (danach neu normiert). Zeitfenster ``t_from``–``t_to``
     (z. B. Totzeit/Lösungsmittelpeak auslassen)."""
     from scipy.signal import find_peaks, peak_widths
-    t, y = np.asarray(t, dtype=float), np.asarray(y, dtype=float)  # auch Listen (rust/chrom-rs)
+    t, y = np.asarray(t, dtype=float), np.asarray(y, dtype=float)
     m = (t >= t_from) & (t <= (t_to if t_to is not None else t.max()))
     t, y = t[m], y[m]
     if len(t) < 5:
@@ -114,19 +113,3 @@ def exp_line(peaks: list[Peak], method: str = "HPLC", detector: str = "", condit
         ee, a, b, _ = e
         return head + f"tR (major) = {a.rt:.2f} min, tR (minor) = {b.rt:.2f} min, {ee:.0f}% ee"
     return head + f"tR = {p.rt:.2f} min, purity {p.pct:.1f}% (area)"
-
-
-# Rust-Port aus rust/chrom-rs (alle aufgezeichneten Fälle gleich, ADR-006); ohne Build gelten die Fassungen oben.
-try:  # APROGRAM_PYTHON_ONLY=1: nur Python, z. B. zum Aufzeichnen des Originals für rust-anything
-    import chrom_rs as _rs
-except ImportError:
-    _rs = None
-if os.environ.get("APROGRAM_PYTHON_ONLY"):
-    _rs = None
-
-# Nur Funktionen, die mit Rust messbar schneller sind (rust-anything bench, ≥ 1.2×); die übrigen kosten mehr
-# beim Übergang, als Rust spart, und bleiben Python.
-if _rs is not None:
-    def find(t, y, t_from=0.0, t_to=None, min_pct=0.05, snr=10.0) -> list[Peak]:  # noqa: F811
-        t, y = np.asarray(t, dtype=float).tolist(), np.asarray(y, dtype=float).tolist()
-        return [Peak(**d["attrs"]) for d in _rs.find(t, y, t_from, t_to, min_pct, snr)]

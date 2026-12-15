@@ -3,7 +3,6 @@ peaks mit Onset, Peaktemperatur und Enthalpie), Zeile für den Experimentalteil.
 
 from __future__ import annotations
 
-import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -177,21 +176,3 @@ def dsc_line(events: list[Event], rate: float = 10.0) -> str:
         dh = f", ΔH = {e.enthalpy:.0f} J/g" if e.enthalpy is not None else ""
         parts.append(f"{'endotherm' if e.kind == 'endo' else 'exotherm'} onset {e.onset:.1f} °C, peak {e.peak:.1f} °C{dh}")
     return f"DSC ({rate:g} K/min): " + "; ".join(parts)
-
-
-# Rust-Port aus rust/thermal-rs (alle aufgezeichneten Fälle gleich, ADR-006); ohne Build gelten die Fassungen oben.
-try:  # APROGRAM_PYTHON_ONLY=1: nur Python, z. B. zum Aufzeichnen des Originals für rust-anything
-    import thermal_rs as _rs
-except ImportError:
-    _rs = None
-if _rs is not None and not os.environ.get("APROGRAM_PYTHON_ONLY"):
-    # nur, was mit Rust messbar schneller ist (rust-anything bench, ≥ 1.2×); guess_kind und die Zeilen bleiben Python
-    def tga(t, m, min_loss: float = 0.5) -> Tga:  # noqa: F811
-        t, m = np.asarray(t, dtype=float).tolist(), np.asarray(m, dtype=float).tolist()
-        r = _rs.tga(t, m, min_loss)["attrs"]
-        return Tga(**{**r, "steps": [Step(**s["attrs"]) for s in r["steps"]]})
-
-    def dsc(t, q, rate: float = 10.0, mass_mg: float = 0.0, endo_up: bool = False,  # noqa: F811
-            rel: float = 0.1) -> list[Event]:
-        t, q = np.asarray(t, dtype=float).tolist(), np.asarray(q, dtype=float).tolist()
-        return [Event(**e["attrs"]) for e in _rs.dsc(t, q, rate, mass_mg, endo_up, rel)]

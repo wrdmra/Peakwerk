@@ -27,13 +27,13 @@ jobs:
         shell: pwsh
         run: |
           # shortcut: je Teil ein eigenes Modul; ADR-009 (ein gemeinsames aprogram_rs) folgt, sobald mehr Teile da sind
-          foreach ($m in "phase", "chrom", "cd", "ir", "raman", "epr", "pl", "uv", "xrd", "cv", "thermal", "ms", "cif", "nmr", "nmrlit", "nmrspec", "fit") {
+          foreach ($m in "phase", "ms", "cif", "fit") {
             cargo build --release --manifest-path rust/$m-rs/Cargo.toml
             if ($LASTEXITCODE -ne 0) { throw "cargo build fehlgeschlagen: $m" }
             Copy-Item rust/$m-rs/target/release/${m}_rs.dll rust/$m-rs/python/${m}_rs/_native.pyd
           }
-          $env:PYTHONPATH = "rust/phase-rs/python;rust/chrom-rs/python;rust/cd-rs/python;rust/ir-rs/python;rust/raman-rs/python;rust/epr-rs/python;rust/pl-rs/python;rust/uv-rs/python;rust/xrd-rs/python;rust/cv-rs/python;rust/thermal-rs/python;rust/ms-rs/python;rust/cif-rs/python;rust/nmr-rs/python;rust/nmrlit-rs/python;rust/nmrspec-rs/python;rust/fit-rs/python"
-          python -c "import phase_rs, chrom_rs, cd_rs, ir_rs, raman_rs, epr_rs, pl_rs, uv_rs, xrd_rs, cv_rs, thermal_rs, ms_rs, cif_rs, nmr_rs, nmrlit_rs, nmrspec_rs, fit_rs; print('Rust-Module geladen')"
+          $env:PYTHONPATH = "rust/phase-rs/python;rust/ms-rs/python;rust/cif-rs/python;rust/fit-rs/python"
+          python -c "import phase_rs, ms_rs, cif_rs, fit_rs; print('Rust-Module geladen')"
       - name: Tests
         env:
           QT_QPA_PLATFORM: offscreen
@@ -41,11 +41,8 @@ jobs:
       - name: Programm bauen
         run: >
           pyinstaller --noconfirm --windowed --name aprogram --paths . --copy-metadata gemmi
-          --paths rust/phase-rs/python --paths rust/chrom-rs/python --paths rust/cd-rs/python --paths rust/ir-rs/python --paths rust/raman-rs/python
-          --paths rust/epr-rs/python --paths rust/pl-rs/python --paths rust/uv-rs/python --paths rust/xrd-rs/python --paths rust/cv-rs/python
-          --paths rust/thermal-rs/python --paths rust/ms-rs/python --paths rust/cif-rs/python --paths rust/nmr-rs/python --paths rust/nmrlit-rs/python --paths rust/nmrspec-rs/python --paths rust/fit-rs/python
-          --hidden-import phase_rs --hidden-import chrom_rs --hidden-import cd_rs --hidden-import ir_rs --hidden-import raman_rs --hidden-import epr_rs --hidden-import pl_rs
-          --hidden-import uv_rs --hidden-import xrd_rs --hidden-import cv_rs --hidden-import thermal_rs --hidden-import ms_rs --hidden-import cif_rs --hidden-import nmr_rs --hidden-import nmrlit_rs --hidden-import nmrspec_rs --hidden-import fit_rs
+          --paths rust/phase-rs/python --paths rust/ms-rs/python --paths rust/cif-rs/python --paths rust/fit-rs/python
+          --hidden-import phase_rs --hidden-import ms_rs --hidden-import cif_rs --hidden-import fit_rs
           --add-data "aprogram/ir/vendor;aprogram/ir/vendor"
           --add-data "aprogram/icon.png;aprogram" --icon tools/icon.ico
           aprogram/__main__.py

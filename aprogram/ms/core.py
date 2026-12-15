@@ -318,15 +318,7 @@ try:  # APROGRAM_PYTHON_ONLY=1: nur Python, z. B. zum Aufzeichnen des Originals 
 except ImportError:
     _rs = None
 if _rs is not None and not os.environ.get("APROGRAM_PYTHON_ONLY"):
-    # nur, was mit Rust messbar schneller ist (rust-anything bench, ≥ 1.2×); der Rest bleibt Python
-    parse_formula = _rs.parse_formula  # noqa: F811
-    isotope_pattern = _rs.isotope_pattern  # noqa: F811
-
-    def search(found: float, name: str, tol_ppm: float = 5.0, elements: str = "CHNO",  # noqa: F811
-               limits: dict[str, int] | None = None, observed: list[tuple[float, float]] | None = None,
-               max_n: int = 30) -> list[Candidate]:
-        res = _rs.search(found, name, tol_ppm, elements, limits, observed, max_n)
-        return [Candidate(**c["attrs"]) for c in res]
-
+    # nur pick spürbar schneller (spart ca. 500 ms bei Profilen mit 200000 Punkten); parse_formula,
+    # isotope_pattern und search bringen im Alltag nichts und bleiben Python
     def pick(x, y, rel: float = 0.01) -> list[tuple[float, float]]:  # noqa: F811
         return _rs.pick(np.asarray(x, dtype=float).tolist(), np.asarray(y, dtype=float).tolist(), rel)
