@@ -421,12 +421,28 @@ def cell(d: dict[str, str]) -> tuple[float, ...]:
                                                        "_cell_angle_alpha", "_cell_angle_beta", "_cell_angle_gamma"))
 
 
+def _f0(zs: np.ndarray, s2: np.ndarray) -> np.ndarray:
+    """Atomformfaktor f0 (Zeilen: s² = (sin θ/λ)², Spalten: Atome) nach Cromer-Mann: Σ aᵢ·exp(−bᵢ·s²) + c."""
+    import gemmi  # erst hier: teurer Import, nur fürs Pulverdiagramm nötig
+
+    out = np.empty((len(s2), len(zs)))
+    for z in np.unique(zs):
+        it = gemmi.Element(int(z)).it92
+        col = zs == z
+        if sum(it.a) + it.c > 0:
+            out[:, col] = (sum(a * np.exp(-b * s2) for a, b in zip(it.a, it.b)) + it.c)[:, None]
+        else:  # shortcut: ohne Koeffizienten alte Näherung Z·exp(−13·Z^−0,3·s²), bei Bedarf Tabelle ergänzen
+            out[:, col] = (z * np.exp(-13 * z ** -0.3 * s2))[:, None]
+    return out
+
+
 def powder(d: dict[str, str], lps: list[dict[str, list[str]]], wavelength: float, tt_max: float = 60.0,
            min_rel: float = 0.5) -> list[tuple[float, float, float, tuple[int, int, int]]]:
     """Berechnete Reflexe (2θ, d, I in % des stärksten, ein hkl) bis ``tt_max``: Strukturfaktor über alle
     symmetrieäquivalenten Lagen (Auslöschungen ergeben sich daraus), Lorentz-Polarisation, Flächenhäufigkeit durch
-    Zusammenfassen gleicher d-Werte. shortcut: Atomformfaktor als Z·exp(−13·Z^−0,3·s²) statt Cromer-Mann-Tabelle
-    und isotrope Auslenkung (ohne Angabe U = 0,02 Å²) – Lagen exakt, Intensitäten nur näherungsweise (±20 %); für Rietveld echte Faktoren nachrüsten."""
+    Zusammenfassen gleicher d-Werte. Atomformfaktor: Cromer-Mann (International Tables Vol. C, Tab. 6.1.1.4, über
+    gemmi ``it92``). shortcut: nur isotrope Auslenkung (ohne Angabe U = 0,02 Å²), keine anomale Dispersion f′/f″,
+    keine Absorption und Textur – Lagen exakt, Intensitäten gut genähert; für Rietveld nachrüsten."""
     a, b, c, al, be, ga = cell(d)
     if not (a and b and c):
         return []
@@ -457,7 +473,7 @@ def powder(d: dict[str, str], lps: list[dict[str, list[str]]], wavelength: float
     inv_d2 = np.einsum("ij,jk,ik->i", hkl, gs, hkl)
     hkl, inv_d2 = hkl[inv_d2 <= 1 / dmin ** 2], inv_d2[inv_d2 <= 1 / dmin ** 2]
     s2 = inv_d2 / 4  # (sin θ / λ)²
-    f = zs[None, :] * np.exp(-13 * zs[None, :] ** -0.3 * s2[:, None]) * occ[None, :] * np.exp(-8 * np.pi ** 2 * us[None, :] * s2[:, None])
+    f = _f0(zs, s2) * occ[None, :] * np.exp(-8 * np.pi ** 2 * us[None, :] * s2[:, None])
     phase = np.exp(2j * np.pi * (hkl @ pos.T))
     inten = np.abs(np.sum(f * phase, axis=1)) ** 2
     dd = 1 / np.sqrt(inv_d2)

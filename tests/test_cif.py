@@ -665,3 +665,18 @@ def test_geometrie_su_aus_geom_schleife_und_berechnet():
     # ohne _geom-Schleifen: berechnet, Format Wert(s.u.)
     ohne = core.geometry_text(s, d, lps, {})[0]
     assert ohne[0][2].startswith("1.7") and "(" in ohne[0][2]
+
+
+def test_formfaktor_cromer_mann():
+    f = core._f0(np.array([6.0, 17.0]), np.array([0.0, 0.25, 0.5]))
+    assert f[0] == pytest.approx([6, 17], abs=0.05)  # f0(s=0) = Σaᵢ + c ≈ Z
+    assert np.all(np.diff(f, axis=0) < 0)  # fällt mit s
+    assert f[1, 0] == pytest.approx(1.69, abs=0.05)  # C bei sinθ/λ = 0,5 (s² = 0,25): ITC Vol. C ≈ 1,69
+
+
+def test_pulverdiagramm_nacl_intensitaeten():
+    # Soll: ICDD 05-0628, NaCl, Cu-Kα (111: 13, 200: 100, 220: 55, 222: 15); neutrale Atome, U = 0,02 Å² → grob ±10 %
+    r = {h: i for _t, _d, i, h in core.powder(core.parse(NACL), core.loops(NACL), 1.540598, 60)}
+    assert r[(2, 0, 0)] == pytest.approx(100)
+    assert r[(2, 2, 0)] == pytest.approx(55, rel=0.1)
+    assert 5 < r[(1, 1, 1)] < 15 and 12 < r[(2, 2, 2)] < 19
