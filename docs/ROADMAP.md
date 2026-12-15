@@ -252,11 +252,11 @@ Geprüft ist alles mit nachgebauten Dateien. Jede Stelle trägt im Code `shortcu
 
 **Warum?** Ein Diselenid mit Stereozentren aus dem Labor wird abgelehnt:
 `CCN([C@@H](C)C1=CC=CC=C1[Se][Se]C2=C([C@@H2]N(CC)CC)C=CC=C2)CC` (15.12.2026). Zwei Sperren greifen nacheinander.
-Erstens lehnt `parse_candidate` ([candidates.py](../peakwerk/candidates.py)) jedes `[`, `.` und `+` ab, also alle
-Klammeratome, Ladungen und Salze. Zweitens kennt der SMILES-Parser ([chem.py](../peakwerk/chem.py), `_VALENCE`) nur
+Erstens lehnte `parse_candidate` ([candidates.py](../peakwerk/candidates.py)) jedes `[`, `.` und `+` ab (Klammeratome und
+Ladungen seit dem 15.12.2026 erlaubt, `.` weiter gesperrt). Zweitens kennt der SMILES-Parser ([chem.py](../peakwerk/chem.py), `_VALENCE`) nur
 B, C, N, O, P, S und die Halogene. Se wird deshalb mit „Element nicht unterstützt“ abgewiesen.
 
-- **Klammeratome erlauben:** Stereo (`@`, `@@`, wird gelesen und nicht ausgewertet), explizite H, Ladungen, Isotope
+- **Klammeratome fertig ausbauen:** Stereo (`@`, `@@`, wird gelesen und nicht ausgewertet), explizite H, Ladungen, Isotope
   wie `[2H]` und `[13C]`. Unsinnige Angaben wie `[C@@H2]` (CH₂ kann kein Stereozentrum sein) nehmen und nur einen
   Hinweis zeigen.
 - **Elemente erweitern:** Si, Ge, Sn, Pb, As, Sb, Se und Te mit ihren üblichen Wertigkeiten. Dazu Li, Na, K, Mg, Zn,
