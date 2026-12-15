@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from aprogram.raman import core
+from peakwerk.raman import core
 
 X = np.arange(100, 3200, 1.0)
 
@@ -32,8 +32,8 @@ def test_banden_basislinie_kohlenstoff(tmp_path):
 def test_ansicht_und_sitzung(tmp_path):
     from PySide6 import QtWidgets
 
-    from aprogram import session
-    from aprogram.app import MainWindow
+    from peakwerk import session
+    from peakwerk.app import MainWindow
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     p = tmp_path / "s8.csv"
@@ -71,7 +71,7 @@ def test_ir_vergleich_alternativverbot():
 def test_ir_peaks_aus_dem_ir_reiter():
     from PySide6 import QtWidgets
 
-    from aprogram.app import MainWindow
+    from peakwerk.app import MainWindow
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()

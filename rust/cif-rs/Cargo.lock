@@ -12,18 +12,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "aprogram-common"
-version = "0.1.0"
-dependencies = [
- "regex",
- "serde_json",
-]
-
-[[package]]
 name = "cif-rs"
 version = "0.1.0"
 dependencies = [
- "aprogram-common",
+ "peakwerk-common",
  "pyo3",
  "regex",
  "serde",
@@ -87,6 +79,14 @@ name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
+
+[[package]]
+name = "peakwerk-common"
+version = "0.1.0"
+dependencies = [
+ "regex",
+ "serde_json",
+]
 
 [[package]]
 name = "portable-atomic"

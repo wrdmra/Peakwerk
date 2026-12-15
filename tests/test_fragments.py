@@ -6,10 +6,10 @@ from pathlib import Path  # noqa: E402
 
 from PySide6 import QtWidgets  # noqa: E402
 
-from aprogram.app import MainWindow  # noqa: E402
-from aprogram.nmr import core  # noqa: E402
-from aprogram.nmr.core import Multiplet  # noqa: E402
-from aprogram.nmr.fragments import find_fragments  # noqa: E402
+from peakwerk.app import MainWindow  # noqa: E402
+from peakwerk.nmr import core  # noqa: E402
+from peakwerk.nmr.core import Multiplet  # noqa: E402
+from peakwerk.nmr.fragments import find_fragments  # noqa: E402
 
 DATA = Path(__file__).parent / "data"
 
@@ -92,9 +92,9 @@ def test_fragments_confirmed_by_cosy():
     assert ev["CH3–CH"].endswith("COSY ✓") and ev["Isobutyl"].endswith("COSY ✓")
     assert "COSY" not in ev["para-disubstituierter Aromat"]
     # ohne passenden Kreuzpeak
-    from aprogram.nmr.core2d import CrossPeak
+    from peakwerk.nmr.core2d import CrossPeak
     frags = [f for f in v._fragments() if f.name == "CH3–CH"]
     frags = [type(f)(f.name, f.mult_indices, f.evidence.split(" · ")[0]) for f in frags]
-    from aprogram.nmr.fragments import cosy_check
+    from peakwerk.nmr.fragments import cosy_check
     assert cosy_check(frags, v.ds.mults, [CrossPeak(7.2, 7.1, 1.0)])[0].evidence.endswith("kein Kreuzpeak")
     app.processEvents()

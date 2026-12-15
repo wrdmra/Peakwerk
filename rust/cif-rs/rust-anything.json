@@ -1,14 +1,14 @@
 {
   "schema": "rust-anything/bridge@1",
   "root": "../..",
-  "unit": "aprogram/cif/",
+  "unit": "peakwerk/cif/",
   "language": "python",
   "kind": "pyo3",
   "crate_name": "cif-rs",
   "exports": [
     {
       "name": "parse",
-      "file": "aprogram/cif/core.py",
+      "file": "peakwerk/cif/core.py",
       "line": 33,
       "params": [
         {
@@ -26,7 +26,7 @@
     },
     {
       "name": "get",
-      "file": "aprogram/cif/core.py",
+      "file": "peakwerk/cif/core.py",
       "line": 99,
       "params": [
         {
@@ -50,7 +50,7 @@
     },
     {
       "name": "number",
-      "file": "aprogram/cif/core.py",
+      "file": "peakwerk/cif/core.py",
       "line": 114,
       "params": [
         {
@@ -68,7 +68,7 @@
     },
     {
       "name": "formula",
-      "file": "aprogram/cif/core.py",
+      "file": "peakwerk/cif/core.py",
       "line": 120,
       "params": [
         {
@@ -86,7 +86,7 @@
     },
     {
       "name": "paragraph",
-      "file": "aprogram/cif/core.py",
+      "file": "peakwerk/cif/core.py",
       "line": 130,
       "params": [
         {
@@ -111,7 +111,7 @@
     },
     {
       "name": "loops",
-      "file": "aprogram/cif/core.py",
+      "file": "peakwerk/cif/core.py",
       "line": 278,
       "params": [
         {
@@ -129,7 +129,7 @@
     },
     {
       "name": "cell",
-      "file": "aprogram/cif/core.py",
+      "file": "peakwerk/cif/core.py",
       "line": 375,
       "params": [
         {
@@ -147,7 +147,7 @@
     },
     {
       "name": "powder",
-      "file": "aprogram/cif/core.py",
+      "file": "peakwerk/cif/core.py",
       "line": 380,
       "params": [
         {
@@ -191,7 +191,7 @@
     },
     {
       "name": "shelx",
-      "file": "aprogram/cif/core.py",
+      "file": "peakwerk/cif/core.py",
       "line": 471,
       "params": [
         {
@@ -209,7 +209,7 @@
     },
     {
       "name": "major",
-      "file": "aprogram/cif/core.py",
+      "file": "peakwerk/cif/core.py",
       "line": 667,
       "params": [
         {
@@ -233,7 +233,7 @@
     },
     {
       "name": "pretty",
-      "file": "aprogram/cif/core.py",
+      "file": "peakwerk/cif/core.py",
       "line": 910,
       "params": [
         {
@@ -260,151 +260,151 @@
   "js_only": [
     {
       "name": "load",
-      "file": "aprogram/cif/core.py",
+      "file": "peakwerk/cif/core.py",
       "line": 92,
       "reason": "liest Dateien"
     },
     {
       "name": "table",
-      "file": "aprogram/cif/core.py",
+      "file": "peakwerk/cif/core.py",
       "line": 107,
       "reason": "nutzt density/ms.core (folgt mit ADR-009)"
     },
     {
       "name": "density",
-      "file": "aprogram/cif/core.py",
+      "file": "peakwerk/cif/core.py",
       "line": 186,
       "reason": "nutzt ms.core (folgt mit ADR-009)"
     },
     {
       "name": "checks",
-      "file": "aprogram/cif/core.py",
+      "file": "peakwerk/cif/core.py",
       "line": 201,
       "reason": "nutzt density/ms.core (folgt mit ADR-009)"
     },
     {
       "name": "quality",
-      "file": "aprogram/cif/core.py",
+      "file": "peakwerk/cif/core.py",
       "line": 217,
       "reason": "nimmt Structure (numpy-Felder)"
     },
     {
       "name": "symops",
-      "file": "aprogram/cif/core.py",
+      "file": "peakwerk/cif/core.py",
       "line": 310,
       "reason": "gibt numpy-Felder zurück (ADR-011)"
     },
     {
       "name": "atoms",
-      "file": "aprogram/cif/core.py",
+      "file": "peakwerk/cif/core.py",
       "line": 330,
       "reason": "gibt numpy-Felder zurück (ADR-011)"
     },
     {
       "name": "adps",
-      "file": "aprogram/cif/core.py",
+      "file": "peakwerk/cif/core.py",
       "line": 361,
       "reason": "gibt numpy-Felder zurück (ADR-011)"
     },
     {
       "name": "read",
-      "file": "aprogram/cif/core.py",
+      "file": "peakwerk/cif/core.py",
       "line": 567,
       "reason": "liest Dateien"
     },
     {
       "name": "to_cartesian",
-      "file": "aprogram/cif/core.py",
+      "file": "peakwerk/cif/core.py",
       "line": 606,
       "reason": "gibt ein numpy-Feld zurück (ADR-011)"
     },
     {
       "name": "u_cart",
-      "file": "aprogram/cif/core.py",
+      "file": "peakwerk/cif/core.py",
       "line": 632,
       "reason": "gibt ein numpy-Feld zurück (ADR-011)"
     },
     {
       "name": "structure",
-      "file": "aprogram/cif/core.py",
+      "file": "peakwerk/cif/core.py",
       "line": 674,
       "reason": "baut Structure mit numpy-Feldern, nutzt scipy cKDTree"
     },
     {
       "name": "hbonds",
-      "file": "aprogram/cif/core.py",
+      "file": "peakwerk/cif/core.py",
       "line": 763,
       "reason": "arbeitet auf Structure (numpy-Felder)"
     },
     {
       "name": "geometry",
-      "file": "aprogram/cif/core.py",
+      "file": "peakwerk/cif/core.py",
       "line": 804,
       "reason": "arbeitet auf Structure (numpy-Felder)"
     },
     {
       "name": "torsion",
-      "file": "aprogram/cif/core.py",
+      "file": "peakwerk/cif/core.py",
       "line": 829,
       "reason": "rechnet auf numpy-Vektoren aus Structure"
     },
     {
       "name": "torsions",
-      "file": "aprogram/cif/core.py",
+      "file": "peakwerk/cif/core.py",
       "line": 836,
       "reason": "arbeitet auf Structure (numpy-Felder)"
     },
     {
       "name": "pack",
-      "file": "aprogram/cif/core.py",
+      "file": "peakwerk/cif/core.py",
       "line": 873,
       "reason": "arbeitet auf Structure (numpy-Felder)"
     },
     {
       "name": "atom_info",
-      "file": "aprogram/cif/core.py",
+      "file": "peakwerk/cif/core.py",
       "line": 919,
       "reason": "arbeitet auf Structure (numpy-Felder)"
     },
     {
       "name": "geom_esd",
-      "file": "aprogram/cif/core.py",
+      "file": "peakwerk/cif/core.py",
       "line": 945,
       "reason": "gibt ein dict mit Tupel-Schlüsseln zurück"
     },
     {
       "name": "with_esd",
-      "file": "aprogram/cif/core.py",
+      "file": "peakwerk/cif/core.py",
       "line": 961,
       "reason": "nimmt ein dict mit Tupel-Schlüsseln"
     },
     {
       "name": "measure",
-      "file": "aprogram/cif/core.py",
+      "file": "peakwerk/cif/core.py",
       "line": 968,
       "reason": "arbeitet auf Structure (numpy-Felder)"
     },
     {
       "name": "Structure",
-      "file": "aprogram/cif/core.py",
+      "file": "peakwerk/cif/core.py",
       "line": 615,
       "reason": "class: decorated with `@dataclass`, public class attribute `aniso`, public class attribute `asym`, public class attribute `bonds`, public class attribute `cell_m`, public class attribute `elements`, public class attribute `labels`, public class attribute `occ`, public class attribute `part`, public class attribute `u`, public class attribute `xyz`"
     },
     {
       "name": "HBond",
-      "file": "aprogram/cif/core.py",
+      "file": "peakwerk/cif/core.py",
       "line": 750,
       "reason": "class: decorated with `@dataclass`, public class attribute `a_xyz`, public class attribute `a`, public class attribute `angle`, public class attribute `d_da`, public class attribute `d_dh`, public class attribute `d_ha`, public class attribute `d`, public class attribute `h_i`, public class attribute `h`, public class attribute `sym`"
     },
     {
       "name": "StructurePlot",
-      "file": "aprogram/cif/view.py",
+      "file": "peakwerk/cif/view.py",
       "line": 99,
       "reason": "class: `@property` method `ellipsoids`, inherits from pg.PlotWidget, public attribute `atom_item`, public attribute `bond_item`, public attribute `box`, public attribute `cell_item`, public attribute `esd`, public attribute `fragment`, public attribute `hb_item`, public attribute `hb`, public attribute `label_mode`, public attribute `leader_item`, public attribute `legend`, public attribute `measure_label`, public attribute `metal_item`, public attribute `rot`, public attribute `s`, public attribute `sel_item`, public attribute `sel_line`, public attribute `selection`, public attribute `show_poly`, public attribute `style`, public class attribute `LABEL_MODES`, public class attribute `RIM_MAX`, public class attribute `STYLES`"
     },
     {
       "name": "CifView",
-      "file": "aprogram/cif/view.py",
+      "file": "peakwerk/cif/view.py",
       "line": 621,
       "reason": "class: inherits from QtWidgets.QWidget, public attribute `angle_table`, public attribute `bond_table`, public attribute `d`, public attribute `expected`, public attribute `fragment`, public attribute `grow`, public attribute `hb_table`, public attribute `hb`, public attribute `info`, public attribute `label_mode`, public attribute `label`, public attribute `lps`, public attribute `measure_table`, public attribute `minor`, public attribute `name`, public attribute `packing`, public attribute `path`, public attribute `plot`, public attribute `quality_table`, public attribute `show_cell`, public attribute `show_h`, public attribute `show_hb`, public attribute `show_poly`, public attribute `struct`, public attribute `style`, public attribute `table`, public attribute `tabs`, public attribute `text`, public attribute `to_pxrd`, public attribute `tors_table`, public class attribute `title`"
     }

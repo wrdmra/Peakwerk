@@ -48,7 +48,7 @@ Consequences: Ergebnisse von Kurvenanpassungen dürfen relativ bis 1e-6 abweiche
 
 ## ADR-009: Ein gemeinsames Rust-Modul im Build
 Status: angenommen (2026-12-09)
-Decision: Alle Teile werden zu einem Modul `aprogram_rs` zusammengefasst und wie phase-rs in
+Decision: Alle Teile werden zu einem Modul `peakwerk_rs` zusammengefasst und wie phase-rs in
 `.github/workflows/windows.yml` gebaut. Gemeinsames (Peaksuche, Leser) gibt es nur einmal.
 
 ## ADR-010: Zahlenfelder

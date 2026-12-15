@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from aprogram.nmr import core
-from aprogram.nmr import literature as lit
+from peakwerk.nmr import core
+from peakwerk.nmr import literature as lit
 
 DATA = Path(__file__).parent / "data"
 IBU_LIT = ("1H NMR (500 MHz, CDCl3) δ 7.21 (d, J = 8.1 Hz, 2H), 7.10 (d, J = 8.1 Hz, 2H), 3.70 (q, J = 7.2 Hz, 1H), "
@@ -182,7 +182,7 @@ def test_noise_is_cached_until_reprocessed():
 
 def test_acme_matches_nmrglue_and_rust_port():
     import nmrglue as ng
-    from aprogram.nmr.phase.acme import acme
+    from peakwerk.nmr.phase.acme import acme
     c = core.load(DATA / "ibuprofen_13c").complex_data
     x = ng.proc_base.ps(c, p0=37, p1=12)
     _, ref = ng.proc_autophase.autops(x, "acme", return_phases=True, disp=False)
@@ -468,7 +468,7 @@ def test_wasserunterdrueckung_erkannt():
 
 
 def test_sichtbare_h_aus_smiles():
-    from aprogram import chem
+    from peakwerk import chem
 
     leu = chem.parse_smiles("CC(C)CC(N)C(=O)O")
     assert chem.visible_h(leu, False) == 13 and chem.visible_h(leu, True) == 10  # NH2, COOH tauschen in D2O

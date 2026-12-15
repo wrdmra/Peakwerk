@@ -12,7 +12,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "aprogram-common"
+name = "peakwerk-common"
 version = "0.1.0"
 dependencies = [
  "regex",

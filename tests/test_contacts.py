@@ -4,8 +4,8 @@ import numpy as np
 import pytest
 from PySide6 import QtWidgets
 
-from aprogram.cif import contacts, core
-from aprogram.cif.view import CifView
+from peakwerk.cif import contacts, core
+from peakwerk.cif.view import CifView
 
 DATA = Path(__file__).parent / "data" / "cif"
 

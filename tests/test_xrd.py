@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from aprogram.xrd import core
+from peakwerk.xrd import core
 
 TT = np.arange(5, 80, 0.02)
 
@@ -42,8 +42,8 @@ def test_reiter_referenz_sitzung(tmp_path):
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6 import QtWidgets
 
-    from aprogram import session
-    from aprogram.app import MainWindow
+    from peakwerk import session
+    from peakwerk.app import MainWindow
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     ref_peaks = [(12.0, 1000), (24.1, 450), (30.5, 200)]

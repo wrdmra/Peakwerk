@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 import scipy.optimize
 
-from aprogram.decay import core
+from peakwerk.decay import core
 from test_decay import T, _decay, _irf
 
 pytestmark = pytest.mark.skipif(core._fit_rs is None, reason="fit_rs nicht gebaut")

@@ -6,8 +6,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import numpy as np  # noqa: E402
 from PySide6 import QtWidgets  # noqa: E402
 
-from aprogram.ir import library  # noqa: E402
-from aprogram.ir.view import IrView  # noqa: E402
+from peakwerk.ir import library  # noqa: E402
+from peakwerk.ir.view import IrView  # noqa: E402
 
 XS = [400.0 + 2 * i for i in range(1800)]
 
@@ -48,7 +48,7 @@ def test_view_overlay(tmp_path):
 
 
 def test_interrupted_build_is_not_reported_as_complete(monkeypatch):
-    from aprogram.ir import irlib
+    from peakwerk.ir import irlib
 
     def interrupted():
         raise OSError("Verbindung verloren")

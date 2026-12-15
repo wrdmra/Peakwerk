@@ -225,7 +225,7 @@ def _find(p: str, old_base: str, new_base: Path) -> Path:
 def _read(path: Path) -> dict:
     data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict) or not isinstance(data.get("nmr"), list):
-        raise ValueError("Keine gültige aprogram-Auswertung.")
+        raise ValueError("Keine gültige Peakwerk-Auswertung.")
     if data.get("version", VERSION) != VERSION:
         raise ValueError("Nicht unterstützte Version der Auswertung.")
     return data

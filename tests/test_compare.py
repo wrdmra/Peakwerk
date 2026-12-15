@@ -1,8 +1,8 @@
 import csv
 from pathlib import Path
 
-from aprogram.cif import core
-from aprogram.cif.compare import compare, DASH
+from peakwerk.cif import core
+from peakwerk.cif.compare import compare, DASH
 
 DATA = Path(__file__).parent / "data" / "cif"
 RES = DATA / "benzol.res"
@@ -79,7 +79,7 @@ def test_duplicate_labels_and_missing_model():
 
 
 def test_compare_export_session_and_reset(tmp_path):
-    from aprogram.cif.view import CifView, QtWidgets
+    from peakwerk.cif.view import CifView, QtWidgets
 
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     view = CifView()
@@ -116,8 +116,8 @@ def test_history_three_runs_gap_and_comparability(tmp_path):
     ein kleineres R1 wählt keinen Lauf aus."""
     import numpy as np
 
-    from aprogram.cif.compare import history
-    from aprogram.cif.view import CifView, QtWidgets
+    from peakwerk.cif.compare import history
+    from peakwerk.cif.view import CifView, QtWidgets
 
     second = _run(tmp_path)  # R1 0.0359, 1450 Reflexe
     third = tmp_path / "lauf-c.res"
@@ -152,7 +152,7 @@ def test_history_three_runs_gap_and_comparability(tmp_path):
 
 def test_run_provenance_note_and_preferred_run(tmp_path):
     """1.10.0 Schritt 2: Herkunft je Lauf, eigene Notiz, bevorzugter Lauf nur mit Begründung."""
-    from aprogram.cif.view import CifView, QtWidgets
+    from peakwerk.cif.view import CifView, QtWidgets
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     run = _run(tmp_path)
@@ -204,8 +204,8 @@ def test_run_provenance_note_and_preferred_run(tmp_path):
 
 def test_external_job_result_and_failed_run(tmp_path, monkeypatch):
     """1.10.0 Schritt 3: Ergebnis eines externen Laufs auswerten, übernehmen, Fehlschlag sichtbar halten."""
-    from aprogram.cif.map_view import job_result, prepare_job
-    from aprogram.cif.view import CifView, QtWidgets
+    from peakwerk.cif.map_view import job_result, prepare_job
+    from peakwerk.cif.view import CifView, QtWidgets
 
     hkl = tmp_path / "x.hkl"
     hkl.write_text("1 0 0 4 1")

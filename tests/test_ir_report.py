@@ -5,7 +5,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6 import QtWidgets  # noqa: E402
 
-from aprogram.ir.view import IrView  # noqa: E402
+from peakwerk.ir.view import IrView  # noqa: E402
 
 PTS = [(400 + 2 * i, 1.0 if abs(400 + 2 * i - 1715) > 10 else 0.2) for i in range(1800)]
 

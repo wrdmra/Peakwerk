@@ -3,8 +3,8 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "aprogram"
-version = "2.0.0"
+name = "peakwerk"
+version = "2.1.0"
 description = "Spektrenauswertung (NMR aus Bruker-Rohdaten, IR aus CSV/JCAMP) als Desktop-Programm"
 requires-python = ">=3.11"
 dependencies = ["PySide6>=6.6", "pyqtgraph>=0.13.7", "nmrglue>=0.12", "numpy>=1.24", "scipy>=1.10", "gemmi>=0.7.5"]
@@ -13,14 +13,14 @@ dependencies = ["PySide6>=6.6", "pyqtgraph>=0.13.7", "nmrglue>=0.12", "numpy>=1.
 dev = ["pytest>=7", "pyinstaller>=6"]
 
 [project.gui-scripts]
-aprogram = "aprogram.app:main"
+peakwerk = "peakwerk.app:main"
 
 [tool.setuptools.packages.find]
-include = ["aprogram*"]
+include = ["peakwerk*"]
 
 [tool.setuptools.package-data]
-"aprogram" = ["icon.png"]
-"aprogram.ir" = ["vendor/scripts/*.py", "vendor/data/*", "vendor/README.md"]
+"peakwerk" = ["icon.png"]
+"peakwerk.ir" = ["vendor/scripts/*.py", "vendor/data/*", "vendor/README.md"]
 
 [tool.pytest.ini_options]
 pythonpath = [".", "rust/phase-rs/python"]

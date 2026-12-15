@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from aprogram.dls import core
+from peakwerk.dls import core
 
 D = np.geomspace(0.4, 10000, 70)  # Größenklassen wie beim Zetasizer
 SIG = 0.3
@@ -85,9 +85,9 @@ def test_zeile():
 def test_reiter_und_sitzung(tmp_path):
     from PySide6 import QtWidgets
 
-    from aprogram import session
-    from aprogram.app import MainWindow
-    from aprogram.dls.view import DlsView
+    from peakwerk import session
+    from peakwerk.app import MainWindow
+    from peakwerk.dls.view import DlsView
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     tau, g2 = _g2(100.0, pdi=0.1)

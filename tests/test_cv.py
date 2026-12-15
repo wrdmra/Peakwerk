@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from aprogram.cv import core
+from peakwerk.cv import core
 
 
 def _cv(e0=0.45, dep=0.07, e_irr=1.1, cycles=2, n=600, lo=-0.2):
@@ -49,8 +49,8 @@ def test_reiter_ferrocen_bezug_sitzung(tmp_path):
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6 import QtWidgets
 
-    from aprogram import session
-    from aprogram.app import MainWindow
+    from peakwerk import session
+    from peakwerk.app import MainWindow
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     e, i = _cv()

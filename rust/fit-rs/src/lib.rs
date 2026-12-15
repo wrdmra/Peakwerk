@@ -3,7 +3,7 @@
 //! bei überbestimmten Fits bis 1e-3 relativ vor dem Optimum an), sondern: χ² nicht schlechter, Parameter
 //! innerhalb max(1e-5 relativ, 1 % ihrer Unsicherheit) – siehe tests/test_fit.py.
 
-use aprogram_common::interp_at;
+use peakwerk_common::interp_at;
 use numpy::{IntoPyArray, PyReadonlyArray1};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -140,7 +140,7 @@ fn lm(prob: &impl Problem, x0: &[f64], lo: &[f64], hi: &[f64]) -> Vec<f64> {
 }
 
 /// Abklingkurve mit `n` Exponentialtermen. Tail: bg + Σ a·exp(−(t−t_ref)/τ). Mit IRF: bg + (IRF um s verschoben
-/// ⊛ Σ a·exp(−(t−t₀)/τ)), abgeschnitten auf die Länge von t – wie `aprogram.decay.core.fit`.
+/// ⊛ Σ a·exp(−(t−t₀)/τ)), abgeschnitten auf die Länge von t – wie `peakwerk.decay.core.fit`.
 struct Decay {
     t: Vec<f64>,
     y: Vec<f64>,

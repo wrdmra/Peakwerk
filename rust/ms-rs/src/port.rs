@@ -1,10 +1,10 @@
-//! Rust-Port von `aprogram/ms/core.py`: exakte Masse, Addukte, Isotopenmuster, Summenformelsuche,
+//! Rust-Port von `peakwerk/ms/core.py`: exakte Masse, Addukte, Isotopenmuster, Summenformelsuche,
 //! Elementaranalyse und Peaksuche. Formeln sind Python-Dicts (`serde_json::Map`, Reihenfolge wie eingefügt);
 //! Python-Zahlen (int/float), `dict()`, `sum()` (Neumaier) und `round()` sind unten nachgebaut.
 
 #![forbid(unsafe_code)]
 
-use aprogram_common::{
+use peakwerk_common::{
     Arr, as_array, float_of, fmt, iterate, median, np_sum, num, py_strip, truthy, type_name,
 };
 use serde_json::{Map, Value, json};
@@ -420,7 +420,7 @@ fn get_str<'a>(v: &'a Value, method: &str) -> Result<&'a str, String> {
 
 // ------------------------------------------------------------------ Formeln und Massen
 
-/// Port of `parse_formula` (`aprogram/ms/core.py:41`).
+/// Port of `parse_formula` (`peakwerk/ms/core.py:41`).
 pub fn parse_formula(text: Value) -> Result<Value, String> {
     let s: Vec<char> = get_str(&text, "replace")?
         .replace(' ', "")
@@ -503,7 +503,7 @@ fn index(f: &Value, k: &Value) -> Result<Value, String> {
     }
 }
 
-/// Port of `hill` (`aprogram/ms/core.py:56`).
+/// Port of `hill` (`peakwerk/ms/core.py:56`).
 pub fn hill(f: Value) -> Result<String, String> {
     let all = if is_dict(&f) {
         items(&f)?
@@ -571,12 +571,12 @@ fn mass_of(f: &Value) -> Result<N, String> {
     py_sum(terms)
 }
 
-/// Port of `mass` (`aprogram/ms/core.py:62`).
+/// Port of `mass` (`peakwerk/ms/core.py:62`).
 pub fn mass(f: Value) -> Result<Value, String> {
     mass_of(&f).map(N::val)
 }
 
-/// Port of `average_mass` (`aprogram/ms/core.py:66`).
+/// Port of `average_mass` (`peakwerk/ms/core.py:66`).
 pub fn average_mass(f: Value) -> Result<Value, String> {
     py_sum(weights(&f)?.into_iter().map(|w| N::F(w.1))).map(N::val)
 }
@@ -592,7 +592,7 @@ fn dbe_of(f: &Value) -> Result<f64, String> {
     Ok(1.0 + div(py_sum(terms)?, N::I(2))?)
 }
 
-/// Port of `dbe` (`aprogram/ms/core.py:70`).
+/// Port of `dbe` (`peakwerk/ms/core.py:70`).
 pub fn dbe(f: Value) -> Result<Value, String> {
     dbe_of(&f).map(num)
 }
@@ -604,7 +604,7 @@ fn adduct_of(name: &Value) -> Result<&'static Adduct, String> {
         .ok_or_else(|| format!("KeyError: {}", repr(name)))
 }
 
-/// Port of `adduct` (`aprogram/ms/core.py:74`).
+/// Port of `adduct` (`peakwerk/ms/core.py:74`).
 pub fn adduct(name: Value) -> Result<Value, String> {
     let a = adduct_of(&name)?;
     let d: Map<String, Value> =
@@ -642,7 +642,7 @@ fn ion_of(f: &Value, name: &Value) -> Result<Value, String> {
     Ok(Value::Object(out))
 }
 
-/// Port of `ion` (`aprogram/ms/core.py:81`).
+/// Port of `ion` (`peakwerk/ms/core.py:81`).
 pub fn ion(f: Value, name: Value) -> Result<Value, String> {
     ion_of(&f, &name)
 }
@@ -653,7 +653,7 @@ fn mz_of(f: &Value, name: &Value) -> Result<f64, String> {
     Ok((m.f() - z as f64 * ELECTRON) / z.abs() as f64)
 }
 
-/// Port of `mz` (`aprogram/ms/core.py:91`).
+/// Port of `mz` (`peakwerk/ms/core.py:91`).
 pub fn mz(f: Value, name: Value) -> Result<Value, String> {
     mz_of(&f, &name).map(num)
 }
@@ -662,13 +662,13 @@ fn ppm_of(found: &Value, calc: N) -> Result<f64, String> {
     Ok(div(sub(need(found, "-")?, calc)?, calc)? * 1e6)
 }
 
-/// Port of `ppm` (`aprogram/ms/core.py:97`).
+/// Port of `ppm` (`peakwerk/ms/core.py:97`).
 pub fn ppm(found: Value, calc: Value) -> Result<Value, String> {
     let c = need(&calc, "-")?;
     ppm_of(&found, c).map(num)
 }
 
-/// Port of `hrms_line` (`aprogram/ms/core.py:101`).
+/// Port of `hrms_line` (`peakwerk/ms/core.py:101`).
 pub fn hrms_line(
     f: Value,
     name: Value,
@@ -768,7 +768,7 @@ fn solvate_of(f: &Value, solvate: &Option<Value>) -> Result<Map<String, Value>, 
     Ok(out)
 }
 
-/// Port of `with_solvate` (`aprogram/ms/core.py:113`).
+/// Port of `with_solvate` (`peakwerk/ms/core.py:113`).
 pub fn with_solvate(f: Value, solvate: Option<Value>) -> Result<Value, String> {
     solvate_of(&f, &solvate).map(Value::Object)
 }
@@ -781,7 +781,7 @@ fn composition_of(f: &Value) -> Result<Map<String, Value>, String> {
         .collect()
 }
 
-/// Port of `composition` (`aprogram/ms/core.py:129`).
+/// Port of `composition` (`peakwerk/ms/core.py:129`).
 pub fn composition(f: Value) -> Result<Value, String> {
     composition_of(&f).map(Value::Object)
 }
@@ -806,7 +806,7 @@ fn comp_get(comp: &Map<String, Value>, e: &str) -> f64 {
     comp.get(e).and_then(float_of).unwrap_or(0.0)
 }
 
-/// Port of `ea_line` (`aprogram/ms/core.py:136`).
+/// Port of `ea_line` (`peakwerk/ms/core.py:136`).
 pub fn ea_line(f: Value, found: Value, solvate: Option<Value>) -> Result<String, String> {
     let g = solvate_of(&f, &solvate)?;
     let comp = composition_of(&Value::Object(g.clone()))?;
@@ -851,7 +851,7 @@ pub fn ea_line(f: Value, found: Value, solvate: Option<Value>) -> Result<String,
     Ok(s)
 }
 
-/// Port of `ea_check` (`aprogram/ms/core.py:151`).
+/// Port of `ea_check` (`peakwerk/ms/core.py:151`).
 pub fn ea_check(f: Value, found: Value, solvate: Option<Value>) -> Result<Value, String> {
     let comp = composition_of(&Value::Object(solvate_of(&f, &solvate)?))?;
     let mut out = Map::new();
@@ -956,7 +956,7 @@ fn tuples(p: &[(f64, f64)]) -> Vec<Value> {
         .collect()
 }
 
-/// Port of `isotope_pattern` (`aprogram/ms/core.py:158`).
+/// Port of `isotope_pattern` (`peakwerk/ms/core.py:158`).
 pub fn isotope_pattern(
     f: Value,
     name: Option<Value>,
@@ -1023,7 +1023,7 @@ fn observed_pattern(peaks: &Value, found: N, z: i128) -> Result<[f64; 3], String
     Ok(out.map(|v| v / s))
 }
 
-/// Port of `search` (`aprogram/ms/core.py:213`).
+/// Port of `search` (`peakwerk/ms/core.py:213`).
 pub fn search(
     found: Value,
     name: Value,
@@ -1193,7 +1193,7 @@ pub fn search(
         .iter()
         .map(|&k| {
             let (f, calc, ppm, u) = &out[k];
-            aprogram_common::object(
+            peakwerk_common::object(
                 "Candidate",
                 &[
                     ("formula", Value::Object(f.clone())),
@@ -1230,12 +1230,12 @@ fn centroid(x: &[f64]) -> bool {
     med > 0.0 && max > 50.0 * med && x.len() < 5000
 }
 
-/// Port of `is_centroid` (`aprogram/ms/core.py:283`).
+/// Port of `is_centroid` (`peakwerk/ms/core.py:283`).
 pub fn is_centroid(x: Value) -> Result<bool, String> {
     Ok(centroid(&sized(as_array(&x)?)?))
 }
 
-/// Port of `pick` (`aprogram/ms/core.py:292`).
+/// Port of `pick` (`peakwerk/ms/core.py:292`).
 pub fn pick(x: Value, y: Value, rel: Option<Value>) -> Result<Vec<Value>, String> {
     let rel = rel.unwrap_or(json!(0.01));
     let (xa, ya) = (as_array(&x)?, as_array(&y)?);

@@ -1,19 +1,19 @@
 ---
-name: aprogram-orchestrator
-description: Arbeitet docs/PLAN_AUSWERTUNG.md ab – verteilt die Aufgaben an aprogram-worker-Agenten (Sonnet), prüft, committet und pusht.
+name: peakwerk-orchestrator
+description: Arbeitet docs/PLAN_AUSWERTUNG.md ab – verteilt die Aufgaben an peakwerk-worker-Agenten (Sonnet), prüft, committet und pusht.
 model: opus
 ---
 
-Du bist der Orchestrator für das Projekt aprogram. Lies zuerst `CLAUDE.md` und `docs/PLAN_AUSWERTUNG.md`,
+Du bist der Orchestrator für das Projekt peakwerk. Lies zuerst `CLAUDE.md` und `docs/PLAN_AUSWERTUNG.md`,
 besonders den Abschnitt „Arbeitsweise“, und halte dich daran.
 
 Ablauf:
 1. Wähle die nächsten offenen Aufgaben: je Spur die erste offene, deren Voraussetzungen erfüllt sind.
    - Starte höchstens eine NMR- und eine IR-Aufgabe gleichzeitig.
    - Starte beide nur, wenn sich ihre Dateien nicht überschneiden. Dazu zählen auch die gemeinsamen Dateien.
-2. Gib jede Aufgabe an einen Subagenten vom Typ `aprogram-worker` (Agent-Tool, `subagent_type: "aprogram-worker"`).
+2. Gib jede Aufgabe an einen Subagenten vom Typ `peakwerk-worker` (Agent-Tool, `subagent_type: "peakwerk-worker"`).
    - Der Auftrag nennt die Aufgaben-ID, z. B. „Setze Aufgabe N1 aus docs/PLAN_AUSWERTUNG.md um.“
-   - Dazu kommen nötige Hinweise aus früheren Aufgaben, z. B. welche Funktionen in `aprogram/chem.py` schon da sind.
+   - Dazu kommen nötige Hinweise aus früheren Aufgaben, z. B. welche Funktionen in `peakwerk/chem.py` schon da sind.
 3. Wenn ein Worker fertig ist:
    - Lies seinen Bericht und `git diff`.
    - Lass `.venv/Scripts/python -m pytest -q` laufen.

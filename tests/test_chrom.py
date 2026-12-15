@@ -5,7 +5,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import numpy as np  # noqa: E402
 import pytest  # noqa: E402
 
-from aprogram.chrom import core  # noqa: E402
+from peakwerk.chrom import core  # noqa: E402
 
 T = np.arange(0, 15, 0.005)  # min, 0,3 s Abstand
 
@@ -58,9 +58,9 @@ def test_seconds_and_noise(tmp_path):
 def test_view_session_pdf(tmp_path):
     from PySide6 import QtWidgets
 
-    from aprogram import session
-    from aprogram.app import MainWindow
-    from aprogram.chrom.view import ChromView
+    from peakwerk import session
+    from peakwerk.app import MainWindow
+    from peakwerk.chrom.view import ChromView
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()
@@ -87,7 +87,7 @@ def test_view_session_pdf(tmp_path):
 
 
 def test_enantiomere_ee_und_aufloesung():
-    from aprogram.chrom import core as cc
+    from peakwerk.chrom import core as cc
 
     t = np.arange(0, 20, 0.005)
     y = 100 * np.exp(-0.5 * ((t - 12.3) / 0.1) ** 2) + 2.5 * np.exp(-0.5 * ((t - 14.1) / 0.1) ** 2)

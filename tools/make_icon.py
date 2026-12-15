@@ -1,4 +1,4 @@
-"""Erzeugt aprogram/icon.png und tools/icon.ico (Spektrum mit drei Peaks). Einmalig ausführen."""
+"""Erzeugt peakwerk/icon.png und tools/icon.ico (Spektrum mit drei Peaks). Einmalig ausführen."""
 import os
 import sys
 
@@ -28,6 +28,6 @@ p.setPen(QtGui.QPen(QtGui.QColor("white"), 10))
 p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
 p.drawPath(path)
 p.end()
-img.save(os.path.join(root, "aprogram", "icon.png"))
+img.save(os.path.join(root, "peakwerk", "icon.png"))
 img.save(os.path.join(root, "tools", "icon.ico"))
 print("Icon geschrieben")

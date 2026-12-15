@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from aprogram.nmr import baseline
+from peakwerk.nmr import baseline
 
 DATA = Path(__file__).parent / "data"
 BASIS = json.loads((DATA / "baseline" / "ibuprofen_1h.json").read_text(encoding="utf-8"))[0]
@@ -32,9 +32,11 @@ def test_differences_are_reported_separately():
 
 
 def test_refdata_against_local_baseline():
-    """Grenzfälle p-Kresol, Leucin, Phenylalanin: Basis lokal mit ``python -m aprogram.nmr.baseline`` erzeugen
-    und unter ``APROGRAM_REFDATA/basis.json`` ablegen (Rohdaten nicht im Repository)."""
-    root = Path(os.environ.get("APROGRAM_REFDATA", Path(__file__).parents[1].parent / "aprogram_refdata"))
+    """Grenzfälle p-Kresol, Leucin, Phenylalanin: Basis lokal mit ``python -m peakwerk.nmr.baseline`` erzeugen
+    und unter ``PEAKWERK_REFDATA/basis.json`` ablegen (Rohdaten nicht im Repository)."""
+    root = Path(os.environ.get("PEAKWERK_REFDATA") or os.environ.get("APROGRAM_REFDATA")  # alter Name als Rückfall
+           or next((p for p in (Path(__file__).parents[2] / "peakwerk_refdata", Path(__file__).parents[2] / "aprogram_refdata") if p.exists()),
+                   Path(__file__).parents[2] / "peakwerk_refdata"))
     if not (root / "basis.json").exists():
         pytest.skip(f"Keine lokale Vergleichsbasis: {root / 'basis.json'}")
     for old in json.loads((root / "basis.json").read_text(encoding="utf-8")):

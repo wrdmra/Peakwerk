@@ -1,3 +1,0 @@
-"""aprogram – Spektrenauswertung (NMR, IR) für den Laboralltag."""
-
-__version__ = "2.0.0"

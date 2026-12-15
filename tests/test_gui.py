@@ -8,8 +8,8 @@ from pathlib import Path  # noqa: E402
 import pytest  # noqa: E402
 from PySide6 import QtWidgets  # noqa: E402
 
-from aprogram.app import MainWindow  # noqa: E402
-from aprogram.nmr import core  # noqa: E402
+from peakwerk.app import MainWindow  # noqa: E402
+from peakwerk.nmr import core  # noqa: E402
 
 DATA = Path(__file__).parent / "data"
 
@@ -18,7 +18,7 @@ def test_start_ohne_scipy():
     """scipy und nmrglue erst bei der ersten Auswertung laden: beim Start kosten sie ~1 s."""
     import subprocess
     import sys
-    code = ("import sys, aprogram.app; "
+    code = ("import sys, peakwerk.app; "
             "print([m for m in sys.modules if m.split('.')[0] in ('scipy', 'nmrglue')])")
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout
     assert out.strip() == "[]"
@@ -43,7 +43,7 @@ def test_nmr_befehlszeile_und_teilung():
 
 def test_hinweis_verschwindet_mit_daten():
     """„Noch keine Daten“ darf nach dem Laden nicht stehen bleiben (Hintergrund war zwischengespeichert)."""
-    from aprogram.plot import SpectrumPlot
+    from peakwerk.plot import SpectrumPlot
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     pics = []
     for hint in ("Noch keine Daten.", ""):
@@ -118,7 +118,7 @@ def test_auto_and_sample_assignment():
     v.q["ns"].setValue(2)
     assert "Gehalt Analyt: 10" in v.q_result.text() or "Gehalt Analyt: 9" in v.q_result.text()
     from dataclasses import replace
-    from aprogram.nmr.view import Dataset
+    from peakwerk.nmr.view import Dataset
     v.add(Dataset(replace(v.ds.spec, complex_data=0.5 * v.ds.spec.complex_data)))  # zweites 1H
     v.list.item(len(v.sets) - 1).setSelected(True)  # aktuelles 1H plus Kopie
     v._difference()
@@ -250,7 +250,7 @@ def test_kalibrierung_bleibt_nach_auswertung_und_neuem_signal():
 
     from PySide6 import QtWidgets
 
-    from aprogram.app import MainWindow
+    from peakwerk.app import MainWindow
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()
@@ -285,8 +285,8 @@ def test_integralkurven_ueber_den_signalen():
     import pyqtgraph as pg
     from PySide6 import QtWidgets
 
-    from aprogram.app import MainWindow
-    from aprogram.nmr.view import INT_C
+    from peakwerk.app import MainWindow
+    from peakwerk.nmr.view import INT_C
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()
@@ -308,7 +308,7 @@ def test_seitenleisten_und_einheitliche_spektrumhoehe():
     import pyqtgraph as pg
     from PySide6 import QtWidgets
 
-    from aprogram.app import MainWindow, settings
+    from peakwerk.app import MainWindow, settings
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     old = settings().value("ui/left", True, bool), settings().value("ui/right", True, bool)
@@ -349,7 +349,7 @@ def test_startseite(tmp_path):
 
     from PySide6 import QtWidgets
 
-    from aprogram.app import MainWindow, settings
+    from peakwerk.app import MainWindow, settings
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     settings().setValue("recent", [])
@@ -375,7 +375,7 @@ def test_startseite(tmp_path):
 
 
 def test_recovery_isolated_and_safe(tmp_path, monkeypatch):
-    from aprogram import session
+    from peakwerk import session
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()
@@ -419,7 +419,7 @@ def test_recovery_isolated_and_safe(tmp_path, monkeypatch):
 
 
 def test_portable_project(tmp_path):
-    from aprogram import session
+    from peakwerk import session
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()
@@ -450,7 +450,7 @@ def test_portable_project(tmp_path):
 
 def test_portable_project_keeps_reflections_and_comparison_runs(tmp_path):
     """Roadmap 1.7.0: Reflexe und gleichnamige Vergleichsläufe gehören in die Kopie."""
-    from aprogram import session
+    from peakwerk import session
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     src = tmp_path / "quelle"
@@ -489,7 +489,7 @@ def test_portable_project_keeps_reflections_and_comparison_runs(tmp_path):
 
 def test_project_copy_overview_missing_sources(tmp_path, monkeypatch):
     """Roadmap 1.7.0 Schritt 3: fehlende Quellen neu zuordnen oder ausschließen, nie still kopieren."""
-    from aprogram import session
+    from peakwerk import session
     import json
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
@@ -538,7 +538,7 @@ def test_project_copy_overview_missing_sources(tmp_path, monkeypatch):
 def test_old_project_copy_external_references(tmp_path, monkeypatch):
     """Roadmap 1.7.0 Schritt 4: Kopien bis 1.6.0 verweisen auf Reflexe und Läufe außerhalb des Projekts."""
     import json
-    from aprogram import session
+    from peakwerk import session
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     box = QtWidgets.QMessageBox
@@ -582,7 +582,7 @@ def test_old_project_copy_external_references(tmp_path, monkeypatch):
 
 
 def test_session_change_isolated_and_failed_load_keeps_original(tmp_path, monkeypatch):
-    from aprogram import session
+    from peakwerk import session
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()
@@ -618,8 +618,8 @@ def test_aenderung_in_jedem_reiter_und_fehlermeldung(tmp_path, monkeypatch):
     Knöpfen erscheinen im Fenster statt nur in der (im Build fehlenden) Konsole."""
     from PySide6 import QtCore, QtWidgets
 
-    from aprogram import app as appmod
-    from aprogram.app import MainWindow
+    from peakwerk import app as appmod
+    from peakwerk.app import MainWindow
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()
@@ -649,7 +649,7 @@ def test_strukturaufklaerung_kuerzel_im_messreihenfenster(monkeypatch):
     """Strg+Umschalt+K öffnet die Strukturaufklärung auch, wenn das Fenster „Messreihe“ aktiv ist."""
     from PySide6 import QtCore, QtTest
 
-    from aprogram import candidate_view
+    from peakwerk import candidate_view
 
     opened = []
     monkeypatch.setattr(candidate_view.CandidateDialog, "exec", lambda self: opened.append(1) or 0)
@@ -676,7 +676,7 @@ def test_differenz_in_sitzung(tmp_path):
 
     import numpy as np
 
-    from aprogram import session
+    from peakwerk import session
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()

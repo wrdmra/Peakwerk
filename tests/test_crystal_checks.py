@@ -2,7 +2,7 @@ from pathlib import Path
 
 import numpy as np
 
-from aprogram.cif import checks, core
+from peakwerk.cif import checks, core
 
 
 DATA = Path(__file__).parent / "data" / "cif"
@@ -14,8 +14,8 @@ def test_peaks_are_separate_and_sorted(tmp_path):
     path.write_text(text + "\nREM Q5 1 1 2 3 11 0.05 2\nQ2 1 0 0 0 11 .05 -0.3\n"
                     "Q3 1 0 0 0 11 .05 nan\nQ4 1 0 0 0 11 .05 1.2 ! peak\n")
     d, loops = core.read(path)
-    assert loops[-1]["_aprogram_peak_label"] == ["Q4", "Q1", "Q2"]
-    assert loops[-1]["_aprogram_peak_height"][-1] == "-0.3"
+    assert loops[-1]["_peakwerk_peak_label"] == ["Q4", "Q1", "Q2"]
+    assert loops[-1]["_peakwerk_peak_height"][-1] == "-0.3"
     s = core.structure(d, loops)
     base = core.structure(d, loops[:-1])
     assert not any(label.startswith("Q") for label in s.labels)
@@ -59,7 +59,7 @@ def test_geometry_and_hidden_ellipsoids():
 
 
 def test_peak_selection_and_pdf(tmp_path):
-    from aprogram.cif.view import CifView, QtWidgets
+    from peakwerk.cif.view import CifView, QtWidgets
 
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     view = CifView()

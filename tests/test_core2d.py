@@ -2,7 +2,7 @@ from pathlib import Path
 
 import numpy as np
 
-from aprogram.nmr import core2d
+from peakwerk.nmr import core2d
 
 DATA = Path(__file__).parent / "data"
 # Ibuprofen-COSY: erwartete Kopplungspartner (beide Seiten der Diagonale)

@@ -1,4 +1,4 @@
-//! Rust-Port von `aprogram/nmr/phase/acme.py`: ACME-Autophasierung mit dem Nelder-Mead-Simplex von
+//! Rust-Port von `peakwerk/nmr/phase/acme.py`: ACME-Autophasierung mit dem Nelder-Mead-Simplex von
 //! scipy `fmin`. Summen und Maxima rechnen wie numpy (paarweise Summe, NaN setzt sich durch), damit
 //! die Ergebnisse mit dem Python-Original übereinstimmen.
 
@@ -113,7 +113,7 @@ fn sort(sim: &mut [[f64; 2]; 3], fsim: &mut [f64; 3]) {
     }
 }
 
-/// Port von `acme` (`aprogram/nmr/phase/acme.py`): Phasen (p0, p1) in Grad als Tupel.
+/// Port von `acme` (`peakwerk/nmr/phase/acme.py`): Phasen (p0, p1) in Grad als Tupel.
 pub fn acme(re: Vec<f64>, im: Vec<f64>) -> Result<(f64, f64), String> {
     if re.len() != im.len() {
         return Err("ValueError: Real- und Imaginärteil müssen gleich lange Listen sein".into());

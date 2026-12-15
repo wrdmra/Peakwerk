@@ -13,6 +13,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 from . import __version__, characterisation, crosscheck, display, series, session, style
 from . import ui
+from .migration import migrate_from_aprogram
 from .ui import row as ui_row
 from .ir.view import IrView
 from .ms.view import MsView
@@ -76,7 +77,7 @@ def settings() -> QtCore.QSettings:
 class MainWindow(QtWidgets.QMainWindow):
     def __init__(self) -> None:
         super().__init__()
-        self.setWindowTitle(f"aprogram {__version__} – Spektrenauswertung")
+        self.setWindowTitle(f"Peakwerk {__version__} – Spektrenauswertung")
         self.resize(1500, 900)
         self.setAcceptDrops(True)
         self.setWindowIcon(QtGui.QIcon(str(Path(__file__).parent / "icon.png")))
@@ -259,7 +260,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 it.setSizeHint(QtCore.QSize(0, 36))
                 self.nav.addItem(it)
                 self._subtitles[i] = sub
-        brand = QtWidgets.QLabel(f"aprogram <span style='color:{style.MUTED}; font-weight:400'>{__version__}</span>")
+        brand = QtWidgets.QLabel(f"Peakwerk <span style='color:{style.MUTED}; font-weight:400'>{__version__}</span>")
         brand.setObjectName("brand")
         side = QtWidgets.QWidget()
         side.setObjectName("sidebar")
@@ -499,7 +500,7 @@ class MainWindow(QtWidgets.QMainWindow):
         if not recovery:
             self._remember(p)
         title = "Wiederhergestellt – bitte speichern" if recovery else p.name
-        self.setWindowTitle(f"aprogram {__version__} – {title}")
+        self.setWindowTitle(f"Peakwerk {__version__} – {title}")
         if errors:
             QtWidgets.QMessageBox.warning(self, "Nicht alles geladen", "\n".join(errors))
         return not errors
@@ -519,7 +520,7 @@ class MainWindow(QtWidgets.QMainWindow):
             QtWidgets.QMessageBox.warning(self, "Speichern fehlgeschlagen", str(e))
             return False
         self.session_path = path
-        self.setWindowTitle(f"aprogram {__version__} – {path.name}")
+        self.setWindowTitle(f"Peakwerk {__version__} – {path.name}")
         self._saved = self._state()
         self._clear_backup()
         self.statusBar().showMessage(f"Gespeichert: {self.session_path}", 5000)
@@ -674,7 +675,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self._backup = self._backup_lock = self._backup_state = None
 
     def closeEvent(self, e):  # noqa: N802
-        if os.environ.get("APROGRAM_SMOKE") or self._confirm_changes("Vor dem Beenden speichern?"):
+        if os.environ.get("PEAKWERK_SMOKE") or self._confirm_changes("Vor dem Beenden speichern?"):
             if hasattr(self, "_timer"):
                 self._timer.stop()
             self._clear_backup()
@@ -1219,10 +1220,10 @@ def show_error(kind, exc, tb) -> None:
 
 def main() -> None:
     # fester Name: sonst hängt der Benutzerdatenordner (Bibliotheken, eingefügte IR-Daten) am Programmnamen
-    QtCore.QCoreApplication.setOrganizationName("aprogram")
-    QtCore.QCoreApplication.setApplicationName("aprogram")
+    QtCore.QCoreApplication.setOrganizationName("peakwerk")
+    QtCore.QCoreApplication.setApplicationName("peakwerk")
     app = QtWidgets.QApplication(sys.argv)
-    if os.environ.get("APROGRAM_SMOKE"):
+    if os.environ.get("PEAKWERK_SMOKE"):
         # Der Installationstest darf die zuletzt geöffneten Proben nicht verändern.
         sandbox = QtCore.QTemporaryDir()
         if not sandbox.isValid():
@@ -1230,6 +1231,8 @@ def main() -> None:
         QtCore.QSettings.setDefaultFormat(QtCore.QSettings.Format.IniFormat)
         QtCore.QSettings.setPath(QtCore.QSettings.Format.IniFormat, QtCore.QSettings.Scope.UserScope, sandbox.path())
         QtCore.QStandardPaths.setTestModeEnabled(True)
+    else:
+        migrate_from_aprogram()
     style.apply(app)
     sys.excepthook = show_error
     w = MainWindow()
@@ -1237,12 +1240,12 @@ def main() -> None:
     w.show()
     if len(sys.argv) == 1:
         w.show_start()
-    if not os.environ.get("APROGRAM_SMOKE"):
+    if not os.environ.get("PEAKWERK_SMOKE"):
         local = QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.StandardLocation.AppLocalDataLocation)
         w.start_recovery(Path(local) / "Sicherungen", offer=len(sys.argv) == 1)
     for arg in sys.argv[1:]:
         w.open_path(Path(arg))
-    if os.environ.get("APROGRAM_SMOKE"):  # Build-Prüfung: Fenster öffnen, Daten laden, beenden
+    if os.environ.get("PEAKWERK_SMOKE"):  # Build-Prüfung: Fenster öffnen, Daten laden, beenden
         ok = bool(w.views[0].sets) or len(sys.argv) == 1
         QtCore.QTimer.singleShot(1500, lambda: app.exit(0 if ok and _smoke_deep(w) else 1))
     sys.exit(app.exec())

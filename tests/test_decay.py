@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from aprogram.decay import core
+from peakwerk.decay import core
 
 T = np.arange(0, 50, 0.025)  # ns, 2000 Kanäle
 
@@ -57,8 +57,8 @@ def test_bi_reconvolution_und_raten():
 def test_ansicht_und_sitzung(tmp_path):
     from PySide6 import QtWidgets
 
-    from aprogram import session
-    from aprogram.app import MainWindow
+    from peakwerk import session
+    from peakwerk.app import MainWindow
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     f, g = tmp_path / "d.txt", tmp_path / "irf.txt"
@@ -91,8 +91,8 @@ def test_stern_volmer():
 def test_stern_volmer_dialog_und_sitzung(tmp_path):
     from PySide6 import QtWidgets
 
-    from aprogram import session
-    from aprogram.app import MainWindow
+    from peakwerk import session
+    from peakwerk.app import MainWindow
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     f = tmp_path / "d.txt"

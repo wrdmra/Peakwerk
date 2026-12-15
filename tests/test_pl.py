@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from aprogram.pl import core
+from peakwerk.pl import core
 
 X = np.arange(300, 700, 0.5)
 
@@ -51,8 +51,8 @@ def test_reiter_mit_uv_und_standard(tmp_path):
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6 import QtWidgets
 
-    from aprogram import session
-    from aprogram.app import MainWindow
+    from peakwerk import session
+    from peakwerk.app import MainWindow
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     (tmp_path / "abs.csv").write_text("\n".join(f"{a};{b:.5f}" for a, b in zip(X, 0.08 * _band(380, 50))))
@@ -94,8 +94,8 @@ def test_reiter_anregungsspektrum(tmp_path):
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6 import QtWidgets
 
-    from aprogram import session
-    from aprogram.app import MainWindow
+    from peakwerk import session
+    from peakwerk.app import MainWindow
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     (tmp_path / "abs.csv").write_text("\n".join(f"{a};{b:.5f}" for a, b in zip(X, 0.08 * _band(380, 50))))

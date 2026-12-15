@@ -1,4 +1,4 @@
-# aprogram – Hinweise für Claude
+# Peakwerk – Hinweise für Claude
 
 Desktop-Programm (PySide6, pyqtgraph, nmrglue, numpy, scipy) zur Auswertung von NMR- (Bruker) und IR-Spektren
 (CSV/JCAMP), angelehnt an TopSpin. Aufbau und Funktionen: `README.md`. Aktueller Arbeitsplan:
@@ -9,10 +9,10 @@ Desktop-Programm (PySide6, pyqtgraph, nmrglue, numpy, scipy) zur Auswertung von 
 - **Tests:** `.venv/Scripts/python -m pytest -q` (Windows, Python 3.14 in `.venv`). Alles muss grün sein.
   Zwischendurch schneller: `.venv/Scripts/python -m pytest -q -m "not slow"` (ohne die Tests, die das ganze
   Hauptfenster bauen). Vor einem Commit läuft trotzdem alles.
-- **Aufbau:** Die Rechenkerne liegen ohne GUI in eigenen Modulen (`aprogram/nmr/core.py`, `core2d.py`, `relax.py`,
+- **Aufbau:** Die Rechenkerne liegen ohne GUI in eigenen Modulen (`peakwerk/nmr/core.py`, `core2d.py`, `relax.py`,
   `literature.py`, …) und werden mit echten Daten aus `tests/data` getestet. Die Oberflächen liegen in `view.py`,
-  `view2d.py`, `aprogram/ir/view.py` und `app.py`. Auswertungen werden in `session.py` als `.aprog`-JSON gespeichert.
-- `aprogram/ir/vendor/` ist eine unveränderte Kopie aus wrdmra/ir: **nicht ändern**, nur importieren.
+  `view2d.py`, `peakwerk/ir/view.py` und `app.py`. Auswertungen werden in `session.py` als `.aprog`-JSON gespeichert.
+- `peakwerk/ir/vendor/` ist eine unveränderte Kopie aus wrdmra/ir: **nicht ändern**, nur importieren.
 - **Sprache:** Kommentare, Oberfläche und Commit-Texte auf Deutsch.
 - **Bewusste Vereinfachungen** werden im Code so markiert: `shortcut: <Grenze>, <wann nachrüsten>`.
 - **Datenordner:** Niemals in Bruker-Datenordner oder andere Messdaten des Nutzers schreiben. Speichern nur über

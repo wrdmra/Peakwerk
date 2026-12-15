@@ -1,4 +1,4 @@
-//! Gemeinsame Bausteine der Rust-Ports von aprogram (ADR-009): Python-Verhalten (Wahrheitswert, Iteration,
+//! Gemeinsame Bausteine der Rust-Ports von peakwerk (ADR-009): Python-Verhalten (Wahrheitswert, Iteration,
 //! Formatierung, Sortierung) und nachgebaute numpy/scipy-Funktionen mit gleicher Rechenreihenfolge.
 
 #![forbid(unsafe_code)]

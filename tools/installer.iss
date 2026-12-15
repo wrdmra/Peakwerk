@@ -5,19 +5,19 @@
 
 [Setup]
 AppId={{7C1F3A52-5E0B-4E55-9C1E-3A9F0B6D2E41}
-AppName=aprogram
+AppName=Peakwerk
 AppVersion={#Version}
 AppPublisher=wrdmra
-DefaultDirName={autopf}\aprogram
-DefaultGroupName=aprogram
+DefaultDirName={autopf}\Peakwerk
+DefaultGroupName=Peakwerk
 DisableProgramGroupPage=yes
 ; ohne Administratorrechte installierbar (dann in den Benutzerordner)
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 OutputDir=..\dist
-OutputBaseFilename=aprogram-setup
+OutputBaseFilename=peakwerk-setup
 SetupIconFile=icon.ico
-UninstallDisplayIcon={app}\aprogram.exe
+UninstallDisplayIcon={app}\peakwerk.exe
 Compression=lzma2
 SolidCompression=yes
 ChangesAssociations=yes
@@ -30,18 +30,27 @@ Name: "de"; MessagesFile: "compiler:Languages\German.isl"
 Name: "desktopicon"; Description: "Verknüpfung auf dem Desktop"; Flags: unchecked
 
 [Files]
-Source: "..\dist\aprogram\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+Source: "..\dist\peakwerk\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+
+[InstallDelete]
+; Update von aprogram (gleiche AppId): alte Programmdatei und Verknüpfungen entfernen
+Type: files; Name: "{app}\aprogram.exe"
+Type: files; Name: "{group}\aprogram.lnk"
+Type: files; Name: "{autodesktop}\aprogram.lnk"
+Type: files; Name: "{autoprograms}\aprogram.lnk"
 
 [Icons]
-Name: "{group}\aprogram"; Filename: "{app}\aprogram.exe"
-Name: "{autodesktop}\aprogram"; Filename: "{app}\aprogram.exe"; Tasks: desktopicon
+Name: "{group}\Peakwerk"; Filename: "{app}\peakwerk.exe"
+Name: "{autodesktop}\Peakwerk"; Filename: "{app}\peakwerk.exe"; Tasks: desktopicon
 
 [Registry]
+; alte Dateityp-Klasse aus aprogram entfernen
+Root: HKA; Subkey: "Software\Classes\aprogram.Auswertung"; Flags: dontcreatekey deletekey
 ; .aprog-Dateien (gespeicherte Auswertungen) per Doppelklick öffnen
-Root: HKA; Subkey: "Software\Classes\.aprog"; ValueType: string; ValueName: ""; ValueData: "aprogram.Auswertung"; Flags: uninsdeletevalue
-Root: HKA; Subkey: "Software\Classes\aprogram.Auswertung"; ValueType: string; ValueName: ""; ValueData: "aprogram-Auswertung"; Flags: uninsdeletekey
-Root: HKA; Subkey: "Software\Classes\aprogram.Auswertung\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\aprogram.exe,0"
-Root: HKA; Subkey: "Software\Classes\aprogram.Auswertung\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\aprogram.exe"" ""%1"""
+Root: HKA; Subkey: "Software\Classes\.aprog"; ValueType: string; ValueName: ""; ValueData: "Peakwerk.Auswertung"; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\Peakwerk.Auswertung"; ValueType: string; ValueName: ""; ValueData: "Peakwerk-Auswertung"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\Peakwerk.Auswertung\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\peakwerk.exe,0"
+Root: HKA; Subkey: "Software\Classes\Peakwerk.Auswertung\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\peakwerk.exe"" ""%1"""
 
 [Run]
-Filename: "{app}\aprogram.exe"; Description: "aprogram starten"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\peakwerk.exe"; Description: "Peakwerk starten"; Flags: nowait postinstall skipifsilent

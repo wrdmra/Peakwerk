@@ -8,8 +8,8 @@ from pathlib import Path  # noqa: E402
 import pyqtgraph as pg  # noqa: E402
 from PySide6 import QtCore, QtWidgets  # noqa: E402
 
-from aprogram.app import MainWindow  # noqa: E402
-from aprogram.plot import spread  # noqa: E402
+from peakwerk.app import MainWindow  # noqa: E402
+from peakwerk.plot import spread  # noqa: E402
 
 DATA = Path(__file__).parent / "data"
 
@@ -132,7 +132,7 @@ def test_signal_table_shows_assignment():
 def test_auto_all_fills_groups_and_inspector_keeps_width():
     """„Ganze Probe auswerten“ füllt auch die typischen Gruppen; aufklappende Abschnitte (qNMR) verbreitern die
     rechte Spalte nicht."""
-    from aprogram import ui
+    from peakwerk import ui
 
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()
@@ -179,7 +179,7 @@ def test_calibrate_one_integral_sets_all():
 
 def test_calibration_survives_reevaluation(tmp_path):
     """Eine Kalibrierung von Hand bleibt beim erneuten „Automatisch auswerten“ und im gespeicherten Stand."""
-    from aprogram import session
+    from peakwerk import session
 
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()
