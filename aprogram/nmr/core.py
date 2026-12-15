@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import datetime
 import math
-import os
 import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field, replace
@@ -1196,32 +1195,3 @@ def peak_report(spec: Spectrum, peaks: list[Peak]) -> str:
     digits = 1 if spec.nucleus == "13C" else 2
     vals = ", ".join(f"{float(np.mean(g)):.{digits}f}" for g in merged)
     return f"{_nuc(spec.nucleus)} NMR ({spec.mhz:.0f} MHz, {spec.solvent or '?'}) δ {vals}."
-
-
-# Rust-Port aus rust/nmr-rs (alle aufgezeichneten Fälle gleich, ADR-006); ohne Build gelten die Fassungen oben.
-# Auch die Funktionen oben rufen dann die Rust-Fassungen (gleiche Namen im Modul).
-try:  # APROGRAM_PYTHON_ONLY=1: nur Python, z. B. zum Aufzeichnen des Originals für rust-anything
-    import nmr_rs as _rs
-except ImportError:
-    _rs = None
-if _rs is not None and not os.environ.get("APROGRAM_PYTHON_ONLY"):
-    # nur, was mit Rust messbar schneller ist (rust-anything bench, ≥ 1.2×); der Rest bleibt Python
-    saturation_loss, proton_unit = _rs.saturation_loss, _rs.proton_unit  # noqa: F811
-
-# Rechenkerne des Spektrums aus rust/nmrspec-rs (handgeschrieben, ADR-011): nur Rauschen und sino-Fenster, die
-# mit Rust 10–25× schneller sind; geprüft gegen die Python-Fassungen in tests/test_nmrspec.py.
-try:
-    import nmrspec_rs as _spec
-except ImportError:
-    _spec = None
-if _spec is not None and not os.environ.get("APROGRAM_PYTHON_ONLY"):
-    _noise_py, _detrended_std_py, _quiet_window_py = _noise, _detrended_std, _quiet_window
-
-    def _noise(real):  # noqa: F811
-        return _spec.noise(np.asarray(real, dtype=np.float64)) if len(real) else _noise_py(real)
-
-    def _detrended_std(y):  # noqa: F811
-        return _spec.detrended_std(np.asarray(y, dtype=np.float64)) if len(y) else _detrended_std_py(y)
-
-    def _quiet_window(real, top):  # noqa: F811
-        return _spec.quiet_window(np.asarray(real, dtype=np.float64), int(top))

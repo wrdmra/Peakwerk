@@ -2,7 +2,6 @@
 gefundenen Gruppen (``res["groups"]``) vergleichen."""
 from __future__ import annotations
 
-import os
 
 from ..chem import parse_smiles
 
@@ -74,13 +73,3 @@ def compare(smiles: str, groups: list[dict], pmin: float = 0.5) -> list[dict]:
 
 
 _TWINS = {"C≡C": "C≡N", "C≡N": "C≡C"}
-
-
-# Rust-Port aus rust/ir-rs (alle aufgezeichneten Fälle gleich, ADR-006); ohne Build gelten die Fassungen oben.
-try:  # APROGRAM_PYTHON_ONLY=1: nur Python, z. B. zum Aufzeichnen des Originals für rust-anything
-    import ir_rs as _rs
-except ImportError:
-    _rs = None
-if _rs is not None and not os.environ.get("APROGRAM_PYTHON_ONLY"):
-    expected = _rs.expected  # noqa: F811
-    compare = _rs.compare  # noqa: F811

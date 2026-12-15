@@ -1107,6 +1107,6 @@ try:  # APROGRAM_PYTHON_ONLY=1: nur Python, z. B. zum Aufzeichnen des Originals 
 except ImportError:
     _rs = None
 if _rs is not None and not os.environ.get("APROGRAM_PYTHON_ONLY"):
-    # nur, was mit Rust messbar schneller ist (rust-anything bench, ≥ 1.2×); get, formula, paragraph, cell, pretty
-    # bleiben Python
-    parse, number, _raw_loops, powder, shelx, major = _rs.parse, _rs.number, _rs.loops, _rs.powder, _rs.shelx, _rs.major  # noqa: F811
+    # nur parse und loops spürbar schneller (87 ms bei einer 500-KB-CIF); number, powder, shelx, major
+    # sparen unter 20 ms (major ist gar nicht schneller) und bleiben Python
+    parse, _raw_loops = _rs.parse, _rs.loops  # noqa: F811

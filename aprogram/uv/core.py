@@ -3,7 +3,6 @@ Lambert-Beer, Zeile für den Experimentalteil."""
 
 from __future__ import annotations
 
-import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -144,17 +143,3 @@ def tauc(x: np.ndarray, y: np.ndarray, direct: bool = True, km: bool = False, lo
     if slope <= 0:
         return None
     return Tauc(float(-icpt / slope), e, t, float(lo), float(hi), float(slope), float(icpt))
-
-
-try:  # APROGRAM_PYTHON_ONLY=1: nur Python, z. B. zum Aufzeichnen des Originals für rust-anything
-    import uv_rs as _rs
-except ImportError:
-    _rs = None
-if _rs is not None and not os.environ.get("APROGRAM_PYTHON_ONLY"):
-    # nur, was mit Rust messbar schneller ist (rust-anything bench, ≥ 1.2×); der Rest bleibt Python
-    def bands(x, y, lo: float = 200.0, rel: float = 0.05) -> list[Band]:  # noqa: F811
-        x, y = np.asarray(x, dtype=float).tolist(), np.asarray(y, dtype=float).tolist()
-        return [Band(**d["attrs"]) for d in _rs.bands(x, y, lo, rel)]
-
-    def band_gap(x, y, peak_nm: float | None = None) -> float | None:  # noqa: F811
-        return _rs.band_gap(np.asarray(x, dtype=float).tolist(), np.asarray(y, dtype=float).tolist(), peak_nm)

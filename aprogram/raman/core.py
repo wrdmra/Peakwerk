@@ -3,7 +3,6 @@ Intensität und Halbwertsbreite, typische Zuordnungen, D/G-Verhältnis für Kohl
 
 from __future__ import annotations
 
-import os
 from dataclasses import dataclass
 
 import numpy as np
@@ -115,14 +114,3 @@ def exp_line(bs: list[Band], laser_nm: float = 0.0, conditions: str = "") -> str
     head = ", ".join(x for x in (f"λexc = {laser_nm:.0f} nm" if laser_nm else "", conditions.strip()) if x)
     body = ", ".join(f"{b.nu:.0f} ({b.label})" for b in sorted(bs, key=lambda b: -b.nu))
     return f"Raman{f' ({head})' if head else ''}: ν̃ = {body} cm−1."
-
-
-# Rust-Port aus rust/raman-rs (alle aufgezeichneten Fälle gleich, ADR-006); ohne Build gelten die Fassungen oben.
-try:  # APROGRAM_PYTHON_ONLY=1: nur Python, z. B. zum Aufzeichnen des Originals für rust-anything
-    import raman_rs as _rs
-except ImportError:
-    _rs = None
-if _rs is not None and not os.environ.get("APROGRAM_PYTHON_ONLY"):
-    # nur, was mit Rust messbar schneller ist (rust-anything bench, ≥ 1.2×); bands, carbon, ir_compare, exp_line
-    # bleiben Python
-    assign = _rs.assign  # noqa: F811

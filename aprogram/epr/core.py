@@ -4,7 +4,6 @@ Doppelintegral, Experimentalzeile."""
 
 from __future__ import annotations
 
-import os
 from dataclasses import dataclass
 
 import numpy as np
@@ -117,17 +116,3 @@ def exp_line(ls: list[Line], nu_ghz: float, conditions: str = "", hf: Hyperfine 
         if len(ls) == 1:
             body += f" (ΔBpp = {ls[0].dbpp:.2f} mT)"
     return f"EPR ({head}): {body}"
-
-
-# Rust-Port aus rust/epr-rs (alle aufgezeichneten Fälle gleich, ADR-006); ohne Build gelten die Fassungen oben.
-try:  # APROGRAM_PYTHON_ONLY=1: nur Python, z. B. zum Aufzeichnen des Originals für rust-anything
-    import epr_rs as _rs
-except ImportError:
-    _rs = None
-if _rs is not None and not os.environ.get("APROGRAM_PYTHON_ONLY"):
-    # nur, was mit Rust messbar schneller ist (rust-anything bench, ≥ 1.2×); der Rest bleibt Python
-    band = _rs.band  # noqa: F811
-
-    def lines(b, y, nu_ghz: float, rel: float = 0.1) -> list[Line]:  # noqa: F811
-        b, y = np.asarray(b, dtype=float).tolist(), np.asarray(y, dtype=float).tolist()
-        return [Line(**d["attrs"]) for d in _rs.lines(b, y, nu_ghz, rel)]
