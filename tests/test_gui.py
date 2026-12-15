@@ -669,3 +669,51 @@ def test_strukturaufklaerung_kuerzel_im_messreihenfenster(monkeypatch):
     series.close()
     series.deleteLater()
     w.hide()
+
+
+def test_differenz_in_sitzung(tmp_path):
+    import json
+
+    import numpy as np
+
+    from aprogram import session
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = MainWindow()
+    w.open_path(DATA / "ibuprofen_1h")
+    w.open_path(DATA / "ibuprofen_1h")
+    v = w.views[0]
+    v.sets[1].spec.ph0 = 30.0  # Quellen verschieden (und gespeichert), sonst wäre die Differenz null
+    v.sets[1].spec.update()
+    v.list.setCurrentRow(0)
+    v.list.item(1).setSelected(True)
+    v._difference()
+    assert len(v.sets) == 3 and v.sets[2].spec.derived
+    v.list.setCurrentRow(2)
+    v.vb.mode = "integral"
+    v._auto()
+    v._range(1.0, 2.0)
+    d = v.sets[2]
+    f = tmp_path / "d.aprog"
+    session.save(w, f)
+    data = json.loads(f.read_text(encoding="utf-8"))
+    assert len(data["nmr"]) == 2 and data["nmr_diff"][0]["a"] == 0 and data["nmr_diff"][0]["b"] == 1
+    w2 = MainWindow()
+    assert session.load(w2, f) == []
+    d2 = w2.views[0].sets[2]
+    assert d2.spec.derived and np.allclose(d2.spec.real, d.spec.real) and d2.integrals == d.integrals
+    assert d2.diff[2] == d.diff[2] and len(d2.peaks) == len(d.peaks)
+    # Quelle fehlt: Differenz weg, Hinweis, kein Absturz
+    data["nmr"][1]["path"] = str(tmp_path / "fehlt")
+    f2 = tmp_path / "e.aprog"
+    f2.write_text(json.dumps(data), encoding="utf-8")
+    w3 = MainWindow()
+    errors = session.load(w3, f2)
+    assert len(w3.views[0].sets) == 1 and any("Differenz weggelassen" in e for e in errors)
+    # alte Sitzung ohne Feld
+    del data["nmr_diff"]
+    data["nmr"][1]["path"] = data["nmr"][0]["path"]
+    f3 = tmp_path / "alt.aprog"
+    f3.write_text(json.dumps(data), encoding="utf-8")
+    w4 = MainWindow()
+    assert session.load(w4, f3) == [] and len(w4.views[0].sets) == 2

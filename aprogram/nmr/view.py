@@ -38,6 +38,7 @@ class Dataset:
     lit_text: str = ""
     decon: list[core.Line] = field(default_factory=list)  # Linienzerlegung
     frag_hl: list[int] = field(default_factory=list)  # Multiplett-Indizes des markierten Fragments
+    diff: tuple | None = None  # Rezept einer Differenz: (Dataset a, Dataset b, k); die Sitzung speichert nur das
 
     @property
     def name(self) -> str:
@@ -642,11 +643,11 @@ class NmrView(QtWidgets.QWidget):
                                               "das aktuelle minus das andere.")
             return
         try:
-            spec, _ = core.difference(self.ds.spec, others[0].spec)
+            spec, k = core.difference(self.ds.spec, others[0].spec)
         except ValueError as e:
             QtWidgets.QMessageBox.warning(self, "Differenz", str(e))
             return
-        self.add(Dataset(spec))
+        self.add(Dataset(spec, diff=(self.ds, others[0], k)))
         self.list.setCurrentRow(len(self.sets) - 1)
 
     def _replace(self, new) -> None:

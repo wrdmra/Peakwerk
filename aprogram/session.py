@@ -37,7 +37,7 @@ def suggest(path, name: str, batch: str = "") -> str:
 
 
 def to_dict(window, base: Path) -> dict:
-    nmr = []
+    nmr, diffs, where = [], [], {}  # where: id(Dataset) → Index in der gespeicherten nmr-Liste
     for d in window.views[0].sets:
         if isinstance(d, Dataset2D):
             s = d.spec
@@ -47,16 +47,23 @@ def to_dict(window, base: Path) -> dict:
         else:
             s = d.spec
             if s.derived:
-                continue  # shortcut: berechnete Spektren (Differenz) werden nicht gespeichert, nur neu gebildet
+                diffs.append(d)  # nur als Rezept (Quellen per Index), unten
+                continue
+            where[id(d)] = len(nmr)
             nmr.append({"type": "1d", "path": str(s.path), "from_fid": s.from_fid, "lb": s.lb, "proc": s.proc, "ph0": s.ph0,
                         "ph1": s.ph1, "baseline": s.baseline, "ppm0": float(s.ppm[0]),
                         "peaks": [[p.ppm, p.height] for p in d.peaks], "integrals": d.integrals,
                         "int_ref": d.int_ref, "mults": [asdict(m) for m in d.mults], "h_user": d.h_user,
                         "calibrated": d.calibrated, "lit_text": d.lit_text, "decon": [asdict(x) for x in d.decon]})
+    # shortcut: Differenz aus einer Differenz oder ohne Rezept wird nicht gespeichert, bei Bedarf Rezept verketten
+    nmr_diff = [{"a": where[id(d.diff[0])], "b": where[id(d.diff[1])], "k": d.diff[2],
+                 "peaks": [[p.ppm, p.height] for p in d.peaks], "integrals": d.integrals, "int_ref": d.int_ref,
+                 "mults": [asdict(m) for m in d.mults], "h_user": d.h_user, "calibrated": d.calibrated}
+                for d in diffs if d.diff and id(d.diff[0]) in where and id(d.diff[1]) in where]
     ir = window.views[1]
     v = window.views[0]
-    qnmr = {k: sb.value() for k, sb in v.q.items()} | {"purity": v.q_purity.value()}
-    return {"version": VERSION, "nmr": nmr, "current": window.views[0].list.currentRow(), "qnmr": qnmr,
+    qnmr ={k: sb.value() for k, sb in v.q.items()} | {"purity": v.q_purity.value()}
+    return {"version": VERSION, "nmr": nmr, "nmr_diff": nmr_diff, "current": window.views[0].list.currentRow(), "qnmr": qnmr,
             "smiles": v.smiles.text(),
             "candidates": window.candidate_text,
             "candidate_choice": window.candidate_choice,
@@ -110,9 +117,9 @@ def _sources(data):
     if isinstance(runs, list):
         yield from ((runs, i) for i, p in enumerate(runs) if isinstance(p, str) and p)
     for s in (data.get("series") or {}).get("samples") or []:  # Messreihe (2.0): Dateien je Probe
-        for m in ("nmr", "ir", "chrom"):
-            if isinstance(s, dict) and isinstance(s.get("files"), dict) and isinstance(s["files"].get(m), str):
-                yield s["files"], m
+        files = s.get("files") if isinstance(s, dict) else None
+        if isinstance(files, dict):  # alle Methoden der Reihe (NMR, IR, HPLC/GC, UV, Thermo, PXRD)
+            yield from ((files, m) for m, p in list(files.items()) if isinstance(p, str) and p)
 
 
 def _reject_links(directory, names):
@@ -144,7 +151,14 @@ def _apply_choices(data, exclude, replace) -> None:
             state[key] = str(replace[state[key]])
         elif state[key] in exclude:
             state[key] = None
-    data["nmr"] = [e for e in data["nmr"] if e["path"]]
+    new_index, kept = {}, []
+    for i, e in enumerate(data["nmr"]):
+        if e["path"]:
+            new_index[i] = len(kept)
+            kept.append(e)
+    data["nmr"] = kept
+    data["nmr_diff"] = [dict(e, a=new_index[e["a"]], b=new_index[e["b"]]) for e in data.get("nmr_diff") or []
+                        if e["a"] in new_index and e["b"] in new_index]  # Differenz ohne Quelle fällt weg
     cif = data.get("cif") or {}
     if cif and not cif.get("path"):  # ohne Struktur sind Reflexe und Vergleichsläufe wertlos
         cif.update(reflections=None, comparison={"paths": [], "selected": -1})
@@ -258,7 +272,9 @@ def _restore(window, data: dict, path: Path) -> list[str]:
         state[key] = str(_find(state[key], old_base, path.parent))
     v = window.views[0]
     errors = []
+    made = []  # je gespeichertem nmr-Eintrag das Dataset (1D), sonst None; Quellen der Differenzen
     for e in data["nmr"]:
+        made.append(None)
         p = _find(e["path"], old_base, path.parent)
         try:
             if e["type"] == "2d":
@@ -287,8 +303,21 @@ def _restore(window, data: dict, path: Path) -> list[str]:
                     sigs = lit.parse(d.lit_text)
                     d.match = lit.match(s, sigs) if sigs else None
                 v.add(d)
+                made[-1] = d
         except Exception as ex:  # fehlende/verschobene Daten: Rest trotzdem laden
             errors.append(f"{p}: {ex}")
+    for e in data.get("nmr_diff") or []:  # fehlt in Sitzungen bis 2.3
+        try:
+            a, b = made[e["a"]], made[e["b"]]
+            if a is None or b is None:
+                errors.append("Differenz weggelassen: Quellspektrum fehlt")
+                continue
+            spec, k = core.difference(a.spec, b.spec, e["k"])
+            v.add(Dataset(spec, peaks=[core.Peak(*x) for x in e["peaks"]], integrals=e["integrals"],
+                          int_ref=e["int_ref"], mults=[core.Multiplet(**m) for m in e["mults"]],
+                          h_user=e["h_user"], calibrated=e.get("calibrated"), diff=(a, b, k)))
+        except Exception as ex:
+            errors.append(f"Differenz weggelassen: {ex}")
     if v.sets:
         v.list.setCurrentRow(min(max(data.get("current", 0), 0), len(v.sets) - 1))
     q = data.get("qnmr") or {}
