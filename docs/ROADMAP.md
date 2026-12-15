@@ -155,6 +155,64 @@ und fehlerhafter Messungen verarbeiten. Abbruch und Fortsetzung testen. Die Erge
 einzeln und in der Serie mit denselben Parametern vergleichen. Eine Kopie des Projekts
 auf einem zweiten Rechner öffnen und die Berichte erneut erzeugen.
 
+## Ab 2.1.0 · Planungsstand 15. Dezember 2026
+
+Die nächsten Schritte setzen dort an, wo der Code heute bewusst vereinfacht (`shortcut:`).
+
+| Version | Schwerpunkt | Ergebnis im Labor |
+| --- | --- | --- |
+| 2.1.0 | Überlagerte NMR-Signale | Leucin und Phenylalanin ergeben die richtige H-Zahl je Gruppe. |
+| 2.2.0 | Kristallstruktur für die Publikation | Abstände und Winkel mit Standardabweichung, Prüfung nach checkCIF-Art. |
+| 2.3.0 | Gerätedateien aus dem Labor | Echte Exporte der Laborgeräte lassen sich ohne Umwandeln öffnen. |
+| 2.4.0 | Messreihen für alle Methoden | Auch UV-, Thermo- und PXRD-Reihen mit Trend über die Reihe. |
+
+Bewusst weggelassen: Code-Signierung (kostet etwa 200–400 € im Jahr) und ein Update-Hinweis im
+Programm (das Repo ist privat, Releases sind ohne Token nicht abrufbar).
+
+## 2.1.0 · Überlagerte NMR-Signale
+
+**Warum?** Bei Leucin wird der Bereich um 0,95 ppm (zwei Dubletts der Isopropylgruppe) als ein
+Triplett mit 6 H erkannt, bei Phenylalanin ergibt der aromatische Bereich 3,7 H statt 5 H. Die
+Multiplett-Erkennung kennt nur Spektren 1. Ordnung ([core.py](../aprogram/nmr/core.py)).
+
+- Überlagerte Linien eines Bereichs mit einem Linienform-Fit (Lorentz/Gauß) zerlegen und daraus
+  getrennte Multipletts bilden.
+- Stark gekoppelte Spinsysteme (AB, ABX) simulieren und als Deutung anbieten.
+
+**Abnahme** — Die BMRB-Fälle gegen `basis.json` auswerten. Leucin und Phenylalanin verbessern sich,
+die übrigen Fälle bleiben gleich. Abweichungen im Prüfbericht festhalten.
+
+## 2.2.0 · Kristallstruktur für die Publikation
+
+- Abstände und Winkel mit Standardabweichungen aus den Koordinaten- und Zellfehlern angeben
+  ([cif/core.py](../aprogram/cif/core.py)).
+- Die Vorprüfung mit festen Faustgrenzen durch Regeln nach Art von checkCIF ersetzen.
+- Den Atomformfaktor für das berechnete Pulverdiffraktogramm mit Cromer-Mann-Koeffizienten
+  bestimmen.
+
+**Abnahme** — Werte gegen eine veröffentlichte CIF-Datei mit Standardabweichungen prüfen.
+
+## 2.3.0 · Gerätedateien aus dem Labor
+
+Lohnt sich nur mit echten Exporten der Laborgeräte.
+
+- DLS: zeilenweiser Zetasizer-Export.
+- Thermoanalyse: Dateien mit mehreren Segmenten.
+- EPR: Feldachse in mT.
+- NMR: Integrale in Hz.
+- Chromatographie: Zeitachse in Sekunden.
+
+**Abnahme** — Je Gerät mindestens eine echte Datei öffnen und mit der Geräte-Software vergleichen.
+
+## 2.4.0 · Messreihen für alle Methoden
+
+- Messreihen ([series.py](../aprogram/series.py)) neben NMR, IR und HPLC/GC auch für UV,
+  Thermoanalyse und PXRD anbieten.
+- Ein Trenddiagramm zeigt einen gewählten Kennwert über die Reihe.
+- Differenzspektren in der Sitzung speichern ([session.py](../aprogram/session.py)).
+
+**Abnahme** — Je neue Methode eine Reihe mit fehlender Messung verarbeiten, speichern und wieder öffnen.
+
 ## Für jede Veröffentlichung
 
 - Bestehende Sitzungen und Projektkopien mit Beispielen früherer Versionen prüfen.
