@@ -1,6 +1,6 @@
 # Peakwerk ab Version 1.7.0
 
-Planungsstand 13. Dezember 2026 · Ausgangspunkt [Version 1.6.0](https://github.com/wrdmra/aprogram/releases/tag/v1.6.0)
+Planungsstand 13. Dezember 2026 · Ausgangspunkt [Version 1.6.0](https://github.com/wrdmra/Peakwerk/releases/tag/v1.6.0)
 
 **Erstes Ziel ist ein Projekt, das auf einem zweiten PC dieselbe Auswertung zeigt.**
 Anschließend sollen Messungen eindeutig einer Probe zugeordnet sein. Darauf bauen die
@@ -18,7 +18,7 @@ Die Versionen sind Vorschläge in empfohlener Reihenfolge. Es gibt noch keine fe
 | 2.0.0 | Messreihen und Berichte | Mehrere Proben werden gemeinsam ausgewertet und einzeln freigegeben. |
 
 **Umsetzungsstand 13. Dezember 2026:** Alle Punkte bis 2.0.0 sind umgesetzt, mit Tests abgedeckt und als
-[Version 2.0.0](https://github.com/wrdmra/aprogram/releases/tag/v2.0.0) veröffentlicht, mit Installer und portabler
+[Version 2.0.0](https://github.com/wrdmra/Peakwerk/releases/tag/v2.0.0) veröffentlicht, mit Installer und portabler
 Fassung für Windows (Build von Hand gestartet; automatisch erst wieder ab Januar 2027). Die Testsuite lief unter Windows
 vollständig grün, der Heap-Fehler lag im Testaufbau (`tests/conftest.py`). Die folgenden Abnahmeschritte
 brauchen Daten oder Programme, die nur auf dem Entwicklungsrechner vorliegen. Stand 13. Dezember 2026:

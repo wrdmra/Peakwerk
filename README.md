@@ -10,7 +10,7 @@ Die [Roadmap ab Version 1.7.0](docs/ROADMAP.md) beschreibt die geplanten Verbess
 
 ## Herunterladen
 
-Für Windows stehen [Installer und portable ZIP-Datei im neuesten Release](https://github.com/wrdmra/aprogram/releases/latest) bereit.
+Für Windows stehen [Installer und portable ZIP-Datei im neuesten Release](https://github.com/wrdmra/Peakwerk/releases/latest) bereit.
 
 - `peakwerk-setup.exe` – Installer (ohne Administratorrechte, Startmenü, optional Desktop-Symbol, öffnet `.aprog`-Dateien per Doppelklick),
 - `peakwerk-windows.zip` – portable Version: entpacken, `peakwerk\peakwerk.exe` starten.
