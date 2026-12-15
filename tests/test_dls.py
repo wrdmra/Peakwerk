@@ -117,3 +117,38 @@ def test_reiter_und_sitzung(tmp_path):
     w2 = MainWindow()
     assert session.load(w2, s) == []
     assert w2.views[-1].exp_line() == v.exp_line()
+
+
+def _zeilen_export(path, sep, rows):
+    """Zeilenweiser Zetasizer-Export: je Messung eine Zeile mit nummerierten Spalten."""
+    tau, g2 = _g2(100.0)
+    n_t = len(tau)
+    head = ["Sample Name"] + [f"Sizes[{i + 1}] (d.nm)" for i in range(len(D))] \
+        + [f"Intensity[{i + 1}] (Percent)" for i in range(len(D))] \
+        + [f"Correlation Delay Times[{i + 1}] (µs)" for i in range(n_t)] \
+        + [f"Correlation Data[{i + 1}]" for i in range(n_t)]
+    lines = [sep.join(head)]
+    for name, med in rows:
+        p = np.exp(-0.5 * (np.log(D / med) / SIG) ** 2)
+        lines.append(sep.join([name, *map(str, D), *map(str, p), *map(str, tau * 1e6), *map(str, g2 - 1)]))
+    path.write_text("\n".join(lines), encoding="utf-8")
+
+
+@pytest.mark.parametrize("sep", ["\t", ","])
+def test_zeilenexport(tmp_path, sep):
+    f = tmp_path / "z.csv"
+    _zeilen_export(f, sep, [("A", 100.0), ("B", 200.0)])
+    d = core.load(f)
+    assert len(d.d) == len(D) and d.dist["intensity"].sum() == pytest.approx(100)
+    assert core.stats(d.d, d.dist["intensity"]).d50 == pytest.approx(100, rel=0.01)
+    assert core.cumulants(d.tau, d.g2).z == pytest.approx(100, rel=1e-3)  # µs → s, g2−1 → g2
+    assert core.stats(*(lambda x: (x.d, x.dist["intensity"]))(core.load(f, row=1))).d50 == pytest.approx(200, rel=0.01)
+    with pytest.raises(ValueError, match="Messung 3"):
+        core.load(f, row=2)
+
+
+def test_zeilenexport_ohne_messzeile(tmp_path):
+    f = tmp_path / "z.csv"
+    f.write_text("Sample Name\tSizes[1] (d.nm)\tSizes[2] (d.nm)\tIntensity[1]\n")
+    with pytest.raises(ValueError, match="keine Messzeile"):
+        core.load(f)

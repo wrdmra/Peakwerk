@@ -4,6 +4,7 @@ Kennzahlen (Mittelwert, Modus, D10/D50/D90, Span), Kumulantenanalyse der Korrela
 
 from __future__ import annotations
 
+import csv
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -86,28 +87,71 @@ def _num(s: str, comma: bool) -> float:
         return np.nan
 
 
-def load(path: str | Path) -> Data:
+def _rowwise(lines: list[str], row: int, name: str) -> tuple[np.ndarray, list[str]] | None:
+    """Zeilenweiser Zetasizer-Export (je Messung eine Zeile, Spalten „Sizes[1] (d.nm)“ … „Sizes[70]“, „Intensity[1]“,
+    „Correlation Delay Times[1] (µs)“, „Correlation Data[1]“ …, Trenner Tab, ; oder ,): Messung ``row`` (0 = erste)
+    wird in das Spaltenformat umgesetzt. ``None``, wenn die Kopfzeile keine nummerierten Spalten hat."""
+    def split(ln: str, sep: str) -> list[str]:
+        return next(csv.reader([ln], delimiter=sep))
+
+    for i, ln in enumerate(lines):
+        sep = "\t" if "\t" in ln else ";" if ";" in ln else ","
+        head = split(ln, sep)
+        if sum(bool(re.search(r"\[\d+\]", h)) for h in head) >= 3:
+            break
+    else:
+        return None
+    body = lines[i + 1:]
+    if not body:
+        raise ValueError(f"{name}: Kopfzeile mit nummerierten Spalten, aber keine Messzeile")
+    if not 0 <= row < len(body):
+        raise ValueError(f"{name}: Messung {row + 1} angefordert, Datei enthält {len(body)}")
+    cells = split(body[row], sep)
+    if len(cells) < len(head):
+        raise ValueError(f"{name}: Messzeile hat weniger Spalten als die Kopfzeile")
+    comma = sep != ","
+    groups: dict[str, dict[int, float]] = {}
+    for h, c in zip(head, cells):
+        m = re.search(r"\[(\d+)\]", h)
+        if m:
+            key = re.sub(r"\s+", " ", re.sub(r"\[\d+\]", "", h)).strip()
+            groups.setdefault(key, {})[int(m.group(1))] = _num(c, comma)
+    n = max(max(g) for g in groups.values())
+    a = np.full((n, len(groups)), np.nan)
+    for j, g in enumerate(groups.values()):
+        for k, v in g.items():
+            a[k - 1, j] = v
+    return a, list(groups)
+
+
+def load(path: str | Path, row: int = 0) -> Data:
     """Liest einen CSV/TXT-Export der Größenverteilung und/oder der Korrelationsfunktion.
 
     Spaltenköpfe wie beim Malvern-Zetasizer-Export („Size Classes (d.nm)“, „Intensity (Percent)“,
     „Volume (Percent)“, „Number (Percent)“, „Correlation Delay Times (µs)“, „Correlation Data“); ungleich lange
     Spalten (Verteilung und Korrelogramm in einer Datei) sind erlaubt. Ohne Kopf: Durchmesser, Intensität,
-    Volumen, Anzahl.
-    shortcut: Spaltenformat angenommen (je Messgröße eine Spalte), nicht der zeilenweise Zetasizer-Datensatzexport
-    mit „Sizes[1] … Sizes[70]“; nachrüsten, sobald eine echte Exportdatei vorliegt.
+    Volumen, Anzahl. Zusätzlich der zeilenweise Datensatzexport (je Messung eine Zeile, nummerierte Spalten
+    „Sizes[1] …“); ``row`` wählt die Messung (0 = erste).
+    shortcut: Zeilenexport nur aus der Beschreibung des Formats nachgebaut (Spaltennamen werden nach Schlüsselwort
+    erkannt, nicht nach fester Liste); mit echter Gerätedatei prüfen.
     """
     lines = [ln for ln in Path(path).read_text(encoding="utf-8-sig", errors="replace").splitlines() if ln.strip()]
-    data_lines = [ln for ln in lines if re.match(r"^\s*[-+]?\.?\d", ln)]
-    if not data_lines:
-        raise ValueError(f"{Path(path).name}: keine Zahlenwerte gefunden")
-    first = data_lines[0]
-    sep = "\t" if "\t" in first else ";" if ";" in first else "," if "," in first else None
-    comma = sep != ","  # Dezimalkomma nur, wenn das Komma nicht trennt
-    i0 = lines.index(first)
-    head = lines[i0 - 1].split(sep) if i0 else []
-    rows = [[_num(c, comma) for c in ln.split(sep)] for ln in lines[i0:]]
-    width = max(len(r) for r in rows)
-    a = np.array([r + [np.nan] * (width - len(r)) for r in rows])
+    rw = _rowwise(lines, row, Path(path).name)
+    if rw:
+        a, head = rw
+        width = a.shape[1]
+    else:
+        data_lines = [ln for ln in lines if re.match(r"^\s*[-+]?\.?\d", ln)]
+        if not data_lines:
+            raise ValueError(f"{Path(path).name}: keine Zahlenwerte gefunden")
+        first = data_lines[0]
+        sep = "\t" if "\t" in first else ";" if ";" in first else "," if "," in first else None
+        comma = sep != ","  # Dezimalkomma nur, wenn das Komma nicht trennt
+        i0 = lines.index(first)
+        head = lines[i0 - 1].split(sep) if i0 else []
+        rows = [[_num(c, comma) for c in ln.split(sep)] for ln in lines[i0:]]
+        width = max(len(r) for r in rows)
+        a = np.array([r + [np.nan] * (width - len(r)) for r in rows])
     roles = [_role(h) for h in head] if head else ["d", "intensity", "volume", "number"][:width]
     cols: dict[str, tuple[int, str]] = {}
     for j, r in enumerate(roles[:width]):

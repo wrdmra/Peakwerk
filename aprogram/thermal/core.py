@@ -16,10 +16,85 @@ def _cells(line: str) -> list[str]:
     return cells if sep == "," else [c.replace(",", ".") for c in cells]
 
 
-def load(path: Path) -> tuple[np.ndarray, np.ndarray, str]:
-    """Temperatur (°C), Signal und Art ('TGA'/'DSC'/''). Spalten über die Kopfzeile (Temp…, Mass/Weight/TG…,
-    DSC/Heat flow…), sonst die ersten beiden. Nur das erste Aufheizen bis zur Höchsttemperatur (Abkühlen fällt weg)."""
+@dataclass
+class Segment:
+    kind: str  # 'heizen' / 'kühlen' / 'isotherm'
+    start: int  # Zeilenbereich [start, stop) in den Rohdaten
+    stop: int
+    t_from: float  # °C
+    t_to: float
+    rate: float | None  # K/min (Betrag), None ohne Zeitspalte
+
+    def label(self) -> str:
+        r = "" if self.rate is None or self.kind == "isotherm" else f", {self.rate:.1f} K/min"
+        return f"{self.kind} {self.t_from:.0f}→{self.t_to:.0f} °C{r}"
+
+
+HEAT_REL = 0.25  # |dT/dt| unter 25 % der typischen (90.-Perzentil) Rate = isotherm
+MIN_FRAC = 0.02  # Abschnitte unter 2 % der Punkte (mind. 5) gelten als Rauschzacke und werden dem Nachbarn zugeschlagen
+
+
+def _classify(t0: float, t1: float, span: float) -> str:
+    d = t1 - t0
+    return "isotherm" if abs(d) < max(1.0, 0.02 * span) else "heizen" if d > 0 else "kühlen"
+
+
+def segments(T: np.ndarray, time: np.ndarray | None = None, seg: np.ndarray | None = None,
+             time_per_min: float = 1.0) -> list[Segment]:
+    """Segmente des Temperaturprogramms. Mit Segmentspalte ``seg`` an deren Wertwechseln, sonst über das Vorzeichen
+    der Rate dT/dt (Zeitspalte, sonst Punktindex; Spanne ±max(5, n/100) Punkte glättet Rauschen)."""
+    # shortcut: Schwellen für Rate/Rauschzacken sind Erfahrungswerte aus synthetischen Daten, mit echter Gerätedatei prüfen
+    T = np.asarray(T, dtype=float)
+    n = len(T)
+    span = float(np.ptp(T))
+    if seg is not None and np.isfinite(seg).all():
+        cuts = [0, *(int(i) + 1 for i in np.nonzero(np.diff(seg))[0]), n]
+        runs = [[a, b] for a, b in zip(cuts[:-1], cuts[1:])]
+    else:
+        x = np.arange(n, dtype=float)
+        if time is not None and np.isfinite(time).all() and (np.diff(time) > 0).all():
+            x = np.asarray(time, dtype=float)
+        k = max(5, n // 100)
+        i = np.arange(n)
+        i0, i1 = np.clip(i - k, 0, n - 1), np.clip(i + k, 0, n - 1)
+        d = (T[i1] - T[i0]) / (x[i1] - x[i0])
+        typ = np.percentile(np.abs(d), 90)
+        lab = np.where(np.abs(d) < HEAT_REL * typ, 0, np.sign(d)).astype(int)
+        cuts = [0, *(int(j) + 1 for j in np.nonzero(np.diff(lab))[0]), n]
+        runs = [[a, b, int(lab[a])] for a, b in zip(cuts[:-1], cuts[1:])]
+        minlen = max(5, int(MIN_FRAC * n))
+        while len(runs) > 1:
+            j = min(range(len(runs)), key=lambda q: runs[q][1] - runs[q][0])
+            if runs[j][1] - runs[j][0] >= minlen:
+                break
+            nb = j - 1 if j == len(runs) - 1 or (j > 0 and runs[j - 1][1] - runs[j - 1][0] >= runs[j + 1][1] - runs[j + 1][0]) else j + 1
+            lo, hi = sorted((j, nb))
+            runs[lo:hi + 1] = [[runs[lo][0], runs[hi][1], runs[nb][2]]]
+            for q in range(len(runs) - 2, -1, -1):  # gleiche Nachbarn verschmelzen
+                if runs[q][2] == runs[q + 1][2]:
+                    runs[q:q + 2] = [[runs[q][0], runs[q + 1][1], runs[q][2]]]
+    out = []
+    for r in runs:
+        a, b = r[0], r[1]
+        rate = None
+        if time is not None and np.isfinite(time[[a, b - 1]]).all() and time[b - 1] > time[a]:
+            rate = abs(float(T[b - 1] - T[a]) / float(time[b - 1] - time[a])) / time_per_min
+        out.append(Segment(_classify(T[a], T[b - 1], span), a, b, float(T[a]), float(T[b - 1]), rate))
+    return out
+
+
+def default_segment(segs: list[Segment]) -> int:
+    """Erstes Aufheizen, sonst das erste Segment."""
+    return next((i for i, s in enumerate(segs) if s.kind == "heizen"), 0)
+
+
+def read(path: Path) -> tuple[np.ndarray, str, list[Segment]]:
+    """Rohdaten (Temperatur, Signal; Zeilenreihenfolge der Datei), Art und Segmente des Temperaturprogramms.
+    Spalten über die Kopfzeile (Temp…, Mass/Weight/TG…, DSC/Heat flow…, optional Time/Zeit und Seg…), sonst die
+    ersten beiden."""
     t_col, y_col, kind, rows = 0, 1, "", []
+    time_col = seg_col = None
+    tpm = 1.0
     for line in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
         cells = _cells(line)
         try:
@@ -31,15 +106,38 @@ def load(path: Path) -> tuple[np.ndarray, np.ndarray, str]:
             d = [i for i, c in enumerate(low) if re.search(r"dsc|heat ?flow|wärmestrom|mw|w/g", c) and i not in t]
             if t and (m or d):
                 t_col, y_col, kind = t[0], (m or d)[0], "TGA" if m else "DSC"
+                tm = [i for i, c in enumerate(low) if re.search(r"time|zeit", c) and i not in t]
+                sg = [i for i, c in enumerate(low) if re.match(r"seg", c) and i not in t]
+                time_col, seg_col = (tm or [None])[0], (sg or [None])[0]
+                tpm = 60.0 if time_col is not None and re.search(r"[/\[(]\s*s\b|\bsec", low[time_col]) else 1.0
             continue
         if len(vals) > max(t_col, y_col):
-            rows.append((vals[t_col], vals[y_col]))
+            rows.append((vals[t_col], vals[y_col],
+                         vals[time_col] if time_col is not None and len(vals) > time_col else np.nan,
+                         vals[seg_col] if seg_col is not None and len(vals) > seg_col else np.nan))
     if len(rows) < 10:
         raise ValueError(f"Keine Temperatur- und Signalspalte in {path}")
     a = np.array(rows)
-    a = a[: int(np.argmax(a[:, 0])) + 1]  # shortcut: nur erstes Aufheizen; Mehrsegment-Programme vorher aufteilen
-    a = a[np.argsort(a[:, 0], kind="stable")]
-    return a[:, 0], a[:, 1], kind
+    segs = segments(a[:, 0], a[:, 2] if np.isfinite(a[:, 2]).all() else None,
+                    a[:, 3] if np.isfinite(a[:, 3]).all() else None, tpm)
+    return a[:, :2], kind, segs
+
+
+def cut(a: np.ndarray, seg: Segment) -> tuple[np.ndarray, np.ndarray]:
+    """Segment aus den Rohdaten, aufsteigend nach Temperatur sortiert (Kühlen wird dafür umgedreht)."""
+    b = a[seg.start:seg.stop]
+    b = b[np.argsort(b[:, 0], kind="stable")]
+    return b[:, 0], b[:, 1]
+
+
+def load(path: Path, segment: int | None = None) -> tuple[np.ndarray, np.ndarray, str]:
+    """Temperatur (°C), Signal und Art ('TGA'/'DSC'/''). Bei Mehrsegment-Programmen (Aufheizen, Halten, Abkühlen …)
+    das gewählte Segment (``segment`` = Index in ``read(path)[2]``), Standard das erste Aufheizen."""
+    a, kind, segs = read(path)
+    t, y = cut(a, segs[default_segment(segs) if segment is None else min(segment, len(segs) - 1)])
+    if len(t) < 10:
+        raise ValueError(f"Segment zu kurz in {path}")
+    return t, y, kind
 
 
 def guess_kind(y: np.ndarray) -> str:

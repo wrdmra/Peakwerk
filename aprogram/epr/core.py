@@ -4,7 +4,9 @@ Doppelintegral, Experimentalzeile."""
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 
@@ -15,11 +17,28 @@ G_E = 2.00232
 BANDS = {"X": 9.5, "Q": 34.0, "S": 3.0, "W": 94.0}
 
 
+def _field_unit(path) -> float | None:
+    """Faktor Feldeinheit → mT aus den Kopfzeilen („Field [mT]“, „B (G)“, „Magnetic Field [Gauss]“, „[T]“)."""
+    for ln in reversed(Path(path).read_text(encoding="utf-8-sig", errors="replace").splitlines()):
+        if re.match(r"^\s*[-+]?\.?\d", ln):
+            continue  # Zahlenzeile
+        cell = re.split(r"[\t;,]", ln)[0].strip().strip('"').lower()
+        m = re.search(r"(?<![a-zäöüµ])(mt|g|gauss|gauß|t|tesla)(?![a-zäöüµ])", cell)
+        if m:
+            return {"mt": 1.0, "g": 0.1, "gauss": 0.1, "gauß": 0.1, "t": 1000.0, "tesla": 1000.0}[m.group(1)]
+    return None
+
+
 def load(path) -> tuple[np.ndarray, np.ndarray]:
-    """Feld in mT (aufsteigend) und Signal. Werte über 1000 gelten als Gauß (X-Band ≈ 3400 G) und werden durch 10
-    geteilt. shortcut: bei Q-/W-Band in mT (über 1000 mT) die Einheit in der Datei auf G umstellen."""
+    """Feld in mT (aufsteigend) und Signal. Einheit der Feldspalte aus dem Kopf („[mT]“, „(G)“, „[T]“) wird nach mT
+    umgerechnet (1 mT = 10 G). Ohne Einheitsangabe gelten Werte über 1000 als Gauß (X-Band ≈ 3400 G).
+    shortcut: Rückfall ohne Einheit rät nach der Größe, bei Q-/W-Band in mT (über 1000 mT) Einheit im Kopf angeben;
+    Kopfformate nur aus der Beschreibung bekannt, mit echter Gerätedatei (z. B. Bruker-ASCII-Export) prüfen."""
     b, y = read_spectrum(path)
-    return (b / 10 if b.max() > 1000 else b), y
+    f = _field_unit(path)
+    if f is None:
+        f = 0.1 if b.max() > 1000 else 1.0
+    return b * f, y
 
 
 def g_value(b_mt: float, nu_ghz: float) -> float:
