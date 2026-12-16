@@ -44,6 +44,8 @@ jobs:
           --paths rust/phase-rs/python --paths rust/ms-rs/python --paths rust/cif-rs/python --paths rust/fit-rs/python
           --hidden-import phase_rs --hidden-import ms_rs --hidden-import cif_rs --hidden-import fit_rs
           --add-data "peakwerk/ir/vendor;peakwerk/ir/vendor"
+          --add-data "peakwerk/ir/data;peakwerk/ir/data"
+          --add-data "peakwerk/nmr/data;peakwerk/nmr/data"
           --add-data "peakwerk/icon.png;peakwerk" --icon tools/icon.ico
           peakwerk/__main__.py
       - name: Gebautes Programm starten (Rauchtest)

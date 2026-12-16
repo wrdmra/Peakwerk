@@ -11,6 +11,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from .nmr import bereiche
+
 _VALENCE = {"B": (3,), "C": (4,), "N": (3, 5), "O": (2,), "P": (3, 5), "S": (2, 4, 6), "F": (1,), "Cl": (1,),
             "Br": (1,), "I": (1,), "Si": (4,), "Ge": (4,), "Sn": (4,), "Pb": (2, 4), "As": (3, 5), "Sb": (3, 5),
             "Se": (2, 4, 6), "Te": (2, 4, 6)}
@@ -277,6 +279,13 @@ def _label(mol: Mol, i: int, nbrs: bool = True) -> str:
     return f"{g} an {', '.join(others)}" if others else g
 
 
+def _skey(mol: Mol, i: int) -> str:
+    """Schlüssel für die Statistik: Atom und seine Nachbarn mit Bindungsordnung und Zahl (feiner als ``_label``,
+    das z. B. Keton und Ester gleich benennt)."""
+    nb = sorted(f"{o}{_label(mol, j, False)}" for j, o in mol.atoms[i].nbrs)
+    return f"{_label(mol, i, False)}:{','.join(nb)}"
+
+
 def _effects(mol: Mol, i: int) -> list[str]:
     """Einflüsse der Nachbarn auf Atom i: Heteroatom-Symbol, 'Ar', 'C=O', 'C=C', 'C#'."""
     out = []
@@ -324,7 +333,16 @@ def _hetero(mol: Mol, i: int, eff: list[str], k: int) -> tuple[float, float] | N
     return None
 
 
+def _stat(mol: Mol, i: int, nucleus: str) -> tuple[float, float] | None:
+    """Bereich aus der nmrshiftdb2-Statistik; nicht für Atome neben Elementen mit eigener Tabelle (``_HETERO``)."""
+    if any(mol.atoms[j].el in _HETERO or mol.atoms[j].el in _UNSURE for j, _ in mol.atoms[i].nbrs):
+        return None
+    return bereiche.umgebung(nucleus, _skey(mol, i))
+
+
 def _range_h(mol: Mol, i: int) -> tuple[float, float]:
+    if t := _stat(mol, i, "1H"):  # Statistik aus nmrshiftdb2; sonst die Regeln unten
+        return t
     a = mol.atoms[i]
     hetero_ring = a.arom and any(mol.atoms[j].arom and mol.atoms[j].el != "C" for j, _ in a.nbrs)
     if a.arom:
@@ -348,6 +366,8 @@ def _range_h(mol: Mol, i: int) -> tuple[float, float]:
 
 
 def _range_c(mol: Mol, i: int) -> tuple[float, float]:
+    if t := _stat(mol, i, "13C"):
+        return t
     a = mol.atoms[i]
     if a.arom:
         return (105, 160) if a.h else (118, 165)

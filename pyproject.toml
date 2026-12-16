@@ -20,7 +20,8 @@ include = ["peakwerk*"]
 
 [tool.setuptools.package-data]
 "peakwerk" = ["icon.png"]
-"peakwerk.ir" = ["vendor/scripts/*.py", "vendor/data/*", "vendor/README.md"]
+"peakwerk.ir" = ["data/*", "vendor/scripts/*.py", "vendor/data/*", "vendor/README.md"]
+"peakwerk.nmr" = ["data/*"]
 
 [tool.pytest.ini_options]
 pythonpath = [".", "rust/phase-rs/python"]

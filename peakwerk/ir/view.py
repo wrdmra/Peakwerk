@@ -15,7 +15,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from ..nmr.view import BLUE, PEAK_C, LEAD_C, _fill, _table
 from .. import ui
 from ..plot import label_font, make_plot, spread, text_px
-from . import irlib, library, measurement, structure
+from . import analyze, irlib, library, measurement, structure
 
 BANDS = [(3200, 3650, "O–H / N–H"), (2800, 3100, "C–H"), (2100, 2270, "Dreifachbindung"),
          (1650, 1820, "C=O"), (1450, 1650, "C=C / Aromat"), (400, 1500, "Fingerprint")]
@@ -104,7 +104,7 @@ class IrView(QtWidgets.QWidget):
         self.notes = QtWidgets.QLabel()
         self.notes.setWordWrap(True)
         self.notes.setAlignment(QtCore.Qt.AlignmentFlag.AlignTop)
-        self.results.addTab(ui.column(ui.muted("Modell aus 7209 NIST-Spektren"), self.groups, margins=(0, 6, 0, 0)),
+        self.results.addTab(ui.column(ui.muted("Gruppenmodell: trainiert auf Transmissions- und ATR-Spektren"), self.groups, margins=(0, 6, 0, 0)),
                             "Funktionelle Gruppen")
         self.results.addTab(ui.column(self.struct_msg, self.struct, margins=(0, 6, 0, 0)), "Struktur")
         self.results.addTab(ui.column(self.peaks, margins=(0, 6, 0, 0)), "Banden")
@@ -544,7 +544,7 @@ class IrView(QtWidgets.QWidget):
         formula = self.formula.text().strip() or None
         QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.CursorShape.WaitCursor)
         try:
-            self.res = irlib.analyze(str(self.path), self.prom.value(), formula,
+            self.res = analyze(str(self.path), self.prom.value(), formula,
                                      baseline=self.base.isChecked(), atr=self.atr.isChecked())
         except (Exception, SystemExit) as e:
             self._clear_analysis()

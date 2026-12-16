@@ -111,9 +111,9 @@ def _nmr(path: str, p: dict) -> dict:
 
 
 def _ir(path: str, p: dict) -> dict:
-    from .ir import irlib
+    from .ir import analyze
 
-    r = irlib.analyze(path, p.get("prom", 0.05), baseline=bool(p.get("baseline")), atr=bool(p.get("atr")))
+    r = analyze(path, p.get("prom", 0.05), baseline=bool(p.get("baseline")), atr=bool(p.get("atr")))
     return {"groups": [[g["group"], round(g["p"], 2)] for g in r["groups"] if g["p"] >= 0.5],
             "bands": [p["cm-1"] for p in sorted(r["peaks"], key=lambda q: -q["rel_int"])[:8]]}
 
