@@ -95,3 +95,60 @@ python -m pytest -s -ra (Get-Content tests/validation.txt)
 ```
 
 Für den Vergleich mit den Python-Funktionen vor dem zweiten Aufruf `$env:PEAKWERK_PYTHON_ONLY = '1'` setzen. Die zwölf Testfälle mit numerischer Protokollausgabe lieferten in beiden Betriebsarten dieselben Werte bei der gezeigten Rundung.
+
+## Funktionelle Gruppen: IR-Modell und NMR-Bereiche (Messung vom 16.12.2026)
+
+Alles auf Teststrukturen, die vom Training getrennt sind (Struktur-Hash des InChIKey-Konnektivitätsblocks, kein Stoff in beiden Teilen).
+Skripte: `tools/ir_gruppen_vergleich.py`, `tools/ir_modell_export.py`, `tools/nmr_bereiche_ableiten.py`. Quellen und Lizenzen:
+`peakwerk/ir/data/QUELLEN.md`, `peakwerk/nmr/data/QUELLEN.md`.
+
+### IR (neues Gruppenmodell `peakwerk/ir/data/fg_model.json`)
+
+Altes Modell: `vendor/data/fg_model.json` (nur NIST, 7209 Spektren). Neues Modell: gleiche Netzform und Merkmale, zusätzlich auf
+Chemotion-ATR-Spektren und 13 weiteren Messungen trainiert (6021 Strukturen im Training). Gemessen mit dem Peakwerk-Kern (p ≥ 0,5):
+
+| Prüfsatz | Modell | Makro-F1 | Mikro-F1 |
+| --- | --- | ---: | ---: |
+| 362 ATR-Strukturen (Chemotion), mit ATR-Korrektur | alt | 0,285 | 0,565 |
+| 362 ATR-Strukturen, Rohspektrum | alt | 0,274 | 0,535 |
+| 362 ATR-Strukturen, mit ATR-Korrektur | neu | 0,477 | 0,748 |
+| 362 ATR-Strukturen, Rohspektrum | neu | **0,563** | **0,812** |
+| 1359 Transmissions-/Gasstrukturen (NIST), gleiche Trainingsart ohne ATR-Daten (`modell-alt`) | alt | 0,713 | 0,856 |
+| dieselben 1359 Strukturen | neu | 0,712 | 0,855 |
+
+- ATR: Das neue Modell wurde auf Rohspektren trainiert. Darum nimmt Peakwerk die Gruppen bei gesetzter ATR-Korrektur aus dem
+  unkorrigierten Spektrum (Peaks und Hinweise bleiben korrigiert). Mit Korrektur wäre es klar schlechter (0,477).
+- Transmission: kein Gewinn, kein Verlust (0,713 gegen 0,712). Das ausgelieferte alte Modell war auf alle 7209 Spektren trainiert,
+  daher gibt es dafür keinen sauberen Prüfsatz; als Vergleich dient dieselbe Trainingsart auf derselben Aufteilung.
+- Weitere Modelle aus ir-daten-neu (`gruppen`, `beschaffung`, mit zusätzlichen Literaturspektren) waren nicht besser
+  (ATR 0,548 und 0,540, Transmission 0,694 und 0,690) und wurden nicht übernommen.
+- Bekannte Grenzen: C–Br und C–I bleiben bei F1 0; ein Gasspektrum (NIST-Aceton) bekommt Amid mit p = 0,64 (Test `test_ir_real`
+  prüft deshalb mit Schwelle 0,7). Die im Modell gespeicherten Validierungsschwellen werden nicht genutzt (nur etwa +0,01 Makro-F1).
+
+### NMR (`peakwerk/nmr/data/bereiche.json`, Ableitung aus nmrshiftdb2, nur gemessene Spektren)
+
+Prüfsatz: 20 % der Strukturen. 1H: 15 360 Signale aus 2572 Strukturen; 13C: 50 147 Signale aus 4860 Strukturen.
+
+A) Gruppenvorschlag je Signal ohne Struktur (Spalte „typische Gruppe“, `literature.assign`): Gruppen-Rangfolge nach Wahrscheinlichkeit je
+Verschiebung statt nach Abstand zur Bereichsmitte. Die „richtige“ Gruppe wird mit denselben Gruppennamen aus der Struktur bestimmt.
+
+| Kern | Treffer Top-1 alt | Top-1 neu | Top-3 alt | Top-3 neu |
+| --- | ---: | ---: | ---: | ---: |
+| 1H | 0,32 | **0,58** | 0,59 | **0,87** |
+| 13C | 0,44 | **0,73** | 0,88 | **0,97** |
+
+Hinweis: Die Wahrheit stammt aus einer eigenen Einteilung (SMARTS-ähnliche Regeln in `tools/nmr_bereiche_ableiten.py`) mit den Namen der
+alten Tabelle; dadurch ist der Vergleich nicht unabhängig von dieser Einteilung. Die Bereiche je Gruppe (5–95 %) sind für 1H breiter
+als die Tabelle (Mittel 3,0 gegen 1,3 ppm, wegen OH/NH) und werden nur für die Rangfolge genutzt, nicht als Bereich.
+
+B) Erwarteter Bereich je Umgebung aus der Struktur (`chem._range_h/_range_c`), Schlüssel = Atom mit Nachbarn und Bindungsordnung
+(`chem._skey`), nur bei mindestens 30 Belegen, sonst die alte Regel (Organometall-Nachbarn bleiben bei den Regeln):
+
+| Kern | Messwerte im Bereich alt | neu (Mischung) | mittlere Breite alt | neu |
+| --- | ---: | ---: | ---: | ---: |
+| 1H (C–H, 16 269 Signale) | 0,785 | **0,882** | 1,72 ppm | 1,57 ppm |
+| 13C (52 143 Signale) | 0,873 | **0,934** | 40,2 ppm | 26,5 ppm |
+
+Die Tabelle deckt rund 95 % der Prüfsignale ab (164 Umgebungen für 1H, 494 für 13C). Perzentile: 1H 5–95 %, 13C 2,5–97,5 %.
+Grenze: Die Umgebung kennt nur die direkten Nachbarn. Zum Beispiel liegt das benzylische CH2 von Ibuprofen (2,45 ppm) knapp unter
+dem 5-%-Rand (2,52 ppm); beim Strukturabgleich kostet das nur einen kleinen Abstandszuschlag.

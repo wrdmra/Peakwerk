@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from . import bereiche
 from .core import SOLVENTS, Spectrum, integrate, pick_peaks, solvent_key
 
 
@@ -195,7 +196,7 @@ def assign(spec: Spectrum, ppms: list[float]) -> list[tuple[float, list[str]]]:
     out = []
     for x in ppms:
         hits = sorted((abs(x - (a + b) / 2) / (b - a), g) for a, b, g in table if a <= x <= b)
-        names = [g for _, g in hits]
+        names = bereiche.gruppen(spec.nucleus, x) or [g for _, g in hits]  # Statistik aus nmrshiftdb2, sonst Tabelle
         if key and any(abs(x - s) < (0.03 if spec.nucleus == "1H" else 0.5) for s in SOLVENTS[key].get(spec.nucleus, [])):
             names.insert(0, f"Lösungsmittel ({spec.solvent})")
         if key and spec.nucleus == "1H" and any(abs(x - s) < 0.05 for s in SOLVENTS[key]["water"]):
