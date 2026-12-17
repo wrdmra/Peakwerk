@@ -9,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ..ms.core import read_spectrum
+from ..ms.core import _netcdf, read_spectrum
 
 
 def _time_unit(path: Path) -> str | None:
@@ -24,11 +24,52 @@ def _time_unit(path: Path) -> str | None:
     return None
 
 
+def read_aia(path: Path) -> tuple[np.ndarray, np.ndarray]:
+    """AIA/ANDI-Chromatogramm (ASTM E1947, netCDF-3, ``.cdf``): Zeit (min) = ``actual_delay_time`` +
+    i · ``actual_sampling_interval``, Signal = ``ordinate_values``. Zeiteinheit aus ``retention_unit``
+    (ohne Angabe Sekunden, wie in der Norm).
+
+    shortcut: ein Detektorkanal (``ordinate_values``), Peaktabelle der Datei wird ignoriert; nachrüsten bei DAD-/
+    Mehrkanal-Exporten."""
+    nc = _netcdf(path)
+    try:
+        v = nc.variables
+        if "ordinate_values" not in v or "mass_values" in v:
+            raise ValueError(f"{Path(path).name}: kein AIA-Chromatogramm (ordinate_values fehlt oder MS-Datei)")
+        y = np.asarray(v["ordinate_values"][:], dtype=float) * float(getattr(v["ordinate_values"], "scale_factor", 1.0))
+        scalar = lambda k: float(np.asarray(v[k][:]).ravel()[0]) if k in v else 0.0  # noqa: E731
+        delay, step = scalar("actual_delay_time"), scalar("actual_sampling_interval")
+        unit = nc.__dict__.get("retention_unit", b"")
+        unit = (unit.decode("latin-1") if isinstance(unit, bytes) else str(unit)).strip().lower()
+    finally:
+        nc.close()
+    if len(y) < 2 or step <= 0:
+        raise ValueError(f"{Path(path).name}: AIA-Chromatogramm ohne Daten oder Abtastintervall")
+    t = delay + step * np.arange(len(y))
+    return (t if unit.startswith("min") else t / 60), y
+
+
+def sniff(path: Path) -> bool:
+    """True, wenn ``path`` ein AIA/ANDI-Chromatogramm ist: ``.cdf`` mit netCDF-3-Magic und ``ordinate_values`` im
+    Kopf, ohne ``mass_values`` (das ist AIA-MS, siehe ``ms.core.sniff``). Wirft nie; CSV/TXT liefert False."""
+    try:
+        path = Path(path)
+        if path.suffix.lower() != ".cdf" or not path.is_file():
+            return False
+        with open(path, "rb") as fh:
+            head = fh.read(65536)
+        return head[:3] == b"CDF" and b"ordinate_values" in head and b"mass_values" not in head
+    except Exception:
+        return False
+
+
 def load(path: Path) -> tuple[np.ndarray, np.ndarray]:
     """Zeit (min, aufsteigend) und Signal. Einheit der Zeitspalte aus dem Kopf („Time (s)“, „[sec]“, „min“); s wird
     in min umgerechnet. Ohne Einheitsangabe: Ende > 200 gilt als Sekunden.
     shortcut: Rückfall rät nach der Länge (> 200 „min“ ist für HPLC/GC unüblich); Einheit im Kopf angeben, wenn die
     Datei keine hat. Kopfformate nur aus der Beschreibung bekannt, mit echter Gerätedatei prüfen."""
+    if Path(path).suffix.lower() == ".cdf":
+        return read_aia(path)
     t, y = read_spectrum(path)
     unit = _time_unit(path)
     if unit is None:
