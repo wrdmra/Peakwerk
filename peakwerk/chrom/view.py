@@ -94,7 +94,7 @@ class ChromView(QtWidgets.QWidget):
     def open_dialog(self) -> None:
         start = ui.settings().value("last_dir", "")
         f, _ = QtWidgets.QFileDialog.getOpenFileName(self, "Chromatogramm öffnen", start,
-                                                     "Chromatogramme (*.csv *.txt *.dat *.asc);;Alle (*)")
+                                                     "Chromatogramme (*.csv *.txt *.dat *.asc *.cdf);;Alle (*)")
         if f:
             self.open_path(Path(f))
 
