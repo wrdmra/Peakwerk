@@ -286,6 +286,24 @@ def _skey(mol: Mol, i: int) -> str:
     return f"{_label(mol, i, False)}:{','.join(nb)}"
 
 
+def _fkey(mol: Mol, i: int) -> str:
+    """Feinerer Schlüssel für den Median der Simulation: ``_skey`` des Atoms plus je Nachbar dessen Einflüsse
+    (Heteroatom, Ar, C=O, C=C; ohne Einfluss = Alkyl). So unterscheidet er z. B. CH2 an iPr von CH2 an CH–O,
+    ohne dass die Gruppen so klein werden, dass Belege fehlen."""
+    def tags(j: int) -> str:
+        # am Aromaten zählt die Art des Substituenten (CH3, CH2, CH, C=O …), sonst nur der Einfluss
+        return ",".join(sorted({t for k, _ in mol.atoms[j].nbrs if k != i for t in
+                                ([_label(mol, k, False)] if mol.atoms[j].arom and not mol.atoms[k].arom else _tag(mol, k))}))
+    return _skey(mol, i) + "|" + ";".join(sorted(f"{_label(mol, j, False)}{{{tags(j)}}}" for j, _ in mol.atoms[i].nbrs))
+
+
+def _tag(mol: Mol, k: int) -> list[str]:
+    a = mol.atoms[k]
+    if a.el != "C":
+        return [a.el]
+    return ["Ar"] if a.arom else ["C=O"] if _is_carbonyl(mol, k) else ["C=C"] if any(o >= 2 for _, o in a.nbrs) else []
+
+
 def _effects(mol: Mol, i: int) -> list[str]:
     """Einflüsse der Nachbarn auf Atom i: Heteroatom-Symbol, 'Ar', 'C=O', 'C=C', 'C#'."""
     out = []

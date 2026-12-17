@@ -65,6 +65,13 @@ Blau markiert den ersten, Violett den zweiten Partner. Bei mehreren gleichwertig
 gesamte Gruppe markiert. Die gestrichelte violette Linie zeigt einen Kontakt. Die Zeichnung ist
 schematisch und stellt keine Stereochemie dar.
 
+**Simulation aus Struktur** (NMR-Reiter, bei gültigem SMILES und ¹H-Spektrum): legt ein berechnetes Spektrum
+orange über das gemessene. Je H-Umgebung ein Multiplett 1. Ordnung bei der Messfrequenz (Lorentz-Linien, 1 Hz),
+δ als Median der Umgebung aus nmrshiftdb2 (mittlerer Fehler 0,32 ppm), typische J über drei Bindungen (aliphatisch 7 Hz, aromatisch ortho 7,8
+und meta 1,8 Hz, Vinyl, Aldehyd); OH/NH/SH sind breite Singuletts ohne Kopplung. Die Höhe folgt dem gemessenen
+Integral je H. Die Maus über einem Multiplett zeigt Umgebung, δ, H-Zahl und Aufspaltung. Es ist eine grobe
+Vorhersage (δ im Mittel ±0,3 ppm, keine Spinsystem-Rechnung): bei Δν/J < 3 steht der Hinweis „höhere Ordnung“.
+
 ## Substanzdatenbank und Fremdsignale (Strg+Umschalt+D)
 
 **Aktuelle Probe speichern …** legt eine lokale Referenz unter Name und Charge an. Vorher prüfen,
@@ -359,6 +366,12 @@ Reiter **MS** (`peakwerk/ms/`), auch ohne Spektrum nutzbar:
   CSV-Dateien, die im MS-Reiter abgelegt werden, öffnen als Massenspektrum (sonst als IR).
   Originalformate: mzXML, mzML (auch `.mzML.gz`; MS1-Scans gemittelt), MGF (erstes Spektrum), JCAMP-DX
   (`MASS SPECTRUM`, Peaktabelle) und AIA-MS (`.cdf`, netCDF-3, gemittelt).
+- **LC-MS** (mzXML, mzML, AIA mit Scan-Zeiten; Kern `peakwerk/ms/lcms.py`): Hat der Lauf mehr als einen MS1-Scan über eine
+  Zeitspanne, erscheint über dem Spektrum das Chromatogramm (TIC, grau). **Klick** zeigt das Spektrum dieses Scans,
+  **Ziehen** des blauen Bereichs mittelt über die Zeit; ein grauer Bereich kann als Untergrund abgezogen werden.
+  **EIC:** m/z-Liste mit Fenster in ppm (Vorgabe 10); „EIC aus Formel“ setzt [M+H]⁺ und [M+Na]⁺ (negativer Lauf: [M−H]⁻).
+  **MS2:** Reiter „MS2“ mit Zeit und Vorläufer-m/z, Doppelklick zeigt das Fragmentspektrum.
+  Direkteinspritzung bleibt ein gemitteltes Spektrum (Bereich = ganzer Lauf). Zeitbereich und EIC-Massen stehen in der Sitzung.
 - **Elementaranalyse (CHNS):** C/H/N/S in % aus derselben Formel, optional mit Solvat (`0.5 H2O`, `1/3 CH2Cl2`);
   gefundene Werte (auch mit Dezimalkomma) werden gegen die übliche Grenze ± 0,4 % geprüft (grün/rot), dazu die Zeile
   `Anal. calcd for C13H18O2: C 75.69, H 8.80. Found: C 75.52, H 8.91.`

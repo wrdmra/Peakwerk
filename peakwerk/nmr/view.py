@@ -13,6 +13,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from .. import chem, display, ui
 from ..plot import label_font, make_plot, spread, text_px
 from . import core
+from . import simulate as simmod
 from . import assign2d, core2d, fragments, library, purity, relax, structure
 from .assign_view import AssignDialog
 from . import literature as lit
@@ -124,6 +125,7 @@ class NmrView(QtWidgets.QWidget):
         self.curve.setDownsampling(auto=True, method="peak")
         self.curve.setClipToView(True)
         self.curve.opts["autoDownsampleFactor"] = 1.0  # ein Bereich je Pixel (Vorgabe 5 lässt bei 1,3 px ~40 ms je Bild)
+        self.plot.scene().sigMouseMoved.connect(self._sim_hover)
         self.vb.on_range = self._range
         self.vb.on_click = self._click
         self.vb.sigRangeChanged.connect(self._ann_timer.start)
@@ -303,6 +305,12 @@ class NmrView(QtWidgets.QWidget):
         self.sim = QtWidgets.QCheckBox("Simulation 1. Ordnung einblenden")
         self.sim.setToolTip("Spektrum aus δ, J und H der Tabelle (Lorentzlinien) violett überlagern")
         self.sim.toggled.connect(lambda: self.redraw())
+        self.sim_struct = QtWidgets.QCheckBox("Simulation aus Struktur")
+        self.sim_struct.setToolTip("1H-Spektrum aus dem SMILES berechnen (1. Ordnung, δ aus den Bereichen, typische J) "
+                                   "und orange über das gemessene Spektrum legen; Maus über einem Multiplett zeigt Umgebung")
+        self.sim_struct.setEnabled(False)
+        self.sim_struct.toggled.connect(lambda: self.redraw(keep=True))
+        self._sim_cache = None
         self._sig_hint = ui.muted("H ändern = kalibrieren · Klick markiert · Doppelklick zoomt")
         self.cal_btn = ui.button("Integral kalibrieren …", lambda: self.calibrate_dialog(),
                                  "Gewähltes Signal auf eine H-Zahl setzen, alle anderen Integrale folgen. "
@@ -318,7 +326,7 @@ class NmrView(QtWidgets.QWidget):
                    "SMILES als nummerierte Struktur mit NMR-Zuordnungen öffnen"), self.struct_sum, stretch_last=True),
             self.sig_table,
             ui.row(ui.button("Ausgewählte entfernen", lambda: self._remove(
-                self.sig_table, (self.ds.mults or self.ds.peaks) if self.ds else [])), self.sim,
+                self.sig_table, (self.ds.mults or self.ds.peaks) if self.ds else [])), self.sim, self.sim_struct,
                    self._sig_hint),
             margins=(0, 6, 0, 0))
 
@@ -634,6 +642,7 @@ class NmrView(QtWidgets.QWidget):
             self.sig_table.setColumnHidden(col, not h)
         self.total_h.setVisible(h)
         self.sim.setVisible(h)
+        self.sim_struct.setVisible(h)
         self._sig_hint.setVisible(h)
         self.cal_btn.setVisible(h)
         self._param_show()
@@ -703,6 +712,8 @@ class NmrView(QtWidgets.QWidget):
                 ws = [w for p in core.pick_peaks(s, m.lo, m.hi, snr=5) if np.isfinite(w := core.fwhm(s, p.ppm))]
                 widths.append(float(np.median(ws)) if ws else 1.0)
             add(pg.PlotDataItem(s.ppm, core.simulate(s, ds.mults, widths), pen=pg.mkPen("#8e44ad", width=1.2)))
+        if (sim := self._struct_sim()) is not None:  # Simulation aus der Struktur, auf das Spektrum skaliert
+            add(pg.PlotDataItem(sim[0].ppm, sim[0].y * sim[1], pen=pg.mkPen("#e67e22", width=1.4)))
         # hervorgehobene Fragmente und Literaturabgleich: Fläche unter dem Signal, statt Balken über die ganze Höhe
         fills = []
         if ds.match:
@@ -718,6 +729,47 @@ class NmrView(QtWidgets.QWidget):
             self._fit_y()
         self._ann_timer.start()
         self._tables()
+
+    def _struct_sim(self) -> tuple[simmod.Simulation, float] | None:
+        """Simulation aus dem SMILES für das aktuelle 1H-Spektrum (nur bei gesetztem Schalter), zwischengespeichert."""
+        ds = self.ds
+        if not (self.sim_struct.isChecked() and ds and ds.spec.nucleus == "1H"):
+            return None
+        s, text = ds.spec, self.smiles.text().strip()
+        c = self._sim_cache
+        if c and c[0] == text and c[1] is s.real and c[2] == s.mhz:
+            return c[3]
+        try:
+            mol = chem.parse_smiles(text)
+        except ValueError:
+            return None
+        solv = core.solvent_key(s.solvent)
+        sim = simmod.simulate(mol, s.mhz, 1.0, s.ppm, exchange=solv in ("d2o", "cd3od"))
+        res = (sim, simmod.fit_scale(s, ds.mults))
+        self._sim_cache = (text, s.real, s.mhz, res)
+        return res
+
+    def _sim_ok(self) -> None:
+        """Schalter nur bei gültigem SMILES und 1H-Spektrum bedienbar."""
+        try:
+            ok = bool(self.smiles.text().strip()) and bool(chem.parse_smiles(self.smiles.text()))
+        except ValueError:
+            ok = False
+        self.sim_struct.setEnabled(ok)
+        if not ok and self.sim_struct.isChecked():
+            self.sim_struct.setChecked(False)
+
+    def _sim_hover(self, pos) -> None:
+        """Maus über einem simulierten Multiplett: Umgebung, δ, Multiplizität und H im Tooltip."""
+        sim = self._struct_sim()
+        if sim is None or not self.plot.sceneBoundingRect().contains(pos):
+            return
+        e = sim[0].env_at(self.vb.mapSceneToView(pos).x())
+        if e is None:
+            QtWidgets.QToolTip.hideText()
+            return
+        QtWidgets.QToolTip.showText(QtGui.QCursor.pos(), f"{e.label}: δ {e.delta:.2f} ppm, {e.n} H, {e.text}"
+                                    + (f"\n{e.note}" if e.note else "") + "\nSimulation, 1. Ordnung", self.plot)
 
     PEAK_H, MULT_H, INT_H = 60, 44, 36  # Höhe der Beschriftungszeilen in Pixeln
 
@@ -1124,6 +1176,9 @@ class NmrView(QtWidgets.QWidget):
 
     def _struct_changed(self) -> None:
         self._h_from_smiles()
+        self._sim_ok()
+        if self.sim_struct.isChecked():
+            self.redraw(keep=True)
         if self.ds:
             self._tables()
 
