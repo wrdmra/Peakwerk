@@ -152,3 +152,19 @@ B) Erwarteter Bereich je Umgebung aus der Struktur (`chem._range_h/_range_c`), S
 Die Tabelle deckt rund 95 % der Prüfsignale ab (164 Umgebungen für 1H, 494 für 13C). Perzentile: 1H 5–95 %, 13C 2,5–97,5 %.
 Grenze: Die Umgebung kennt nur die direkten Nachbarn. Zum Beispiel liegt das benzylische CH2 von Ibuprofen (2,45 ppm) knapp unter
 dem 5-%-Rand (2,52 ppm); beim Strukturabgleich kostet das nur einen kleinen Abstandszuschlag.
+
+C) Verschiebung für die Simulation (`peakwerk/nmr/simulate.py`, Felder `median` und `median_fein` in `bereiche.json`): mittlerer Betrag
+|δ berechnet − δ gemessen| auf denselben Prüfstrukturen (1H, C–H, 15 360 Signale aus 2572 Strukturen; Median je Umgebung nur aus den 80 %
+Ableitungsstrukturen):
+
+| Verfahren | mittlerer Fehler 1H |
+| --- | ---: |
+| Mitte des 5–95-%-Bereichs (vorher) | 0,444 ppm |
+| Median der Umgebung (grober Schlüssel `chem._skey`) | 0,419 ppm |
+| Median, feiner Schlüssel `chem._fkey` (Nachbar-Einflüsse; am Aromaten die Art der Substituenten), sonst grob, sonst Mitte | **0,315 ppm** |
+
+Der feine Schlüssel gilt ab 5 Belegen (10: 0,342; 20: 0,356; 30: 0,361 ppm); er wird deshalb ab 5 genutzt, belegt auf Prüfstrukturen,
+nicht auf den Ableitungsdaten. 13C (nur grober Schlüssel): 6,52 ppm (Mitte) gegen 5,94 ppm (Median). Benzol-Inkremente (Pretsch) trafen
+die Aromaten-H schlechter als der feine Median (0,32 gegen 0,26 ppm, 3030 Signale) und wurden nicht übernommen. Ibuprofen: alle Signale
+innerhalb 0,32 ppm der Messung. Grenzen: seltene Umgebungen (unter 5 Belegen) bleiben bei der Bereichsmitte; Lösungsmittel und
+Konzentration sind nicht berücksichtigt; austauschbare H (OH, NH) nutzen weiter die Bereichsmitte.

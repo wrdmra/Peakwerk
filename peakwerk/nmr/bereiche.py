@@ -40,3 +40,9 @@ def gruppen(nucleus: str, ppm: float) -> list[str]:
         return []
     order = sorted(range(len(col)), key=lambda j: -col[j])[:4]
     return [d["klassen"][j] for j in order if col[j] / total >= tabelle()["min_anteil"]] or [d["klassen"][order[0]]]
+
+
+def median(nucleus: str, label: str, fein: bool = False) -> float | None:
+    """Median (ppm) einer Umgebung: ``fein`` mit dem feineren Schlüssel ``chem._fkey``, sonst wie ``umgebung``."""
+    t = tabelle()
+    return t.get("median_fein", {}).get(label) if fein else t.get("median", {}).get(nucleus, {}).get(label)

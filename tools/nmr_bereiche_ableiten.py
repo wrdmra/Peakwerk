@@ -5,6 +5,8 @@ Schritt 1 (braucht RDKit, z. B. die venv in ir-daten-neu; liest nur):
 Schritt 2 (nur numpy):
     python tools/nmr_bereiche_ableiten.py fit <zwischen.jsonl.gz> <peakwerk/nmr/data/bereiche.json> [<metriken.json>]
 
+Ein vorhandenes <bereiche.json> behält seine Felder klasse/umgebung/dichte; nur "median" und "median_fein" kommen dazu
+(mit --neu am Ende wird alles neu geschrieben).
 Es zählen nur gemessene Spektren (ohne Program/NMRProgram = berechnet/vorhergesagt), je Molekül und Atom der Median.
 Aufteilung nach Struktur: Hash des InChIKey-Konnektivitätsblocks mod 10, 0 und 1 = Test (20 %), Rest = Ableitung.
 """
@@ -22,6 +24,7 @@ MIN_ANTEIL = 0.05  # Gruppen mit weniger als 5 % Anteil an der Verschiebung werd
 # Perzentile je Umgebung (Schritt B): 1H 5-95 % ist schmaler als die Regel; 13C 2,5-97,5 % ist noch deutlich schmaler
 UMGEBUNG_PCT = {"1H": (5, 95), "13C": (2.5, 97.5)}
 MIN_N = 30  # Umgebungen mit weniger Belegen bleiben bei der Regel in chem.py
+MIN_FEIN = int(__import__("os").environ.get("MIN_FEIN", 5))  # feiner Schlüssel (Median für die Simulation): weniger Belege nötig
 
 
 def is_test(key: str) -> bool:
@@ -210,8 +213,9 @@ def extract(sd, out):
                     lo, hi = chem._range_xh(pm, k)
                     cls = class_h(a)
                 lab = chem._skey(pm, k) + chem._flag(pm, k)
+                fein = chem._fkey(pm, k) + chem._flag(pm, k)
                 fo.write(json.dumps([key, nuc, round(float(np.median(vals)), 3), cls, lab, lo, hi,
-                                     a.GetSymbol() != "C"], ensure_ascii=False) + "\n")
+                                     a.GetSymbol() != "C", fein], ensure_ascii=False) + "\n")
                 n_rec += 1
     print(n_mol, "Moleküle,", n_rec, "Signale")
 
@@ -291,8 +295,22 @@ def fit(zwischen, out, metrik=None):
             by.setdefault(r[4], []).append(r[2])
         tab = {k: _pct(v, *UMGEBUNG_PCT[nuc]) for k, v in by.items() if len(v) >= MIN_N and "unsicher" not in k and not k.startswith(("O", "N", "S"))}
         res["umgebung"][nuc] = tab
+        # Median je Umgebung (für die Simulation, ``simulate.py``): grob wie ``tab``, 1H zusätzlich fein (``chem._fkey``)
+        res.setdefault("median", {})[nuc] = {k: round(float(np.median(v)), 2) for k, v in by.items() if k in tab}
+        if nuc == "1H":
+            fb = {}
+            for r in tr:
+                fb.setdefault(r[8], []).append(r[2])
+            res["median_fein"] = {k: round(float(np.median(v)), 2) for k, v in fb.items()
+                                  if len(v) >= MIN_FEIN and "unsicher" not in k and not k.startswith(("O", "N", "S"))}
         tb = [r for r in te if r[4] in tab and not r[7]] if nuc == "1H" else [r for r in te if r[4] in tab]
         allt = [r for r in te if not (nuc == "1H" and r[7])]
+        med, fein = res["median"][nuc], res.get("median_fein", {}) if nuc == "1H" else {}
+        mid = [(r[5] + r[6]) / 2 for r in allt]
+        m1 = [med.get(r[4], (r[5] + r[6]) / 2) for r in allt]
+        m2 = [fein.get(r[8], med.get(r[4], (r[5] + r[6]) / 2)) for r in allt]
+        ad = lambda p: float(np.mean([abs(x - r[2]) for x, r in zip(p, allt)]))
+        metr[nuc].update({"D_mae_bereichsmitte": ad(mid), "D_mae_median": ad(m1), "D_mae_median_fein": ad(m2)})
         nin = sum(tab[r[4]][0] <= r[2] <= tab[r[4]][1] for r in tb)
         oin2 = sum(r[5] <= r[2] <= r[6] for r in tb)
         oall = sum(r[5] <= r[2] <= r[6] for r in allt)
@@ -308,6 +326,9 @@ def fit(zwischen, out, metrik=None):
                           "B_breite_neu": float(np.mean([tab[r[4]][1] - tab[r[4]][0] for r in tb])),
                           "B_breite_alt": float(np.mean([r[6] - r[5] for r in tb])),
                           "B_umgebungen": len(tab)})
+    if Path(out).is_file() and "--neu" not in sys.argv:  # bestehende Felder bleiben (Tests und Regeln von 2.6.0), nur Median kommt dazu
+        old = json.loads(Path(out).read_text(encoding="utf-8"))
+        res.update({k: old[k] for k in ("quelle", "klasse", "umgebung", "dichte") if k in old})
     Path(out).parent.mkdir(parents=True, exist_ok=True)
     Path(out).write_text(json.dumps(res, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(json.dumps(metr, indent=1, ensure_ascii=False))
@@ -316,5 +337,5 @@ def fit(zwischen, out, metrik=None):
 
 
 if __name__ == "__main__":
-    cmd, *args = sys.argv[1:]
+    cmd, *args = [a for a in sys.argv[1:] if a != "--neu"]
     {"extract": extract, "fit": fit}[cmd](*args)

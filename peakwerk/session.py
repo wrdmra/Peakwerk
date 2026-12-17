@@ -64,7 +64,7 @@ def to_dict(window, base: Path) -> dict:
     v = window.views[0]
     qnmr ={k: sb.value() for k, sb in v.q.items()} | {"purity": v.q_purity.value()}
     return {"version": VERSION, "nmr": nmr, "nmr_diff": nmr_diff, "current": window.views[0].list.currentRow(), "qnmr": qnmr,
-            "smiles": v.smiles.text(),
+            "smiles": v.smiles.text(), "sim_struct": v.sim_struct.isChecked(),
             "candidates": window.candidate_text,
             "candidate_choice": window.candidate_choice,
             "series": window.series,
@@ -327,6 +327,8 @@ def _restore(window, data: dict, path: Path) -> list[str]:
     if "purity" in q:
         v.q_purity.setValue(q["purity"])
     v.smiles.setText(data.get("smiles", ""))
+    v._sim_ok()
+    v.sim_struct.setChecked(bool(data.get("sim_struct", False)) and v.sim_struct.isEnabled())
     v._struct()
     ir = data.get("ir") or {}
     iv = window.views[1]
