@@ -102,6 +102,40 @@ def test_drop_folder_on_spectrum():
     assert len(v.sets) == 1 and v.ds is not None and v.list_stack.currentIndex() == 1
 
 
+def _drop(app, target, path):
+    from PySide6 import QtGui
+
+    mime = QtCore.QMimeData()
+    mime.setUrls([QtCore.QUrl.fromLocalFile(str(path))])
+    pos = QtCore.QPointF(target.rect().center())
+    enter = QtGui.QDragEnterEvent(pos.toPoint(), QtCore.Qt.DropAction.CopyAction, mime,
+                                  QtCore.Qt.MouseButton.LeftButton, QtCore.Qt.KeyboardModifier.NoModifier)
+    drop = QtGui.QDropEvent(pos, QtCore.Qt.DropAction.CopyAction, mime, QtCore.Qt.MouseButton.LeftButton,
+                            QtCore.Qt.KeyboardModifier.NoModifier)
+    for ev in (enter, drop):
+        app.sendEvent(target, ev)
+        assert ev.isAccepted()
+
+
+# Gerätedateien, im NMR-Reiter abgelegt, landen am Inhalt erkannt im richtigen Reiter (nicht im offenen)
+DEVICE_FILES = [("ms/tiny.pwiz.1.1.mzML", "MsView"), ("ms/test.mgf", "MsView"), ("ms/ethylbenzene_ei.jdx", "MsView"),
+                ("ir/aceton.jdx", "IrView"), ("cv/gamry_cv.dta", "CvView")]
+
+
+def test_drop_device_files_open_in_matching_tab():
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = MainWindow()
+    w.show()
+    for rel, cls in DEVICE_FILES:
+        w.tabs.setCurrentWidget(w.views[0])
+        _drop(app, w.views[0].plot.viewport(), DATA / rel)
+        v = w.tabs.currentWidget()
+        assert type(v).__name__ == cls, rel
+        assert v.path == (DATA / rel).resolve(), rel
+        if rel.endswith(".mgf"):  # Hinweis aus dem Leser steht in der Infokarte
+            assert "nur das erste gelesen" in v.name.text()
+
+
 def test_signal_table_shows_assignment():
     """Ein Klick „Automatisch auswerten“: Signaltabelle mit Fragment, Strukturumgebung und Gruppe je Signal."""
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
