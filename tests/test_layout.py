@@ -139,6 +139,17 @@ def test_drop_device_files_open_in_matching_tab():
             assert "nur das erste gelesen" in v.name.text()
 
 
+def test_drop_jeol_file_from_other_tab_opens_nmr():
+    """JEOL-FID im MS-Reiter abgelegt: am Inhalt erkannt, geht in den NMR-Reiter."""
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = MainWindow()
+    w.show()
+    ms = w.views[2]
+    w.tabs.setCurrentWidget(ms)
+    _drop(app, ms.plot.viewport(), DATA / "nmr" / "epicatechin_1h.jdf")
+    assert w.tabs.currentWidget() is w.views[0] and w.views[0].ds is not None
+
+
 def test_signal_table_shows_assignment():
     """Ein Klick „Automatisch auswerten“: Signaltabelle mit Fragment, Strukturumgebung und Gruppe je Signal."""
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
