@@ -82,7 +82,7 @@ class MsView(QtWidgets.QWidget):
         ea.addRow(ui.button("EA-Zeile kopieren", lambda: QtWidgets.QApplication.clipboard().setText(self.ea_line())))
 
         side = ui.inspector(
-            ui.column(ui.button("Massenspektrum öffnen …", self.open_dialog, "CSV/TXT: m/z, Intensität", primary=True),
+            ui.column(ui.button("Massenspektrum öffnen …", self.open_dialog, "CSV/TXT, mzML, mzXML, MGF, JCAMP, CDF", primary=True),
                       self.name),
             ui.Section("Exakte Masse & HRMS", calc),
             ui.Section("Summenformel aus m/z", srch),
@@ -125,7 +125,7 @@ class MsView(QtWidgets.QWidget):
     def open_dialog(self) -> None:
         start = ui.settings().value("last_dir", "")
         f, _ = QtWidgets.QFileDialog.getOpenFileName(self, "Massenspektrum öffnen", start,
-                                                     "Massenspektren (*.csv *.txt *.xy *.mzXML);;Alle (*)")
+                                                     "Massenspektren (*.csv *.txt *.xy *.mzXML *.mzML *.gz *.mgf *.jdx *.dx *.cdf);;Alle (*)")
         if f:
             self.open_path(Path(f))
 
