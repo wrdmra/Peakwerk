@@ -13,7 +13,7 @@ from PySide6 import QtCore, QtWidgets
 from .. import chem, ui
 from ..nmr.view import BLUE, _fill, _table
 from ..plot import make_plot
-from . import core
+from . import core, lcms
 
 ORANGE = "#e67e22"
 
@@ -27,6 +27,8 @@ class MsView(QtWidgets.QWidget):
         self.x = self.y = np.zeros(0)
         self.peaks: list[tuple[float, float]] = []
         self.cands: list[core.Candidate] = []
+        self.run: lcms.Run | None = None
+        self._busy = False  # Bereichsänderung durch das Programm selbst löst keine neue Anzeige aus
 
         self.plot, self.vb = make_plot("m/z")
         self.vb.invertX(False)
@@ -83,9 +85,42 @@ class MsView(QtWidgets.QWidget):
         ea.addRow(self.ea_result)
         ea.addRow(ui.button("EA-Zeile kopieren", lambda: QtWidgets.QApplication.clipboard().setText(self.ea_line())))
 
+        # Chromatogramm (nur bei LC-MS-Läufen sichtbar)
+        self.chrom, self.chrom_vb = make_plot("Zeit (s)")
+        self.chrom_vb.invertX(False)
+        self.chrom.getPlotItem().showAxis("left")
+        self.tic_curve = self.chrom.plot([], [], pen=pg.mkPen("#999999", width=1))
+        self.eic_curves: list[pg.PlotDataItem] = []
+        self.region = pg.LinearRegionItem(brush=pg.mkBrush(41, 128, 185, 50))
+        self.bg_region = pg.LinearRegionItem(brush=pg.mkBrush(150, 150, 150, 70))
+        self.bg_region.setVisible(False)
+        self.chrom.addItem(self.region)
+        self.chrom.addItem(self.bg_region)
+        self.region.sigRegionChangeFinished.connect(self._range_changed)
+        self.bg_region.sigRegionChangeFinished.connect(self._range_changed)
+        self.chrom.scene().sigMouseClicked.connect(self._chrom_click)
+        self.chrom.setVisible(False)
+        self.chrom.setMinimumHeight(110)
+        self.eic_text = QtWidgets.QLineEdit(placeholderText="m/z-Liste, z. B. 229.12, 207.14")
+        self.eic_ppm = QtWidgets.QDoubleSpinBox(decimals=1, minimum=0.1, maximum=500, value=10.0, suffix=" ppm")
+        self.use_bg = QtWidgets.QCheckBox("Untergrund (grau) abziehen")
+        self.eic_text.editingFinished.connect(self._draw_eic)
+        self.eic_ppm.valueChanged.connect(self._draw_eic)
+        self.use_bg.toggled.connect(self._bg_toggled)
+        lc = QtWidgets.QFormLayout()
+        lc.addRow("EIC m/z", self.eic_text)
+        lc.addRow("Fenster", self.eic_ppm)
+        lc.addRow(ui.button("EIC aus Formel", self.eic_from_formula,
+                            "[M+H]⁺ und [M+Na]⁺ der Formel (negativer Lauf: [M−H]⁻) als Spuren"))
+        lc.addRow(self.use_bg)
+        lc.addRow(ui.muted("Klick = Spektrum an der Stelle, Ziehen = Zeitbereich (gemittelt)."))
+        self.lc_section = ui.Section("Chromatogramm (LC-MS)", lc)
+        self.lc_section.setVisible(False)
+
         side = ui.inspector(
             ui.column(ui.button("Massenspektrum öffnen …", self.open_dialog, "CSV/TXT, mzML, mzXML, MGF, JCAMP, CDF", primary=True),
                       self.name),
+            self.lc_section,
             ui.Section("Exakte Masse & HRMS", calc),
             ui.Section("Summenformel aus m/z", srch),
             ui.Section("Elementaranalyse (CHNS)", ea, open_=False))
@@ -108,11 +143,22 @@ class MsView(QtWidgets.QWidget):
         self.results.addTab(ui.column(ui.muted("Doppelklick übernimmt m/z als gemessenen Wert."), self.peak_t,
                                       margins=(0, 6, 0, 0)), "Peaks")
 
+        self.ms2_t = _table(["Zeit (s)", "Vorläufer m/z"])
+        self.ms2_t.cellDoubleClicked.connect(self._show_ms2)
+        self.results.addTab(ui.column(ui.muted("Doppelklick zeigt das MS2-Spektrum; Klick ins Chromatogramm zurück zu MS1."),
+                                      self.ms2_t, margins=(0, 6, 0, 0)), "MS2")
+        self.results.setTabVisible(3, False)
+
         vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
-        vsplit.addWidget(self.plot)
+        top = QtWidgets.QWidget()  # Chromatogramm über dem Spektrum; bleibt ein Splitter-Teil wie in den anderen Reitern
+        tl = QtWidgets.QVBoxLayout(top)
+        tl.setContentsMargins(0, 0, 0, 0)
+        tl.addWidget(self.chrom, 1)
+        tl.addWidget(self.plot, 4)
+        vsplit.addWidget(top)
         self.metrics = ui.Metrics()
         vsplit.addWidget(ui.column(self.metrics, self.results, margins=(0, 6, 0, 0)))
-        vsplit.setSizes([540, 340])
+        vsplit.setSizes([566, 304])  # wie in den anderen Reitern (test_gui prüft gleiche Spektrumhöhe)
         split = QtWidgets.QSplitter()
         split.addWidget(vsplit)
         split.addWidget(side)
@@ -132,30 +178,138 @@ class MsView(QtWidgets.QWidget):
             self.open_path(Path(f))
 
     def open_path(self, path: Path) -> None:
+        run = None
         try:
             with warnings.catch_warnings(record=True) as notes:  # z. B. MGF mit mehreren Spektren
                 warnings.simplefilter("always")
-                self.x, self.y = core.read_spectrum(path)
+                try:
+                    run = lcms.read_run(path)  # mzXML/mzML/AIA mit Zeitachse
+                except ValueError:
+                    run = None  # kein Lauf (CSV, MGF, …) oder defekt: der bisherige Weg meldet Fehler selbst
+                self.x, self.y = run.spectrum() if run else core.read_spectrum(path)
         except (OSError, ValueError) as e:
             QtWidgets.QMessageBox.warning(self, "MS", str(e))
             return
         self._clear_candidates()
         self.path = path
+        self.run = run
+        self.notes = "".join(f"<br>{html.escape(str(n.message))}" for n in notes)
+        self._setup_run()
+        self._show_spectrum(self.x, self.y)
+        self.vb.autoRange()
+
+    def _show_spectrum(self, x, y, label: str = "") -> None:
+        self.x, self.y = x, y
         top = float(self.y.max()) or 1.0
         self.peaks = core.pick(self.x, self.y)
-        self.name.setText(f"<b>{ui.breakable(path.name)}</b><br>{len(self.x)} Punkte, "
+        self.name.setText(f"<b>{ui.breakable(self.path.name)}</b><br>{len(self.x)} Punkte, "
                           f"{'Strichspektrum' if core.is_centroid(self.x) else 'Profil'}, {len(self.peaks)} Peaks"
-                          + "".join(f"<br>{html.escape(str(n.message))}" for n in notes))
+                          + (f"<br>{label}" if label else "") + getattr(self, "notes", ""))
         _fill(self.peak_t, [[f"{m:.4f}", f"{100 * i / top:.1f}"] for m, i in sorted(self.peaks, key=lambda p: -p[1])])
         if core.is_centroid(self.x):
             self.curve.setData([], [])
             self._stick(self.x, self.y, BLUE, own=True)
         else:
             self.curve.setData(self.x, self.y)
+            if hasattr(self, "own_sticks"):
+                self.own_sticks.setOpts(x=[], height=[])
         if not self.found.text() and self.peaks:
             self.found.setText(f"{max(self.peaks, key=lambda p: p[1])[0]:.4f}")
-        self.vb.autoRange()
         self.calculate()
+
+    # ------------------------------------------------------------ LC-MS
+
+    def _setup_run(self) -> None:
+        """Chromatogramm nur bei Läufen mit mehr als einem Scan und Zeitspanne; sonst bleibt alles wie bei Direkteinspritzung."""
+        r = self.run
+        lc = r is not None and r.is_lc
+        self.chrom.setVisible(lc)
+        self.lc_section.setVisible(lc)
+        self.results.setTabVisible(3, r is not None and len(r.ms2_list()) > 0)
+        _fill(self.ms2_t, [[f"{t:.1f}", f"{p:.4f}"] for _, t, p in (r.ms2_list() if r else [])])
+        self._busy = True
+        self.use_bg.setChecked(False)
+        self._busy = False
+        if not lc:
+            return
+        t, y = r.tic()
+        self.tic_curve.setData(t, y)
+        self._busy = True
+        self.region.setRegion((float(t.min()), float(t.max())))  # Vorgabe: ganzer Lauf = gemitteltes Spektrum wie bisher
+        self.bg_region.setRegion((float(t.min()), float(t.min() + (t.max() - t.min()) * 0.1)))
+        self._busy = False
+        self._draw_eic()
+        self.chrom_vb.autoRange()
+
+    def _bg(self) -> tuple[float, float] | None:
+        return tuple(self.bg_region.getRegion()) if self.use_bg.isChecked() else None
+
+    def _range_changed(self) -> None:
+        if self._busy or self.run is None:
+            return
+        t0, t1 = self.region.getRegion()
+        x, y = self.run.spectrum(t0, t1, bg=self._bg())
+        if not len(x):
+            return
+        self._show_spectrum(x, y, f"Zeit {t0:.1f}–{t1:.1f} s" + (" (Untergrund abgezogen)" if self._bg() else ""))
+        self.vb.autoRange()
+
+    def _chrom_click(self, ev) -> None:
+        if self.run is None or not self.run.is_lc or ev.button() != QtCore.Qt.MouseButton.LeftButton:
+            return
+        pos = self.chrom_vb.mapSceneToView(ev.scenePos())
+        if not self.chrom_vb.sceneBoundingRect().contains(ev.scenePos()):
+            return
+        t = self.run.rt[self.run.ms1()]
+        k = int(np.argmin(np.abs(t - pos.x())))
+        half = float(np.median(np.diff(t))) / 2 if len(t) > 1 else 0.5
+        self.region.setRegion((float(t[k] - half), float(t[k] + half)))
+        self._range_changed()
+
+    def _bg_toggled(self, on: bool) -> None:
+        self.bg_region.setVisible(on)
+        self._range_changed()
+
+    def _eic_masses(self) -> list[float]:
+        out = []
+        for part in self.eic_text.text().replace(";", ",").split(","):
+            try:
+                v = float(part.strip().replace(" ", ""))
+            except ValueError:
+                continue
+            if v > 0:
+                out.append(v)
+        return out
+
+    def _draw_eic(self) -> None:
+        for c in self.eic_curves:
+            self.chrom.removeItem(c)
+        self.eic_curves = []
+        if self.run is None or not self.run.is_lc:
+            return
+        for i, m in enumerate(self._eic_masses()):
+            t, y = self.run.eic(m, self.eic_ppm.value())
+            curve = self.chrom.plot(t, y, pen=pg.mkPen(["#e67e22", "#1e8449", "#8e44ad", "#c0392b"][i % 4], width=1.3),
+                                    name=f"{m:.4f}")
+            self.eic_curves.append(curve)
+
+    def eic_from_formula(self) -> None:
+        try:
+            f = self._formula()
+            if f is None or self.run is None:
+                return
+            pos = self.run.majority_polarity() >= 0
+            self.eic_text.setText(", ".join(f"{m:.4f}" for m in lcms.eic_masses(f, pos)))
+        except (ValueError, KeyError) as e:
+            self.result.setText(f"<span style='color:#c0392b'>{e}</span>")
+            return
+        self._draw_eic()
+
+    def _show_ms2(self, row: int, _col: int = 0) -> None:
+        k, t, p = self.run.ms2_list()[row]
+        x, y = self.run.scan(k)
+        self._show_spectrum(x, y, f"MS2 bei {t:.1f} s, Vorläufer {p:.4f}")
+        self.vb.autoRange()
 
     def _stick(self, x, h, color: str, own: bool = False) -> None:
         if own:  # Strichspektrum selbst als Balken, das berechnete Muster kommt dann als zweites Element dazu
@@ -320,7 +474,10 @@ class MsView(QtWidgets.QWidget):
         return {"path": str(self.path) if self.path else None, "formula": self.formula.text(),
                 "adduct": self.adduct.currentText(), "method": self.method.currentText(), "found": self.found.text(),
                 "elements": self.elements.text(), "tol": self.tol.value(), "solvate": self.solvate.text(),
-                "ea": {e: w.text() for e, w in self.ea.items()}}
+                "ea": {e: w.text() for e, w in self.ea.items()},
+                "lc": {"range": list(self.region.getRegion()), "eic": self.eic_text.text(), "ppm": self.eic_ppm.value(),
+                       "bg": list(self.bg_region.getRegion()) if self.use_bg.isChecked() else None}
+                if self.run is not None and self.run.is_lc else None}
 
     def restore(self, s: dict, path: Path | None) -> None:
         self.formula.setText(s.get("formula", ""))
@@ -335,4 +492,16 @@ class MsView(QtWidgets.QWidget):
         self.calc_ea()
         if path:
             self.open_path(path)
+        lc = s.get("lc")  # älteren Sitzungen fehlt der Schlüssel
+        if lc and self.run is not None and self.run.is_lc:
+            self.eic_text.setText(lc.get("eic", ""))
+            self.eic_ppm.setValue(lc.get("ppm", 10.0))
+            self._busy = True
+            self.region.setRegion(lc["range"])
+            if lc.get("bg"):
+                self.bg_region.setRegion(lc["bg"])
+            self.use_bg.setChecked(bool(lc.get("bg")))
+            self._busy = False
+            self._draw_eic()
+            self._range_changed()
         self.calculate()
