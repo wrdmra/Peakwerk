@@ -89,7 +89,7 @@ class RamanView(QtWidgets.QWidget):
     def open_dialog(self) -> None:
         start = ui.settings().value("last_dir", "")
         f, _ = QtWidgets.QFileDialog.getOpenFileName(self, "Raman-Spektrum öffnen", start,
-                                                     "Raman (*.csv *.txt *.dat *.asc);;Alle (*)")
+                                                     "Raman (*.csv *.txt *.dat *.asc *.spc *.jdx *.dx *.jcamp);;Alle (*)")
         if f:
             self.open_path(Path(f))
 
@@ -100,7 +100,8 @@ class RamanView(QtWidgets.QWidget):
             QtWidgets.QMessageBox.warning(self, "Raman", str(e))
             return
         self.path = path
-        self.name.setText(f"<b>{path.name}</b><br>{self.x.min():.0f}–{self.x.max():.0f} cm⁻¹, {len(self.x)} Punkte")
+        self.name.setText(f"<b>{path.name}</b><br>{self.x.min():.0f}–{self.x.max():.0f} cm⁻¹, {len(self.x)} Punkte"
+                          + (f"<br>{h}" if (h := core.hint(path)) else ""))
         self.analyse()
         self.vb.autoRange(padding=0.05)
 

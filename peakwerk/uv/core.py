@@ -8,16 +8,61 @@ from pathlib import Path
 
 import numpy as np
 
+from .. import spc
+from ..ir.core import JCAMP_EXT, jcamp_type, read_jcamp
 from ..ms.core import read_spectrum
 
 
 def load(path: Path) -> tuple[np.ndarray, np.ndarray]:
     """Wellenlänge in nm (aufsteigend) und Extinktion. Liegen die x-Werte über 2000, ist es eine Wellenzahl in cm⁻¹
-    (wird umgerechnet); Werte bis 100 mit Maximum über 5 gelten als %T."""
+    (wird umgerechnet); Werte bis 100 mit Maximum über 5 gelten als %T. Auch Thermo/Galactic SPC und JCAMP-DX."""
+    ext = Path(path).suffix.lower()
+    if ext == ".spc":
+        s = spc.read(path)
+        x, y = spc.to_nm(s), s.y
+        if s.fytype == spc.TRANSMITTANCE:
+            y = _trans(y)
+        o = np.argsort(x)
+        return x[o], to_absorbance(y[o])
+    if ext in JCAMP_EXT:
+        t = jcamp_type(path)
+        if any(k in t for k in ("NMR", "MASS", "INFRARED", "RAMAN")):
+            raise ValueError(f"Kein UV/Vis-JCAMP (DATA TYPE = {t}).")
+        x, y, trans, xu = read_jcamp(path)
+        # der IR-Leser rechnet nm und µm in cm⁻¹ um; Wellenzahlen und fehlende Einheit werden hier zu nm
+        x = 1e7 / x if any(k in xu for k in ("NANO", "MICRO", "1/CM")) and np.all(x > 0) else x
+        o = np.argsort(x)
+        return x[o], to_absorbance(_trans(y[o]) if trans else y[o])
     x, y = read_spectrum(path)
     if x.max() > 2000:  # cm⁻¹ → nm
         x, y = 1e7 / x[::-1], y[::-1]
     return x, to_absorbance(y)
+
+
+def _trans(t: np.ndarray) -> np.ndarray:
+    """Transmission (Bruchteil oder %) → Extinktion."""
+    t = t / 100 if t.max() > 1.5 else t
+    return -np.log10(np.clip(t, 1e-4, None))
+
+
+def hint(path: Path) -> str:
+    """Hinweis zur Datei (mehrere Unterspektren in SPC), sonst ''."""
+    try:
+        return spc.read(path).hint if Path(path).suffix.lower() == ".spc" else ""
+    except (OSError, ValueError):
+        return ""
+
+
+def sniff(path: Path) -> bool:
+    """True für Thermo/Galactic SPC mit UV/Vis-Typ (.spc) und JCAMP-DX mit ``##DATA TYPE=UV/VIS …`` (.jdx/.dx/
+    .jcamp). Liest nur den Anfang, wirft nie, CSV/TXT → False."""
+    try:
+        ext = Path(path).suffix.lower()
+        if ext == ".spc":
+            return spc.method(path) == "uv"
+        return ext in JCAMP_EXT and "UV" in jcamp_type(path)
+    except Exception:  # noqa: BLE001 - sniff darf nie werfen
+        return False
 
 
 def to_absorbance(y: np.ndarray) -> np.ndarray:
