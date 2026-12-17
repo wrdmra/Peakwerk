@@ -69,7 +69,7 @@ class XrdView(QtWidgets.QWidget):
         g.addRow("Toleranz", self.tol)
         g.addRow(self.ref_name)
         side = ui.inspector(
-            ui.column(ui.button("Diffraktogramm öffnen …", self.open_dialog, "XY/CSV/TXT: 2θ (°), Intensität",
+            ui.column(ui.button("Diffraktogramm öffnen …", self.open_dialog, "XY/CSV/TXT (2θ, Intensität), PANalytical .xrdml, Bruker .brml, Rigaku .rasx/.ras",
                                 primary=True), self.name),
             ui.Section("Auswertung", f), ui.Section("Referenzvergleich", g))
 
@@ -97,7 +97,7 @@ class XrdView(QtWidgets.QWidget):
     def _ask(self, title: str) -> Path | None:
         start = ui.settings().value("last_dir", "")
         f, _ = QtWidgets.QFileDialog.getOpenFileName(self, title, start,
-                                                     "Diffraktogramm (*.xy *.csv *.txt *.dat *.asc);;Alle (*)")
+                                                     "Diffraktogramm (*.xy *.csv *.txt *.dat *.asc *.xrdml *.brml *.rasx *.ras);;Alle (*)")
         return Path(f) if f else None
 
     def open_dialog(self) -> None:
@@ -116,10 +116,12 @@ class XrdView(QtWidgets.QWidget):
 
     def open_path(self, path: Path) -> None:
         try:
-            self.tt, self.y = core.load(path)
+            self.tt, self.y, info = core.read(path)
         except (OSError, ValueError) as e:
             QtWidgets.QMessageBox.warning(self, "PXRD", str(e))
             return
+        if info.get("anode"):  # Strahlung aus dem Dateikopf (Gerätedateien)
+            self.anode.setCurrentText(info["anode"])
         self.path = path
         self.name.setText(f"<b>{ui.breakable(path.name)}</b><br>2θ {self.tt.min():.1f}–{self.tt.max():.1f}°, {len(self.tt)} Punkte")
         self.curve.setData(self.tt, self.y)

@@ -29,11 +29,128 @@ def _field_unit(path) -> float | None:
     return None
 
 
+def _sibling(path: Path, suffix: str) -> Path | None:
+    """Datei gleichen Namens mit anderer Endung (Groß-/Kleinschreibung egal)."""
+    for q in Path(path).parent.iterdir():
+        if q.stem == Path(path).stem and q.suffix.lower() == suffix:
+            return q
+    return None
+
+
+def _head(path: Path, n: int = 4096) -> bytes:
+    with Path(path).open("rb") as f:
+        return f.read(n)
+
+
+def sniff(path: Path) -> bool:
+    """Bruker BES3T (.DSC/.DTA mit #DESC) oder ESP/WinEPR (.par/.spc mit Parameterdatei)? Prüft Endung, Begleitdatei und
+    Inhalt, wirft nie. Eine .spc ohne passende .par (Galactic-SPC) und eine .dta ohne .dsc (Gamry) sind False."""
+    try:
+        p = Path(path)
+        suf = p.suffix.lower()
+        if suf in (".dsc", ".dta"):
+            dsc = p if suf == ".dsc" else _sibling(p, ".dsc")
+            return bool(dsc and _sibling(p, ".dta") and b"#DESC" in _head(dsc))
+        if suf in (".par", ".spc"):
+            par = p if suf == ".par" else _sibling(p, ".par")
+            return bool(par and _sibling(p, ".spc") and (b"ANZ" in _head(par) or b"RES" in _head(par)))
+    except OSError:
+        pass
+    return False
+
+
+def _keyvals(text: str) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for ln in re.split(r"[\r\n]+", text):
+        k = ln.strip().split(None, 1)
+        if k and not k[0].startswith(("*", "#")):
+            out.setdefault(k[0], k[1].strip().strip("'") if len(k) > 1 else "")
+    return out
+
+
+def read(path) -> tuple[np.ndarray, np.ndarray, dict]:
+    """Feld in mT, Signal und ``nu_ghz`` (Mikrowellenfrequenz aus dem Kopf, falls vorhanden). Liest Bruker BES3T
+    (.DSC/.DTA), ESP/WinEPR (.par/.spc; jeweils eine der beiden Dateien genügt) sowie CSV/TXT (siehe ``load``)."""
+    path = Path(path)
+    suf = path.suffix.lower()
+    if suf in (".dsc", ".dta"):
+        return _read_bes3t(path)
+    if suf in (".par", ".spc"):
+        return _read_esp(path)
+    b, y = load(path)
+    return b, y, {}
+
+
+def _read_bes3t(path: Path):
+    dsc, dta = _sibling(path, ".dsc"), _sibling(path, ".dta")
+    if not dsc or not dta:
+        raise ValueError("Zu einem Bruker-EPR-Spektrum gehören .DSC und .DTA im selben Ordner.")
+    kv = _keyvals(dsc.read_text(encoding="latin-1"))
+    try:
+        n = int(kv["XPTS"])
+        x0, w = float(kv["XMIN"]), float(kv["XWID"])
+    except (KeyError, ValueError) as e:
+        raise ValueError("Die .DSC-Datei enthält keine gültige Feldachse (XPTS/XMIN/XWID).") from e
+    f = {"G": 0.1, "T": 1000.0, "MT": 1.0}.get(kv.get("XUNI", "G").upper())
+    if f is None:
+        raise ValueError(f"Die x-Achse ist nicht in Feldeinheiten (XUNI = {kv.get('XUNI')}); kein cw-EPR-Spektrum.")
+    code = {"C": "i1", "S": "i2", "I": "i4", "F": "f4", "D": "f8"}.get(kv.get("IRFMT", "D").upper())
+    if code is None or kv.get("BSEQ", "BIG").upper() not in ("BIG", "LIT"):
+        raise ValueError("Datentyp (IRFMT) oder Byte-Reihenfolge (BSEQ) der .DSC-Datei nicht unterstützt.")
+    dt = np.dtype(code).newbyteorder(">" if kv.get("BSEQ", "BIG").upper() == "BIG" else "<")
+    ikkf = kv.get("IKKF", "REAL").upper()
+    if ikkf not in ("REAL", "CPLX"):
+        raise ValueError(f"Komplexformat IKKF = {ikkf} nicht unterstützt.")
+    cplx = ikkf == "CPLX"
+    raw = np.fromfile(dta, dtype=dt)
+    # shortcut: bei komplexen oder mehrspurigen (2D) Daten nur Realteil der ersten Spur; 2D-Auswertung nachrüsten
+    y = raw[0::2] if cplx else raw
+    if len(y) < n or n < 2:
+        raise ValueError("Die .DTA-Datei ist kürzer als in der .DSC angegeben.")
+    y = y[:n].astype(float)
+    b = (x0 + w * np.arange(n) / (n - 1)) * f
+    try:
+        nu = float(kv["MWFQ"]) / 1e9
+    except (KeyError, ValueError):
+        nu = None
+    return b, y, {"nu_ghz": nu} if nu and nu > 0 else {}
+
+
+def _read_esp(path: Path):
+    par, spc = _sibling(path, ".par"), _sibling(path, ".spc")
+    if not par or not spc:
+        raise ValueError("Zu einem ESP-/WinEPR-Spektrum gehören .par und .spc im selben Ordner.")
+    text = par.read_text(encoding="latin-1")
+    kv = _keyvals(text)
+    try:
+        center, sweep = float(kv["HCF"]), float(kv["HSW"])
+        n = int(kv.get("ANZ") or kv["RES"])
+    except (KeyError, ValueError) as e:
+        raise ValueError("Die .par-Datei enthält keine gültigen Angaben HCF/HSW/ANZ(RES).") from e
+    f = {"G": 0.1, "T": 1000.0, "MT": 1.0}.get(kv.get("JUN", "G").upper())
+    if f is None:
+        raise ValueError(f"Feldeinheit JUN = {kv.get('JUN')} nicht unterstützt.")
+    # shortcut: float32 mit Byte-Reihenfolge nach „DOS Format“ (little endian), sonst big endian; nur reelle Daten
+    dt = np.dtype("<f4" if text.lstrip().startswith("DOS") else ">f4")
+    y = np.fromfile(spc, dtype=dt)
+    if len(y) != n or n < 2:
+        raise ValueError(f"Die .spc-Datei hat {len(y)} Werte, die .par-Datei nennt {n}.")
+    b = (center + sweep * (np.arange(n) / (n - 1) - 0.5)) * f
+    try:
+        nu = float(kv["MF"])
+    except (KeyError, ValueError):
+        nu = 0
+    return b, y.astype(float), {"nu_ghz": nu} if nu > 0 else {}
+
+
 def load(path) -> tuple[np.ndarray, np.ndarray]:
     """Feld in mT (aufsteigend) und Signal. Einheit der Feldspalte aus dem Kopf („[mT]“, „(G)“, „[T]“) wird nach mT
     umgerechnet (1 mT = 10 G). Ohne Einheitsangabe gelten Werte über 1000 als Gauß (X-Band ≈ 3400 G).
+    Bruker-Dateien (.DSC/.DTA, .par/.spc) werden über ``read`` gelesen.
     shortcut: Rückfall ohne Einheit rät nach der Größe, bei Q-/W-Band in mT (über 1000 mT) Einheit im Kopf angeben;
     Kopfformate nur aus der Beschreibung bekannt, mit echter Gerätedatei (z. B. Bruker-ASCII-Export) prüfen."""
+    if Path(path).suffix.lower() in (".dsc", ".dta", ".par", ".spc"):
+        return read(path)[:2]
     b, y = read_spectrum(path)
     f = _field_unit(path)
     if f is None:

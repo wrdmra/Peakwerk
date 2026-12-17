@@ -426,6 +426,8 @@ Tab, `;` oder `,`, auch Dezimalkomma) oder AIA/ANDI-`.cdf` (netCDF-3, ASTM E1947
 ## PXRD (Pulverdiffraktometrie)
 
 - **Öffnen:** `.xy` (wird immer als Diffraktogramm geöffnet), CSV/TXT/DAT mit 2θ und Intensität.
+  Gerätedateien: PANalytical `.xrdml`, Bruker `.brml`, Rigaku `.rasx` und `.ras` (Strahlung wird aus dem Kopf übernommen;
+  Bruker `.raw` wird nicht gelesen, bitte als `.xy`/`.brml` exportieren).
 - **Reflexe:** Untergrund nach SNIP (gestrichelt), Lage (Schwerpunkt der oberen Hälfte), d-Wert nach Bragg für
   Cu/Co/Mo/Fe/Cr/Ag Kα1, relative Intensität, Halbwertsbreite und Kristallitgröße nach Scherrer (K einstellbar,
   Gerätebreite eines Standards wird abgezogen). Doppelklick zoomt zum Reflex.
@@ -479,7 +481,8 @@ umgerechnet, µs/ms für Phosphoreszenz wählbar), logarithmisch mit Residuen.
 ## EPR
 
 Reiter **EPR** (`peakwerk/epr/`): Ableitungsspektrum als CSV/TXT (Feld in mT oder G – Werte über 1000 gelten als G –,
-Signal).
+Signal). Direkt lesbar sind auch Bruker BES3T (`.DSC`/`.DTA`) und ESP/WinEPR (`.par`/`.spc`); die Mikrowellenfrequenz kommt
+aus dem Kopf.
 - **Linien** aus Maximum/Minimum-Paaren (Schwelle mindestens 6× Rauschen), Mitte am Nulldurchgang,
   g = 71,4477 · ν(GHz) / B(mT), Linienbreite ΔBpp; Mikrowellenfrequenz aus dem Messprotokoll eintragen.
 - **Hyperfein-Multiplett:** giso aus der Mitte, A aus dem mittleren Linienabstand (mT und MHz), Kernspin I = (n−1)/2
