@@ -296,9 +296,30 @@ def _observed_pattern(peaks: list[tuple[float, float]], found: float, z: int, to
 
 # ----------------------------------------------------------------------------- Spektrum
 
+def _average(scans: list[tuple[np.ndarray, np.ndarray]], tol_ppm: float = 10.0) -> tuple[np.ndarray, np.ndarray]:
+    """Scans (m/z, Intensität) mitteln: Zentroide verschiedener Scans innerhalb ``tol_ppm`` werden zu einem Peak
+    zusammengefasst (intensitätsgewichtetes m/z, Intensität gemittelt über die Scans)."""
+    if not scans:
+        raise ValueError("Keine MS1-Scans in der Datei")
+    mz = np.concatenate([s[0] for s in scans]).astype(float)
+    inten = np.concatenate([s[1] for s in scans]).astype(float)
+    order = np.argsort(mz)
+    mz, inten = mz[order], inten[order]
+    new = np.r_[True, np.diff(mz) > mz[1:] * tol_ppm * 1e-6]  # Lücke > tol: neuer Peak
+    idx = np.cumsum(new) - 1
+    total = np.bincount(idx, inten)
+    center = np.bincount(idx, mz * inten) / np.where(total > 0, total, 1)
+    keep = total > 0
+    return center[keep], total[keep] / len(scans)
+
+
+def _xml_open(path: Path):
+    import gzip
+    return gzip.open(path, "rb") if Path(path).suffix.lower() == ".gz" else open(path, "rb")
+
+
 def read_mzxml(path: Path, tol_ppm: float = 10.0) -> tuple[np.ndarray, np.ndarray]:
-    """mzXML (z. B. Bruker-Export): alle MS1-Scans gemittelt. Zentroide verschiedener Scans innerhalb ``tol_ppm``
-    werden zu einem Peak zusammengefasst (intensitätsgewichtetes m/z, Intensität gemittelt über die Scans).
+    """mzXML (z. B. Bruker-Export): alle MS1-Scans gemittelt (siehe ``_average``).
 
     shortcut: Profil-Scans werden wie Zentroide behandelt, MS2 und Chromatogramm (TIC je Scan) nicht gezeigt; nachrüsten,
     wenn LC-MS-Läufe statt Direkteinspritzung kommen.
@@ -307,7 +328,7 @@ def read_mzxml(path: Path, tol_ppm: float = 10.0) -> tuple[np.ndarray, np.ndarra
     import xml.etree.ElementTree as ET
     import zlib
 
-    mz, inten, scans = [], [], 0
+    scans = []
     for _, el in ET.iterparse(path):
         if el.tag.rsplit("}", 1)[-1] != "scan" or el.get("msLevel", "1") != "1":
             continue
@@ -318,27 +339,196 @@ def read_mzxml(path: Path, tol_ppm: float = 10.0) -> tuple[np.ndarray, np.ndarra
         if peaks.get("compressionType") == "zlib":
             raw = zlib.decompress(raw)
         a = np.frombuffer(raw, dtype=">f8" if peaks.get("precision") == "64" else ">f4").reshape(-1, 2)  # m/z, int
-        mz.append(a[:, 0]), inten.append(a[:, 1])
-        scans += 1
+        scans.append((a[:, 0], a[:, 1]))
         el.clear()
     if not scans:
         raise ValueError(f"Keine MS1-Scans in {path}")
-    mz, inten = np.concatenate(mz).astype(float), np.concatenate(inten).astype(float)
-    order = np.argsort(mz)
-    mz, inten = mz[order], inten[order]
-    new = np.r_[True, np.diff(mz) > mz[1:] * tol_ppm * 1e-6]  # Lücke > tol: neuer Peak
-    idx = np.cumsum(new) - 1
-    total = np.bincount(idx, inten)
-    center = np.bincount(idx, mz * inten) / np.where(total > 0, total, 1)
-    keep = total > 0
-    return center[keep], total[keep] / scans
+    return _average(scans, tol_ppm)
+
+
+def read_mzml(path: Path, tol_ppm: float = 10.0) -> tuple[np.ndarray, np.ndarray]:
+    """mzML (PSI-Standard, auch ``.mzML.gz``): alle MS1-Spektren gemittelt wie bei mzXML; gibt es keines, das erste
+    Spektrum mit Daten. Binärarrays: base64, optional zlib, 32/64 bit (CV-Begriffe MS:1000521/523, 574, 514/515).
+
+    shortcut: Profil-Spektren werden wie Zentroide behandelt, MS-Numpress und Chromatogramme nicht gelesen;
+    nachrüsten, wenn solche Dateien kommen."""
+    import base64
+    import xml.etree.ElementTree as ET
+    import zlib
+
+    def acc(el) -> dict[str, str]:  # CV-Begriffe eines Elements: Accession -> value
+        return {c.get("accession", ""): c.get("value", "") for c in el if c.tag.rsplit("}", 1)[-1] == "cvParam"}
+
+    ms1, other = [], []
+    try:
+        with _xml_open(path) as fh:
+            for _, el in ET.iterparse(fh):
+                if el.tag.rsplit("}", 1)[-1] != "spectrum":
+                    continue
+                arrays = {}
+                for bda in el.iter():
+                    if bda.tag.rsplit("}", 1)[-1] != "binaryDataArray":
+                        continue
+                    cv = acc(bda)
+                    kind = "mz" if "MS:1000514" in cv else "int" if "MS:1000515" in cv else None
+                    b = next((c for c in bda if c.tag.rsplit("}", 1)[-1] == "binary"), None)
+                    if kind is None or b is None or not (b.text or "").strip():
+                        continue
+                    if any(k.startswith("MS:10023") for k in cv):  # MS-Numpress-Begriffe
+                        raise ValueError(f"MS-Numpress-Kompression in {path} wird nicht unterstützt")
+                    raw = base64.b64decode(b.text)
+                    if "MS:1000574" in cv:
+                        raw = zlib.decompress(raw)
+                    arrays[kind] = np.frombuffer(raw, dtype="<f8" if "MS:1000523" in cv else "<f4")
+                if len(arrays) == 2 and len(arrays["mz"]) == len(arrays["int"]):
+                    (ms1 if acc(el).get("MS:1000511", "1") == "1" else other).append((arrays["mz"], arrays["int"]))
+                el.clear()
+    except (ET.ParseError, EOFError, OSError, zlib.error, ValueError) as e:
+        if isinstance(e, ValueError) and "Numpress" in str(e):
+            raise
+        raise ValueError(f"mzML nicht lesbar ({path.name}): {e}") from e
+    if ms1:
+        return _average(ms1, tol_ppm)
+    if other:
+        return _average(other[:1], tol_ppm)
+    raise ValueError(f"Keine Spektren in {path}")
+
+
+def read_mgf(path: Path) -> tuple[np.ndarray, np.ndarray]:
+    """MGF (Mascot Generic Format): erstes Spektrum (``BEGIN IONS`` … ``END IONS``), Zeilen „m/z Intensität [Ladung]“.
+
+    shortcut: nur das erste Spektrum; bei mehreren kommt eine Warnung (``warnings``). Nachrüsten: Spektrenauswahl."""
+    import warnings
+    first, n, inside = [], 0, False
+    for line in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
+        line = line.strip()
+        if line.upper() == "BEGIN IONS":
+            inside, n = True, n + 1
+        elif line.upper() == "END IONS":
+            inside = False
+        elif inside and n == 1 and line and (line[0].isdigit() or line[0] in "+-."):
+            cells = line.replace(",", ".").split()
+            try:
+                first.append((float(cells[0]), float(cells[1])))
+            except (ValueError, IndexError):
+                continue
+    if n > 1:
+        warnings.warn(f"{Path(path).name}: {n} Spektren, es wird nur das erste gelesen", stacklevel=2)
+    if len(first) < 1:
+        raise ValueError(f"Kein Spektrum mit Peaks in {path}")
+    a = np.array(sorted(first))
+    return a[:, 0], a[:, 1]
+
+
+def read_jcamp_ms(path: Path) -> tuple[np.ndarray, np.ndarray]:
+    """JCAMP-DX ``MASS SPECTRUM`` mit ``##PEAK TABLE=(XY..XY)`` oder ``##XYPOINTS=(XY..XY)`` (Paare, getrennt durch
+    Leerzeichen, Komma oder Semikolon; XFACTOR/YFACTOR angewendet).
+
+    shortcut: nur Peaktabellen, kein komprimiertes ``XYDATA`` (Profil) und nur der erste Block; nachrüsten, wenn
+    Profil-MS als JCAMP kommt."""
+    text = Path(path).read_text(encoding="utf-8", errors="replace")
+    if not re.search(r"##DATA TYPE=\s*(LINK\s*,\s*)?MASS SPECTR", text, re.I):
+        raise ValueError(f"Kein JCAMP-DX-Massenspektrum: {path}")
+    m = re.search(r"##(?:PEAK TABLE|XYPOINTS)=\s*\(XY\.\.XY\)[^\n]*\n(.*?)(?=^##|\Z)", text, re.S | re.M)
+    if not m:
+        raise ValueError(f"JCAMP-DX ohne Peaktabelle (PEAK TABLE=(XY..XY)) in {path}; komprimiertes XYDATA wird nicht gelesen")
+
+    def factor(key: str) -> float:
+        f = re.search(rf"##{key}=\s*([-+0-9.eE]+)", text)
+        return float(f.group(1)) if f else 1.0
+
+    v = np.array([float(t) for t in re.split(r"[\s,;]+", m.group(1).strip()) if t])
+    if len(v) < 2 or len(v) % 2:
+        raise ValueError(f"Peaktabelle in {path} nicht lesbar")
+    x, y = v[0::2] * factor("XFACTOR"), v[1::2] * factor("YFACTOR")
+    order = np.argsort(x)
+    return x[order], y[order]
+
+
+def _netcdf(path: Path):
+    """netCDF-3-Datei öffnen (AIA/ANDI); netCDF-4/HDF5 und Fremdformate werden mit klarer Meldung abgelehnt."""
+    from scipy.io import netcdf_file
+    with open(path, "rb") as fh:
+        magic = fh.read(4)
+    if magic[:4] == b"\x89HDF":
+        raise ValueError(f"{Path(path).name}: netCDF-4/HDF5 wird nicht unterstützt (nur netCDF-3 / AIA); "
+                         "im Gerätehersteller-Programm als AIA/ANDI-CDF (netCDF-3) exportieren")
+    if magic[:3] != b"CDF":
+        raise ValueError(f"{Path(path).name}: keine netCDF-Datei")
+    try:
+        return netcdf_file(path, mmap=False)
+    except Exception as e:  # scipy wirft je nach Schaden TypeError/ValueError/struct.error
+        raise ValueError(f"{Path(path).name}: netCDF-Datei nicht lesbar ({e})") from e
+
+
+def read_aia_ms(path: Path, tol_ppm: float = 10.0) -> tuple[np.ndarray, np.ndarray]:
+    """AIA/ANDI-MS (ASTM E2077, netCDF-3, ``.cdf``): alle Scans gemittelt (``mass_values``, ``intensity_values``,
+    Scan-Anfänge in ``scan_index``).
+
+    shortcut: Zentroid-Scans angenommen, kein Chromatogramm (TIC) und keine Scanauswahl; nachrüsten bei GC-MS-Läufen."""
+    nc = _netcdf(path)
+    try:
+        v = nc.variables
+        if "mass_values" not in v or "intensity_values" not in v:
+            raise ValueError(f"{Path(path).name}: keine AIA-MS-Datei (mass_values/intensity_values fehlen)")
+        scale = lambda var: np.asarray(var[:], dtype=float) * float(getattr(var, "scale_factor", 1.0))  # noqa: E731
+        mz, inten = scale(v["mass_values"]), scale(v["intensity_values"])
+        starts = np.asarray(v["scan_index"][:], dtype=int) if "scan_index" in v else np.array([0])
+    finally:
+        nc.close()
+    if len(mz) != len(inten) or len(mz) == 0:
+        raise ValueError(f"{Path(path).name}: AIA-MS ohne Massen")
+    starts = starts[(starts >= 0) & (starts < len(mz))]
+    parts = np.split(np.arange(len(mz)), starts[1:]) if len(starts) else [np.arange(len(mz))]
+    return _average([(mz[i], inten[i]) for i in parts if len(i)], tol_ppm)
+
+
+def sniff(path: Path) -> bool:
+    """True, wenn ``path`` eindeutig ein MS-Format ist: mzML(.gz), mzXML, MGF, JCAMP-DX ``MASS SPECTRUM``, AIA-MS
+    (``.cdf`` mit ``mass_values``). Prüft Endung und Dateikopf, wirft nie; CSV/TXT liefert immer False."""
+    try:
+        path = Path(path)
+        if not path.is_file():
+            return False
+        name = path.name.lower()
+        with open(path, "rb") as fh:
+            head = fh.read(65536)
+        if name.endswith(".mzml.gz"):
+            import gzip
+            with gzip.open(path, "rb") as g:
+                h = g.read(4096)
+            return b"<mzML" in h or b"<indexedmzML" in h
+        txt = head[:4096].decode("utf-8", errors="ignore")
+        if name.endswith(".mzml"):
+            return "<mzML" in txt or "<indexedmzML" in txt
+        if name.endswith(".mzxml"):
+            return "<mzXML" in txt or "<msRun" in txt
+        if name.endswith(".mgf"):
+            return "BEGIN IONS" in head.decode("utf-8", errors="ignore")
+        if name.endswith((".jdx", ".dx", ".jcamp")):
+            return re.search(r"##DATA TYPE=\s*(LINK\s*,\s*)?MASS SPECTR", txt, re.I) is not None
+        if name.endswith(".cdf"):
+            return head[:3] == b"CDF" and b"mass_values" in head
+    except Exception:
+        pass
+    return False
 
 
 def read_spectrum(path: Path) -> tuple[np.ndarray, np.ndarray]:
     """Zwei Spalten m/z, Intensität (CSV/TXT, Tab, ';' oder ','; auch Dezimalkomma). Kopfzeilen werden übersprungen.
-    mzXML wird über ``read_mzxml`` gelesen."""
+    Originalformate: mzXML, mzML(.gz), MGF, JCAMP-DX (MASS SPECTRUM), AIA-MS (.cdf) über ``read_*``; Erkennung
+    für Drag & Drop: ``sniff``."""
     if Path(path).suffix.lower() == ".mzxml":
         return read_mzxml(path)
+    suffix = Path(path).name.lower()
+    if suffix.endswith((".mzml", ".mzml.gz")):
+        return read_mzml(path)
+    if suffix.endswith(".mgf"):
+        return read_mgf(path)
+    if suffix.endswith((".jdx", ".dx", ".jcamp")):
+        return read_jcamp_ms(path)
+    if suffix.endswith(".cdf"):
+        return read_aia_ms(path)
     rows = []
     for line in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
         # shortcut: ',' trennt nur, wenn weder Tab noch ';' vorkommt; sonst ist ',' Dezimalkomma (wie IR-Einfügen)

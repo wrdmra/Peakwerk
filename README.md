@@ -353,6 +353,8 @@ Reiter **MS** (`peakwerk/ms/`), auch ohne Spektrum nutzbar:
 - **Massenspektrum** als CSV/TXT (m/z, Intensität; Tab, `;` oder `,`, auch Dezimalkomma), Profil oder Strichspektrum.
   Peaks werden gepickt, der stärkste wird als gemessener Wert vorgeschlagen; Doppelklick auf einen Peak übernimmt ihn.
   CSV-Dateien, die im MS-Reiter abgelegt werden, öffnen als Massenspektrum (sonst als IR).
+  Originalformate: mzXML, mzML (auch `.mzML.gz`; MS1-Scans gemittelt), MGF (erstes Spektrum), JCAMP-DX
+  (`MASS SPECTRUM`, Peaktabelle) und AIA-MS (`.cdf`, netCDF-3, gemittelt).
 - **Elementaranalyse (CHNS):** C/H/N/S in % aus derselben Formel, optional mit Solvat (`0.5 H2O`, `1/3 CH2Cl2`);
   gefundene Werte (auch mit Dezimalkomma) werden gegen die übliche Grenze ± 0,4 % geprüft (grün/rot), dazu die Zeile
   `Anal. calcd for C13H18O2: C 75.69, H 8.80. Found: C 75.52, H 8.91.`
@@ -397,7 +399,7 @@ Reiter **UV/Vis** (`peakwerk/uv/`): Spektrum als CSV/TXT (Wellenlänge in nm ode
 ## HPLC/GC
 
 Reiter **HPLC/GC** (`peakwerk/chrom/`): Chromatogramm als CSV/TXT/ASC (Zeit in min oder s – wird erkannt –, Signal;
-Tab, `;` oder `,`, auch Dezimalkomma).
+Tab, `;` oder `,`, auch Dezimalkomma) oder AIA/ANDI-`.cdf` (netCDF-3, ASTM E1947).
 - **Peaks** ab S/N 10 (einstellbar); Grenzen vom Maximum abwärts bis auf Rauschniveau oder bis zum Tal zum Nachbarn
   (Lotfällung), Fläche über der Geraden zwischen den Grenzpunkten (eingezeichnet und schattiert).
 - **Tabelle:** tR, Beginn, Ende, Höhe, Fläche, Flächen-% (Hauptpeak fett), für Excel kopierbar; Doppelklick zoomt.
