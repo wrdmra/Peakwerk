@@ -296,8 +296,49 @@ def _observed_pattern(peaks: list[tuple[float, float]], found: float, z: int, to
 
 # ----------------------------------------------------------------------------- Spektrum
 
+def read_mzxml(path: Path, tol_ppm: float = 10.0) -> tuple[np.ndarray, np.ndarray]:
+    """mzXML (z. B. Bruker-Export): alle MS1-Scans gemittelt. Zentroide verschiedener Scans innerhalb ``tol_ppm``
+    werden zu einem Peak zusammengefasst (intensitätsgewichtetes m/z, Intensität gemittelt über die Scans).
+
+    shortcut: Profil-Scans werden wie Zentroide behandelt, MS2 und Chromatogramm (TIC je Scan) nicht gezeigt; nachrüsten,
+    wenn LC-MS-Läufe statt Direkteinspritzung kommen.
+    """
+    import base64
+    import xml.etree.ElementTree as ET
+    import zlib
+
+    mz, inten, scans = [], [], 0
+    for _, el in ET.iterparse(path):
+        if el.tag.rsplit("}", 1)[-1] != "scan" or el.get("msLevel", "1") != "1":
+            continue
+        peaks = next((c for c in el if c.tag.rsplit("}", 1)[-1] == "peaks"), None)
+        if peaks is None or not (peaks.text or "").strip():
+            continue
+        raw = base64.b64decode(peaks.text)
+        if peaks.get("compressionType") == "zlib":
+            raw = zlib.decompress(raw)
+        a = np.frombuffer(raw, dtype=">f8" if peaks.get("precision") == "64" else ">f4").reshape(-1, 2)  # m/z, int
+        mz.append(a[:, 0]), inten.append(a[:, 1])
+        scans += 1
+        el.clear()
+    if not scans:
+        raise ValueError(f"Keine MS1-Scans in {path}")
+    mz, inten = np.concatenate(mz).astype(float), np.concatenate(inten).astype(float)
+    order = np.argsort(mz)
+    mz, inten = mz[order], inten[order]
+    new = np.r_[True, np.diff(mz) > mz[1:] * tol_ppm * 1e-6]  # Lücke > tol: neuer Peak
+    idx = np.cumsum(new) - 1
+    total = np.bincount(idx, inten)
+    center = np.bincount(idx, mz * inten) / np.where(total > 0, total, 1)
+    keep = total > 0
+    return center[keep], total[keep] / scans
+
+
 def read_spectrum(path: Path) -> tuple[np.ndarray, np.ndarray]:
-    """Zwei Spalten m/z, Intensität (CSV/TXT, Tab, ';' oder ','; auch Dezimalkomma). Kopfzeilen werden übersprungen."""
+    """Zwei Spalten m/z, Intensität (CSV/TXT, Tab, ';' oder ','; auch Dezimalkomma). Kopfzeilen werden übersprungen.
+    mzXML wird über ``read_mzxml`` gelesen."""
+    if Path(path).suffix.lower() == ".mzxml":
+        return read_mzxml(path)
     rows = []
     for line in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
         # shortcut: ',' trennt nur, wenn weder Tab noch ';' vorkommt; sonst ist ',' Dezimalkomma (wie IR-Einfügen)

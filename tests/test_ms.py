@@ -95,3 +95,26 @@ def test_elementaranalyse():
     assert ms.composition(ms.with_solvate(ibu, "1/3 CH2Cl2"))["C"] < c["C"]
     with pytest.raises(ValueError):
         ms.with_solvate(ibu, "halb Wasser")
+
+
+def test_mzxml_mittelt_scans(tmp_path):
+    # Zwei MS1-Scans (einer zlib-komprimiert) und ein MS2-Scan, der nicht mitzählen darf
+    import base64
+    import zlib
+
+    def peaks(pairs, z=False):
+        raw = np.array(pairs, dtype=">f4").tobytes()
+        attr = ' compressionType="zlib"' if z else ""
+        return f'<peaks precision="32" byteOrder="network" pairOrder="m/z-int"{attr}>' \
+               f'{base64.b64encode(zlib.compress(raw) if z else raw).decode()}</peaks>'
+
+    xml = ('<mzXML xmlns="http://sashimi.sourceforge.net/schema_revision/mzXML_2.1"><msRun>'
+           f'<scan num="1" msLevel="1">{peaks([[271.1437, 100], [300.0, 50]])}</scan>'
+           f'<scan num="2" msLevel="1">{peaks([[271.1440, 300]], z=True)}</scan>'
+           f'<scan num="3" msLevel="2">{peaks([[100.0, 999]])}</scan></msRun></mzXML>')
+    f = tmp_path / "probe.mzXML"
+    f.write_text(xml, encoding="utf-8")
+    x, y = ms.read_spectrum(f)
+    assert len(x) == 2  # 271.1437 und 271.1440 liegen 1,1 ppm auseinander: ein Peak
+    assert x[0] == pytest.approx((271.1437 * 100 + 271.1440 * 300) / 400, abs=1e-4)
+    assert y.tolist() == pytest.approx([200, 25])  # Summe / 2 Scans

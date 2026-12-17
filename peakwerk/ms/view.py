@@ -125,7 +125,7 @@ class MsView(QtWidgets.QWidget):
     def open_dialog(self) -> None:
         start = ui.settings().value("last_dir", "")
         f, _ = QtWidgets.QFileDialog.getOpenFileName(self, "Massenspektrum öffnen", start,
-                                                     "Massenspektren (*.csv *.txt *.xy);;Alle (*)")
+                                                     "Massenspektren (*.csv *.txt *.xy *.mzXML);;Alle (*)")
         if f:
             self.open_path(Path(f))
 
