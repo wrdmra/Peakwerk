@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import html
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -131,7 +133,9 @@ class MsView(QtWidgets.QWidget):
 
     def open_path(self, path: Path) -> None:
         try:
-            self.x, self.y = core.read_spectrum(path)
+            with warnings.catch_warnings(record=True) as notes:  # z. B. MGF mit mehreren Spektren
+                warnings.simplefilter("always")
+                self.x, self.y = core.read_spectrum(path)
         except (OSError, ValueError) as e:
             QtWidgets.QMessageBox.warning(self, "MS", str(e))
             return
@@ -140,7 +144,8 @@ class MsView(QtWidgets.QWidget):
         top = float(self.y.max()) or 1.0
         self.peaks = core.pick(self.x, self.y)
         self.name.setText(f"<b>{ui.breakable(path.name)}</b><br>{len(self.x)} Punkte, "
-                          f"{'Strichspektrum' if core.is_centroid(self.x) else 'Profil'}, {len(self.peaks)} Peaks")
+                          f"{'Strichspektrum' if core.is_centroid(self.x) else 'Profil'}, {len(self.peaks)} Peaks"
+                          + "".join(f"<br>{html.escape(str(n.message))}" for n in notes))
         _fill(self.peak_t, [[f"{m:.4f}", f"{100 * i / top:.1f}"] for m, i in sorted(self.peaks, key=lambda p: -p[1])])
         if core.is_centroid(self.x):
             self.curve.setData([], [])

@@ -52,6 +52,22 @@ NAV = [
     ("Elektrochemie & Magnetik", ("#f1ecf9", "#6940a5"), [(CvView, "CV", "Redoxpotentiale, Reversibilität"),
                                                           (EprView, "EP", "g-Werte, Hyperfeinkopplung")]),
 ]
+def sniffed(p: Path):
+    """Reiter, dessen Kernmodul die Datei bzw. den Ordner am Inhalt als eigenes Geräteformat erkennt (sniff), sonst
+    None. CSV/TXT erkennt keiner: die gehen weiter nach Endung bzw. in den offenen Reiter."""
+    import importlib
+
+    for cls in MODULES:
+        try:
+            mod = importlib.import_module(cls.__module__.rsplit(".", 1)[0] + ".core")
+        except ImportError:
+            continue
+        sniff = getattr(mod, "sniff", None)
+        if sniff is not None and sniff(p):
+            return cls
+    return None
+
+
 IR_SUFFIXES = {".csv", ".txt", ".dpt", ".jdx", ".dx", ".jcamp"}
 SESSION = ".aprog"
 
@@ -432,7 +448,9 @@ class MainWindow(QtWidgets.QMainWindow):
             return self.load(p)
         self._remember(p)
         cur = self.tabs.currentWidget()
-        if p.is_file() and isinstance(cur, (MsView, UvView, ChromView, ThermalView, XrdView, PlView, CvView, DecayView, EprView, RamanView, CdView, DlsView)) and p.suffix.lower() in (".csv", ".txt", ".xy", ".dat", ".asc"):
+        if (owner := sniffed(p)) is not None:  # Gerätedatei, am Inhalt eindeutig erkannt (Ablegen wie Öffnen)
+            self._show(owner).open_path(p)
+        elif p.is_file() and isinstance(cur,(MsView, UvView, ChromView, ThermalView, XrdView, PlView, CvView, DecayView, EprView, RamanView, CdView, DlsView)) and p.suffix.lower() in (".csv", ".txt", ".xy", ".dat", ".asc"):
             cur.open_path(p)  # CSV ist mehrdeutig: im MS- bzw. UV-Reiter abgelegt = Spektrum dieser Art
         elif p.is_file() and p.suffix.lower() == ".mzxml":  # Massenspektrometer-Export (z. B. Bruker timsTOF)
             self._show(MsView).open_path(p)
