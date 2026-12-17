@@ -4,13 +4,54 @@ Intensität und Halbwertsbreite, typische Zuordnungen, D/G-Verhältnis für Kohl
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 
+from .. import spc
+from ..ir.core import JCAMP_EXT, jcamp_type, read_jcamp
 from ..ms.core import read_spectrum
 from ..xrd.core import background
 
-load = read_spectrum
+
+def load(path: Path) -> tuple[np.ndarray, np.ndarray]:
+    """Raman-Verschiebung in cm⁻¹ (aufsteigend) und Intensität; CSV/TXT, Thermo/Galactic SPC und JCAMP-DX."""
+    ext = Path(path).suffix.lower()
+    if ext == ".spc":
+        s = spc.read(path)
+        if s.fxtype not in (spc.RAMAN_SHIFT, spc.WAVENUMBER):
+            raise ValueError("Diese SPC-Datei hat keine Raman-Verschiebung (cm⁻¹) als x-Achse.")
+        o = np.argsort(s.x)
+        return s.x[o], s.y[o]
+    if ext in JCAMP_EXT:
+        t = jcamp_type(path)
+        if any(k in t for k in ("NMR", "MASS", "INFRARED", "UV")):
+            raise ValueError(f"Kein Raman-JCAMP (DATA TYPE = {t}).")
+        x, y, _, xu = read_jcamp(path)
+        if any(k in xu for k in ("NANO", "MICRO")):
+            raise ValueError("Raman-JCAMP mit Wellenlängenachse wird nicht unterstützt (erwartet 1/CM).")
+        return x, y
+    return read_spectrum(path)
+
+
+def hint(path: Path) -> str:
+    """Hinweis zur Datei (mehrere Unterspektren in SPC), sonst ''."""
+    try:
+        return spc.read(path).hint if Path(path).suffix.lower() == ".spc" else ""
+    except (OSError, ValueError):
+        return ""
+
+
+def sniff(path: Path) -> bool:
+    """True für Thermo/Galactic SPC mit Raman-Typ (.spc) und JCAMP-DX mit ``##DATA TYPE=RAMAN …`` (.jdx/.dx/.jcamp).
+    Liest nur den Anfang, wirft nie, CSV/TXT → False."""
+    try:
+        ext = Path(path).suffix.lower()
+        if ext == ".spc":
+            return spc.method(path) == "raman"
+        return ext in JCAMP_EXT and "RAMAN" in jcamp_type(path)
+    except Exception:  # noqa: BLE001 - sniff darf nie werfen
+        return False
 
 # Typische Raman-Banden (stark Raman-aktiv, oft IR-schwach); (von, bis, Gruppe)
 GROUPS = [

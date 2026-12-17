@@ -324,6 +324,7 @@ werden abgelehnt.
 
 CSV (auch deutsches Excel mit `;` und Dezimalkomma) oder JCAMP-DX öffnen, optional Summenformel, ATR-Korrektur und
 Basislinie → Peaks mit Zuordnung und funktionelle Gruppen mit Wahrscheinlichkeit (Modell aus wrdmra/ir).
+Originaldateien: Bruker OPUS (`.0`, `.1`, …, Absorbanzspektrum) und Thermo/Galactic SPC (`.spc`, erstes Unterspektrum), auch per Drag & Drop.
 **Referenz überlagern:** zweites Spektrum (Edukt, Literatur) in Orange, mit Korrelation und den Banden, die nur in
 Probe bzw. Referenz vorkommen. **NIST-Bibliothek:** beim ersten Mal im Hintergrund herunterladen (~500 Spektren,
 20–30 min), dann Bibliothekssuche mit Einschätzung (eindeutig/wahrscheinlich/unsicher).
@@ -367,7 +368,8 @@ Reiter **MS** (`peakwerk/ms/`), auch ohne Spektrum nutzbar:
 ## UV/Vis
 
 Reiter **UV/Vis** (`peakwerk/uv/`): Spektrum als CSV/TXT (Wellenlänge in nm oder Wellenzahl in cm⁻¹, Extinktion oder
-%T – wird erkannt und umgerechnet; Tab, `;` oder `,`, auch Dezimalkomma).
+%T – wird erkannt und umgerechnet; Tab, `;` oder `,`, auch Dezimalkomma). Auch Thermo/Galactic SPC (`.spc`) und
+JCAMP-DX (`##DATA TYPE=UV/VIS SPECTRUM`) lassen sich öffnen.
 - **λmax** ab einer wählbaren Wellenlänge (Vorgabe 200 nm: darunter absorbieren Lösungsmittel und Küvette), mit
   Mindest-Prominenz; Werte im Spektrum beschriftet, Doppelklick in der Tabelle zoomt zur Bande.
 - **ε nach Lambert-Beer** (ε = A / (c · d)): Konzentration in mg/mL plus Summenformel/SMILES (Molmasse aus den
@@ -495,7 +497,8 @@ aus dem Kopf.
 
 ## Raman
 
-Reiter **Raman** (`peakwerk/raman/`): Spektrum als CSV/TXT (Raman-Verschiebung in cm⁻¹, Intensität).
+Reiter **Raman** (`peakwerk/raman/`): Spektrum als CSV/TXT (Raman-Verschiebung in cm⁻¹, Intensität), Thermo/Galactic SPC (`.spc`) oder
+JCAMP-DX (`##DATA TYPE=RAMAN SPECTRUM`).
 - **Basislinie** (SNIP, gegen Fluoreszenzuntergrund; Fensterbreite einstellbar), Rohspektrum und Basislinie blass.
 - **Banden** mit relativer Intensität (vs/s/m/w), Halbwertsbreite und typischer Zuordnung (S–S, C–S, C≡C/C≡N, C=C,
   Ringatmung, M–O/M–N, Gitterschwingungen …); Doppelklick zoomt.

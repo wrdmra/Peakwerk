@@ -111,7 +111,7 @@ class UvView(QtWidgets.QWidget):
     def open_dialog(self) -> None:
         start = ui.settings().value("last_dir", "")
         f, _ = QtWidgets.QFileDialog.getOpenFileName(self, "UV/Vis-Spektrum öffnen", start,
-                                                     "UV/Vis (*.csv *.txt *.dat);;Alle (*)")
+                                                     "UV/Vis (*.csv *.txt *.dat *.spc *.jdx *.dx *.jcamp);;Alle (*)")
         if f:
             self.open_path(Path(f))
 
@@ -122,7 +122,8 @@ class UvView(QtWidgets.QWidget):
             QtWidgets.QMessageBox.warning(self, "UV/Vis", str(e))
             return
         self.path = path
-        self.name.setText(f"<b>{ui.breakable(path.name)}</b><br>{self.x.min():.0f}–{self.x.max():.0f} nm, {len(self.x)} Punkte")
+        self.name.setText(f"<b>{ui.breakable(path.name)}</b><br>{self.x.min():.0f}–{self.x.max():.0f} nm, {len(self.x)} Punkte"
+                          + (f"<br>{h}" if (h := core.hint(path)) else ""))
         self.curve.setData(self.x, self.y)
         self.vb.autoRange()
         self.analyse()

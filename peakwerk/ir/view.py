@@ -15,7 +15,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from ..nmr.view import BLUE, PEAK_C, LEAD_C, _fill, _table
 from .. import ui
 from ..plot import label_font, make_plot, spread, text_px
-from . import analyze, irlib, library, measurement, structure
+from . import analyze, core, irlib, library, measurement, structure
 
 BANDS = [(3200, 3650, "O–H / N–H"), (2800, 3100, "C–H"), (2100, 2270, "Dreifachbindung"),
          (1650, 1820, "C=O"), (1450, 1650, "C=C / Aromat"), (400, 1500, "Fingerprint")]
@@ -84,7 +84,7 @@ class IrView(QtWidgets.QWidget):
             compare.addWidget(ui.button(text, fn, tip))
         compare.addWidget(self.compare)
         side = ui.inspector(
-            ui.column(ui.button("IR-Spektrum öffnen …", self.open_dialog, "CSV, TXT, DPT, JCAMP-DX", primary=True),
+            ui.column(ui.button("IR-Spektrum öffnen …", self.open_dialog, "CSV, TXT, DPT, JCAMP-DX, SPC, OPUS", primary=True),
                       ui.button("Aus Zwischenablage einfügen (Strg+V)", lambda: self.paste_clipboard(),
                                 "Zwei Spalten (Wellenzahl, Intensität) aus Excel o. ä.; Tab, ; oder , getrennt, "
                                 "auch Dezimalkomma"),
@@ -141,7 +141,7 @@ class IrView(QtWidgets.QWidget):
     def open_dialog(self) -> None:
         start = ui.settings().value("last_dir", "")
         f, _ = QtWidgets.QFileDialog.getOpenFileName(self, "IR-Spektrum öffnen", start,
-                                                     "IR-Spektren (*.csv *.txt *.dpt *.jdx *.dx *.jcamp);;Alle (*)")
+                                                     "IR-Spektren (*.csv *.txt *.dpt *.jdx *.dx *.jcamp *.spc *.[0-9]*);;Alle (*)")
         if f:
             w = self.window()
             (w.open_path if hasattr(w, "open_path") else self.open_path)(Path(f))
@@ -200,7 +200,8 @@ class IrView(QtWidgets.QWidget):
         self.path, self.ref = path, None
         self.compare.clear()
         self._clear_analysis()
-        self.name.setText(f"<b>{ui.breakable(path.name)}</b><br>{ui.breakable(str(path.parent))}")
+        self.name.setText(f"<b>{ui.breakable(path.name)}</b><br>{ui.breakable(str(path.parent))}"
+                          + (f"<br>{h}" if (h := core.hint(path)) else ""))
         self.redraw(autorange=True)
 
     def _load(self):
@@ -331,7 +332,7 @@ class IrView(QtWidgets.QWidget):
             QtWidgets.QMessageBox.information(self, "Referenz", "Zuerst die Probe öffnen.")
             return
         f, _ = QtWidgets.QFileDialog.getOpenFileName(self, "Referenzspektrum", str(self.path.parent),
-                                                     "IR-Spektren (*.csv *.txt *.dpt *.jdx *.dx *.jcamp);;Alle (*)")
+                                                     "IR-Spektren (*.csv *.txt *.dpt *.jdx *.dx *.jcamp *.spc *.[0-9]*);;Alle (*)")
         if f:
             self.set_reference(Path(f))
 
