@@ -10,9 +10,102 @@ from pathlib import Path
 import numpy as np
 
 
+def _head(path: Path, n: int = 4096) -> str:
+    with open(path, "rb") as f:
+        return f.read(n).decode("cp1252", errors="replace").lstrip("\ufeff")
+
+
+def sniff(path: Path) -> bool:
+    """Gamry-DTA (erste Zeile EXPLAIN, Technik CV/LSV; Bruker-EPR-.DTA ist binär), BioLogic-MPT (EC-Lab, Voltammetrie)
+    oder CH-Instruments-Text (Kopf mit Init E und Potential/V, Current/A). Reines CSV/TXT: False."""
+    try:
+        path = Path(path)
+        if not path.is_file():
+            return False
+        h, ext = _head(path), path.suffix.lower()
+        if ext == ".dta" and h.startswith("EXPLAIN"):
+            m = re.search(r"^TAG\t(\w+)", h, re.M)
+            return bool(m) and m.group(1).upper() in ("CV", "LSV")
+        if ext == ".mpt" and h.startswith("EC-Lab ASCII FILE"):
+            return "Voltammetry" in h
+        return ext == ".txt" and "Init E (V)" in h and bool(re.search(r"Potential/V,\s*Current/A", h))
+    except Exception:
+        return False
+
+
+def _num(c: str) -> float:
+    return float(c.strip().replace(",", "."))
+
+
+def _gamry(text: str, name: str) -> tuple[np.ndarray, np.ndarray]:
+    """Gamry-DTA: alle CURVEn-Tabellen (Spaltenkopf, Einheitenzeile, Daten) hintereinander; Vf (sonst Vm) und Im in A."""
+    tag = re.search(r"^TAG\t(\w+)", text, re.M)
+    if not tag or tag.group(1).upper() not in ("CV", "LSV"):
+        raise ValueError(f"{name}: Gamry-Technik {tag.group(1) if tag else 'unbekannt'} – nur CV und LSV werden gelesen")
+    rows, cols, skip = [], None, 0
+    for line in text.splitlines():
+        if re.match(r"CURVE\d+\tTABLE", line):
+            cols, skip = [], 2  # Spaltenkopf + Einheitenzeile folgen
+        elif cols is not None and line.startswith("\t"):
+            cells = line.split("\t")[1:]
+            if skip == 2:
+                cols, skip = cells, 1
+                if "Im" not in cols or not ({"Vf", "Vm"} & set(cols)):
+                    raise ValueError(f"{name}: Spalten Vf/Vm und Im fehlen")
+            elif skip == 1:
+                skip = 0
+            else:
+                ev, ii = cols.index("Vf" if "Vf" in cols else "Vm"), cols.index("Im")
+                try:
+                    rows.append((_num(cells[ev]), _num(cells[ii])))
+                except (ValueError, IndexError):
+                    pass
+        elif cols is not None and line.strip():
+            cols = None  # nächster Block (z. B. EXPERIMENTABORTED)
+    if len(rows) < 10:
+        raise ValueError(f"Keine Potential- und Stromdaten in {name}")
+    a = np.array(rows)
+    return a[:, 0], a[:, 1]
+
+
+def _mpt(text: str, name: str) -> tuple[np.ndarray, np.ndarray]:
+    """BioLogic EC-Lab-Textexport: ``Nb header lines : N``, die letzte Kopfzeile nennt die Spalten (Ewe/V, <I>/mA …).
+    Potential in V, Strom in A (aus der Einheit im Spaltennamen umgerechnet)."""
+    lines = text.splitlines()
+    m = re.search(r"Nb header lines\s*:\s*(\d+)", "\n".join(lines[:3]))
+    if not m or int(m.group(1)) < 3 or int(m.group(1)) > len(lines):
+        raise ValueError(f"{name}: Kopfzeilenzahl (Nb header lines) fehlt oder ist ungültig")
+    n = int(m.group(1))
+    if "Voltammetry" not in "\n".join(lines[:n]):
+        raise ValueError(f"{name}: keine Voltammetrie-Messung (nur CV und LSV werden gelesen)")
+    cols = lines[n - 1].split("\t")
+    e = next((k for k, c in enumerate(cols) if re.match(r"<?Ewe>?/(m?V)$", c.strip())), None)
+    i = next((k for k, c in enumerate(cols) if re.match(r"<?I>?/[pnµu]?m?A$", c.strip().replace("\xb5", "µ"))), None)
+    if e is None or i is None:
+        raise ValueError(f"{name}: Spalten Ewe/V und I/mA fehlen")
+    e_f = 1e-3 if cols[e].strip().endswith("mV") else 1.0
+    i_f = {"A": 1.0, "mA": 1e-3, "µA": 1e-6, "uA": 1e-6, "nA": 1e-9, "pA": 1e-12}[cols[i].strip().split("/")[1]]
+    rows = []
+    for line in lines[n:]:
+        cells = line.split("\t")
+        try:
+            rows.append((_num(cells[e]) * e_f, _num(cells[i]) * i_f))
+        except (ValueError, IndexError):
+            continue
+    if len(rows) < 10:
+        raise ValueError(f"Keine Potential- und Stromdaten in {name}")
+    a = np.array(rows)
+    return a[:, 0], a[:, 1]
+
+
 def load(path: Path) -> tuple[np.ndarray, np.ndarray]:
     """Potential (V) und Strom in Messreihenfolge – nicht sortieren, sonst gehen Hin- und Rücklauf durcheinander.
-    Spalten über die Kopfzeile (Potential/E/WE…, Current/I…), sonst die ersten beiden. mV wird in V umgerechnet."""
+    Spalten über die Kopfzeile (Potential/E/WE…, Current/I…), sonst die ersten beiden. mV wird in V umgerechnet.
+    Gamry-.DTA (CV/LSV) und BioLogic-.mpt (Voltammetrie) werden an ihrem Kopf erkannt (Strom dann in A)."""
+    h = _head(Path(path))
+    if h.startswith("EXPLAIN") or h.startswith("EC-Lab ASCII FILE"):
+        text = Path(path).read_bytes().decode("cp1252", errors="replace").lstrip("\ufeff")
+        return (_gamry if h.startswith("EXPLAIN") else _mpt)(text, Path(path).name)
     e_col, i_col, mv, rows = 0, 1, False, []
     for line in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
         sep = "\t" if "\t" in line else ";" if ";" in line else "," if "," in line else None
