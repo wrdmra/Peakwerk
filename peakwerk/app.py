@@ -434,6 +434,8 @@ class MainWindow(QtWidgets.QMainWindow):
         cur = self.tabs.currentWidget()
         if p.is_file() and isinstance(cur, (MsView, UvView, ChromView, ThermalView, XrdView, PlView, CvView, DecayView, EprView, RamanView, CdView, DlsView)) and p.suffix.lower() in (".csv", ".txt", ".xy", ".dat", ".asc"):
             cur.open_path(p)  # CSV ist mehrdeutig: im MS- bzw. UV-Reiter abgelegt = Spektrum dieser Art
+        elif p.is_file() and p.suffix.lower() == ".mzxml":  # Massenspektrometer-Export (z. B. Bruker timsTOF)
+            self._show(MsView).open_path(p)
         elif p.is_file() and p.suffix.lower() in (".cif", ".res", ".ins", ".fcf", ".hkl"):  # Einkristall: CIF oder SHELX
             self._show(CifView).open_path(p)
         elif p.is_file() and p.suffix.lower() == ".xy":  # übliches Exportformat der Diffraktometer
