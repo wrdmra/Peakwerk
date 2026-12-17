@@ -119,7 +119,10 @@ def _drop(app, target, path):
 
 # Gerätedateien, im NMR-Reiter abgelegt, landen am Inhalt erkannt im richtigen Reiter (nicht im offenen)
 DEVICE_FILES = [("ms/tiny.pwiz.1.1.mzML", "MsView"), ("ms/test.mgf", "MsView"), ("ms/ethylbenzene_ei.jdx", "MsView"),
-                ("ir/aceton.jdx", "IrView"), ("cv/gamry_cv.dta", "CvView")]
+                ("ir/aceton.jdx", "IrView"), ("cv/gamry_cv.dta", "CvView"),
+                ("xrd/XRD-918-16_10.xrdml", "XrdView"), ("xrd/23-012-AG_2thomegascan_long.brml", "XrdView"),
+                ("xrd/TwoTheta_scan_powder.rasx", "XrdView"), ("epr/130406SB_CaWO4_Er_CW_5K_20.DTA", "EprView"),
+                ("epr/130406SB_CaWO4_Er_CW_5K_20.DSC", "EprView"), ("epr/CuSO4_001.spc", "EprView")]
 
 
 def test_drop_device_files_open_in_matching_tab():
