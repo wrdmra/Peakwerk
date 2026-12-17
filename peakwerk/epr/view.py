@@ -56,7 +56,7 @@ class EprView(QtWidgets.QWidget):
         f.addRow(self.multiplet)
         side = ui.inspector(
             ui.column(ui.button("EPR-Spektrum öffnen …", self.open_dialog,
-                                "CSV/TXT: Feld (mT oder G), Signal (1. Ableitung)", primary=True), self.name),
+                                "CSV/TXT: Feld (mT oder G), Signal (1. Ableitung); Bruker .DSC/.DTA oder .par/.spc", primary=True), self.name),
             ui.Section("Messung & Auswertung", f))
 
         self.table = _table(["B / mT", "g", "ΔBpp / mT", "Höhe"])
@@ -80,16 +80,18 @@ class EprView(QtWidgets.QWidget):
     def open_dialog(self) -> None:
         start = ui.settings().value("last_dir", "")
         f, _ = QtWidgets.QFileDialog.getOpenFileName(self, "EPR-Spektrum öffnen", start,
-                                                     "EPR (*.csv *.txt *.dat *.asc);;Alle (*)")
+                                                     "EPR (*.csv *.txt *.dat *.asc *.dsc *.dta *.par *.spc);;Alle (*)")
         if f:
             self.open_path(Path(f))
 
     def open_path(self, path: Path) -> None:
         try:
-            self.b, self.y = core.load(path)
+            self.b, self.y, info = core.read(path)
         except (OSError, ValueError) as e:
             QtWidgets.QMessageBox.warning(self, "EPR", str(e))
             return
+        if info.get("nu_ghz"):  # Mikrowellenfrequenz aus dem Dateikopf (Bruker)
+            self.nu.setValue(info["nu_ghz"])
         self.path = path
         self.name.setText(f"<b>{ui.breakable(path.name)}</b><br>{self.b.min():.1f}–{self.b.max():.1f} mT, {len(self.b)} Punkte")
         self.curve.setData(self.b, self.y)
