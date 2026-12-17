@@ -436,7 +436,8 @@ Tab, `;` oder `,`, auch Dezimalkomma).
 
 ## CV (Cyclovoltammetrie)
 
-- **Öffnen:** CSV/TXT mit Potential und Strom (Spalten über die Kopfzeile, mV wird erkannt); die Messreihenfolge
+- **Öffnen:** CSV/TXT mit Potential und Strom (Spalten über die Kopfzeile, mV wird erkannt) sowie Originaldateien von
+  Gamry (`.DTA`, nur CV/LSV), BioLogic EC-Lab (`.mpt`, Textexport) und CH Instruments (Text); die Messreihenfolge
   bleibt erhalten, Hin- und Rückläufe werden an den Umkehrpunkten getrennt. Alle Zyklen blass, der gewählte kräftig.
 - **Redoxpaare:** anodische und kathodische Peaks (Strom über der Grundlinie des Abschnitts) werden zu Paaren
   zusammengefasst: Epa, Epc, E1/2, ΔEp, ipc/ipa und Einstufung reversibel (ΔEp ≤ 90 mV, ipc/ipa 0,8–1,2),
