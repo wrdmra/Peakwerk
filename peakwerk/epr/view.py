@@ -91,7 +91,7 @@ class EprView(QtWidgets.QWidget):
             QtWidgets.QMessageBox.warning(self, "EPR", str(e))
             return
         self.path = path
-        self.name.setText(f"<b>{path.name}</b><br>{self.b.min():.1f}–{self.b.max():.1f} mT, {len(self.b)} Punkte")
+        self.name.setText(f"<b>{ui.breakable(path.name)}</b><br>{self.b.min():.1f}–{self.b.max():.1f} mT, {len(self.b)} Punkte")
         self.curve.setData(self.b, self.y)
         self.analyse()
         self.vb.autoRange(padding=0.08)

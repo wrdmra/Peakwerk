@@ -1027,7 +1027,7 @@ class CifView(QtWidgets.QWidget):
         self.plot.atom_filter = None
         self.filter_button.setText("Atomfilter …")
         _fill(self.measure_table, [])  # Messungen gehören zur alten Struktur
-        self.name.setText(f"<b>{path.name}</b><br>{core.formula(self.d) or 'ohne Summenformel'}")
+        self.name.setText(f"<b>{ui.breakable(path.name)}</b><br>{core.formula(self.d) or 'ohne Summenformel'}")
         self._build()
 
     def _bond_width(self, value):

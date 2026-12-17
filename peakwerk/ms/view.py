@@ -139,7 +139,7 @@ class MsView(QtWidgets.QWidget):
         self.path = path
         top = float(self.y.max()) or 1.0
         self.peaks = core.pick(self.x, self.y)
-        self.name.setText(f"<b>{path.name}</b><br>{len(self.x)} Punkte, "
+        self.name.setText(f"<b>{ui.breakable(path.name)}</b><br>{len(self.x)} Punkte, "
                           f"{'Strichspektrum' if core.is_centroid(self.x) else 'Profil'}, {len(self.peaks)} Peaks")
         _fill(self.peak_t, [[f"{m:.4f}", f"{100 * i / top:.1f}"] for m, i in sorted(self.peaks, key=lambda p: -p[1])])
         if core.is_centroid(self.x):

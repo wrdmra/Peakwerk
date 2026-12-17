@@ -103,7 +103,7 @@ class CvView(QtWidgets.QWidget):
             return
         self.path = path
         n = max(1, len(core.sweeps(self.e)) // 2)
-        self.name.setText(f"<b>{path.name}</b><br>{self.e.min():.2f} bis {self.e.max():.2f} V, {n} Zyklus/Zyklen")
+        self.name.setText(f"<b>{ui.breakable(path.name)}</b><br>{self.e.min():.2f} bis {self.e.max():.2f} V, {n} Zyklus/Zyklen")
         self.cycle.setMaximum(n)
         self.curve.setData(self.e, self.i)
         self.analyse()

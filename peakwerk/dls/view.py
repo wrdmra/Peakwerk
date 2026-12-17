@@ -117,7 +117,7 @@ class DlsView(QtWidgets.QWidget):
         parts = [f"{len(d.d)} Größenklassen, {d.d.min():.3g}–{d.d.max():.4g} nm"] if len(d.d) else []
         if d.tau is not None:
             parts.append(f"g2(τ) mit {len(d.tau)} Punkten")
-        self.name.setText(f"<b>{path.name}</b><br>" + ", ".join(parts))
+        self.name.setText(f"<b>{ui.breakable(path.name)}</b><br>" + ", ".join(parts))
         self.basis.blockSignals(True)
         keep = self.basis.currentData()
         self.basis.clear()

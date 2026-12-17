@@ -595,7 +595,7 @@ class NmrView(QtWidgets.QWidget):
         if not self.ds:
             return
         s = self.ds.spec
-        self.info.setText(f"<b>{s.path.parent.name} / {s.path.name}</b><br>{s.nucleus}, {s.mhz:.2f} MHz, "
+        self.info.setText(f"<b>{ui.breakable(s.path.parent.name + " / " + s.path.name)}</b><br>{s.nucleus}, {s.mhz:.2f} MHz, "
                           f"{s.solvent or 'Lösungsmittel unbekannt'}, Pulsprogramm {s.pulprog}<br>"
                           f"Quelle: {'aus FID verarbeitet' if s.from_fid else 'pdata/1 (TopSpin)'}"
                           + (f"<br>{s.title}" if s.title else ""))

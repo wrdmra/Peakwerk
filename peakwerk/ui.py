@@ -39,6 +39,14 @@ class Section(QtWidgets.QWidget):
         self.body.setVisible(on)
 
 
+def breakable(text: str) -> str:
+    """Dateinamen in der Seitenleiste umbrechbar machen: Nullbreiten-Leerzeichen nach _ - . / (Qt bricht sonst
+    nur an Leerzeichen um, ein langes Wort würde die Spalte verbreitern)."""
+    for c in "_-./":
+        text = text.replace(c, c + "\u200b")
+    return text
+
+
 def inspector(*sections: QtWidgets.QWidget, width: int = 310) -> QtWidgets.QScrollArea:
     """Schmale rechte Spalte: Abschnitte untereinander, bei Bedarf scrollbar."""
     inner = QtWidgets.QWidget()
@@ -59,6 +67,10 @@ def inspector(*sections: QtWidgets.QWidget, width: int = 310) -> QtWidgets.QScro
     for w in inner.findChildren(QtWidgets.QAbstractSpinBox) + inner.findChildren(QtWidgets.QComboBox):
         w.setMinimumWidth(48)
         w.setSizePolicy(QtWidgets.QSizePolicy.Policy.Ignored, w.sizePolicy().verticalPolicy())
+    # umbrechende Label (Ergebniszeilen mit langen Formeln): Wunschbreite statt Wortbreite, nie breiter als die Spalte
+    for lb in inner.findChildren(QtWidgets.QLabel):
+        if lb.wordWrap():
+            lb.setSizePolicy(QtWidgets.QSizePolicy.Policy.Ignored, lb.sizePolicy().verticalPolicy())
     area.setFixedWidth(width)
     return area
 

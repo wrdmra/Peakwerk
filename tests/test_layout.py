@@ -196,3 +196,40 @@ def test_calibration_survives_reevaluation(tmp_path):
     session.save(w, f)
     assert '"calibrated"' in f.read_text(encoding="utf-8")
     app.processEvents()
+
+
+LANGER_NAME = "Ibuprofen_HRMS_ESI_positiv_2026-12-17_Messung_Nr_0042_final"
+
+
+def _passt(area):
+    return area.widget().minimumSizeHint().width() <= area.viewport().width()
+
+
+def test_langer_dateiname_sprengt_seitenleiste_nicht(tmp_path):
+    """Ein langer Dateiname ohne Leerzeichen darf die rechte Spalte nie breiter machen (MS-Reiter und alle Infokarten)."""
+    from peakwerk import ui
+
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = MainWindow()
+    w.resize(1400, 900)
+    w.show()
+    # echte Datei im MS-Reiter
+    ms = next(v for v in w.views if type(v).__name__ == "MsView")
+    f = tmp_path / (LANGER_NAME + ".csv")
+    f.write_text("mz,intensity\n" + "\n".join(f"{100 + i},{(i * 7) % 100}" for i in range(200)) + "\n")
+    ms.open_path(f)
+    app.processEvents()
+    assert ms.name.text().count("\u200b") > 0
+    assert _passt(ms.findChild(QtWidgets.QScrollArea, "inspectorArea"))
+    # alle Reiter: der lange Name darf die Mindestbreite nicht über die mit kurzem Namen heben
+    # (PL und CIF sind unabhängig vom Namen schon breiter als die Spalte)
+    for v in w.views:
+        for area in v.findChildren(QtWidgets.QScrollArea, "inspectorArea"):
+            cards = area.widget().findChildren(QtWidgets.QLabel, "infoCard")
+            for text in ("x.csv", LANGER_NAME + ".csv"):
+                for card in cards:
+                    card.setText(f"<b>{ui.breakable(text)}</b><br>1 Punkte")
+                app.processEvents()
+                if text == "x.csv":
+                    kurz = area.widget().minimumSizeHint().width()
+            assert area.widget().minimumSizeHint().width() <= max(kurz, area.viewport().width()), type(v).__name__

@@ -200,7 +200,7 @@ class IrView(QtWidgets.QWidget):
         self.path, self.ref = path, None
         self.compare.clear()
         self._clear_analysis()
-        self.name.setText(f"<b>{path.name}</b><br>{path.parent}")
+        self.name.setText(f"<b>{ui.breakable(path.name)}</b><br>{ui.breakable(str(path.parent))}")
         self.redraw(autorange=True)
 
     def _load(self):
