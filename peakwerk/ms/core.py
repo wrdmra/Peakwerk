@@ -321,8 +321,8 @@ def _xml_open(path: Path):
 def read_mzxml(path: Path, tol_ppm: float = 10.0) -> tuple[np.ndarray, np.ndarray]:
     """mzXML (z. B. Bruker-Export): alle MS1-Scans gemittelt (siehe ``_average``).
 
-    shortcut: Profil-Scans werden wie Zentroide behandelt, MS2 und Chromatogramm (TIC je Scan) nicht gezeigt; nachrüsten,
-    wenn LC-MS-Läufe statt Direkteinspritzung kommen.
+    Chromatogramm, Zeitbereich und MS2: ``peakwerk.ms.lcms.Run``.
+    shortcut: Profil-Scans werden wie Zentroide behandelt; nachrüsten, wenn Profil-Dateien kommen.
     """
     import base64
     import xml.etree.ElementTree as ET
@@ -350,7 +350,7 @@ def read_mzml(path: Path, tol_ppm: float = 10.0) -> tuple[np.ndarray, np.ndarray
     """mzML (PSI-Standard, auch ``.mzML.gz``): alle MS1-Spektren gemittelt wie bei mzXML; gibt es keines, das erste
     Spektrum mit Daten. Binärarrays: base64, optional zlib, 32/64 bit (CV-Begriffe MS:1000521/523, 574, 514/515).
 
-    shortcut: Profil-Spektren werden wie Zentroide behandelt, MS-Numpress und Chromatogramme nicht gelesen;
+    shortcut: Profil-Spektren werden wie Zentroide behandelt, MS-Numpress nicht gelesen (Chromatogramm: ``lcms.Run``);
     nachrüsten, wenn solche Dateien kommen."""
     import base64
     import xml.etree.ElementTree as ET
@@ -465,7 +465,7 @@ def read_aia_ms(path: Path, tol_ppm: float = 10.0) -> tuple[np.ndarray, np.ndarr
     """AIA/ANDI-MS (ASTM E2077, netCDF-3, ``.cdf``): alle Scans gemittelt (``mass_values``, ``intensity_values``,
     Scan-Anfänge in ``scan_index``).
 
-    shortcut: Zentroid-Scans angenommen, kein Chromatogramm (TIC) und keine Scanauswahl; nachrüsten bei GC-MS-Läufen."""
+    shortcut: Zentroid-Scans angenommen, Chromatogramm und Zeitbereich über ``lcms.Run``."""
     nc = _netcdf(path)
     try:
         v = nc.variables
