@@ -435,6 +435,8 @@ def load(path: Path, from_fid: bool = False, lb: float | None = None, proc: dict
     ``lb`` überschreibt LB."""
     import nmrglue as ng
     path = Path(path)
+    if _kind(path):  # JEOL, Varian oder NMRPipe statt Bruker
+        return _load_foreign(path, lb, proc or {})
     pdata = path / "pdata" / "1"
     acq = ng.bruker.read_acqus_file(str(path))
     proc = {**read_proc(path), **(proc or {})}
@@ -461,21 +463,143 @@ def load(path: Path, from_fid: bool = False, lb: float | None = None, proc: dict
     dic, data = ng.bruker.read(str(path))
     data = dc_correct(data, int(proc.get("BC_mod", 0)))  # vor dem Filter: das FID-Ende ist dort reines Rauschen
     data = ng.bruker.remove_digital_filter(dic, data)
-    sw = float(_p(dic, "acqus", "SW_h", 1.0))
-    if lb is None:
-        lb = proc.get("LB", 0.3 if meta["nucleus"] == "1H" else 1.0)
-    proc = {**proc, "LB": float(lb)}
-    data = apodize(data, proc, sw)
-    size = int(proc.get("SI", 0)) or 2 * len(data)  # SI aus procs, sonst einmal Zero-Filling
-    size = min(1 << int(np.ceil(np.log2(max(size, 2)))), 1 << 18)
-    data = ng.proc_base.fft(ng.proc_base.zf_size(data[:size], size))[::-1]  # SI < TD: FID abschneiden wie TopSpin
+    data, proc, lb = _transform(data, float(_p(dic, "acqus", "SW_h", 1.0)), meta["nucleus"], proc, lb)
     ppm = np.asarray(bruker.ppm_scale(dic, len(data)), dtype=np.float64)
-    spec = Spectrum(complex_data=data, ppm=ppm, mhz=float(_p(dic, "acqus", "SFO1", 0.0)), from_fid=True, lb=lb,
-                    proc=proc, **meta)
+    return _phased(Spectrum(complex_data=data, ppm=ppm, mhz=float(_p(dic, "acqus", "SFO1", 0.0)), from_fid=True,
+                            lb=lb, proc=proc, **meta))
+
+
+def _transform(fid: np.ndarray, sw: float, nucleus: str, proc: dict, lb: float | None, flip: bool = True):
+    """Fensterfunktion, Zero-Filling und Fourier-Transformation einer FID (für alle Hersteller gleich).
+    ``flip``: höchste ppm links (Bruker, JEOL, NMRPipe); Varian-Rohdaten liegen schon so. Gibt (Spektrum, proc, lb)."""
+    import nmrglue as ng
+    if lb is None:
+        lb = proc.get("LB", 0.3 if nucleus == "1H" else 1.0)
+    proc = {**proc, "LB": float(lb)}
+    fid = apodize(fid, proc, sw)
+    size = int(proc.get("SI", 0)) or 2 * len(fid)  # SI aus procs, sonst einmal Zero-Filling
+    size = min(1 << int(np.ceil(np.log2(max(size, 2)))), 1 << 18)
+    data = ng.proc_base.fft(ng.proc_base.zf_size(fid[:size], size))  # SI < TD: FID abschneiden wie TopSpin
+    return (data[::-1] if flip else data), proc, lb
+
+
+def _phased(spec: Spectrum) -> Spectrum:
     spec.autophase()
     spec.baseline = True
     spec.update()
     return spec
+
+
+# ---------------------------------------------------------------- JEOL, Varian/Agilent, NMRPipe (1D)
+
+_PIPE_SUFFIXES = (".fid", ".ft", ".ft1", ".ft2")  # .ft2 nur, um 2D klar abzulehnen
+_NUCLEI = {"Proton": "1H", "Carbon13": "13C", "Fluorine19": "19F", "Phosphorus31": "31P", "Nitrogen15": "15N",
+           "Silicon29": "29Si", "Deuterium": "2H", "Lithium7": "7Li", "Boron11": "11B", "Sodium23": "23Na"}
+
+
+def _is_pipe_head(head: bytes) -> bool:
+    """NMRPipe-Kopf: Float Nr. 3 (Byte 8) ist 2,345, je nach Byteordnung der Datei."""
+    import struct
+    return len(head) >= 12 and any(abs(struct.unpack(f"{o}3f", head[:12])[2] - 2.345) < 1e-3 for o in "<>")
+
+
+def _kind(path: Path) -> str | None:
+    """Herstellerformat einer 1D-/2D-Datei oder eines Ordners: ``jeol``, ``varian``, ``pipe`` oder None.
+    Liest höchstens 16 Byte und wirft nie eine Ausnahme."""
+    try:
+        path = Path(path)
+        if path.is_dir():
+            return "varian" if (path / "fid").is_file() and (path / "procpar").is_file() else None
+        if not path.is_file():
+            return None
+        if path.name in ("fid", "procpar"):
+            return "varian" if _kind(path.parent) else None
+        suffix = path.suffix.lower()
+        if suffix not in (".jdf",) + _PIPE_SUFFIXES:
+            return None
+        with path.open("rb") as f:
+            head = f.read(16)
+        if suffix == ".jdf":
+            return "jeol" if head.startswith(b"JEOL.NMR") else None
+        return "pipe" if _is_pipe_head(head) else None
+    except Exception:
+        return None
+
+
+def sniff(path: Path) -> bool:
+    """True für JEOL-Delta-Dateien (``.jdf``, Magic ``JEOL.NMR``), Varian-/Agilent-Ordner (``fid`` + ``procpar``,
+    auch die beiden Dateien selbst) und NMRPipe-Dateien (``.fid``, ``.ft``, ``.ft1``, ``.ft2``). Bruker und JCAMP: siehe
+    ``experiments`` und ``is_nmr_jcamp``."""
+    return _kind(path) is not None
+
+
+def _nucleus(name: str) -> str:
+    """Kernname im Bruker-Stil (``1H``, ``13C``) aus ``Proton``, ``Carbon13``, ``H1``, ``C13`` oder ``13C``."""
+    import re
+    name = (name or "").strip()
+    if name in _NUCLEI:
+        return _NUCLEI[name]
+    m = re.fullmatch(r"([A-Za-z]{1,2})(\d+)", name)
+    return m.group(2) + m.group(1) if m else name or "1H"
+
+
+def _axis(centre: float, sw: float, obs: float, n: int) -> np.ndarray:
+    """ppm-Achse wie bei Bruker: links die höchste ppm, Mitte bei ``centre`` (ppm), Breite ``sw`` (Hz)."""
+    return centre + (sw / 2 - np.arange(n) * sw / n) / obs
+
+
+def _load_foreign(path: Path, lb: float | None, proc: dict) -> Spectrum:
+    import nmrglue as ng
+    kind = _kind(path)
+    if kind == "varian":
+        folder = path if path.is_dir() else path.parent
+        dic, data = ng.varian.read(str(folder))
+        if data.ndim != 1:
+            raise ValueError(f"{folder.name}: Varian-Daten mit mehreren Dimensionen oder Arrays werden nicht gelesen")
+        pp = dic["procpar"]
+
+        def par(key: str, default=None):
+            v = pp.get(key, {}).get("values")
+            return v[0] if v else default
+
+        sw, obs = float(par("sw")), float(par("sfrq"))
+        ref = float(par("reffrq", obs))  # Frequenz von 0 ppm in MHz
+        # rfl/rfp: Die Referenzlinie liegt rfl Hz vom rechten Rand und hat die Frequenz rfp (Hz, bezogen auf reffrq)
+        centre = (float(par("rfp", 0)) - float(par("rfl", sw / 2)) + sw / 2) / ref
+        meta = dict(path=folder, nucleus=_nucleus(par("tn", "H1")), solvent=par("solvent") or None,
+                    pulprog=par("pslabel", ""), title=str(par("samplename", "") or par("comment", "")).strip(),
+                    mhz=obs)
+        flip = False  # shortcut: Orientierung nur aus der nmrglue-Konvention, nicht an echten Varian-Daten geprüft
+        # shortcut: lsfid/phfid und die Filterrampe der DDR-Empfänger werden nicht entfernt; die Phase fängt das auf
+    elif kind == "jeol":
+        dic, data = ng.jeol.read(str(path))
+        head, pp = dic["header"], dic["parameters"]
+        if head["data_dimension_number"] != 1:
+            raise ValueError(f"{path.name}: 2D-Spektren im JEOL-Format werden nicht gelesen")
+        if head["units"][0][2] != "second":
+            raise ValueError(f"{path.name}: JEOL-Datei ist schon transformiert; nur FIDs werden gelesen")
+        a = np.abs(data[:64])
+        data = data[int(np.argmax(a > 0.2 * a.max())):]  # Gruppenverzögerung: der Empfänger-Filter lässt die FID verspätet beginnen
+        # shortcut: Gruppenverzögerung als ganze Punkte am Einsatz der FID geschätzt, den Rest gleicht die Phase aus
+        sw, obs, centre = float(pp["x_sweep"]), float(pp["x_freq"]) / 1e6, float(pp["x_offset"])
+        meta = dict(path=path, nucleus=_nucleus(pp["x_domain"]), solvent=str(pp.get("solvent") or "") or None,
+                    pulprog="", title=head.get("title", "").strip(), mhz=obs)
+        flip = True
+    else:  # pipe
+        dic, data = ng.pipe.read(str(path))
+        if data.ndim != 1:
+            raise ValueError(f"{path.name}: NMRPipe-Daten mit mehreren Dimensionen werden nicht gelesen")
+        sw, obs, centre = dic["FDF2SW"], dic["FDF2OBS"], dic["FDF2CAR"]
+        meta = dict(path=path, nucleus=_nucleus(str(dic.get("FDF2LABEL", ""))), solvent=None, pulprog="",
+                    title="", mhz=float(obs))
+        flip = True
+        if dic["FDF2FTFLAG"]:  # schon transformiert: nur anzeigen (links die höchste ppm, wie NMRPipe es ablegt)
+            data = np.asarray(data).astype(complex)
+            return Spectrum(complex_data=data, ppm=_axis(centre, sw, obs, len(data)), from_fid=False, proc=proc,
+                            **meta)
+    data, proc, lb = _transform(np.asarray(data).astype(complex), float(sw), meta["nucleus"], proc, lb, flip)
+    return _phased(Spectrum(complex_data=data, ppm=_axis(centre, float(sw), meta["mhz"], len(data)), from_fid=True,
+                            lb=lb, proc=proc, **meta))
 
 
 def reference_to_solvent(spec: Spectrum, tol: float | None = None) -> float | None:
