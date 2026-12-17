@@ -73,3 +73,55 @@ def test_reiter_ferrocen_bezug_sitzung(tmp_path):
     w2 = MainWindow()
     assert session.load(w2, tmp_path / "s.aprog") == []
     assert w2.views[8].state() == v.state() and w2.views[8].exp_line() == v.exp_line()
+
+
+def test_gamry_dta_echt():
+    from pathlib import Path
+    p = Path(__file__).parent / "data" / "cv" / "gamry_cv.dta"
+    assert core.sniff(p)
+    e, i = core.load(p)
+    assert len(e) == 50 and e[0] == pytest.approx(0.49) and e[10] == pytest.approx(0.8979870)  # CURVE1 + CURVE2
+    assert i[0] == pytest.approx(7.80498e-9) and i[10] == pytest.approx(6.57772e-7)
+
+
+def test_gamry_andere_technik_und_epr(tmp_path):
+    p = tmp_path / "eis.dta"
+    p.write_text("EXPLAIN\nTAG\tEISPOT\n")
+    assert not core.sniff(p)
+    with pytest.raises(ValueError, match="nur CV und LSV"):
+        core.load(p)
+    epr = tmp_path / "epr.DTA"
+    epr.write_bytes(bytes(range(256)))
+    assert not core.sniff(epr)
+
+
+def test_biologic_mpt_synthetisch(tmp_path):
+    e, i = _cv(cycles=1, n=50)
+    hdr = ["EC-Lab ASCII FILE", "Nb header lines : 5", "", "Cyclic Voltammetry",
+           "mode\tox/red\tcycle number\tEwe/V\t<I>/mA"]
+    p = tmp_path / "cv.mpt"
+    body = "\n".join(f"2\t1\t0\t{a:.4f}\t{b:.5f}".replace(".", ",") for a, b in zip(e, i))
+    p.write_bytes(("\n".join(hdr) + "\n" + body).encode("latin-1"))
+    assert core.sniff(p)
+    e2, i2 = core.load(p)
+    assert len(e2) == 100 and e2[0] == pytest.approx(-0.2) and e2[49] == pytest.approx(1.4)
+    assert i2[0] == pytest.approx(i[0] * 1e-3, abs=1e-8)  # mA -> A
+    ca = tmp_path / "ca.mpt"
+    ca.write_text(p.read_text("latin-1").replace("Cyclic Voltammetry", "Chronoamperometry / Chronocoulometry"), "latin-1")
+    assert not core.sniff(ca)
+    with pytest.raises(ValueError, match="Voltammetrie"):
+        core.load(ca)
+
+
+def test_ch_instruments_und_csv(tmp_path):
+    e, i = _cv(cycles=1, n=50)
+    p = tmp_path / "ch.txt"
+    p.write_text("Feb. 5, 2020   10:15:32\nCyclic Voltammetry\nFile = ch.bin\nInit E (V) = -0.2\nHigh E (V) = 1.4\n"
+                 "Scan Rate (V/s) = 0.1\nSensitivity (A/V) = 1e-006\n\nPotential/V, Current/A\n\n"
+                 + "\n".join(f"{a:.4f}, {b * 1e-6:.4e}" for a, b in zip(e, i)))
+    assert core.sniff(p)
+    e2, i2 = core.load(p)
+    assert len(e2) == 100 and e2[49] == pytest.approx(1.4) and i2[0] == pytest.approx(i[0] * 1e-6, rel=1e-3)
+    csv = tmp_path / "x.txt"
+    csv.write_text("Potential/V,Current/A\n" + "\n".join(f"{a:.3f},{b:.3e}" for a, b in zip(e, i)))
+    assert not core.sniff(csv)

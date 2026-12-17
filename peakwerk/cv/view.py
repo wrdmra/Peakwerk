@@ -91,7 +91,7 @@ class CvView(QtWidgets.QWidget):
     def open_dialog(self) -> None:
         start = ui.settings().value("last_dir", "")
         f, _ = QtWidgets.QFileDialog.getOpenFileName(self, "Voltammogramm öffnen", start,
-                                                     "Voltammogramm (*.csv *.txt *.dat *.asc);;Alle (*)")
+                                                     "Voltammogramm (*.csv *.txt *.dat *.asc *.dta *.mpt);;Alle (*)")
         if f:
             self.open_path(Path(f))
 
