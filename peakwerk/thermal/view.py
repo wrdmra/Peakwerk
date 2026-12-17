@@ -124,7 +124,7 @@ class ThermalView(QtWidgets.QWidget):
 
     def _name(self) -> None:
         seg = f", Segment {self.segment.currentIndex() + 1}/{len(self.segs)}" if len(self.segs) > 1 else ""
-        self.name.setText(f"<b>{self.path.name}</b><br>{self.t.min():.0f}–{self.t.max():.0f} °C, "
+        self.name.setText(f"<b>{ui.breakable(self.path.name)}</b><br>{self.t.min():.0f}–{self.t.max():.0f} °C, "
                           f"{len(self.t)} Punkte{seg}")
 
     def _pick(self, i: int) -> None:

@@ -129,7 +129,7 @@ class DecayView(QtWidgets.QWidget):
             QtWidgets.QMessageBox.warning(self, "Lebensdauer", str(e))
             return
         self.path = path
-        self.name.setText(f"<b>{path.name}</b><br>{len(self.t)} Kanäle, {self.t[0]:g}–{self.t[-1]:g}, "
+        self.name.setText(f"<b>{ui.breakable(path.name)}</b><br>{len(self.t)} Kanäle, {self.t[0]:g}–{self.t[-1]:g}, "
                           f"max. {self.y.max():.0f} Counts")
         self.curve.setData(self.t, np.maximum(self.y, 1))
         k = int(np.argmax(self.y))

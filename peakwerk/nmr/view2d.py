@@ -8,6 +8,7 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
+from .. import ui
 from ..plot import SpectrumViewBox
 from . import core2d
 
@@ -192,7 +193,7 @@ class Nmr2DPanel:
         self.proj = (top, left)
         s = ds.spec
         self.sym.setEnabled(s.nuc1 == s.nuc2 and not s.sym)
-        self.info.setText(f"<b>{s.path.parent.name} / {s.path.name}</b> – {s.kind}<br>"
+        self.info.setText(f"<b>{ui.breakable(s.path.parent.name + " / " + s.path.name)}</b> – {s.kind}<br>"
                           f"F2 {s.nuc2}, F1 {s.nuc1}, {s.mhz2:.0f} MHz, {s.solvent or '?'}, {s.pulprog}<br>"
                           f"Quelle: {'aus SER (Betrag)' if s.from_ser else 'pdata/1 (TopSpin)'}"
                           f"{'' if top is None else '<br>Projektionen: 1D-Spektren der Probe'}")

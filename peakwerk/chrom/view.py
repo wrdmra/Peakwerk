@@ -105,7 +105,7 @@ class ChromView(QtWidgets.QWidget):
             QtWidgets.QMessageBox.warning(self, "HPLC/GC", str(e))
             return
         self.path = path
-        self.name.setText(f"<b>{path.name}</b><br>{self.t.min():.2f}–{self.t.max():.2f} min, {len(self.t)} Punkte")
+        self.name.setText(f"<b>{ui.breakable(path.name)}</b><br>{self.t.min():.2f}–{self.t.max():.2f} min, {len(self.t)} Punkte")
         self.curve.setData(self.t, self.y)
         self.vb.autoRange()
         self.analyse()

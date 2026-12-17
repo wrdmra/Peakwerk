@@ -122,7 +122,7 @@ class UvView(QtWidgets.QWidget):
             QtWidgets.QMessageBox.warning(self, "UV/Vis", str(e))
             return
         self.path = path
-        self.name.setText(f"<b>{path.name}</b><br>{self.x.min():.0f}–{self.x.max():.0f} nm, {len(self.x)} Punkte")
+        self.name.setText(f"<b>{ui.breakable(path.name)}</b><br>{self.x.min():.0f}–{self.x.max():.0f} nm, {len(self.x)} Punkte")
         self.curve.setData(self.x, self.y)
         self.vb.autoRange()
         self.analyse()

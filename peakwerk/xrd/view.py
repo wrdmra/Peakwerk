@@ -121,7 +121,7 @@ class XrdView(QtWidgets.QWidget):
             QtWidgets.QMessageBox.warning(self, "PXRD", str(e))
             return
         self.path = path
-        self.name.setText(f"<b>{path.name}</b><br>2θ {self.tt.min():.1f}–{self.tt.max():.1f}°, {len(self.tt)} Punkte")
+        self.name.setText(f"<b>{ui.breakable(path.name)}</b><br>2θ {self.tt.min():.1f}–{self.tt.max():.1f}°, {len(self.tt)} Punkte")
         self.curve.setData(self.tt, self.y)
         self.analyse()
         self.vb.autoRange()
