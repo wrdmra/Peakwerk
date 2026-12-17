@@ -15,6 +15,10 @@ EIGENES_MODELL = FG_MODEL.is_file() and not os.environ.get("IR_FG_MODEL")
 if EIGENES_MODELL:
     irlib.FG_MODEL = str(FG_MODEL)
 
+from . import core  # noqa: E402  (braucht irlib)
+
+core.install()
+
 
 def analyze(path, min_prom=0.05, formula=None, **pre):
     """Wie ``irlib.analyze``. Das eigene Modell kennt ATR-Rohspektren: Gruppen kommen dann aus der Messung ohne
