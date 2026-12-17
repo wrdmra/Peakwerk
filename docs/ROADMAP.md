@@ -166,6 +166,8 @@ Die nächsten Schritte setzen dort an, wo der Code heute bewusst vereinfacht (`s
 | 2.3.0 | Gerätedateien aus dem Labor | Echte Exporte der Laborgeräte lassen sich ohne Umwandeln öffnen. |
 | 2.4.0 | Messreihen für alle Methoden | Auch UV-, Thermo- und PXRD-Reihen mit Trend über die Reihe. |
 | 2.5.0 | Mehr Elemente in „Molekül und Signale“ | SMILES mit Se, Si, Sn, Metallen, Klammeratomen, Stereo und Ladungen lassen sich prüfen. |
+| 2.8.0 | LC-MS-Chromatogramme | TIC, EIC je Masse, Spektrum je Zeitpunkt und MS2 aus mzXML, mzML und AIA. |
+| 2.9.0 | ¹H-Spektrum aus der Struktur simulieren | Berechnetes Spektrum mit Multipletts liegt über dem gemessenen. |
 
 Bewusst weggelassen: Code-Signierung (kostet etwa 200–400 € im Jahr) und ein Update-Hinweis im
 Programm (2026-12-15 noch nicht umgesetzt; seit das Repo öffentlich ist, wäre er ohne Token möglich).
@@ -283,6 +285,36 @@ für die Zuordnung, Gesamtformel in `chem.formula`, Hauptteil in `chem.formula_m
 Se, Te; As, Sb, Pb und Metalle am Nachbarn: breiter Bereich, „(unsicher)“ in der Bezeichnung. Heterokerne ⁷⁷Se, ²⁹Si,
 ¹¹⁹Sn, ¹²⁵Te, ²⁰⁷Pb werden als Hinweis genannt, ohne Satelliten. Tests: `tests/test_chem_elements.py`. Das Diselenid hat
 laut Auszählung C23H34N2Se2, nicht C24H36N2Se2.
+
+## 2.8.0 · LC-MS-Chromatogramme (Planungsstand 17. Dezember 2026)
+
+**Warum?** Seit 2.6/2.7 liest Peakwerk mzXML, mzML und AIA/ANDI, zeigt aber nur ein über alle Scans gemitteltes
+Spektrum. LC-MS-Läufe (Trennung über die Zeit) lassen sich damit nicht auswerten.
+
+- **TIC und Basispeak-Chromatogramm** über die Retentionszeit, im MS-Reiter über dem Spektrum.
+- **EIC:** Spur einer oder mehrerer Massen (m/z ± ppm), z. B. für [M+H]⁺ und [M+Na]⁺ aus der eingegebenen Formel.
+- **Spektrum je Zeitpunkt:** Klick oder Bereich im Chromatogramm zeigt das Spektrum dort (gemittelt über den Bereich),
+  optional mit Abzug des Untergrunds daneben.
+- **MS2:** Fragment-Spektren mit Vorläufer-m/z auflisten und anzeigen.
+- Direkteinspritzung (kurzer Lauf ohne Trennung) verhält sich wie heute: ein gemitteltes Spektrum.
+
+**Abnahme** — Eine echte mzXML-Datei (Direkteinspritzung) zeigt dasselbe Spektrum wie bisher. Ein LC-MS-Lauf zeigt
+TIC und EIC; das Spektrum am Peak hat den erwarteten Basispeak. Die Sitzung speichert Zeitbereich und EIC-Massen.
+
+## 2.9.0 · ¹H-Spektrum aus der Struktur simulieren (Planungsstand 17. Dezember 2026)
+
+**Warum?** Ob eine vermutete Struktur passt, sieht man am schnellsten, wenn ein berechnetes Spektrum über dem gemessenen
+liegt. Die Verschiebungsbereiche je Umgebung (nmrshiftdb2, 2.6.0) und die Äquivalenzklassen sind schon da.
+
+- Je H-Umgebung: Verschiebung (Mitte des Bereichs aus `bereiche.json`, sonst Regel), Integral, Kopplungen zu
+  benachbarten H über 3 Bindungen mit typischen J (aliphatisch ≈ 7 Hz, aromatisch ortho ≈ 8, meta ≈ 2, vinylisch
+  cis/trans ≈ 10/16 Hz); austauschbare H (OH, NH) als breites Singulett.
+- Spektrum erster Ordnung bei der Feldstärke der Messung, Lorentz-Linien; wo Δν/J klein ist, Hinweis „höhere Ordnung“.
+  Kein Vollrechner für Spinsysteme im ersten Schritt.
+- Anzeige als zweite Kurve im NMR-Reiter (ein-/ausschaltbar, gleiche Skala), Zuordnung Umgebung ↔ Multiplett per Hover.
+
+**Abnahme** — Ibuprofen und Ethylbenzoat: berechnete Multiplizitäten stimmen mit dem gemessenen Spektrum
+(`tests/data`) überein, Verschiebungen liegen innerhalb der Bereiche, Integrale stimmen. Bisherige Tests bleiben grün.
 
 ## Für jede Veröffentlichung
 
