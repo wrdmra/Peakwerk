@@ -109,8 +109,9 @@ class NmrView(QtWidgets.QWidget):
         head = QtWidgets.QLabel("Spektren")
         head.setObjectName("paneTitle")
         left = ui.column(
-            ui.row(head, ui.button("Öffnen …", self.open_dialog, "Bruker-Probenordner oder Experiment öffnen",
-                                   primary=True)),
+            ui.row(head, ui.button("Datei …", self.open_file_dialog, "JEOL (.jdf), NMRPipe (.fid/.ft/.ft1) oder JCAMP-DX öffnen"),
+                   ui.button("Öffnen …", self.open_dialog, "Bruker-Probenordner oder Experiment, Varian-/Agilent-Ordner öffnen",
+                             primary=True)),
             self.list_stack,
             ui.button("Probe zuordnen (1D + 2D) …", self.assign_sample,
                       "1H, 13C, DEPT, HSQC, HMBC und COSY der Probe des gewählten Experiments kombinieren"),
@@ -537,17 +538,27 @@ class NmrView(QtWidgets.QWidget):
 
     def open_dialog(self) -> None:
         start = ui.settings().value("last_dir", "")
-        d = QtWidgets.QFileDialog.getExistingDirectory(self, "Bruker-Ordner (Probe oder Experiment) wählen", start)
+        d = QtWidgets.QFileDialog.getExistingDirectory(self, "Bruker- oder Varian-Ordner (Probe oder Experiment) wählen", start)
         if d:
             w = self.window()
             (w.open_path if hasattr(w, "open_path") else self.open_path)(Path(d))  # Hauptfenster merkt sich den Ordner
 
+    def open_file_dialog(self) -> None:
+        start = ui.settings().value("last_dir", "")
+        f, _ = QtWidgets.QFileDialog.getOpenFileName(
+            self, "NMR-Datei öffnen", start,
+            "NMR-Dateien (*.jdf *.fid *.ft *.ft1 *.ft2 *.jdx *.dx *.jcamp);;JEOL Delta (*.jdf);;NMRPipe (*.fid *.ft *.ft1);;"
+            "JCAMP-DX (*.jdx *.dx *.jcamp);;Alle (*)")
+        if f:
+            w = self.window()
+            (w.open_path if hasattr(w, "open_path") else self.open_path)(Path(f))
+
     def open_path(self, path: Path) -> None:
-        if core.is_nmr_jcamp(path):
+        if core.is_nmr_jcamp(path) or core.sniff(path):  # JCAMP, JEOL, Varian oder NMRPipe: eine Datei, ein Spektrum
             try:
-                self.add(Dataset(core.read_jcamp(path)))
+                self.add(Dataset(core.read_jcamp(path) if core.is_nmr_jcamp(path) else core.load(path)))
             except Exception as e:
-                QtWidgets.QMessageBox.warning(self, "JCAMP-DX", f"{path.name}: {e}")
+                QtWidgets.QMessageBox.warning(self, "NMR-Datei", f"{path.name}: {e}")
                 return
             self.list.setCurrentRow(len(self.sets) - 1)
             return

@@ -314,7 +314,10 @@ Programm nach, wenn etwas ungespeichert ist. **Strg+E** exportiert das Spektrum 
 **Menü → Bericht als PDF** (Strg+P) schreibt für das aktuelle 1D-Spektrum eine A4-Seite mit Kopfdaten, Spektrum,
 Zeile für den Experimentalteil, Integralen, Multipletts und Peaks. **Menü → 1D-Spektrum als JCAMP-DX exportieren** schreibt ein `.jdx` (JCAMP-DX 5.01) für MestReNova, ACD/Labs
 und Datenbanken. NMR-Spektren als JCAMP-DX (`.jdx`, `.dx`; x in Hz oder ppm) lassen sich auch öffnen –
-sie landen automatisch im NMR-Teil, IR-JCAMP weiter im IR-Teil.
+sie landen automatisch im NMR-Teil, IR-JCAMP weiter im IR-Teil. Ebenso lassen sich 1D-FIDs und -Spektren anderer
+Hersteller öffnen: JEOL Delta (`.jdf`), Varian/Agilent-Ordner (`fid` + `procpar`) und NMRPipe (`.fid`, `.ft`, `.ft1`);
+FIDs werden wie bei Bruker verarbeitet (Fensterfunktion, Fourier-Transformation, Phase). 2D-Daten dieser Formate
+werden abgelehnt.
 „Zuletzt geöffnet“ merkt sich die letzten zehn Ordner/Dateien.
 
 ## IR
