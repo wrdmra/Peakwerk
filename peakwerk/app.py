@@ -214,6 +214,9 @@ class MainWindow(QtWidgets.QMainWindow):
         m.addAction("Strukturaufklärung …", self.compare_candidates, QtGui.QKeySequence("Ctrl+Shift+K")
                     ).setShortcutContext(QtCore.Qt.ShortcutContext.ApplicationShortcut)
         m.addAction("Messreihe (mehrere Proben) …", self.series_dialog)
+        m.addAction("Diffusion (DOSY) auswerten …", lambda: self._tool("dosy_dialog"))
+        m.addAction("Kalibriergerade (UV/Vis) …", lambda: self._tool("calibration_dialog"))
+        m.addAction("Arrhenius und Eyring …", lambda: self._tool("arrhenius_dialog"))
         m.addAction("Substanzdatenbank und Fremdsignale …", self.substances, QtGui.QKeySequence("Ctrl+Shift+D"))
         m.addAction("NMR-Datenordner stapelweise auswerten …", self.batch)
         m.addAction("Charakterisierung für den Experimentalteil …", self.characterisation, QtGui.QKeySequence("Ctrl+K"))
@@ -1126,6 +1129,12 @@ class MainWindow(QtWidgets.QMainWindow):
         dialog = CandidateDialog(self)
         dialog.exec()
         dialog.deleteLater()
+
+    def _tool(self, name: str) -> None:
+        from . import tabledialog
+
+        self._tool_dialog = getattr(tabledialog, name)(self)  # Verweis halten, der Dialog ist nicht modal
+        self._tool_dialog.show()
 
     def series_dialog(self):
         """Nicht modal: Proben lassen sich in den Reitern nachbearbeiten, während die Liste offen bleibt."""

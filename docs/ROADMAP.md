@@ -477,6 +477,13 @@ Sammelauftrag `docs/copilot/AUFGABE_sammel_3_12.md`, Kerne von Copilot, Oberflä
 - Arrhenius/Eyring (`kinetics.py`) für Reihen bei verschiedenen Temperaturen.
 - Bewusst nicht an Copilot: ¹³C-Vorhersage (braucht eine HOSE-Datenbank), englische Oberfläche (querschneidend), PubChem/COD (Netz, nur mit Rückfrage).
 
+### 3.13.0 Oberflächen, Übersetzung und Abfrage (18. Dezember 2026, sechster Versuch mit GitHub Copilot)
+
+- Fertig von Claude: Dialoge für DOSY, Kalibriergerade und Arrhenius/Eyring (`tabledialog.py`, Menü „Auswertung“).
+- Sammelauftrag `docs/copilot/AUFGABE_sammel_3_13.md`: englische Übersetzungstabelle (390 Texte) und Abfragekern PubChem/COD.
+- Danach Claude: Sprachwahl und Menü „Substanz bei PubChem suchen …“ / „Struktur aus COD laden …“ (mit Hinweis, was ins Netz geht).
+- Zurückgestellt: ¹³C-Vorhersage (braucht RDKit und eine Verschiebungstabelle, siehe AILSA `prediction/`; Datenentscheidung offen).
+
 ### Weitere Ideen (ohne Version, nach Bedarf)
 
 - ¹³C-Verschiebungsvorhersage (HOSE-Codes) und DEPT-Zuordnung im Programm; ähnliche Pfade liegen in `nmr/` (AILSA).
