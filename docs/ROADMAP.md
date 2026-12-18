@@ -447,6 +447,14 @@ mit den wichtigsten Schritten und Tastenkürzeln.
 - Prüfung (Claude): Texte gegen README und Programm gegenlesen, Tests, Commit.
 - Abnahme: F1 in jedem Reiter zeigt den Text der aktiven Methode; die Texte nennen nur Funktionen, die es gibt.
 
+### 3.9.0 IR-Differenzspektrum (18. Dezember 2026, zweiter Versuch mit GitHub Copilot)
+
+**Warum?** Lösungsmittel- und Hintergrundbanden stören die Auswertung; die Referenz lässt sich bisher nur überlagern, nicht abziehen.
+- Kern (Copilot): `peakwerk/ir/difference.py` mit `scale_factor` (kleinste Quadrate im Fenster) und `difference` (Probe − k·Referenz).
+  Vorgabe sind die Tests `tests/test_ir_difference.py`, Anweisung `docs/copilot/AUFGABE_ir_differenz.md`.
+- Oberfläche (Claude): Knopf „Differenz zur Referenz“ in `ir/view.py` mit Fenster und Faktor, Ergebnis als eigene Kurve; in der Sitzung gespeichert.
+- Abnahme: Probe mit bekanntem Lösungsmittelanteil ergibt nach dem Abzug die Probenbanden; Tests grün.
+
 ### Weitere Ideen (ohne Version, nach Bedarf)
 
 - ¹³C-Verschiebungsvorhersage (HOSE-Codes) und DEPT-Zuordnung im Programm; ähnliche Pfade liegen in `nmr/` (AILSA).
