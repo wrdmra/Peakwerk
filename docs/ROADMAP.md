@@ -455,6 +455,13 @@ mit den wichtigsten Schritten und Tastenkürzeln.
 - Oberfläche (Claude): Knopf „Differenz zur Referenz“ in `ir/view.py` mit Fenster und Faktor, Ergebnis als eigene Kurve; in der Sitzung gespeichert.
 - Abnahme: Probe mit bekanntem Lösungsmittelanteil ergibt nach dem Abzug die Probenbanden; Tests grün.
 
+### 3.10.0 Strukturvergleich (RMSD) (18. Dezember 2026, dritter Versuch mit GitHub Copilot)
+
+**Warum?** Zwei Kristallstrukturen derselben Verbindung (andere Temperatur, Polymorph, berechnete Struktur) lassen sich bisher nicht quantitativ vergleichen.
+- Kern (Copilot): `peakwerk/cif/superpose.py` mit `kabsch`, `match_atoms`, `compare`; Vorgabe `tests/test_cif_superpose.py`, Anweisung `docs/copilot/AUFGABE_cif_superpose.md`.
+- Oberfläche (Claude): „RMSD zu anderer Struktur …“ in der CIF-Ansicht: zweite Datei wählen, Tabelle mit Abstand je Atompaar und Gesamt-RMSD.
+- Abnahme: dieselbe Struktur gegen sich selbst ergibt RMSD 0; `sucrose.cif` gegen ein gedrehtes, verschobenes Duplikat ebenfalls.
+
 ### Weitere Ideen (ohne Version, nach Bedarf)
 
 - ¹³C-Verschiebungsvorhersage (HOSE-Codes) und DEPT-Zuordnung im Programm; ähnliche Pfade liegen in `nmr/` (AILSA).
