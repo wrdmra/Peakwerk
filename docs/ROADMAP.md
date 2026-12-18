@@ -437,6 +437,16 @@ Dateibereiche getrennt: `app.py` nur U-A, `nmr/view.py` nur U-B, `cif/view.py` n
   Ergebnis mit den größten Importen in `docs/MESSUNG_START.md` festhalten; nur offensichtliche, risikoarme Verzögerungen
   beheben (lazy Import), alles andere als Vorschlag melden.
 
+### 3.8.0 Kurzhilfe je Methode (18. Dezember 2026, Versuch mit GitHub Copilot)
+
+**Warum?** Neue Nutzer finden die Schritte je Methode nur in der README. Jede Methode bekommt eine Kurzhilfe (Menü „Hilfe“, F1)
+mit den wichtigsten Schritten und Tastenkürzeln.
+- Gerüst (Claude): `peakwerk/hilfe.py` mit `HILFE` (ein Eintrag je Klasse in `app.MODULES`), `hilfe_text(widget)`, Menüpunkt in `app.py`,
+  Test `tests/test_hilfe.py` (jeder Eintrag vorhanden, nicht leer, höchstens 1200 Zeichen, kein „TODO“).
+- Texte (Copilot): die 15 Einträge nach den README-Abschnitten ausfüllen. Anweisung: `docs/copilot/AUFGABE_hilfe.md`.
+- Prüfung (Claude): Texte gegen README und Programm gegenlesen, Tests, Commit.
+- Abnahme: F1 in jedem Reiter zeigt den Text der aktiven Methode; die Texte nennen nur Funktionen, die es gibt.
+
 ### Weitere Ideen (ohne Version, nach Bedarf)
 
 - ¹³C-Verschiebungsvorhersage (HOSE-Codes) und DEPT-Zuordnung im Programm; ähnliche Pfade liegen in `nmr/` (AILSA).
