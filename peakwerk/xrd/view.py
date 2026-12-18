@@ -218,6 +218,16 @@ class XrdView(QtWidgets.QWidget):
         tiles = [("Reflexe", str(len(self.refl)))]
         if sizes:
             tiles.append(("Kristallitgröße (Scherrer)", f"{np.mean(sizes):.0f} nm"))
+        strong = [r for r in self.refl if r.rel >= 10 and r.fwhm > 0]
+        if len(strong) >= 3:  # shortcut: nur Reflexe ≥ 10 %, keine Auswahl von Hand; bei Bedarf Tabellenauswahl nutzen
+            from .williamson_hall import williamson_hall
+
+            try:
+                wh = williamson_hall([r.two_theta for r in strong], [r.fwhm for r in strong],
+                                     core.ANODES[self.anode.currentText()], self.k.value(), self.instr.value())
+                tiles.append(("Williamson–Hall", (f"{wh.size_nm:.0f} nm, " if wh.size_nm else "") + f"ε = {wh.strain * 100:.2f} %"))
+            except ValueError:
+                pass
         out = []
         if self.ref:
             ok = sum(m.found is not None for m in self.matches)
