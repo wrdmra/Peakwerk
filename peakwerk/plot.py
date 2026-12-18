@@ -30,7 +30,16 @@ class SpectrumViewBox(pg.ViewBox):
         self._band.setZValue(100)
 
     def autoRange(self, *a, **k):  # noqa: N802
-        super().autoRange(*a, **k)
+        # Kurven mit clipToView kennen nur die Punkte im alten Sichtfenster; nach dem Wechsel des Spektrums
+        # (¹H → ¹³C) ergäbe autoRange dann einen winzigen Bereich und die Kurve wäre „nicht geladen“.
+        clipped = [i for i in self.addedItems if getattr(i, "opts", {}).get("clipToView")]
+        for it in clipped:
+            it.setClipToView(False)
+        try:
+            super().autoRange(*a, **k)
+        finally:
+            for it in clipped:
+                it.setClipToView(True)
         if self.fit_y:
             self.fit_y()
 
