@@ -144,6 +144,19 @@ enthält je Probe einen HTML-Bericht, `vergleich.csv` und `messdateien.csv`. Das
 Pfad, Größe, gekürzte SHA-256-Prüfsumme, Programmversion und Auswerteparameter. Die Dateien der Reihe
 gehen mit in die Projektkopie.
 
+## Weitere Werkzeuge im Menü
+
+- **Diffusion (DOSY) auswerten …:** Gradient (in % von g_max oder absolut) und Signalintensität eintragen oder aus der Zwischenablage
+  einfügen; mit δ, Δ, Temperatur und Viskosität ergibt sich D (± Fehler) und der Radius nach Stokes-Einstein, dazu das Diagramm ln I gegen b.
+- **Kalibriergerade (UV/Vis) …:** Konzentration und Extinktion; Steigung, R², Nachweis- (3,3·s/m) und Bestimmungsgrenze (10·s/m),
+  auf Wunsch die Konzentration einer Probe aus ihrer Extinktion.
+- **Arrhenius und Eyring …:** Geschwindigkeitskonstanten (1/s) bei mindestens drei Temperaturen: Eₐ, ln A, ΔH‡, ΔS‡ und ΔG‡ (298 K).
+- **Substanz bei PubChem suchen …:** Name oder CAS liefert Formel, Molmasse und SMILES; „SMILES übernehmen“ trägt es in die NMR- und
+  IR-Ansicht ein. **Struktur aus der COD laden …:** Suche in der Crystallography Open Database, die CIF-Datei wird im Benutzerdatenordner
+  gespeichert und geöffnet. Beide senden nur den eingegebenen Suchtext, und erst auf „Suchen“ (Hinweis im Dialog).
+- **Englische Oberfläche:** Beim Menüpunkt „English interface (after restart)“ umschalten, gilt nach dem Neustart. Menüs, Knöpfe und
+  Beschriftungen sind übersetzt; zur Laufzeit erzeugte Hinweistexte, Auswahllisten und die Kurzhilfe bleiben deutsch.
+
 ## Sicherungen und Projektkopien
 
 Bei Änderungen sichert Peakwerk die Auswertung einmal pro Minute lokal. Nach einem Absturz das Programm
@@ -242,6 +255,8 @@ Integralkurven sowie die Farben von Peakwerten und Integralen. „Standardwerte�
   mit einem Produktsignal, ist der Wert zu hoch (dann Linienzerlegung).
 - **qNMR** (Tab Integrale): Gehalt über einen internen Standard – Integral-Nr. von Analyt und Standard,
   H-Zahl, Molmasse, Einwaage, Reinheit des Standards: P = (I_a/I_s)·(N_s/N_a)·(M_a/M_s)·(m_s/m_a)·P_s.
+  Mit relativen Unsicherheiten von Integral, Einwaage und Reinheit zeigt das Programm „Gehalt ± U (k = 2)“ und den
+  größten Beitrag (quadratische Fortpflanzung nach GUM; Molmassen gelten als exakt).
 - **Automatisch auswerten** (Signale & Zuordnung): findet alle Signale, schneidet Lösungsmittel/TMS heraus (liegt
   CHCl3 mitten in den Aromaten, wird nur seine Linie per Linienzerlegung abgezogen), teilt zusammengewachsene
   Nachbarsignale, bestimmt Multipletts und die H-Zahlen (Einheit, bei der die Integrale ganzzahlig werden; optional
@@ -349,6 +364,9 @@ und Hinweisen. Die Peak-Tabelle lässt sich kopieren oder als CSV speichern; „
 **Strukturabgleich (SMILES):** Aus dem SMILES werden die erwarteten Gruppen (C=O-Typen, O–H, N–H, C≡N, C≡C, Aromat,
 C–O, NO2) bestimmt und mit den gefundenen (p ≥ 0,5) verglichen: „erwartet + gefunden“, „erwartet, aber fehlt“,
 „unerwartet“. Das SMILES wird in der Auswertung gespeichert und steht im PDF-Bericht.
+**Referenz abziehen:** Mit „Referenz abziehen (Differenz)“ zeigt eine grüne Kurve Probe − k·Referenz (Lösungsmittel- oder
+Hintergrundabzug). Der Faktor k ist automatisch (kleinste Quadrate über den gemeinsamen Bereich) oder von Hand einstellbar.
+Der Schalter wird noch nicht in der Auswertung gespeichert.
 
 ## MS (HRMS)
 
@@ -453,6 +471,8 @@ Tab, `;` oder `,`, auch Dezimalkomma) oder AIA/ANDI-`.cdf` (netCDF-3, ASTM E1947
   gemessenes Diffraktogramm laden;
   Referenzreflexe stehen als orange Striche nach unten. Ergebnis: wie viele Referenzreflexe (≥ 10 %) gefunden sind,
   mittlere Verschiebung, fehlende Reflexe und Reflexe ohne Referenz („neu“ – Fremdphase, Edukt).
+- **Williamson–Hall:** Ab drei Reflexen über 10 % zeigt eine Kachel Kristallitgröße und Mikroverspannung aus β·cosθ gegen 4·sinθ
+  (mit abgezogener Gerätebreite).
 - **Experimentalteil:** `PXRD (Cu Kα): 2θ = 12.00 (100), 24.10 (45), …°` (zehn stärkste Reflexe); steht auch in der
   Charakterisierung. PDF-Bericht, Speichern in der `.aprog`-Auswertung (mit Referenz).
 
@@ -620,6 +640,12 @@ Kleine Ringe oder Mehrfachbindungen können solche Werte erklären.
   enthält die aktive Messung. Für ein Bild ohne Markierungen zuerst ins Leere klicken.
 - **Bildunterschrift** erstellt aus der Ansicht einen kopierbaren deutschen Text. Er steht auch
   im Kristallbericht. Die separate Bilddatei bleibt für die freie Platzierung im Manuskript ohne Textabsatz.
+
+### RMSD zu anderer Struktur ab 2.10.0
+
+Mit **RMSD zu anderer Struktur …** eine zweite CIF-, RES- oder INS-Datei wählen. Die Atome der asymmetrischen Einheit (ohne H)
+werden nach Bezeichnung zugeordnet und nach Kabsch überlagert (bei Bedarf mit Inversion). Das Fenster zeigt den RMSD in Å und den
+Abstand je Atompaar. Tragen die beiden Dateien verschiedene Atombezeichnungen, findet das Programm keine Paare und meldet es.
 
 ### Kristallpackung und Kontakte ab 1.2.0
 

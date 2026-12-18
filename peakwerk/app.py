@@ -11,7 +11,7 @@ from pathlib import Path
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from . import __version__, characterisation, crosscheck, display, series, session, style
+from . import __version__, characterisation, crosscheck, display, i18n, series, session, style
 from . import ui
 from .migration import migrate_from_aprogram
 from .ui import row as ui_row
@@ -155,6 +155,7 @@ class MainWindow(QtWidgets.QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self.update_found.connect(self._show_update)
+        i18n.set_language(settings().value("language", "de"))
         self.setWindowTitle(f"Peakwerk {__version__} – Spektrenauswertung")
         self.resize(1500, 900)
         self.setAcceptDrops(True)
@@ -217,6 +218,8 @@ class MainWindow(QtWidgets.QMainWindow):
         m.addAction("Diffusion (DOSY) auswerten …", lambda: self._tool("dosy_dialog"))
         m.addAction("Kalibriergerade (UV/Vis) …", lambda: self._tool("calibration_dialog"))
         m.addAction("Arrhenius und Eyring …", lambda: self._tool("arrhenius_dialog"))
+        m.addAction("Substanz bei PubChem suchen …", lambda: self._lookup("pubchem"))
+        m.addAction("Struktur aus der COD laden …", lambda: self._lookup("cod"))
         m.addAction("Substanzdatenbank und Fremdsignale …", self.substances, QtGui.QKeySequence("Ctrl+Shift+D"))
         m.addAction("NMR-Datenordner stapelweise auswerten …", self.batch)
         m.addAction("Charakterisierung für den Experimentalteil …", self.characterisation, QtGui.QKeySequence("Ctrl+K"))
@@ -245,6 +248,10 @@ class MainWindow(QtWidgets.QMainWindow):
         self.update_action.setCheckable(True)
         self.update_action.setChecked(settings().value("update/check", True, bool))
         self.update_action.toggled.connect(lambda on: settings().setValue("update/check", on))
+        self.lang_action = m.addAction("English interface (after restart)")
+        self.lang_action.setCheckable(True)
+        self.lang_action.setChecked(settings().value("language", "de") == "en")
+        self.lang_action.toggled.connect(self._set_language)
         m.addAction("Bedienung", self._help, QtGui.QKeySequence("F1"))
         m.addAction("Beenden", self.close, QtGui.QKeySequence.StandardKey.Quit)
         self.addActions([a for a in m.actions() + o.actions() if not a.menu()])  # Kürzel ohne Menüleiste
@@ -257,6 +264,7 @@ class MainWindow(QtWidgets.QMainWindow):
         QtGui.QShortcut(QtGui.QKeySequence("Ctrl+0"), self, activated=self.show_start)
         self.menu_button.setMenu(m)
         self.statusBar().showMessage("Bruker-Ordner oder IR-Datei hierher ziehen oder über Datei öffnen.")
+        i18n.translate_tree(self)  # englische Oberfläche, falls gewählt (nur beim Start)
         self._saved = self._state()  # leeres Fenster gilt als unverändert
         self._backup: Path | None = None
         self._backup_lock = None
@@ -1130,11 +1138,23 @@ class MainWindow(QtWidgets.QMainWindow):
         dialog.exec()
         dialog.deleteLater()
 
+    def _set_language(self, on: bool) -> None:
+        settings().setValue("language", "en" if on else "de")
+        QtWidgets.QMessageBox.information(self, "Language / Sprache", "Gilt nach dem Neustart. / Takes effect after restart.")
+
     def _tool(self, name: str) -> None:
         from . import tabledialog
 
         self._tool_dialog = getattr(tabledialog, name)(self)  # Verweis halten, der Dialog ist nicht modal
+        i18n.translate_tree(self._tool_dialog)
         self._tool_dialog.show()
+
+    def _lookup(self, kind: str) -> None:
+        from .lookup_view import LookupDialog
+
+        self._lookup_dialog = LookupDialog(self, kind)
+        i18n.translate_tree(self._lookup_dialog)
+        self._lookup_dialog.show()
 
     def series_dialog(self):
         """Nicht modal: Proben lassen sich in den Reitern nachbearbeiten, während die Liste offen bleibt."""
