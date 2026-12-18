@@ -1,0 +1,390 @@
+1D-Spektrum als JCAMP-DX exportieren …
+2D bewerten
+A Standard
+ATR-Korrektur
+Abbildung
+Abbrechen
+Abgleichen
+Abklingkurve (Lebensdauer) öffnen …
+Abklingkurve öffnen …
+Absatz
+Aktuelle Probe speichern …
+Alles automatisch – Übersicht
+Als PXRD-Referenz verwenden
+Als Text kopieren
+Als Transmission anzeigen
+Als bevorzugt markieren
+Als intrng …
+Als peaklist.xml …
+Analysieren
+Analyt
+Anpassen
+Anpassungen zurücksetzen
+Anregungsspektrum
+Anregungsspektrum öffnen …
+Ansicht
+Anwenden
+Anzeige dieser Methode …
+Arrhenius und Eyring …
+Art
+Atmosphäre
+Atom, Tabellenzeile oder Signal auswählen.
+Atom, Tabellenzeile oder Signal auswählen. Gleichwertige Atome sind gemeinsam markiert.
+Atomfarbe wählen …
+Atomfilter
+Atomfilter aktiv …
+Atomfilter …
+Auf Lösungsmittel referenzieren
+Aus FID neu verarbeiten
+Aus Fluoreszenz übernehmen
+Aus SER neu verarbeiten (Betrag)
+Aus TopSpin
+Aus Zwischenablage einfügen (Strg+V)
+Ausbeute
+Ausgewählte entfernen
+Aussehen
+Auswahl auf Reihen-Vorlage zurücksetzen
+Auswerten ab
+Auswertung
+Auswertung speichern
+Auswertung speichern unter …
+Auswertung öffnen …
+Automatisch
+Automatisch auswerten
+Automatische Phase
+Banden ab
+Bandenbereiche anzeigen
+Bandlücke
+Basislinie (Gummiband)
+Basislinie abziehen (Fluoreszenz)
+Basislinienkorrektur
+Bedienung
+Bedingungen
+Beenden
+Beim Start auf neue Version prüfen
+Berechnen
+Bereiche löschen
+Bericht als PDF …
+Berichte speichern …
+Beschriftungen mit der Maus verschieben. Ein Doppelklick ins Bild passt die Struktur ein.
+Besetzung höchstens
+Bezug
+Bezugselektrode & Niveaus
+Bibliothekssuche
+Bild speichern …
+Bildunterschrift
+Bildunterschrift …
+Bindungsstärke
+Bitte zuerst die passende Kristallstruktur öffnen.
+Blick entlang
+Brechungsindex n
+CCP4 speichern …
+CD-Spektrum öffnen …
+CSV speichern …
+Charakterisierung
+Charakterisierung für den Experimentalteil …
+Charge
+Chromatogramm (HPLC/GC) öffnen …
+Chromatogramm (LC-MS)
+Chromatogramm öffnen …
+Cursor: –
+Cyclovoltammogramm öffnen …
+DLS-Messung (Partikelgröße) öffnen …
+DLS-Messung öffnen …
+Datei …
+Description
+Detektor
+Die Stilvorlagen sind an Zeitschriften angelehnt. Vor Einreichung die Autorenvorgaben prüfen.
+Differenz
+Diffraktogramm öffnen …
+Diffuse Reflexion (%R, Kubelka-Munk)
+Diffusion (DOSY) auswerten …
+Doppelklick zeigt das MS2-Spektrum; Klick ins Chromatogramm zurück zu MS1.
+Doppelklick übernimmt die Formel.
+Doppelklick übernimmt m/z als gemessenen Wert.
+Doppelklick: als Literaturtext laden und abgleichen.
+Drehwert
+Durchführung
+EA-Zeile kopieren
+EIC aus Formel
+EIC m/z
+EPR-Spektrum öffnen …
+Ebene A setzen
+Eigene Bibliothek
+Eigene Bibliotheken
+Einfügen
+Eingaben geändert. Bitte erneut vergleichen.
+Einheit
+Einstellung dieser Probe auf Auswahl anwenden
+Einstellungen
+Einwaage
+Einzelne Bindung …
+Element
+Elementaranalyse (CHNS)
+Elementarzelle
+Elemente
+Emission des Standards laden …
+Emissionsspektrum öffnen …
+Entfernen
+Erste Zeile: Probe ohne Löscher ([Q] = 0). Dezimalkomma geht.
+Evans
+Exakte Masse & HRMS
+Experimentalteil
+Exportieren als … (JCAMP-DX, nmrML, mzML)
+F Standard
+Faktor k
+Fc-Niveau
+Fehlerprotokoll öffnen
+Fehlordnung: alle Lagen
+Fenster
+Fenster (WDW)
+Fenster aufziehen: Zoom · Doppelklick: ganzes Spektrum · Mausrad: Konturschwelle · 
+Fensterbreite
+Fit
+Fit von
+Fluoreszenzspektrum öffnen …
+Formel
+Frequenz
+Ganze Probe auswerten
+Ganze Struktur
+Ganzes Spektrum
+Gerätebreite
+Gerätefunktion (IRF)
+Gestapelt
+Gewähltes Paar ist Ferrocen
+Gilt für alle Spektren dieser Methode und bleibt nach dem Neustart erhalten.
+Grundlinie
+Gruppenmodell: trainiert auf Transmissions- und ATR-Spektren
+Grün · passt     Orange · prüfen     Grau · offen     |     Bereiche sind Schätzungen.
+H ändern = kalibrieren · Klick markiert · Doppelklick zoomt
+HKL / FCF öffnen …
+HRMS-Zeile kopieren
+Heizrate
+IR öffnen …
+IR-Spektrum öffnen …
+IRF öffnen …
+Im sichtbaren Bereich fehlen Peaks oder Messpunkte – Bereich anpassen.
+Import …
+In Bibliothek aufnehmen
+In Bibliothek suchen
+Integral kalibrieren …
+Ion
+Isoflächen im Modell
+Isomere bis C6
+Isotopenmuster im Spektrum
+Kalibriergerade (UV/Vis) …
+Kein CD-Spektrum geladen.
+Kein Chromatogramm geladen.
+Kein Diffraktogramm geladen.
+Kein EPR-Spektrum geladen.
+Kein Emissionsspektrum geladen.
+Kein Raman-Spektrum geladen.
+Kein Spektrum geladen – Berechnung geht auch ohne.
+Kein Spektrum geladen.
+Kein Voltammogramm geladen.
+Keine 2D-Daten.
+Keine Abklingkurve geladen.
+Keine CIF-Datei geladen.
+Keine DLS-Messung geladen.
+Keine Messung geladen.
+Keine Referenz.
+Keine Verschiebungen im Text gefunden.
+Keine auswertbaren Kandidaten. SMILES eingeben oder eine andere Quelle aktivieren.
+Keine sichtbaren Treffer. Atomfilter oder Ansicht ändern.
+Kennung
+Klick = Spektrum an der Stelle, Ziehen = Zeitbereich (gemittelt).
+Kontakte und H-Brückennetze
+Konturen
+Konturschwelle
+Konzentration
+Kopieren
+Kreuzpeaks im sichtbaren Bereich picken
+Kristallpackung
+Kristallstruktur (CIF) öffnen …
+Kurzhilfe zur Methode
+Laser (nm)
+Laufmittel
+Leeren
+Linien als Hyperfein-Multiplett
+Linienform
+Linienhöhe
+Liste kopieren
+Läufe hinzufügen …
+Löschen
+Lösungsmittel
+Lösungsmittel, Wasser, TMS auslassen
+Markierung aufheben
+Massenspektrum öffnen …
+Maxima ab
+Messbedingungen (Kumulanten)
+Messdaten …
+Messreihe (mehrere Proben) …
+Messung
+Messung & Auswertung
+Messung merken
+Methode
+Methode & Integration
+Mindestens drei Atome auswählen.
+Mindestens drei Messungen mit [Q] und Wert eintragen.
+Mit B vergleichen
+Molekül und Signale …
+Moleküle vervollständigen
+NIST-Bibliothek wird im Hintergrund aufgebaut …
+NIST-Referenzen sind Gasphasenspektren. 
+NMR und IR enthalten verschiedene Strukturen. Bitte Zuordnung prüfen.
+NMR öffnen …
+NMR-Datenordner stapelweise auswerten …
+Name
+Negative Signale zeigen (rot)
+Netz anzeigen
+Noch nichts geöffnet. Datei oder Bruker-Ordner ins Fenster ziehen oder links 
+Notiz
+Nur Daten derselben Probe auswählen. Freitext und Messbeschriftungen bleiben in der Originalsprache.
+Nur Daten derselben Probe gemeinsam speichern. Für den Chargenvergleich unten die Probe wählen.
+Nur Messungen der Probe gehen in Gesamtprüfung, Strukturaufklärung, Probenbericht 
+Nur Messungen derselben Probe kombinieren. Eigene Kandidaten je Zeile als SMILES, optional mit Namen.
+Nur die Ansicht wird gefiltert. Wasserstoffbrücken sind bei aktivem Filter ausgeblendet.
+Ohne IRF: Tail-Fit ab dem Maximum.
+Ordner einlesen …
+PDF
+PNG und SVG transparent
+PNG-Größe
+Peakanpassung
+Peakanpassung …
+Peakhöhe
+Peakliste kopieren
+Peaks ab
+Peaks als CSV …
+Peaks kopieren
+Peaks picken
+Phase 0 (°)
+Phase 1 (°)
+Polyeder um Metalle
+Probe
+Probe & Auswertung
+Probe & Raten
+Probe gesamt prüfen …
+Probe und Zuordnung …
+Probe zuordnen (1D + 2D) …
+Probenbericht (alle Methoden) als PDF …
+Projekt mit Messdaten kopieren …
+Projektionen
+Prominenz
+Prüfhinweise · werden nicht veröffentlicht
+Publikation und Supporting Information …
+Pulverdiffraktogramm (PXRD) öffnen …
+Q-Peaks anzeigen
+Quantenausbeute (relativ)
+RMSD zu anderer Struktur
+RMSD zu anderer Struktur …
+Raman-Spektrum öffnen …
+Referenz abziehen (Differenz)
+Referenz entfernen
+Referenz laden …
+Referenzvergleich
+Reihe auswerten
+Reinheit Std.
+Ringe und π–π-Kontakte
+SHELX läuft …
+SHELX starten …
+SMILES
+SSB
+Scherrer K
+Schichtdicke
+Schließen
+Score = Korrelation + 0,5 · Peak-Überlappung; ab 1,0 mit Abstand ≥ 0,2 
+Segment
+Seitenleiste links
+Seitenleiste rechts
+Sichtbaren Bereich als Fenster
+Sichtbaren Bereich integrieren
+Signal/Rauschen (sino)
+Simulation 1. Ordnung einblenden
+Simulation aus Struktur
+Smp. (°C)
+Software
+Solvat
+Speichern
+Spektren
+Spektrum als Bild exportieren …
+Spektrum öffnen
+Standard
+Start
+Startwerte aus der Peakliste; „Anpassen“ rechnet über den sichtbaren Bereich.
+Stern-Volmer …
+Strahlung
+Streuwinkel θ
+Strg+1 bis 9: Methode wählen · Strg+0: diese Seite
+Struktur öffnen und zugehörige Reflexe laden (HKLF 4 oder FCF LIST 4/6).
+Struktur öffnen …
+Strukturaufklärung …
+Strukturen vergleichen
+Substanzdatenbank und Fremdsignale …
+Summenformel
+Summenformel aus m/z
+Summenformel suchen
+Symmetrisieren (sym)
+TGA/DSC-Messung öffnen …
+Tabelle als CSV …
+Tabelle kopieren
+Tabelle kopieren (für Excel)
+Tauc-Bereich automatisch
+Tauc: keine ansteigende Kante gefunden – Bereich im Tauc-Plot ziehen.
+Temperatur
+Terme
+Thermoanalyse (TGA/DSC) öffnen …
+Toleranz
+Typ aus DEPT (wenn vorhanden), sonst aus dem editierten HSQC (CH2 negativ) bzw. aus 
+UV/Vis-Spektrum öffnen …
+Ueq / Å² mindestens
+Untergrund (grau) abziehen
+Verarbeitung
+Verbindung
+Verfeinerungen vergleichen
+Vergleich & Bibliothek
+Verteilung
+Viskosität η
+Voltammogramm öffnen …
+Vorlage aus den Reitern übernehmen
+Vorlage: 
+Vorschau des Experimentalteils
+Vorschub
+Wasserstoff
+Wasserstoffbrücken
+Weitere CIF-, RES- oder INS-Dateien als Lauf B hinzufügen.
+Wellenlänge λ
+Werkzeuge
+Wert ändern = normieren · rechts: Linienzerlegung
+Werte eintragen oder aus Excel/Textdatei einfügen (Strg+V):
+Zeiteinheit
+Ziehen dreht, Mausrad zoomt, Doppelklick zeigt alles. Maus über einem Atom: Daten; 
+Zu wenige Punkte im Fitbereich.
+Zuerst Ebene A setzen.
+Zuerst die passende CIF-, RES- oder INS-Datei öffnen.
+Zuletzt geöffnet
+Zuletzt geöffnete Dateien und Auswertungen
+Zurücksetzen
+Zwei verschiedene Integrale aus der Tabelle wählen (Nr. = Zeile).
+Zyklus
+bei (°C)
+berechnet → Abweichung (± 0,4):<br>
+bis
+chiral: ee aus den zwei größten Peaks
+endotherm nach oben
+m/z gef.
+min. Fläche
+min. Intensität
+min. Stufe
+n Standard
+neu, wird beim Bestätigen vergeben (bisher 
+oder
+ppm   c (mmol/L)
+qNMR (interner Standard)
+u Reinheit Std. (rel.)
+von
+Öffnen …
+Übernehmen
+Φ Standard
+λabs
+λabs und A(λex) aus UV/Vis-Reiter
+λex = stärkstes Anregungsmaximum

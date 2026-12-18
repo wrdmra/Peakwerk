@@ -1,0 +1,172 @@
+"""Auswertedialoge für Wertepaare: DOSY, Kalibriergerade, Arrhenius/Eyring. Eine Tabelle (aus der Zwischenablage
+einfügbar), Parameter, Ergebnistext und Diagramm; gerechnet wird in den Kernen `nmr.dosy`, `uv.calibration`, `kinetics`."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable
+
+import numpy as np
+import pyqtgraph as pg
+from PySide6 import QtGui, QtWidgets
+
+from . import ui
+
+Plot = dict  # x, y (Punkte), fx, fy (Gerade), xlabel, ylabel
+
+
+class TableFitDialog(QtWidgets.QDialog):
+    """``compute(rows, p)`` bekommt die gültigen Zeilen (n, 2) und die Parameter und gibt (Text, Plot) zurück;
+    ``ValueError`` wird als Meldung angezeigt."""
+
+    def __init__(self, title: str, headers: list[str], params: list[tuple[str, str, QtWidgets.QWidget]],
+                 compute: Callable[[np.ndarray, dict], tuple[str, Plot]], hint: str = "",
+                 parent: QtWidgets.QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle(title)
+        self.setModal(False)
+        self.resize(760, 460)
+        self.compute, self.params = compute, {k: w for k, _, w in params}
+        self.table = QtWidgets.QTableWidget(8, 2)
+        self.table.setHorizontalHeaderLabels(headers)
+        self.table.horizontalHeader().setStretchLastSection(True)
+        self.table.setMinimumWidth(240)
+        form = QtWidgets.QFormLayout()
+        for _, label, w in params:
+            form.addRow(label, w)
+        self.result = QtWidgets.QLabel(hint)
+        self.result.setWordWrap(True)
+        self.plot = pg.PlotWidget()
+        self.plot.setBackground("w")
+        self.plot.showGrid(x=True, y=True, alpha=0.2)
+        left = QtWidgets.QVBoxLayout()
+        left.addWidget(QtWidgets.QLabel("Werte eintragen oder aus Excel/Textdatei einfügen (Strg+V):"))
+        left.addWidget(self.table, 1)
+        left.addLayout(form)
+        row = QtWidgets.QHBoxLayout()
+        row.addWidget(ui.button("Einfügen", self.paste, "Zwei Spalten aus der Zwischenablage"))
+        row.addWidget(ui.button("Leeren", lambda: self.set_rows([])))
+        row.addWidget(ui.button("Berechnen", self.calculate, primary=True))
+        left.addLayout(row)
+        right = QtWidgets.QVBoxLayout()
+        right.addWidget(self.plot, 1)
+        right.addWidget(self.result)
+        lay = QtWidgets.QHBoxLayout(self)
+        lay.addLayout(left, 1)
+        lay.addLayout(right, 2)
+        QtGui.QShortcut(QtGui.QKeySequence.StandardKey.Paste, self.table, self.paste)
+
+    def set_rows(self, rows) -> None:
+        self.table.clearContents()
+        self.table.setRowCount(max(8, len(rows) + 1))
+        for r, (a, b) in enumerate(rows):
+            self.table.setItem(r, 0, QtWidgets.QTableWidgetItem(f"{a:g}"))
+            self.table.setItem(r, 1, QtWidgets.QTableWidgetItem(f"{b:g}"))
+
+    def paste(self) -> None:
+        rows = []
+        for line in QtWidgets.QApplication.clipboard().text().splitlines():
+            parts = re.split(r"[\t;]+|\s{2,}|\s", line.strip())
+            try:
+                nums = [float(p.replace(",", ".")) for p in parts if p]
+            except ValueError:
+                continue  # Kopfzeilen überspringen
+            if len(nums) >= 2:
+                rows.append(nums[:2])
+        if rows:
+            self.set_rows(rows)
+
+    def values(self) -> np.ndarray:
+        out = []
+        for r in range(self.table.rowCount()):
+            cells = [self.table.item(r, c) for c in (0, 1)]
+            if all(c and c.text().strip() for c in cells):
+                try:
+                    out.append([float(c.text().replace(",", ".")) for c in cells])
+                except ValueError:
+                    pass
+        return np.array(out, float).reshape(-1, 2)
+
+    def calculate(self) -> None:
+        p = {k: (w.value() if hasattr(w, "value") else w.isChecked()) for k, w in self.params.items()}
+        try:
+            text, pl = self.compute(self.values(), p)
+        except ValueError as e:
+            self.result.setText(f"<i>{e}</i>")
+            return
+        self.result.setText(text)
+        self.plot.clear()
+        self.plot.setLabel("bottom", pl["xlabel"])
+        self.plot.setLabel("left", pl["ylabel"])
+        self.plot.plot(pl["fx"], pl["fy"], pen=pg.mkPen("#e67e22", width=1.5))
+        self.plot.plot(pl["x"], pl["y"], pen=None, symbol="o", symbolSize=7, symbolBrush="#2f6fb3")
+
+
+def _spin(value: float, lo: float, hi: float, decimals: int, suffix: str = "") -> QtWidgets.QDoubleSpinBox:
+    s = QtWidgets.QDoubleSpinBox(decimals=decimals, minimum=lo, maximum=hi, value=value)
+    s.setSuffix(suffix)
+    return s
+
+
+# ------------------------------------------------------------------ DOSY
+def _dosy(rows: np.ndarray, p: dict) -> tuple[str, Plot]:
+    from .nmr import dosy
+
+    g = rows[:, 0] / 100 * p["gmax"] if p["percent"] else rows[:, 0]
+    f = dosy.fit_diffusion(g, rows[:, 1], p["delta"] / 1000, p["big"] / 1000)
+    ok = rows[:, 1] > 0
+    b = dosy.b_value(g[ok], p["delta"] / 1000, p["big"] / 1000)
+    r = dosy.stokes_einstein_radius(f.d, p["temp"], p["eta"] / 1000)
+    txt = (f"<b>D = {f.d * 1e10:.3f} ± {f.sd * 1e10:.3f} · 10⁻¹⁰ m²/s</b> (R² = {f.r2:.4f})<br>"
+           f"hydrodynamischer Radius {r * 1e10:.2f} Å (Stokes-Einstein, {p['temp']:g} K, η = {p['eta']:g} mPa·s)")
+    return txt, dict(x=b / 1e9, y=np.log(rows[ok, 1]), fx=b / 1e9, fy=np.log(f.i0) - f.d * b,
+                     xlabel="b / 10⁹ s m⁻²", ylabel="ln I")
+
+
+def dosy_dialog(parent=None) -> TableFitDialog:
+    params = [("percent", "Gradient in % von g_max", QtWidgets.QCheckBox()),
+              ("gmax", "g_max (T/m)", _spin(0.5, 0.001, 100, 3)), ("delta", "δ Gradientenlänge (ms)", _spin(2.0, 0.01, 100, 2)),
+              ("big", "Δ Diffusionszeit (ms)", _spin(100.0, 0.1, 5000, 1)), ("temp", "Temperatur (K)", _spin(298.15, 1, 1000, 2)),
+              ("eta", "Viskosität (mPa·s)", _spin(0.89, 0.001, 1000, 3))]
+    params[0][2].setChecked(True)
+    return TableFitDialog("Diffusion (DOSY)", ["Gradient", "Intensität"], params, _dosy,
+                          "Signalintensität eines Peaks gegen den Gradienten (Integrale je Gradientenschritt).", parent)
+
+
+# ------------------------------------------------------------------ UV-Kalibrierung
+def _calib(rows: np.ndarray, p: dict) -> tuple[str, Plot]:
+    from .uv.calibration import calibrate, concentration
+
+    c = calibrate(rows[:, 0], rows[:, 1])
+    txt = (f"<b>A = {c.slope:.4g}·c + {c.intercept:.4g}</b> (R² = {c.r2:.5f}, n = {c.n})<br>"
+           f"Nachweisgrenze {c.lod:.3g}, Bestimmungsgrenze {c.loq:.3g} (Einheit der Konzentration); "
+           f"Steigung = ε·d, bei 1 cm ε = {c.slope:.4g}")
+    if p["unknown"] > 0:
+        txt += f"<br>Probe: A = {p['unknown']:g} → c = {concentration(c, p['unknown']):.4g}"
+    xs = np.array([rows[:, 0].min(), rows[:, 0].max()])
+    return txt, dict(x=rows[:, 0], y=rows[:, 1], fx=xs, fy=c.slope * xs + c.intercept, xlabel="c", ylabel="A")
+
+
+def calibration_dialog(parent=None) -> TableFitDialog:
+    return TableFitDialog("Kalibriergerade (UV/Vis)", ["c", "A"], [("unknown", "Probe A (optional)", _spin(0.0, 0.0, 100, 4))],
+                          _calib, "Konzentration (beliebige Einheit) und Extinktion bei der Messwellenlänge.", parent)
+
+
+# ------------------------------------------------------------------ Arrhenius/Eyring
+def _arrh(rows: np.ndarray, p: dict) -> tuple[str, Plot]:
+    from . import kinetics
+
+    t = rows[:, 0] + (0 if p["kelvin"] else 273.15)
+    a, e = kinetics.arrhenius(t, rows[:, 1]), kinetics.eyring(t, rows[:, 1])
+    txt = (f"<b>Arrhenius:</b> Eₐ = {a.ea_kj:.2f} kJ/mol, ln A = {a.ln_a:.2f} (R² = {a.r2:.4f})<br>"
+           f"<b>Eyring:</b> ΔH‡ = {e.dh_kj:.2f} kJ/mol, ΔS‡ = {e.ds_j:.1f} J/(mol·K), ΔG‡(298 K) = {e.dg_kj:.2f} kJ/mol "
+           f"(R² = {e.r2:.4f}); k in s⁻¹ vorausgesetzt")
+    x = 1000 / t
+    fx = np.array([x.min(), x.max()])
+    return txt, dict(x=x, y=np.log(rows[:, 1]), fx=fx, fy=a.ln_a - a.ea_kj * 1000 / kinetics.R * fx / 1000,
+                     xlabel="1000 / T (K⁻¹)", ylabel="ln k")
+
+
+def arrhenius_dialog(parent=None) -> TableFitDialog:
+    return TableFitDialog("Arrhenius und Eyring", ["T", "k (1/s)"], [("kelvin", "T in Kelvin (sonst °C)", QtWidgets.QCheckBox())],
+                          _arrh, "Geschwindigkeitskonstanten bei mindestens drei Temperaturen.", parent)
