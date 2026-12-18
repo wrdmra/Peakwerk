@@ -192,6 +192,12 @@ def template_for(series: dict, sample: dict) -> dict:
     return {m: {**v, **own.get(m, {})} for m, v in series["template"].items()}
 
 
+def deviations(series: dict, sample: dict) -> list[str]:
+    """Namen der Methoden, deren Einstellung für die Probe von der Reihe abweicht."""
+    own = template_for(series, sample)
+    return [LABELS[m] for m, v in series["template"].items() if own[m] != v and m in LABELS]
+
+
 def run(series: dict, progress: Callable[[int, int, str], bool] | None = None,
         save: Callable[[], None] | None = None, only: list[str] | None = None) -> int:
     """Alle einbezogenen Proben (oder ``only``) auswerten; unveränderte, bereits ausgewertete Methoden werden
@@ -437,12 +443,14 @@ def files(series: dict) -> list[list[str]]:
                 digest.update(q.read_bytes())
             rows.append([s["name"], LABELS[m], str(p), str(sum(q.stat().st_size for q in parts)) if parts else "fehlt",
                          digest.hexdigest()[:16] if parts else "", f"Peakwerk {__version__}",
-                         json.dumps(series["template"].get(m, {}), ensure_ascii=False, sort_keys=True),
-                         s.get("status", {}).get(m, "nicht ausgewertet")])
+                         json.dumps(template_for(series, s).get(m, {}), ensure_ascii=False, sort_keys=True),
+                         s.get("status", {}).get(m, "nicht ausgewertet"),
+                         "ja" if LABELS[m] in deviations(series, s) else ""])
     return rows
 
 
-FILES_HEAD = ["Probe", "Methode", "Datei", "Bytes", "SHA-256 (gekürzt)", "Programm", "Parameter", "Status"]
+FILES_HEAD = ["Probe", "Methode", "Datei", "Bytes", "SHA-256 (gekürzt)", "Programm", "Parameter", "Status",
+              "Einstellung weicht von der Reihe ab"]
 
 
 def _csv(path: Path, head: list[str], rows: list[list[str]]) -> None:
@@ -471,7 +479,9 @@ def sample_report(series: dict, sample: dict) -> str:
             body.append("<p>" + esc(", ".join(f"{rt:.2f} min {pct:.1f} %" for rt, pct in r["chrom"]["peaks"])) + "</p>")
         elif m in r:
             body.append(f"<p>{esc(line(m, r[m]))}</p>")
-        body.append(f"<p><small>Parameter: {esc(json.dumps(series['template'].get(m, {}), ensure_ascii=False))}</small></p>")
+        body.append(f"<p><small>Parameter: {esc(json.dumps(template_for(series, sample).get(m, {}), ensure_ascii=False))}</small></p>")
+    if dev := deviations(series, sample):
+        body.append(f"<p><b>Einstellung weicht von der Reihe ab:</b> {esc(', '.join(dev))}</p>")
     body.append("<h3>Offene Prüfungen</h3><ul>" + "".join(f"<li>{esc(c)}</li>" for c in checks(series, sample))
                 + "</ul>" if checks(series, sample) else "<h3>Offene Prüfungen</h3><p>keine</p>")
     return "<html><head><meta charset='utf-8'></head><body>" + "".join(body) + "</body></html>"
