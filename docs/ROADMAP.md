@@ -416,6 +416,27 @@ Dicts `{"type": "COSY|HSQC|HMBC", "f2": ppm, "f1": ppm, "text": str}`; dazu `Com
 - E-B (Menü): `app.py` und die `view.py` der betroffenen Methoden: Menüpunkt „Exportieren als …“ je aktiver Methode mit
   Dateidialog (nie in Messdatenordner schreiben); Test mit Offscreen-Qt.
 
+### Umsetzungsplan 3.6.0 und 3.7.0 (Start 18. Dezember 2026, je zwei Sonnet-Agenten)
+
+Dateibereiche getrennt: `app.py` nur U-A, `nmr/view.py` nur U-B, `cif/view.py` nur R-A, `series.py`/`series_view.py` nur R-B.
+
+**3.6.0 Bedienkomfort.**
+- U-A (`app.py`, neue Testdatei): prüfen, was es schon gibt, und ergänzen: Liste „Zuletzt geöffnet“ (Datei/Ordner, max. 10, Einstellungen),
+  Ziehen und Ablegen von Dateien/Ordnern aufs Hauptfenster (öffnet in passender Methode), lokales Fehlerprotokoll
+  (unbehandelte Ausnahmen in eine Datei im Benutzerdatenordner, Menü „Fehlerprotokoll öffnen“), Update-Hinweis (beim Start
+  optional, einmal pro Tag, GitHub-Releases-API des öffentlichen Repos wrdmra/Peakwerk, ohne Token, abschaltbar, nur Hinweis ohne
+  Download, Netzfehler still ignorieren). Kein Netzzugriff in Tests.
+- U-B (neues `peakwerk/undo.py`, `nmr/view.py`, Test): Rückgängig/Wiederholen (Strg+Z / Strg+Y) für Integrale, Peakauswahl und
+  Zuordnung der NMR-Ansicht über eine allgemeine Befehlsliste; andere Ansichten später.
+
+**3.7.0 Aufräumen.**
+- R-A (`cif/view.py` → Teilmodule, `cif/`): `cif/view.py` (1524 Zeilen) ohne Verhaltensänderung in sinnvolle Teile zerlegen
+  (z. B. Tabellen, Plot, Verfeinerungsverlauf); öffentliche Namen bleiben aus `cif.view` importierbar; alle CIF-Tests unverändert grün.
+- R-B (`series.py`, `series_view.py`, Messung): (1) Lücke aus 3.4.0 schließen: Abweichung einer Probe (`template_for`) in
+  `series.files()` (messdateien.csv) und im Probenbericht; (2) Startzeit messen (`python -X importtime`, Zeit bis Fenster) und das
+  Ergebnis mit den größten Importen in `docs/MESSUNG_START.md` festhalten; nur offensichtliche, risikoarme Verzögerungen
+  beheben (lazy Import), alles andere als Vorschlag melden.
+
 ### Weitere Ideen (ohne Version, nach Bedarf)
 
 - ¹³C-Verschiebungsvorhersage (HOSE-Codes) und DEPT-Zuordnung im Programm; ähnliche Pfade liegen in `nmr/` (AILSA).
