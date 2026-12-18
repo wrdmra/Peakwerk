@@ -1,5 +1,5 @@
-import pytest
 """Jede Methode hat eine Kurzhilfe: vorhanden, nicht leer, höchstens 1200 Zeichen, ohne Platzhalter."""
+import pytest
 import os
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
