@@ -79,6 +79,7 @@ class UvView(QtWidgets.QWidget):
         f.addRow("Schichtdicke", self.d)
         f.addRow("Maxima ab", self.lo)
         f.addRow("Prominenz", self.rel)
+        f.addRow(ui.button("Peakanpassung …", self.open_peakfit, "Banden mit Voigt/Gauß/Lorentz anpassen"))
         f.addRow("Bandlücke", self.gap_mode)
         f.addRow(self.km)
         f.addRow(ui.button("Tauc-Bereich automatisch", self._tauc_reset, "Gezogenen Fitbereich verwerfen"))
@@ -139,6 +140,12 @@ class UvView(QtWidgets.QWidget):
         nm = self.bands[row].nm
         self.vb.setXRange(nm - 40, nm + 40, padding=0)
         self._fit_y()
+
+    def open_peakfit(self) -> None:
+        from ..peakfit_view import open_peakfit
+
+        # shortcut: Startbreite fest 30 nm, nachrüsten aus der Halbwertsbreite der Bande
+        open_peakfit(self, self.x, self.y, [{"x0": b.nm, "height": b.a, "width": 30.0} for b in self.bands])
 
     def molar_mass(self) -> float | None:
         t = self.formula.text().strip()
