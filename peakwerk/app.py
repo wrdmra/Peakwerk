@@ -90,9 +90,71 @@ def settings() -> QtCore.QSettings:
     return ui.settings()
 
 
+RELEASES_API = "https://api.github.com/repos/wrdmra/Peakwerk/releases/latest"
+LOG_LIMIT = 200_000  # Bytes; darüber wird der alte Teil abgeschnitten
+
+
+def version_newer(tag: str, current: str) -> bool:
+    """True, wenn Release-Tag (z. B. „v3.6.1“) neuer als die laufende Version ist; Unlesbares gilt als nicht neuer."""
+    import re
+
+    def num(s: str) -> tuple[int, ...]:
+        m = re.match(r"v?(\d+(?:\.\d+)*)", s.strip())
+        return tuple(int(x) for x in m.group(1).split(".")) if m else ()
+
+    a, b = num(tag), num(current)
+    n = max(len(a), len(b))
+    return bool(a) and a + (0,) * (n - len(a)) > b + (0,) * (n - len(b))
+
+
+def fetch_latest_release() -> tuple[str, str] | None:
+    """(Tag, Seite) des neuesten Releases; ohne Token und ohne Benutzerdaten. Netzfehler → None."""
+    import urllib.request
+
+    try:
+        req = urllib.request.Request(RELEASES_API, headers={"User-Agent": "Peakwerk", "Accept": "application/vnd.github+json"})
+        with urllib.request.urlopen(req, timeout=3) as r:
+            data = json.load(r)
+        return str(data["tag_name"]), str(data.get("html_url") or "https://github.com/wrdmra/Peakwerk/releases")
+    except Exception:  # shortcut: jeder Fehler still ignoriert, bei Bedarf Fehlerart im Protokoll vermerken
+        return None
+
+
+def error_log_path() -> Path:
+    local = QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.StandardLocation.AppLocalDataLocation)
+    return Path(local) / "fehler.log"
+
+
+def log_error(text: str) -> None:
+    import datetime
+
+    try:
+        path = error_log_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        old = path.read_bytes()[-LOG_LIMIT:] if path.exists() else b""
+        entry = f"[{datetime.datetime.now():%Y-%m-%d %H:%M:%S}] {text}\n".encode("utf-8", "replace")
+        path.write_bytes((old + entry)[-LOG_LIMIT:])  # shortcut: ganzes Lesen/Schreiben, bei seltenen Fehlern ausreichend
+    except OSError:
+        pass
+
+
+def logging_hook(previous):
+    """excepthook, der unbehandelte Ausnahmen mit Zeitstempel protokolliert und dann den bisherigen Hook aufruft."""
+    def hook(kind, exc, tb) -> None:
+        import traceback
+
+        log_error("".join(traceback.format_exception(kind, exc, tb)))
+        previous(kind, exc, tb)
+
+    return hook
+
+
 class MainWindow(QtWidgets.QMainWindow):
+    update_found = QtCore.Signal(str, str)
+
     def __init__(self) -> None:
         super().__init__()
+        self.update_found.connect(self._show_update)
         self.setWindowTitle(f"Peakwerk {__version__} – Spektrenauswertung")
         self.resize(1500, 900)
         self.setAcceptDrops(True)
@@ -174,6 +236,11 @@ class MainWindow(QtWidgets.QMainWindow):
         self._show_left(self.left_action.isChecked())
         self._show_right(self.right_action.isChecked())
         m.addSeparator()
+        m.addAction("Fehlerprotokoll öffnen", self.open_error_log)
+        self.update_action = m.addAction("Beim Start auf neue Version prüfen")
+        self.update_action.setCheckable(True)
+        self.update_action.setChecked(settings().value("update/check", True, bool))
+        self.update_action.toggled.connect(lambda on: settings().setValue("update/check", on))
         m.addAction("Bedienung", self._help, QtGui.QKeySequence("F1"))
         m.addAction("Beenden", self.close, QtGui.QKeySequence.StandardKey.Quit)
         self.addActions([a for a in m.actions() + o.actions() if not a.menu()])  # Kürzel ohne Menüleiste
@@ -486,7 +553,8 @@ class MainWindow(QtWidgets.QMainWindow):
     def _fill_recent(self) -> None:
         self.recent_menu.clear()
         for x in settings().value("recent", [], list):
-            self.recent_menu.addAction(x, lambda x=x: self.open_path(Path(x)))
+            if Path(x).exists():  # verschobene oder gelöschte Pfade überspringen
+                self.recent_menu.addAction(x, lambda x=x: self.open_path(Path(x)))
         self.recent_menu.setEnabled(not self.recent_menu.isEmpty())
         if self.pages.currentIndex() == 0:
             self._fill_start()
@@ -1215,6 +1283,35 @@ class MainWindow(QtWidgets.QMainWindow):
             self.open_path(p)
         self.statusBar().showMessage(f"Geöffnet: {', '.join(p.name for p in paths)}", 5000)
 
+    def open_error_log(self) -> None:
+        path = error_log_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch(exist_ok=True)
+        QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(str(path)))
+
+    def start_update_check(self, fetch=None) -> None:
+        """Höchstens einmal pro Tag im Hintergrund nach einer neuen Version fragen; nur ein Hinweis, kein Download."""
+        import datetime
+        import threading
+
+        today = datetime.date.today().isoformat()
+        if not settings().value("update/check", True, bool) or settings().value("update/last", "", str) == today:
+            return
+        settings().setValue("update/last", today)
+        fetch = fetch or fetch_latest_release
+
+        def work() -> None:
+            found = fetch()
+            if found and version_newer(found[0], __version__):
+                self.update_found.emit(*found)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _show_update(self, tag: str, url: str) -> None:
+        label = QtWidgets.QLabel(f'Neue Version {tag} verfügbar: <a href="{url}">Seite öffnen</a>')
+        label.setOpenExternalLinks(True)
+        self.statusBar().addPermanentWidget(label)
+
     def _help(self) -> None:
         QtWidgets.QMessageBox.information(self, "Bedienung", (
             "Spektrum:\n"
@@ -1326,7 +1423,7 @@ def main() -> None:
     else:
         migrate_from_aprogram()
     style.apply(app)
-    sys.excepthook = show_error
+    sys.excepthook = logging_hook(show_error)
     w = MainWindow()
     style.sheet(app, w)
     w.show()
@@ -1335,6 +1432,7 @@ def main() -> None:
     if not os.environ.get("PEAKWERK_SMOKE"):
         local = QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.StandardLocation.AppLocalDataLocation)
         w.start_recovery(Path(local) / "Sicherungen", offer=len(sys.argv) == 1)
+        w.start_update_check()
     for arg in sys.argv[1:]:
         w.open_path(Path(arg))
     if os.environ.get("PEAKWERK_SMOKE"):  # Build-Prüfung: Fenster öffnen, Daten laden, beenden

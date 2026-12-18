@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import copy
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -11,6 +13,7 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from .. import chem, display, ui
+from ..undo import UndoStack
 from ..plot import label_font, make_plot, spread, text_px
 from . import core
 from . import simulate as simmod
@@ -149,6 +152,10 @@ class NmrView(QtWidgets.QWidget):
         self.modes.triggered.connect(lambda a: self._set_mode(a.data()))
         QtGui.QShortcut(QtGui.QKeySequence("Esc"), self, activated=lambda: self._set_mode("zoom"),
                         context=QtCore.Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        self.undo_stack = UndoStack()
+        for keys, fn in (("Ctrl+Z", self._undo), ("Ctrl+Y", self._redo), ("Ctrl+Shift+Z", self._redo)):
+            QtGui.QShortcut(QtGui.QKeySequence(keys), self, activated=fn,
+                            context=QtCore.Qt.ShortcutContext.WidgetWithChildrenShortcut)
         bar.addSeparator()
         bar.addAction("Ganzes Spektrum", self.vb.autoRange)
         self.stack = QtWidgets.QCheckBox("Gestapelt")  # Schalter, kein Werkzeug: sieht anders aus als die Modi
@@ -592,12 +599,14 @@ class NmrView(QtWidgets.QWidget):
             self.list.setCurrentRow(len(self.sets) - len(exps) + len(errors))
 
     def add(self, ds: Dataset | Dataset2D) -> None:
+        self.undo_stack.clear()  # Schnappschüsse gehören zu den bisherigen Daten
         self.sets.append(ds)
         self.list.addItem(ds.name)
         self.list_stack.setCurrentIndex(1)
 
     def clear(self) -> None:
         self.sets, self.ds = [], None
+        self.undo_stack.clear()
         self.list.clear()
         self.list_stack.setCurrentIndex(0)
         self.redraw()
@@ -1012,13 +1021,14 @@ class NmrView(QtWidgets.QWidget):
         # gleiche Bereiche und gleiche H-Einheit wie die Multipletts, damit Tabelle und Spektrum übereinstimmen
         auto = regs or [(m.lo, m.hi) for m in self.ds.mults] or core.signal_regions(self.ds.spec)
         regs = regs or core.integration_bounds(self.ds.spec, auto)
-        ints = [[lo, hi, core.signal_integral(self.ds.spec, lo, hi)] for lo, hi in regs]
-        self.ds.integrals = ints
-        if ms and not regs_given:
-            self.ds.int_ref = self._unit()
-        else:
-            self.ds.int_ref = core.proton_unit([r[2] for r in ints], self.total_h.value() or None) if ints else None
-        self.redraw()
+        with self._edit("Integrale automatisch"):
+            ints = [[lo, hi, core.signal_integral(self.ds.spec, lo, hi)] for lo, hi in regs]
+            self.ds.integrals = ints
+            if ms and not regs_given:
+                self.ds.int_ref = self._unit()
+            else:
+                self.ds.int_ref = core.proton_unit([r[2] for r in ints], self.total_h.value() or None) if ints else None
+            self.redraw()
 
     def _unit(self) -> float | None:
         return self._unit_of(self.ds) if self.ds else None
@@ -1037,11 +1047,12 @@ class NmrView(QtWidgets.QWidget):
         if not self.ds or val <= 0 or raw <= 0:
             return self.redraw()
         unit = raw / val
-        self.ds.int_ref = self.ds.calibrated = unit
-        for m in self.ds.mults:
-            m.nh = round(m.integral / unit, 2)
-        self.ds.h_user = True
-        self.redraw()
+        with self._edit("Kalibrierung"):
+            self.ds.int_ref = self.ds.calibrated = unit
+            for m in self.ds.mults:
+                m.nh = round(m.integral / unit, 2)
+            self.ds.h_user = True
+            self.redraw()
 
     def calibrate_dialog(self, raw: float | None = None, where: str = "") -> None:
         """H-Zahl für ein Integral eingeben; ohne ``raw`` das in der Signaltabelle gewählte Signal."""
@@ -1285,10 +1296,50 @@ class NmrView(QtWidgets.QWidget):
             self.redraw()
 
     def _set(self, **kw) -> None:
+        text = kw.pop("text", "Änderung")
         if self.ds:
-            for k, v in kw.items():
-                setattr(self.ds, k, v)
-            self.redraw()
+            with self._edit(text):
+                for k, v in kw.items():
+                    setattr(self.ds, k, v)
+                self.redraw()
+
+    # Rückgängig/Wiederholen: Schnappschuss der bearbeitbaren Felder vor und nach jeder Änderung
+    # shortcut: nur 1D-Ansicht und nur diese Felder (kein Phasen-/Basislinienzustand), andere Ansichten später
+    _UNDO_FIELDS = ("integrals", "int_ref", "peaks", "mults", "assigned", "match", "h_user", "calibrated", "frag_hl")
+
+    @staticmethod
+    def _snapshot(ds: Dataset) -> dict:
+        return {k: (v if k == "match" else copy.deepcopy(v)) for k in NmrView._UNDO_FIELDS for v in [getattr(ds, k)]}
+
+    @contextlib.contextmanager
+    def _edit(self, text: str):
+        ds = self.ds
+        before = self._snapshot(ds) if ds else None
+        yield
+        if ds is None:
+            return
+        after = self._snapshot(ds)
+
+        def restore(snap: dict) -> None:
+            if ds in self.sets:
+                for k, v in snap.items():
+                    setattr(ds, k, v if k == "match" else copy.deepcopy(v))
+                if ds is self.ds:
+                    self.redraw()
+        self.undo_stack.push(lambda: restore(after), lambda: restore(before), text)
+
+    def _undo(self) -> None:
+        if self.undo_stack.can_undo:
+            self._say(f"Rückgängig: {self.undo_stack.undo()}")
+
+    def _redo(self) -> None:
+        if self.undo_stack.can_redo:
+            self._say(f"Wiederholt: {self.undo_stack.redo()}")
+
+    def _say(self, msg: str) -> None:
+        w = self.window()
+        if isinstance(w, QtWidgets.QMainWindow):
+            w.statusBar().showMessage(msg, 4000)
 
     # ------------------------------------------------------------ Aktionen
 
@@ -1299,20 +1350,23 @@ class NmrView(QtWidgets.QWidget):
     def _range(self, lo: float, hi: float) -> None:
         if not self.ds:
             return
-        if self.vb.mode == "integral":
-            self.ds.integrals.append([lo, hi, core.signal_integral(self.ds.spec, lo, hi)])
-            self.ds.integrals.sort(key=lambda r: -r[0])
-        elif self.vb.mode == "mult":
-            m = core.analyse_multiplet(self.ds.spec, lo, hi)
-            m.manual = True
-            unit = self._unit()
-            self.ds.mults.append(m)
-            if unit:  # vorhandene Auswertung oder Kalibrierung gilt weiter, nur das neue Signal bekommt H
-                m.nh = round(m.integral / unit, 2)
-            else:  # bis der Nutzer eine Zahl einträgt: kleinstes Multiplett = 1 H
-                core.normalise(self.ds.mults, min(self.ds.mults, key=lambda x: x.integral), 1)
-            self.ds.mults.sort(key=lambda x: -x.center)
-        self.redraw()
+        if self.vb.mode not in ("integral", "mult"):
+            return self.redraw()
+        with self._edit("Integral anlegen" if self.vb.mode == "integral" else "Multiplett anlegen"):
+            if self.vb.mode == "integral":
+                self.ds.integrals.append([lo, hi, core.signal_integral(self.ds.spec, lo, hi)])
+                self.ds.integrals.sort(key=lambda r: -r[0])
+            else:
+                m = core.analyse_multiplet(self.ds.spec, lo, hi)
+                m.manual = True
+                unit = self._unit()
+                self.ds.mults.append(m)
+                if unit:  # vorhandene Auswertung oder Kalibrierung gilt weiter, nur das neue Signal bekommt H
+                    m.nh = round(m.integral / unit, 2)
+                else:  # bis der Nutzer eine Zahl einträgt: kleinstes Multiplett = 1 H
+                    core.normalise(self.ds.mults, min(self.ds.mults, key=lambda x: x.integral), 1)
+                self.ds.mults.sort(key=lambda x: -x.center)
+            self.redraw()
 
     def _click(self, x: float) -> None:
         if self.ds and self.vb.mode in ("integral", "mult"):  # Klick auf ein Integral: kalibrieren
@@ -1700,11 +1754,12 @@ class NmrView(QtWidgets.QWidget):
                 "\n".join(f"{p.ppm:.4f}\t{p.height:.0f}" for p in self.ds.peaks))
 
     def _remove(self, table: QtWidgets.QTableWidget, items: list) -> None:
-        for r in sorted({i.row() for i in table.selectedIndexes()}, reverse=True):
-            del items[r]
-        if self.ds and table is self.int_table:
-            self.ds.int_ref = None
-        self.redraw()
+        with self._edit("Löschen"):
+            for r in sorted({i.row() for i in table.selectedIndexes()}, reverse=True):
+                del items[r]
+            if self.ds and table is self.int_table:
+                self.ds.int_ref = None
+            self.redraw()
 
     def _int_edited(self, item: QtWidgets.QTableWidgetItem) -> None:
         try:
@@ -1725,8 +1780,9 @@ class NmrView(QtWidgets.QWidget):
     def _auto(self) -> None:
         if not self.ds:
             return
-        self._analyse(self.ds)
-        self.redraw()
+        with self._edit("Multipletts automatisch"):
+            self._analyse(self.ds)
+            self.redraw()
 
     def _analyse(self, ds: Dataset) -> None:
         """Multipletts automatisch; eine Kalibrierung von Hand gilt weiter (außer „H aus Integralen“ ist gesetzt).
@@ -1926,4 +1982,4 @@ class NmrView(QtWidgets.QWidget):
         else:
             peaks = self.ds.peaks or core.pick_peaks(s, snr=8, min_rel=0.02)
             xs = lit._cluster([p.ppm for p in peaks], 0.08 if s.nucleus == "1H" else 0.2)
-        self._set(assigned=lit.assign(s, xs))
+        self._set(assigned=lit.assign(s, xs), text="Zuordnung")
