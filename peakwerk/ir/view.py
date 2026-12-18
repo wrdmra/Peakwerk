@@ -72,6 +72,7 @@ class IrView(QtWidgets.QWidget):
         settings = QtWidgets.QFormLayout()
         settings.addRow("Summenformel", self.formula)
         settings.addRow("Prominenz", self.prom)
+        settings.addRow(ui.button("Peakanpassung …", self.open_peakfit, "Banden mit Voigt/Gauß/Lorentz anpassen"))
         for cb in (self.atr, self.base, self.trans, self.regions_cb):
             settings.addRow(cb)
         self.compare = ui.muted("")
@@ -145,6 +146,19 @@ class IrView(QtWidgets.QWidget):
         if f:
             w = self.window()
             (w.open_path if hasattr(w, "open_path") else self.open_path)(Path(f))
+
+    def open_peakfit(self) -> None:
+        from ..peakfit_view import open_peakfit
+
+        x, y = (np.asarray(a if a is not None else [], float) for a in self.curve.getData())
+        peaks = [{"x0": float(p["cm-1"]), "width": 20.0} for p in (self.res or {}).get("peaks", [])]
+        if self.trans.isChecked():  # Transmission → Absorbanz (Peaks nach oben); Kurven zurück in Transmission
+            y, back = 100 - y, lambda a: 100 - a
+        else:
+            back = None
+        for p in peaks:  # shortcut: Startbreite fest 20 cm⁻¹, nachrüsten aus der Bandenbreite
+            p["height"] = float(np.interp(p["x0"], x, y))
+        open_peakfit(self, x, y, peaks, back)
 
     def _zoom_peak(self, row: int, _col: int = 0) -> None:
         c = float(self.peaks.item(row, 0).text())

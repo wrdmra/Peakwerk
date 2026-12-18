@@ -66,6 +66,7 @@ class PlView(QtWidgets.QWidget):
         f.addRow("λex", self.lam_ex)
         f.addRow("Auswerten ab", self.lo)
         f.addRow("Prominenz", self.rel)
+        f.addRow(ui.button("Peakanpassung …", self.open_peakfit, "Emissionsbanden mit Voigt/Gauß/Lorentz anpassen"))
         f.addRow("λabs", self.lam_abs)
         f.addRow("A(λex)", self.a)
         f.addRow(ui.button("λabs und A(λex) aus UV/Vis-Reiter", self.take_uv,
@@ -201,6 +202,17 @@ class PlView(QtWidgets.QWidget):
             self.a.setValue(float(np.interp(self.lam_ex.value(), x, y)))
 
     # ------------------------------------------------------------ Auswertung
+
+    def open_peakfit(self) -> None:
+        from ..peakfit_view import open_peakfit
+
+        if not len(self.x):
+            return open_peakfit(self, self.x, self.y, [])
+        lo = self._start()
+        top = (float(self.y[self.x >= lo].max()) if (self.x >= lo).any() else float(self.y.max())) or 1.0
+        # Anpassung wie die Darstellung auf das Maximum normiert
+        open_peakfit(self, self.x, self.y / top, [
+            {"x0": b.nm, "height": b.a / top, "width": core.fwhm(self.x, self.y, b.nm) or 20.0} for b in self.em])
 
     def _start(self) -> float:
         return self.lo.value() or (self.lam_ex.value() + 10 if self.lam_ex.value() else 0.0)

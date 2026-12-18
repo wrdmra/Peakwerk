@@ -62,6 +62,7 @@ class RamanView(QtWidgets.QWidget):
         f.addRow("Fensterbreite", self.width)
         f.addRow("Banden ab", self.lo)
         f.addRow("Prominenz", self.rel)
+        f.addRow(ui.button("Peakanpassung …", self.open_peakfit, "Banden mit Voigt/Gauß/Lorentz anpassen"))
         side = ui.inspector(
             ui.column(ui.button("Raman-Spektrum öffnen …", self.open_dialog,
                                 "CSV/TXT: Raman-Verschiebung (cm⁻¹), Intensität", primary=True), self.name),
@@ -108,6 +109,12 @@ class RamanView(QtWidgets.QWidget):
     def _zoom(self, row: int, _col: int = 0) -> None:
         nu = self.bs[row].nu
         self.vb.setXRange(nu - 80, nu + 80, padding=0)
+
+    def open_peakfit(self) -> None:
+        from ..peakfit_view import open_peakfit
+
+        open_peakfit(self, self.x, self.yc, [{"x0": b.nu, "height": float(np.interp(b.nu, self.x, self.yc)),
+                                              "width": b.fwhm or 15.0} for b in self.bs])
 
     def _laser(self) -> float:
         try:

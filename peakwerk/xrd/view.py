@@ -60,6 +60,7 @@ class XrdView(QtWidgets.QWidget):
         f.addRow("min. Intensität", self.min_rel)
         f.addRow("Gerätebreite", self.instr)
         f.addRow("Scherrer K", self.k)
+        f.addRow(ui.button("Peakanpassung …", self.open_peakfit, "Reflexe mit Voigt/Gauß/Lorentz anpassen"))
         self.ref_name = ui.muted("Keine Referenz.")
         self.ref_name.setWordWrap(True)
         g = QtWidgets.QFormLayout()
@@ -103,6 +104,12 @@ class XrdView(QtWidgets.QWidget):
     def open_dialog(self) -> None:
         if p := self._ask("Diffraktogramm öffnen"):
             self.open_path(p)
+
+    def open_peakfit(self) -> None:
+        from ..peakfit_view import open_peakfit
+
+        open_peakfit(self, self.tt, self.y, [{"x0": r.two_theta, "height": r.height, "width": r.fwhm or 0.2}
+                                             for r in self.refl])
 
     def open_ref_dialog(self) -> None:
         start = ui.settings().value("last_dir", "")
