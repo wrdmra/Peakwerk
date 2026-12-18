@@ -318,11 +318,100 @@ def _xml_open(path: Path):
     return gzip.open(path, "rb") if Path(path).suffix.lower() == ".gz" else open(path, "rb")
 
 
+def centroid_profile(x, y, rel: float = 0.0) -> tuple[np.ndarray, np.ndarray]:
+    """Profil-Scan zentroidieren: je lokalem Maximum (≥ ``rel`` × Basispeak) intensitätsgewichteter Schwerpunkt der
+    Punkte über halber Höhe (gewichtet mit Höhe über der Halbwertslinie, damit der Fensterrand nicht verzerrt); Intensität = Höhe des Maximums."""
+    x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
+    if len(y) < 3:
+        return x, y.astype("f4")
+    top = float(y.max())
+    idx = np.flatnonzero((y[1:-1] > y[:-2]) & (y[1:-1] >= y[2:]) & (y[1:-1] > 0) & (y[1:-1] >= rel * top)) + 1
+    mz, it = [], []
+    for i in idx:
+        lo, hi, half = i, i, y[i] / 2
+        while lo > 0 and y[lo - 1] > half:
+            lo -= 1
+        while hi < len(y) - 1 and y[hi + 1] > half:
+            hi += 1
+        mz.append(float(np.average(x[lo:hi + 1], weights=y[lo:hi + 1] - half)))
+        it.append(y[i])
+    return np.array(mz, float), np.array(it, "f4")
+
+
+_ZLIB_CV = ("MS:1000574", "MS:1002746", "MS:1002747", "MS:1002748")
+_NUMPRESS = {"MS:1002312": "linear", "MS:1002746": "linear", "MS:1002313": "pic", "MS:1002747": "pic",
+             "MS:1002314": "slof", "MS:1002748": "slof"}
+
+
+def _numpress_ints(buf: bytes) -> list[int]:
+    """Halbbyte-Ganzzahlen aus dem Numpress-Strom (je Zahl: Kopf-Nibble = Anzahl führender 0/f-Nibbles, +8 = negativ)."""
+    nib = []
+    for b in buf:
+        nib += (b >> 4, b & 15)
+    out, p = [], 0
+    while p < len(nib):
+        if p == len(nib) - 1 and nib[p] == 8:  # Auffüll-Nibble am Ende
+            break
+        head = nib[p]
+        p += 1
+        neg = head > 8
+        n = head - 8 if neg else head  # führende Nibbles (0 bzw. f), nicht gespeichert
+        if n > 8 or p + 8 - n > len(nib):
+            raise ValueError("Numpress-Strom beschädigt")
+        r = 0
+        for k in range(8 - n):
+            r |= nib[p + k] << (4 * k)
+        p += 8 - n
+        if neg:
+            for k in range(n):
+                r |= 0xF << (4 * (7 - k))
+        out.append(r - (1 << 32) if r >= 1 << 31 else r)
+    return out
+
+
+def numpress_decode(kind: str, raw: bytes) -> np.ndarray:
+    """MS-Numpress (Teleman et al. 2014) dekodieren: ``linear`` (MS:1002312), ``pic`` (1002313), ``slof`` (1002314)."""
+    import struct
+    if kind != "pic" and len(raw) < 8:
+        raise ValueError("Numpress-Strom zu kurz")
+    if kind == "slof":
+        fp = struct.unpack("<d", raw[:8])[0]
+        u = np.frombuffer(raw[8:8 + (len(raw) - 8) // 2 * 2], dtype="<u2").astype(float)
+        return np.exp(u / fp) - 1.0
+    if kind == "pic":
+        return np.array(_numpress_ints(raw), float)
+    fp = struct.unpack("<d", raw[:8])[0]
+    if len(raw) < 12:
+        return np.zeros(0)
+    first = list(struct.unpack("<i", raw[8:12]))
+    if len(raw) >= 16:
+        first.append(struct.unpack("<i", raw[12:16])[0])
+    ints = first[:]
+    for d in _numpress_ints(raw[16:]):
+        ex = ints[-1] + (ints[-1] - ints[-2])
+        y = (d + ex) & 0xFFFFFFFF
+        ints.append(y - (1 << 32) if y >= 1 << 31 else y)
+    return np.array(ints, float) / fp
+
+
+def decode_binary(cv, text: str) -> np.ndarray:
+    """mzML-Binärarray: base64, optional zlib und MS-Numpress, sonst 32/64 bit little endian."""
+    import base64
+    import zlib
+    raw = base64.b64decode(text)
+    if any(k in cv for k in _ZLIB_CV):
+        raw = zlib.decompress(raw)
+    kind = next((v for k, v in _NUMPRESS.items() if k in cv), None)
+    if kind:
+        return numpress_decode(kind, raw)
+    return np.frombuffer(raw, dtype="<f8" if "MS:1000523" in cv else "<f4")
+
+
 def read_mzxml(path: Path, tol_ppm: float = 10.0) -> tuple[np.ndarray, np.ndarray]:
-    """mzXML (z. B. Bruker-Export): alle MS1-Scans gemittelt (siehe ``_average``).
+    """mzXML (z. B. Bruker-Export): alle MS1-Scans gemittelt (siehe ``_average``); Profil-Scans
+    (``centroided="0"``) werden vorher zentroidiert (``centroid_profile``).
 
     Chromatogramm, Zeitbereich und MS2: ``peakwerk.ms.lcms.Run``.
-    shortcut: Profil-Scans werden wie Zentroide behandelt; nachrüsten, wenn Profil-Dateien kommen.
     """
     import base64
     import xml.etree.ElementTree as ET
@@ -339,7 +428,7 @@ def read_mzxml(path: Path, tol_ppm: float = 10.0) -> tuple[np.ndarray, np.ndarra
         if peaks.get("compressionType") == "zlib":
             raw = zlib.decompress(raw)
         a = np.frombuffer(raw, dtype=">f8" if peaks.get("precision") == "64" else ">f4").reshape(-1, 2)  # m/z, int
-        scans.append((a[:, 0], a[:, 1]))
+        scans.append(centroid_profile(a[:, 0], a[:, 1]) if el.get("centroided") == "0" else (a[:, 0], a[:, 1]))
         el.clear()
     if not scans:
         raise ValueError(f"Keine MS1-Scans in {path}")
@@ -348,11 +437,8 @@ def read_mzxml(path: Path, tol_ppm: float = 10.0) -> tuple[np.ndarray, np.ndarra
 
 def read_mzml(path: Path, tol_ppm: float = 10.0) -> tuple[np.ndarray, np.ndarray]:
     """mzML (PSI-Standard, auch ``.mzML.gz``): alle MS1-Spektren gemittelt wie bei mzXML; gibt es keines, das erste
-    Spektrum mit Daten. Binärarrays: base64, optional zlib, 32/64 bit (CV-Begriffe MS:1000521/523, 574, 514/515).
-
-    shortcut: Profil-Spektren werden wie Zentroide behandelt, MS-Numpress nicht gelesen (Chromatogramm: ``lcms.Run``);
-    nachrüsten, wenn solche Dateien kommen."""
-    import base64
+    Spektrum mit Daten. Binärarrays: base64, optional zlib und MS-Numpress, 32/64 bit (CV-Begriffe MS:1000521/523, 574,
+    514/515, 1002312-14). Profil-Spektren (MS:1000128) werden zentroidiert (``centroid_profile``)."""
     import xml.etree.ElementTree as ET
     import zlib
 
@@ -374,18 +460,15 @@ def read_mzml(path: Path, tol_ppm: float = 10.0) -> tuple[np.ndarray, np.ndarray
                     b = next((c for c in bda if c.tag.rsplit("}", 1)[-1] == "binary"), None)
                     if kind is None or b is None or not (b.text or "").strip():
                         continue
-                    if any(k.startswith("MS:10023") for k in cv):  # MS-Numpress-Begriffe
-                        raise ValueError(f"MS-Numpress-Kompression in {path} wird nicht unterstützt")
-                    raw = base64.b64decode(b.text)
-                    if "MS:1000574" in cv:
-                        raw = zlib.decompress(raw)
-                    arrays[kind] = np.frombuffer(raw, dtype="<f8" if "MS:1000523" in cv else "<f4")
+                    arrays[kind] = decode_binary(cv, b.text)
                 if len(arrays) == 2 and len(arrays["mz"]) == len(arrays["int"]):
-                    (ms1 if acc(el).get("MS:1000511", "1") == "1" else other).append((arrays["mz"], arrays["int"]))
+                    sc = acc(el)
+                    pair = (arrays["mz"], arrays["int"])
+                    if "MS:1000128" in sc:
+                        pair = centroid_profile(*pair)
+                    (ms1 if sc.get("MS:1000511", "1") == "1" else other).append(pair)
                 el.clear()
     except (ET.ParseError, EOFError, OSError, zlib.error, ValueError) as e:
-        if isinstance(e, ValueError) and "Numpress" in str(e):
-            raise
         raise ValueError(f"mzML nicht lesbar ({path.name}): {e}") from e
     if ms1:
         return _average(ms1, tol_ppm)
