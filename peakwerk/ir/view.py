@@ -34,6 +34,7 @@ class IrView(QtWidgets.QWidget):
         self.plot, self.vb = make_plot("Wellenzahl / cm⁻¹")
         self.curve = self.plot.plot([], [], pen=pg.mkPen(BLUE, width=1.2))
         self.ref_curve = self.plot.plot([], [], pen=pg.mkPen("#e67e22", width=1.2))
+        self.diff_curve = self.plot.plot([], [], pen=pg.mkPen("#2e8b57", width=1.2))
         self._ann_timer = QtCore.QTimer(self, singleShot=True, interval=0)
         self._ann_timer.timeout.connect(self._annotate)
         self.vb.sigRangeChanged.connect(self._ann_timer.start)
@@ -65,6 +66,12 @@ class IrView(QtWidgets.QWidget):
         self.trans = QtWidgets.QCheckBox("Als Transmission anzeigen")
         self.trans.setChecked(True)
         self.trans.toggled.connect(self.redraw)
+        self.diff_cb = QtWidgets.QCheckBox("Referenz abziehen (Differenz)")
+        self.diff_cb.setToolTip("Probe − k·Referenz (grün), z. B. Lösungsmittel- oder Hintergrundabzug; die Referenz zuerst überlagern")
+        self.diff_k = QtWidgets.QDoubleSpinBox(decimals=3, minimum=0.0, maximum=100.0, singleStep=0.05, specialValueText="automatisch")
+        self.diff_k.setToolTip("Faktor k der Referenz; „automatisch“: kleinste Quadrate über den gemeinsamen Bereich")
+        self.diff_cb.toggled.connect(self.redraw)
+        self.diff_k.valueChanged.connect(self.redraw)
         self.prom = QtWidgets.QDoubleSpinBox(decimals=2, minimum=0.01, maximum=0.5, singleStep=0.01, value=0.05)
         self.prom.setToolTip("Mindest-Prominenz der Banden (Anteil der stärksten)")
         self.smiles = QtWidgets.QLineEdit(placeholderText="Erwartete Struktur als SMILES (optional), z. B. CC(C)=O")
@@ -72,6 +79,8 @@ class IrView(QtWidgets.QWidget):
         settings = QtWidgets.QFormLayout()
         settings.addRow("Summenformel", self.formula)
         settings.addRow("Prominenz", self.prom)
+        settings.addRow(self.diff_cb)
+        settings.addRow("Faktor k", self.diff_k)
         settings.addRow(ui.button("Peakanpassung …", self.open_peakfit, "Banden mit Voigt/Gauß/Lorentz anpassen"))
         for cb in (self.atr, self.base, self.trans, self.regions_cb):
             settings.addRow(cb)
@@ -255,8 +264,12 @@ class IrView(QtWidgets.QWidget):
             except (Exception, SystemExit):
                 self.ref = None
                 self.compare.clear()
+        lo, hi = 0.0, (100.0 if tr else 1.0)
+        self.diff_curve.setData([], [])
+        if self.diff_cb.isChecked() and self.ref:
+            lo, hi = self._draw_difference(xs, ys, tr, lo, hi)
         self.vb.y_base = 100.0 if tr else 0.0
-        self.plot.getAxis("left").limits = (0.0, 100.0) if tr else (0.0, 1.0)
+        self.plot.getAxis("left").limits = (lo, hi)
         if autorange:
             self.vb.autoRange()
         else:
@@ -367,6 +380,23 @@ class IrView(QtWidgets.QWidget):
             f"nur in der Referenz: {', '.join(map(str, r['only_b'])) or '—'} cm⁻¹"
             + (f"<br><i>{r['warning']}</i>" if r.get("warning") else ""))
         self.redraw()
+
+    def _draw_difference(self, xs, ys, tr: bool, lo: float, hi: float) -> tuple[float, float]:
+        """Differenz Probe − k·Referenz als grüne Kurve; gibt die (erweiterten) Achsengrenzen zurück."""
+        from .difference import difference
+
+        # shortcut: Faktor und Schalter werden nicht in der Sitzung gespeichert, bei Bedarf in session.py nachrüsten
+        try:
+            rx, ry, _ = irlib.load(str(self.ref))
+            k = self.diff_k.value() or None
+            x, d, k = difference(np.asarray(xs, float), np.asarray(ys, float), np.asarray(rx, float), np.asarray(ry, float), k=k)
+        except (ValueError, Exception, SystemExit) as e:
+            self.compare.setText(f"<i>Differenz nicht möglich: {e}</i>")
+            return lo, hi
+        d = 100 * (1 - d) if tr else d
+        self.diff_curve.setData(x, d)
+        self.compare.setText(self.compare.text().split("<br><b>Differenz")[0] + f"<br><b>Differenz (grün): Probe − {k:.3f} · Referenz</b>")
+        return min(lo, float(d.min())), max(hi, float(d.max()))
 
     def mode(self) -> str:
         """Messart der Probe (JCAMP-Kopf oder gewählte ATR-Korrektur); leer = unbekannt."""
