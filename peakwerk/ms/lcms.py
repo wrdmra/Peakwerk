@@ -69,7 +69,7 @@ class Run:
         if bg is None:
             return x, y
         bx, by = core._average([(self.mz[k], self.inten[k]) for k in self._scans(*bg)], tol_ppm)
-        # shortcut: Abzug nur gegen den nächsten Untergrund-Peak innerhalb der Toleranz; Profildaten nachrüsten bei Bedarf
+        # shortcut: Abzug nur gegen den nächsten Untergrund-Peak innerhalb der Toleranz (Profil-Scans sind beim Lesen zentroidiert); Feinabzug nachrüsten bei Bedarf
         j = np.searchsorted(bx, x)
         lo, hi = np.clip(j - 1, 0, len(bx) - 1), np.clip(j, 0, len(bx) - 1)
         near = np.where(np.abs(bx[lo] - x) <= np.abs(bx[hi] - x), lo, hi)
@@ -132,7 +132,8 @@ def read_mzxml_run(path: Path) -> Run:
             rows.append((_duration(el.get("retentionTime")), int(el.get("msLevel", "1")),
                          {"+": 1, "-": -1}.get(el.get("polarity", ""), 0),
                          float(pm.text) if pm is not None and (pm.text or "").strip() else np.nan,
-                         a[:, 0].astype(float), a[:, 1].astype("f4")))
+                         *((a[:, 0].astype(float), a[:, 1].astype("f4")) if el.get("centroided") != "0"
+                           else core.centroid_profile(a[:, 0], a[:, 1]))))
         el.clear()
     return _build(rows)
 
@@ -178,16 +179,14 @@ def read_mzml_run(path: Path) -> Run:
                         b = next((c for c in e if tag(c) == "binary"), None)
                         if kind is None or b is None or not (b.text or "").strip():
                             continue
-                        if any(k.startswith("MS:10023") for k in a):
-                            raise ValueError(f"MS-Numpress-Kompression in {path} wird nicht unterstützt")
-                        raw = base64.b64decode(b.text)
-                        if "MS:1000574" in a:
-                            raw = zlib.decompress(raw)
-                        arrays[kind] = np.frombuffer(raw, dtype="<f8" if "MS:1000523" in a else "<f4")
+                        arrays[kind] = core.decode_binary(a, b.text)
                 if start is not None and len(arrays) == 2 and len(arrays["mz"]) == len(arrays["int"]):
                     lvl = int(cv["MS:1000511"].get("value")) if "MS:1000511" in cv else 1
                     pol = 1 if "MS:1000130" in cv else -1 if "MS:1000129" in cv else 0
-                    rows.append((start, lvl, pol, prec, arrays["mz"].astype(float), arrays["int"].astype("f4")))
+                    mzs, its = arrays["mz"].astype(float), arrays["int"].astype("f4")
+                    if "MS:1000128" in cv:  # Profil-Spektrum
+                        mzs, its = core.centroid_profile(mzs, its)
+                    rows.append((start, lvl, pol, prec, mzs, its))
                 el.clear()
     except (ET.ParseError, EOFError, OSError, zlib.error) as e:
         raise ValueError(f"mzML nicht lesbar ({Path(path).name}): {e}") from e

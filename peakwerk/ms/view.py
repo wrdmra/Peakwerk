@@ -53,9 +53,13 @@ class MsView(QtWidgets.QWidget):
             w.editingFinished.connect(self.calculate)
         self.adduct.currentIndexChanged.connect(lambda _: self.calculate())
         self.method.currentTextChanged.connect(lambda _: self.calculate())
+        self.show_iso = QtWidgets.QCheckBox("Isotopenmuster im Spektrum", checked=True)
+        self.show_iso.setToolTip("Berechnetes Isotopenmuster der Formel (orange) über dem gemessenen Spektrum")
+        self.show_iso.toggled.connect(lambda _: self.calculate())
         calc = QtWidgets.QFormLayout()
         calc.addRow("Formel", self.formula)
         calc.addRow("Ion", self.adduct)
+        calc.addRow(self.show_iso)
         calc.addRow("Methode", self.method)
         calc.addRow("m/z gef.", self.found)
         calc.addRow(self.result)
@@ -374,7 +378,10 @@ class MsView(QtWidgets.QWidget):
         pat = core.isotope_pattern(f, name, min_rel=1e-3)
         _fill(self.iso_t, [[f"{m:.4f}", f"{100 * p:.1f}"] for m, p in pat])
         scale = max((i for m, i in self.peaks if abs(m - calc) < 0.05), default=float(self.y.max()) if len(self.y) else 1.0)
-        self.sticks.setOpts(x=[m for m, _ in pat], height=[p * scale for _, p in pat])
+        if self.show_iso.isChecked():
+            self.sticks.setOpts(x=[m for m, _ in pat], height=[p * scale for _, p in pat])
+        else:
+            self.sticks.setOpts(x=[], height=[])
         if not len(self.x):
             self.vb.setXRange(calc - 2, calc + 4, padding=0)
             self._fit_y()
@@ -472,6 +479,7 @@ class MsView(QtWidgets.QWidget):
 
     def state(self) -> dict:
         return {"path": str(self.path) if self.path else None, "formula": self.formula.text(),
+                "iso": self.show_iso.isChecked(),
                 "adduct": self.adduct.currentText(), "method": self.method.currentText(), "found": self.found.text(),
                 "elements": self.elements.text(), "tol": self.tol.value(), "solvate": self.solvate.text(),
                 "ea": {e: w.text() for e, w in self.ea.items()},
@@ -481,6 +489,7 @@ class MsView(QtWidgets.QWidget):
 
     def restore(self, s: dict, path: Path | None) -> None:
         self.formula.setText(s.get("formula", ""))
+        self.show_iso.setChecked(s.get("iso", True))  # ältere Sitzungen: an
         self.adduct.setCurrentText(s.get("adduct", "[M+Na]+"))
         self.method.setCurrentText(s.get("method", "ESI"))
         self.found.setText(s.get("found", ""))
