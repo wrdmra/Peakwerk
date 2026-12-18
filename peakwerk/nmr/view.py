@@ -522,8 +522,19 @@ class NmrView(QtWidgets.QWidget):
         self.q_purity.valueChanged.connect(self._qnmr)
         g.addWidget(QtWidgets.QLabel("Reinheit Std."), 5, 0)
         g.addWidget(self.q_purity, 5, 2)
+        for r, (key, label) in enumerate((("ui", "u Integral (rel.)"), ("uw", "u Einwaage (rel.)")), 6):
+            g.addWidget(QtWidgets.QLabel(label), r, 0)
+            for c, side in enumerate(("a", "s"), 1):
+                sb = QtWidgets.QDoubleSpinBox(decimals=2, maximum=100, suffix=" %", singleStep=0.1)
+                sb.valueChanged.connect(self._qnmr)
+                self.q[key + side] = sb  # landet damit auch in der Sitzung
+                g.addWidget(sb, r, c)
+        self.q_up = QtWidgets.QDoubleSpinBox(decimals=3, maximum=100, suffix=" %", singleStep=0.1)
+        self.q_up.valueChanged.connect(self._qnmr)
+        g.addWidget(QtWidgets.QLabel("u Reinheit Std. (rel.)"), 8, 0)
+        g.addWidget(self.q_up, 8, 2)
         self.q_result = ui.muted("")
-        g.addWidget(self.q_result, 6, 0, 1, 3)
+        g.addWidget(self.q_result, 9, 0, 1, 3)
         return g
 
     def _qnmr(self) -> None:
@@ -532,13 +543,24 @@ class NmrView(QtWidgets.QWidget):
         if not (1 <= q["nra"] <= len(ints) and 1 <= q["nrs"] <= len(ints)) or q["nra"] == q["nrs"]:
             self.q_result.setText("Zwei verschiedene Integrale aus der Tabelle wählen (Nr. = Zeile).")
             return
+        from .qnmr import qnmr_uncertainty
+        NAMES = {"i_a": "Integral Analyt", "i_s": "Integral Standard", "w_a": "Einwaage Analyt", "w_s": "Einwaage Standard",
+                 "p_s": "Reinheit Standard", "mw_a": "Molmasse Analyt", "mw_s": "Molmasse Standard"}
+
         try:
-            p = core.qnmr_content(ints[q["nra"] - 1][2], q["na"], q["mwa"], q["wa"],
-                                  ints[q["nrs"] - 1][2], q["ns"], q["mws"], q["ws"], self.q_purity.value())
+            r = qnmr_uncertainty(ints[q["nra"] - 1][2], q["na"], q["mwa"], q["wa"],
+                                 ints[q["nrs"] - 1][2], q["ns"], q["mws"], q["ws"], self.q_purity.value(),
+                                 u_i_a=q["uia"] / 100, u_i_s=q["uis"] / 100, u_w_a=q["uwa"] / 100, u_w_s=q["uws"] / 100,
+                                 u_p_s=self.q_up.value() / 100)  # Molmassen: u = 0 (shortcut: bei Bedarf Felder ergänzen)
         except ValueError as e:
             self.q_result.setText(str(e))
             return
-        self.q_result.setText(f"<b>Gehalt Analyt: {p:.1f} %</b>")
+        if r.u == 0:
+            self.q_result.setText(f"<b>Gehalt Analyt: {r.content:.1f} %</b>")
+            return
+        top = max(r.shares, key=r.shares.get)
+        self.q_result.setText(f"<b>Gehalt Analyt: {r.content:.1f} ± {r.expanded:.1f} %</b> (k = {r.k:g}); "
+                              f"größter Beitrag: {NAMES[top]} ({r.shares[top]:.0%})")
 
     def _param_show(self, *_) -> None:
         """Parameter des gewählten Experiments (nur lesen); lädt neu, wenn ein anderes Experiment gewählt ist."""
