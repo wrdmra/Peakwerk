@@ -32,7 +32,7 @@ brauchen Daten oder Programme, die nur auf dem Entwicklungsrechner vorliegen. St
 - [x] Sitzung und Projektkopie aus 1.6.0 (NMR ¹H/¹³C, IR, RES) mit 2.0.0 geöffnet, auch im installierten
   Programm: keine Hinweise, NMR-Auswertung unverändert, neue Felder erhalten Standardwerte
   ([Prüfbericht](VALIDIERUNG.md#sitzungen-früherer-versionen)).
-- [ ] 1.10.0: externer Lauf mit einer installierten SHELXL-Version ([Ablauf](VALIDIERUNG.md#externer-shelxl-lauf)).
+- [~] 1.10.0 (verworfen 18. Dezember 2026, kein SHELXL verfügbar): externer Lauf mit einer installierten SHELXL-Version ([Ablauf](VALIDIERUNG.md#externer-shelxl-lauf)).
   Auf dem Entwicklungsrechner ist kein SHELXL installiert.
 - [ ] 1.11.0: IR mit echten ATR-, KBr-, Film- und Lösungsspektren prüfen. Lokal liegen nur
   Gasphasen-Spektren (NIST) vor; deren Messart wird richtig als „Gas“ erkannt. Zusätzliche unabhängige
@@ -323,3 +323,66 @@ liegt. Die Verschiebungsbereiche je Umgebung (nmrshiftdb2, 2.6.0) und die Äquiv
   Annahmen, Toleranzen und ungeprüfte Fälle im Prüfbericht festhalten.
 - Windows-Installer und portable Fassung mit denselben Beispielen testen.
   Den tatsächlich installierten Stand und die veröffentlichten Dateien überprüfen.
+
+## Entwurf ab 3.0.0 · Planungsstand 18. Dezember 2026 (noch nicht abgestimmt)
+
+Grundlage: die 72 `shortcut:`-Kommentare im Code, die offenen Abnahmen oben und die Größe der Dateien
+(`nmr/view.py` 1929, `cif/view.py` 1524, `nmr/core.py` 1335, `app.py` 1271 Zeilen). Nicht geprüft: Bedienung im
+laufenden Programm, Fehlerfälle mit fremden Messdaten. Reihenfolge ist ein Vorschlag.
+
+| Version | Schwerpunkt | Ergebnis im Labor |
+| --- | --- | --- |
+| 2.9.x | Abschluss offener Abnahmen | Zweiter PC und echte ATR-/KBr-Spektren sind geprüft oder bewusst gestrichen (SHELXL verworfen). |
+| 3.0.0 | Spinsysteme (AB, ABX, AA'BB') | Simulation höherer Ordnung statt nur 1. Ordnung; Dacheffekte stimmen mit der Messung. |
+| 3.1.0 | 2D-NMR zur Struktur | HSQC/HMBC/COSY-Kreuzpeaks gegen Kandidaten prüfen; Treffer-/Widerspruchsliste. |
+| 3.2.0 | Gemeinsame Peakanpassung | Ein Fit-Baustein (Gauß/Lorentz/Voigt, Grenzen, Fehler) für NMR, IR, Raman, UV, XRD, PL. |
+| 3.3.0 | MS vertiefen | Profildaten, Numpress, DAD-Kanäle, Isotopenmuster-Simulation über dem Spektrum. |
+| 3.4.0 | Stapel und Skript | Mehrere Dateien mit gleicher Einstellung verarbeiten, auch per Kommandozeile ohne Fenster. |
+| 3.5.0 | Austauschformate | Export nach JCAMP-DX, nmrML, mzML-Auszug; Import weiterer Gerätedateien (Varian, JEOL) an echten Daten. |
+| 3.6.0 | Bedienkomfort | Rückgängig/Wiederholen, zuletzt geöffnet, Ziehen und Ablegen, Update-Hinweis, lokales Fehlerprotokoll. |
+| 3.7.0 | Aufräumen | Große Dateien teilen, `shortcut:`-Schulden abbauen (nach Nutzen), Startzeit unter 2 s. |
+
+### Erläuterungen
+
+- **2.9.x Abschluss:** Die zwei offenen Kästchen oben erledigen oder streichen (SHELXL ist verworfen). Ohne echte Daten bleiben sie
+  Behauptungen. Beim Streichen im Prüfbericht als „ungeprüft“ vermerken.
+- **3.0.0:** Größte fachliche Lücke der Simulation (`simulate.py`: nur 1. Ordnung). Spin-Hamilton für bis zu etwa 8
+  Spins reicht für typische Aromaten und ABX; größere Systeme bleiben Näherung. Abnahme gegen gemessene Spektren.
+- **3.1.0:** Baut auf `core2d.py`, `assign_view.py`, `candidates.py` auf. Kern ist eine Punktzahl je Kandidat mit
+  Nennung, welche Kreuzpeaks fehlen oder überzählig sind. Keine automatische Strukturaufklärung (dafür gibt es `nmr/`).
+- **3.2.0:** Heute rechnet jede Methode ihre eigene Anpassung. Gemeinsamer Baustein spart Code und macht Fehlerangaben
+  (Standardabweichung der Parameter) einheitlich. Vorher messen, ob eine Rust-Fassung nötig ist (`rust/fit-rs` existiert).
+- **3.3.0:** Aufhebung der `shortcut:`-Grenzen in `ms/` (Profil wie Zentroid, ein Detektorkanal, Abzug nur gegen nächsten
+  Peak). Isotopenmuster aus Summenformel ist die häufigste Laborfrage bei HRMS.
+- **3.4.0:** Größter Hebel für Routinearbeit: eine Einstellung auf 20 Spektren anwenden, Ergebnistabelle exportieren.
+  Teilweise durch `series.py` vorhanden; Kommandozeile fehlt.
+- **3.5.0:** Nur mit echten Dateien umsetzen (Varian-Orientierung ist laut Code „nicht an echten Daten geprüft“).
+- **3.6.0:** Rückgängig/Wiederholen ist bei Integration, Peakwahl und Zuordnung der meist vermisste Komfort.
+  Update-Hinweis ist ohne Token möglich (Repo öffentlich), Code-Signierung bleibt weggelassen.
+- **3.7.0:** Erst nach Messung: Profil der Startzeit, dann nur Teilungen, die Tests oder Lesbarkeit verbessern.
+
+### Umsetzungsplan 3.0.0 und 3.3.0 (Start 18. Dezember 2026, je zwei Sonnet-Agenten)
+
+**3.0.0 Spinsysteme.** Schnittstelle vorab festgelegt: `peakwerk/nmr/spinsys.py` mit
+`lines(shifts_hz, J, min_rel=1e-3) -> list[tuple[float, float]]` (Frequenz in Hz, relative Intensität), `J` symmetrische Matrix in Hz.
+- N-A (Kern): neues `spinsys.py`, Spin-1/2-Hamilton im Produktraum (bis 8 Spins), Eigenwerte, Übergangsintensitäten,
+  `shortcut:` für Grenze. Test `tests/test_nmr_spinsys.py` gegen Sollwerte (AB-Dacheffekt, AX = 2 Dubletts, Summe der Intensitäten).
+- N-B (Einbindung): `simulate.py` erkennt Gruppen gekoppelter H mit Δν/J < 10, ruft `spinsys.lines`, fällt sonst auf
+  1. Ordnung zurück; Hinweis „höhere Ordnung“ bleibt nur, wo die Gruppe zu groß ist. Tests in `tests/test_nmr_simulate.py`.
+- Abnahme: AB/AA'BB'-Beispiel zeigt Dacheffekt; bisherige Simulationstests bleiben grün.
+
+**3.3.0 MS (erster Teil).**
+- M-A (Lesen): `ms/core.py` und `ms/lcms.py`: Profil-Scans erkennen und zentroidieren, MS-Numpress (linear, slof, pic) in mzML
+  lesen. Test `tests/test_ms_profile.py` mit selbst erzeugten Numpress-Daten.
+- M-B (Anzeige): `ms/view.py`: Isotopenmuster aus der eingegebenen Formel (`core.isotope_pattern`) als Stabreihe über dem
+  Spektrum, ein-/ausschaltbar, in der Sitzung gespeichert. Test mit Offscreen-Qt.
+- DAD-Kanäle (`chrom/`) bleiben für einen späteren Schritt.
+
+### Weitere Ideen (ohne Version, nach Bedarf)
+
+- ¹³C-Verschiebungsvorhersage (HOSE-Codes) und DEPT-Zuordnung im Programm; ähnliche Pfade liegen in `nmr/` (AILSA).
+- Relaxation/DOSY-Auswertung, qNMR mit Referenzsignal und Unsicherheit.
+- IR: Differenzspektren, Bandenentfaltung, Lösungsmittelabzug.
+- Berichtsvorlagen mit Firmen-/Gruppenkopf, englische Oberfläche, eingebaute Kurzhilfe pro Reiter.
+- CIF: Vergleich mehrerer Strukturen (RMSD), Wasserstoffbrücken-Tabelle, Kristallpackungsbild als Export.
+- Optionale Anbindung an PubChem/COD per Name oder CAS (nur mit Rückfrage, Netzzugriff).
