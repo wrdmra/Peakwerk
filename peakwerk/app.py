@@ -236,6 +236,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self._show_left(self.left_action.isChecked())
         self._show_right(self.right_action.isChecked())
         m.addSeparator()
+        m.addAction("Kurzhilfe zur Methode", self.show_help, QtGui.QKeySequence("F1"))
         m.addAction("Fehlerprotokoll öffnen", self.open_error_log)
         self.update_action = m.addAction("Beim Start auf neue Version prüfen")
         self.update_action.setCheckable(True)
@@ -1282,6 +1283,14 @@ class MainWindow(QtWidgets.QMainWindow):
         for p in paths:
             self.open_path(p)
         self.statusBar().showMessage(f"Geöffnet: {', '.join(p.name for p in paths)}", 5000)
+
+    def show_help(self) -> None:
+        """Kurzhilfe der aktiven Methode (F1)."""
+        from .hilfe import hilfe_text
+
+        v = self.tabs.currentWidget()
+        text = hilfe_text(v) if v is not None else ""
+        QtWidgets.QMessageBox.information(self, "Kurzhilfe", text or "Für diese Ansicht gibt es noch keine Kurzhilfe.")
 
     def open_error_log(self) -> None:
         path = error_log_path()
