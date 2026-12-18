@@ -40,6 +40,6 @@ Wenn der README etwas nicht nennt, lass es weg.
 
 ## Prüfen
 ```powershell
-.venv\Scripts\python -m pytest tests/test_hilfe.py -q
+D:\claude\aprogram\.venv\Scripts\python -m pytest tests/test_hilfe.py -q
 ```
-Der Test muss grün sein. Danach den Diff an Claude zurückgeben.
+Der Test muss grün sein (in diesem Worktree gibt es kein eigenes `.venv`, deshalb der Pfad zum Python aus `D:\claude\aprogram`). Danach den Diff an Claude zurückgeben.
