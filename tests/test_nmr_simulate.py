@@ -64,8 +64,9 @@ def test_ethylbenzol_und_ethylacetat():
     sim = simulate.environments(chem.parse_smiles("CCc1ccccc1"), 400.0)
     assert [e.text for e in sim if e.n == 3] == ["t, J = 7,0 Hz"]
     assert [e.text for e in sim if e.label.startswith("CH2")] == ["q, J = 7,0 Hz"]
-    ortho = [e for e in simulate.environments(chem.parse_smiles("CCc1ccccc1"), 100.0) if e.text.startswith("dd")]
-    assert ortho and ortho[0].note  # Δν/J klein: höhere Ordnung
+    # Phenylgruppe (5 Spins) wird als Spinsystem gerechnet: kein Hinweis; Biphenyl (10 Spins) ist zu groß: Hinweis
+    assert not any(e.note for e in simulate.environments(chem.parse_smiles("CCc1ccccc1"), 100.0))
+    assert all(e.note for e in simulate.environments(chem.parse_smiles("c1ccccc1-c1ccccc1"), 100.0))
     ac = simulate.environments(chem.parse_smiles("CCOC(C)=O"), 400.0)
     assert sorted(e.text for e in ac) == ["q, J = 7,0 Hz", "s", "t, J = 7,0 Hz"]
     # Q-Linien 1 : 3 : 3 : 1 im Abstand 7 Hz
@@ -103,3 +104,41 @@ def test_kurve_im_nmr_reiter():
     nmr.smiles.setText("kein smiles (")
     nmr._struct_changed()
     assert not nmr.sim_struct.isEnabled()
+
+
+def test_ab_dacheffekt_und_rueckfall():
+    # p-Nitroanisol: bei 60 MHz Δν/J < 10 -> Spinsystem mit Dacheffekt, bei 400 MHz bleibt es 1. Ordnung (1 : 1)
+    mol = chem.parse_smiles("COc1ccc(cc1)[N+](=O)[O-]")
+
+    def ar(mhz):
+        e = [e for e in simulate.environments(mol, mhz) if "ArCH" in e.label]
+        return sorted(e, key=lambda e: -e.delta)
+
+    lo, hi = ar(60.0), ar(400.0)
+    assert not any(e.note for e in lo)
+    for e in lo:
+        assert abs(sum(w for _, w in e.lines) - 1) < 1e-6
+    (a, b), (a4, b4) = lo, hi
+    # Dacheffekt: die beiden inneren Linien (zur anderen Gruppe hin) sind höher
+    la, lb = sorted(a.lines), sorted(b.lines)
+    assert la[0][1] > la[-1][1] and lb[-1][1] > lb[0][1]
+    assert all(abs(w - 0.5) < 1e-6 for e in (a4, b4) for _, w in e.lines)  # 1. Ordnung ohne Dach
+
+
+def test_gruppe_zu_gross_faellt_zurueck():
+    sim = simulate.environments(chem.parse_smiles("c1ccccc1-c1ccccc1"), 100.0)
+    assert sim and all(e.note for e in sim)
+    assert all(abs(sum(w for _, w in e.lines) - 1) < 1e-6 for e in sim)
+
+
+def test_stub_spinsys(monkeypatch):
+    from peakwerk.nmr import spinsys
+    calls = []
+
+    def stub(nu, J, min_rel=1e-3):
+        calls.append(len(nu))
+        return [(float(x), 1.0) for x in nu]  # eine Linie je Spin an der Verschiebung
+
+    monkeypatch.setattr(spinsys, "lines", stub)
+    simulate.environments(chem.parse_smiles("CCc1ccccc1"), 100.0)
+    assert calls == [5]

@@ -1,10 +1,14 @@
-"""1H-Spektrum aus einer SMILES-Struktur simulieren (Spektrum 1. Ordnung, Lorentz-Linien), ohne Oberfläche.
+"""1H-Spektrum aus einer SMILES-Struktur simulieren (1. Ordnung, stark gekoppelte Gruppen mit Spin-Hamilton), ohne Oberfläche.
 
 Je Äquivalenzklasse (``chem.environments``): Verschiebung, H-Zahl, Kopplungen über 3 Bindungen (H–C–C–H) zu den
 H der Nachbar-C, bei Aromaten zusätzlich meta (4J). Multiplett = Produkt der Aufspaltungen je Partnergruppe.
 
-shortcut: erste Ordnung, kein Spinsystem-Vollrechner (AB, ABX, AA'BB' werden nur als Dubletts/Multipletts nach
-n+1 gezeichnet, ein Hinweis steht bei Δν/J < 3); δ = Median der Umgebung aus ``bereiche.json`` (nmrshiftdb2; fein, grob, sonst Bereichsmitte) (Umgebungen mit
+Klassen, deren Kopplung Δν/J < 10 hat, bilden zusammenhängend ein Spinsystem (je H ein Spin, höchstens 8 Spins) und
+werden mit ``spinsys.lines`` gerechnet (AB, ABX, AA'BB': Dacheffekt); schwächer gekoppelte Partner spalten die Linien
+danach in 1. Ordnung auf. Größere Gruppen bleiben 1. Ordnung mit Hinweis „höhere Ordnung“.
+
+shortcut: Klassen sind magnetisch äquivalent (keine Kopplung innerhalb, keine geminale), Spinsystem je Gruppe ohne
+Zuordnung der Linien je Spin (nächste Verschiebung); δ = Median der Umgebung aus ``bereiche.json`` (nmrshiftdb2; fein, grob, sonst Bereichsmitte) (Umgebungen mit
 gleichem Median fallen zusammen); J sind Mittelwerte
 (Vinyl: Ring cis 10 Hz, sonst trans 16 Hz, ohne Stereo-Auswertung; geminale H gleicher Klasse und Fernkopplungen
 außer aromatisch meta fehlen; Heteroaromaten wie Benzol); austauschbare H (OH, NH, SH) breites Singulett ohne
@@ -70,37 +74,42 @@ def _in_ring(mol: chem.Mol, a: int, b: int) -> bool:
     return False
 
 
-def _couplings(mol: chem.Mol, c: int) -> list[tuple[int, int, float]]:
-    """(Klasse des Partners, Zahl H, J) für das H-tragende Atom c; gleiche Klasse koppelt nicht (magnetisch äquivalent)."""
+def _pairs(mol: chem.Mol, c: int) -> list[tuple[int, int, float]]:
+    """(Partneratom j, Zahl seiner H, J) für das H-tragende Atom c; gleiche Klasse koppelt nicht (magnetisch äquivalent)."""
     cls, a, out = mol.classes, mol.atoms[c], []
-    parts: dict[int, list[int]] = {}
-    for j, _ in a.nbrs:
-        if mol.atoms[j].el == "C" and mol.atoms[j].h and cls[j] != cls[c]:
-            parts.setdefault(cls[j], []).append(j)
-    for k, js in parts.items():
-        b, order = mol.atoms[js[0]], dict(a.nbrs)[js[0]]
-        nh = sum(mol.atoms[j].h for j in js)
-        if chem._is_carbonyl(mol, c) or chem._is_carbonyl(mol, js[0]):  # Aldehyd-H
-            out.append((k, nh, J_ALDEHYD))
+    for j, order in a.nbrs:
+        b = mol.atoms[j]
+        if b.el != "C" or not b.h or cls[j] == cls[c]:
+            continue
+        if chem._is_carbonyl(mol, c) or chem._is_carbonyl(mol, j):  # Aldehyd-H
+            out.append((j, b.h, J_ALDEHYD))
         elif a.arom and b.arom:
-            out.append((k, nh, J_ORTHO))
+            out.append((j, b.h, J_ORTHO))
         elif order == 2 and b.h == 2:  # CH=CH2: dd (cis und trans)
-            out += [(k, 1, J_CIS), (k, 1, J_TRANS)]
+            out += [(j, 1, J_CIS), (j, 1, J_TRANS)]
         elif order == 2 and a.h == 2:  # =CH2: beide H als ein Signal, cis/trans gemittelt
-            out.append((k, nh, (J_CIS + J_TRANS) / 2))
+            out.append((j, b.h, (J_CIS + J_TRANS) / 2))
         elif order == 2:
-            out.append((k, nh, J_CIS if _in_ring(mol, c, js[0]) else J_TRANS))
+            out.append((j, b.h, J_CIS if _in_ring(mol, c, j) else J_TRANS))
         else:
-            out.append((k, nh, J_ALIPH))
+            out.append((j, b.h, J_ALIPH))
     if a.arom and a.el == "C":  # meta (4J) über einen aromatischen Zwischenatom
-        meta: dict[int, set[int]] = {}
+        meta = set()
         for x, _ in a.nbrs:
             if mol.atoms[x].arom:
                 for k, _ in mol.atoms[x].nbrs:
                     if k != c and mol.atoms[k].arom and mol.atoms[k].h and cls[k] != cls[c] and k not in dict(a.nbrs):
-                        meta.setdefault(cls[k], set()).add(k)
-        out += [(k, sum(mol.atoms[i].h for i in ks), J_META) for k, ks in meta.items()]
+                        meta.add(k)
+        out += [(k, mol.atoms[k].h, J_META) for k in sorted(meta)]
     return out
+
+
+def _couplings(mol: chem.Mol, c: int) -> list[tuple[int, int, float]]:
+    """(Klasse des Partners, Zahl H, J) für das H-tragende Atom c (Partner atomweise aus ``_pairs``, je Klasse und J summiert)."""
+    agg: dict[tuple[int, float], int] = {}
+    for j, nh, J in _pairs(mol, c):
+        agg[mol.classes[j], J] = agg.get((mol.classes[j], J), 0) + nh
+    return [(k, n, J) for (k, J), n in agg.items()]
 
 
 def _merge(groups: list[tuple[int, float]]) -> list[tuple[int, float]]:
@@ -133,6 +142,85 @@ def _lines(groups: list[tuple[int, float]]) -> list[tuple[float, float]]:
     return sorted((x, w / tot) for x, w in out.items())
 
 
+MAX_SPINS = 8  # Grenze von ``spinsys.lines``
+
+
+def _strong_groups(raw: dict[int, list[tuple[int, int, float]]], delta: dict[int, float], mhz: float) -> list[set[int]]:
+    """Zusammenhangskomponenten (≥ 2 Klassen) der Kopplungen mit Δν/J < 10 (Spektrum nicht mehr erster Ordnung)."""
+    adj: dict[int, set[int]] = {}
+    for k, lst in raw.items():
+        for l, _, J in lst:
+            if l in raw and abs(delta[k] - delta[l]) * mhz < 10 * J:
+                adj.setdefault(k, set()).add(l)
+                adj.setdefault(l, set()).add(k)
+    seen, out = set(), []
+    for k in adj:
+        if k in seen:
+            continue
+        comp, todo = set(), [k]
+        while todo:
+            i = todo.pop()
+            if i not in comp:
+                comp.add(i)
+                todo += adj[i]
+        seen |= comp
+        out.append(comp)
+    return out
+
+
+def _group_lines(mol: chem.Mol, ks: set[int], live: dict[int, SimEnv], delta: dict[int, float],
+                 mhz: float) -> dict[int, list[tuple[float, float]]] | None:
+    """Spinsystem aus allen H der Klassen ``ks`` (je H ein Spin) mit ``spinsys.lines`` rechnen; je Klasse
+    Linien (Versatz in ppm von δ der Klasse, Summe 1) oder None bei mehr als ``MAX_SPINS`` Spins.
+
+    shortcut: Linien werden der Klasse mit der nächsten Verschiebung zugeordnet (spinsys liefert sie nicht je Spin),
+    bei stark gemischten Linien (z. B. AB2 bei kleinem Δν) ist die Zuordnung ungefähr; nachrüsten mit Intensitäten je Spin.
+    Geminale und gleichklassige Kopplungen fehlen wie in der 1. Ordnung."""
+    from . import spinsys
+    atoms = sorted(a for k in ks for a in live[k].atoms if mol.atoms[a].h)
+    base, n = {}, 0
+    for a in atoms:
+        base[a] = n
+        n += mol.atoms[a].h
+    if n > MAX_SPINS:
+        return None
+    d0 = float(np.mean([delta[k] for k in ks]))
+    nu, J = np.zeros(n), np.zeros((n, n))
+    for a in atoms:
+        nu[base[a]:base[a] + mol.atoms[a].h] = (delta[mol.classes[a]] - d0) * mhz
+    done: set[frozenset[int]] = set()  # Paar von der H-ärmeren Seite aus setzen (CH=CH2: cis/trans nur dort getrennt)
+    for c in sorted(atoms, key=lambda a: (mol.atoms[a].h, a)):
+        pairs, used = _pairs(mol, c), {}
+        for j, nh, v in pairs:
+            if j not in base or frozenset((c, j)) in done:
+                continue
+            s0 = used.get(j, 0)
+            used[j] = s0 + nh
+            for x in range(base[c], base[c] + mol.atoms[c].h):
+                for y in range(base[j] + s0, base[j] + min(s0 + nh, mol.atoms[j].h)):
+                    J[x, y] = J[y, x] = v
+        done.update(frozenset((c, j)) for j, _, _ in pairs)
+    try:
+        lines = spinsys.lines(nu, J)
+    except ValueError:
+        return None
+    cen = {k: (delta[k] - d0) * mhz for k in ks}
+    acc: dict[int, dict[float, float]] = {k: {} for k in ks}
+    nspin = {k: sum(mol.atoms[a].h for a in live[k].atoms) for k in ks}
+    for x, w in lines:
+        dm = min(abs(x - cen[q]) for q in ks)
+        near = [q for q in ks if abs(x - cen[q]) < dm + 1e-6]  # gleiche Verschiebung: nach Spinzahl teilen
+        for q in near:
+            acc[q][round(x, 3)] = acc[q].get(round(x, 3), 0.0) + w * nspin[q] / sum(nspin[r] for r in near)
+    out = {}
+    for k, m in acc.items():
+        tot = sum(m.values())
+        if tot <= 0:
+            return None
+        out[k] = sorted(((x - cen[k]) / mhz, w / tot) for x, w in m.items())
+    return out
+
+
 def environments(mol: chem.Mol, mhz: float, exchange: bool = False) -> list[SimEnv]:
     """Simulierte Umgebungen (nach δ absteigend). ``exchange``: OH/NH/SH weglassen (D2O, CD3OD)."""
     envs = [e for e in chem.environments(mol, "1H") if not (exchange and e.exchangeable)]
@@ -144,22 +232,38 @@ def environments(mol: chem.Mol, mhz: float, exchange: bool = False) -> list[SimE
             d = (bereiche.median("1H", chem._fkey(mol, c) + chem._flag(mol, c), True)
                  or bereiche.median("1H", chem._skey(mol, c) + chem._flag(mol, c)))
         delta[mol.classes[c]] = (e.lo + e.hi) / 2 if d is None else d
+    live = {mol.classes[e.atoms[0]]: e for e in envs if not e.exchangeable}
+    raw = {k: _couplings(mol, e.atoms[0]) for k, e in live.items()}
+    glines: dict[int, list[tuple[float, float]]] = {}  # Klasse -> Linien (ppm, Summe 1) aus dem Spinsystem
+    too_big: set[int] = set()
+    gof: dict[int, set[int]] = {}
+    for ks in _strong_groups(raw, delta, mhz):
+        res = _group_lines(mol, ks, live, delta, mhz)
+        if res is None:
+            too_big |= ks
+        else:
+            glines.update(res)
+            gof.update({k: ks for k in ks})
     out = []
     for e in envs:
         c = e.atoms[0]
-        d = delta[mol.classes[c]]
+        k0 = mol.classes[c]
+        d = delta[k0]
         if e.exchangeable:
             out.append(SimEnv(e.atoms, e.label, d, e.n, "s (breit)", [], [(d, 1.0)], True))
             continue
-        raw = _couplings(mol, c)
-        note = ""
-        for k, n, J in raw:
-            if k in delta and abs(delta[k] - d) * mhz < 3 * J:
-                note = "höhere Ordnung, Darstellung ungefähr"
-                break
-        groups = _merge([(n, J) for _, n, J in raw if n])
-        out.append(SimEnv(e.atoms, e.label, d, e.n, _text(groups), groups,
-                          [(d + x / mhz, w) for x, w in _lines(groups)], False, note))
+        groups = _merge([(n, J) for _, n, J in raw[k0] if n])
+        lines = [(d + x / mhz, w) for x, w in _lines(groups)]
+        if k0 in glines:  # schwach gekoppelte Partner außerhalb des Spinsystems 1. Ordnung aufspalten
+            ext = _lines(_merge([(n, J) for k, n, J in raw[k0] if n and k not in gof[k0]]))
+            acc: dict[float, float] = {}
+            for x, w in glines[k0]:
+                for o, wo in ext:
+                    p = round(d + x + o / mhz, 6)
+                    acc[p] = acc.get(p, 0.0) + w * wo
+            lines = sorted(acc.items())
+        out.append(SimEnv(e.atoms, e.label, d, e.n, _text(groups), groups, lines, False,
+                          "höhere Ordnung, Darstellung ungefähr" if k0 in too_big else ""))
     return sorted(out, key=lambda x: -x.delta)
 
 
