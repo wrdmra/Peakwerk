@@ -468,6 +468,15 @@ mit den wichtigsten Schritten und Tastenkürzeln.
 - Kern (Copilot): `peakwerk/nmr/qnmr.py` mit `qnmr_uncertainty` (GUM, quadratische Fortpflanzung, Anteile je Größe); Vorgabe `tests/test_nmr_qnmr.py`, Anweisung `docs/copilot/AUFGABE_qnmr_unsicherheit.md`.
 - Oberfläche (Claude): Eingabefelder für relative Unsicherheiten im qNMR-Kasten, Ausgabe „Gehalt ± U (k = 2)“ und größter Beitrag.
 
+### 3.12.0 Vier Rechenkerne in einem Auftrag (18. Dezember 2026, fünfter Versuch mit GitHub Copilot)
+
+Sammelauftrag `docs/copilot/AUFGABE_sammel_3_12.md`, Kerne von Copilot, Oberfläche danach von Claude:
+- DOSY (`nmr/dosy.py`): Diffusionskoeffizient aus Gradientenreihe, hydrodynamischer Radius.
+- Williamson–Hall (`xrd/williamson_hall.py`): Größe und Verspannung aus den Reflexbreiten.
+- UV-Kalibriergerade (`uv/calibration.py`) mit Nachweis- und Bestimmungsgrenze.
+- Arrhenius/Eyring (`kinetics.py`) für Reihen bei verschiedenen Temperaturen.
+- Bewusst nicht an Copilot: ¹³C-Vorhersage (braucht eine HOSE-Datenbank), englische Oberfläche (querschneidend), PubChem/COD (Netz, nur mit Rückfrage).
+
 ### Weitere Ideen (ohne Version, nach Bedarf)
 
 - ¹³C-Verschiebungsvorhersage (HOSE-Codes) und DEPT-Zuordnung im Programm; ähnliche Pfade liegen in `nmr/` (AILSA).
