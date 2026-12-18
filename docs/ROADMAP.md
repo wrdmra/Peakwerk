@@ -378,6 +378,24 @@ laufenden Programm, Fehlerfälle mit fremden Messdaten. Reihenfolge ist ein Vors
   Spektrum, ein-/ausschaltbar, in der Sitzung gespeichert. Test mit Offscreen-Qt.
 - DAD-Kanäle (`chrom/`) bleiben für einen späteren Schritt.
 
+### Umsetzungsplan 3.1.0 und 3.4.0 (Start 18. Dezember 2026, je zwei Sonnet-Agenten)
+
+Ausgangslage: `candidates.py` kennt schon `assigned_contacts` und `use_2d`; `series.py` kennt `scan`, `run`, `table`, `write_reports`.
+
+**3.1.0 2D-NMR zur Struktur.** Schnittstelle: `Comparison.cross` (dict) mit `matched`, `unexplained`, `missing`, je Liste von
+Dicts `{"type": "COSY|HSQC|HMBC", "f2": ppm, "f1": ppm, "text": str}`; dazu `Comparison.cross_score` (0..1 oder None ohne 2D).
+- K-A (Kern): `candidates.py` (+ neuer Test `tests/test_candidates_2d.py`): erwartete Kreuzpeaks je Kandidat (HSQC 1J, COSY 3J H-H,
+  HMBC 2–3J) gegen gepickte 2D-Peaks abgleichen, Toleranzen in ppm, Punktzahl und die drei Listen füllen.
+- K-V (Anzeige): `candidate_view.py`: Tabelle je Kandidat mit Treffern, nicht erklärten und fehlenden Kreuzpeaks (Farbe/Text);
+  Test mit Offscreen-Qt und Stub-Daten in der Schnittstellenform.
+
+**3.4.0 Stapel und Kommandozeile.**
+- S-A (Kommandozeile): neues `peakwerk/batch.py`, `__main__.py` (nur Weiche: Argument `batch` → ohne Fenster, ohne `peakwerk.app`
+  zu importieren), Aufruf `python -m peakwerk batch <Ordner|Reihe.aprog> --out <Ordner> [--methods ...]`: scannen, auswerten,
+  Tabelle (CSV) und Berichte schreiben, Exitcode ≠ 0 bei Fehlern. Test `tests/test_batch.py`. `series.py` nicht ändern.
+- S-B (Oberfläche): `series_view.py` (und nur falls nötig minimal `series.py`): eine Einstellung auf ausgewählte Proben
+  anwenden und die Ergebnistabelle als CSV exportieren, soweit nicht schon vorhanden; Test mit Offscreen-Qt.
+
 ### Weitere Ideen (ohne Version, nach Bedarf)
 
 - ¹³C-Verschiebungsvorhersage (HOSE-Codes) und DEPT-Zuordnung im Programm; ähnliche Pfade liegen in `nmr/` (AILSA).
