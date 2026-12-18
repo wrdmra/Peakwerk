@@ -103,6 +103,8 @@ class CifView(QtWidgets.QWidget):
         g.addWidget(self.pack_info)
         g.addWidget(ui.button("Verfeinerungen vergleichen", lambda: self.tabs.setCurrentWidget(self.comparison)))
         g.addWidget(ui.button("Kontakte und H-Brückennetze", lambda: self.tabs.setCurrentWidget(self.neighbor_page)))
+        g.addWidget(ui.button("RMSD zu anderer Struktur …", self.rmsd_dialog,
+                              "Zweite Struktur wählen, Atome nach Bezeichnung zuordnen, überlagern und Abstände zeigen"))
         for w in (self.grow, self.minor, self.show_h, self.show_hb, self.show_poly, self.show_cell, self.show_peaks):
             if w not in (self.grow, self.minor, self.show_peaks):
                 w.setChecked(w in (self.show_h, self.show_hb))
@@ -504,6 +506,52 @@ class CifView(QtWidgets.QWidget):
         self.plot.atom_filter = None
         self.filter_button.setText("Atomfilter …")
         self._options()
+
+    def rmsd_dialog(self, other: Path | None = None) -> None:
+        """Atome der asymmetrischen Einheit (ohne H) mit einer zweiten Struktur zuordnen, überlagern und RMSD/Abstände zeigen."""
+        from types import SimpleNamespace
+
+        from .superpose import compare
+
+        if not self.d:
+            QtWidgets.QMessageBox.information(self, "RMSD", "Zuerst eine Struktur öffnen.")
+            return
+        if other is None:
+            f, _ = QtWidgets.QFileDialog.getOpenFileName(self, "Zweite Struktur", str(self.path.parent if self.path else ""),
+                                                         "Kristallstruktur (*.cif *.res *.ins);;Alle (*)")
+            if not f:
+                return
+            other = Path(f)
+
+        def asym(d, lps):  # shortcut: nur asymmetrische Einheit, Zuordnung nach Bezeichnung (by="label"), bei anderer Benennung nachrüsten
+            st = core.structure(d, lps, False, False)
+            m = st.asym
+            return SimpleNamespace(labels=[l for l, k in zip(st.labels, m) if k], elements=[e for e, k in zip(st.elements, m) if k],
+                                   xyz=st.xyz[m])
+
+        try:
+            d2, lps2 = core.read(other)
+            res = compare(asym(self.d, self.lps), asym(d2, lps2))
+        except (OSError, ValueError, AttributeError) as e:
+            QtWidgets.QMessageBox.warning(self, "RMSD", f"Vergleich nicht möglich: {e}")
+            return
+        a = asym(self.d, self.lps)
+        dlg = QtWidgets.QDialog(self)
+        dlg.setWindowTitle("RMSD zu anderer Struktur")
+        lay = QtWidgets.QVBoxLayout(dlg)
+        lay.addWidget(QtWidgets.QLabel(
+            f"<b>RMSD {res.rmsd:.4f} Å</b> über {len(res.pairs)} Atome (ohne H)"
+            + (" · nach Inversion (Spiegelbild)" if res.inverted else "") + f"<br>{self.path.name if self.path else ''} ↔ {other.name}"))
+        t = _table(["Atom", "Element", "Abstand / Å"])
+        _fill(t, [[a.labels[i], a.elements[i], f"{dev:.4f}"] for (i, _), dev in zip(res.pairs, res.deviations)])
+        t.resizeColumnsToContents()
+        lay.addWidget(t)
+        dlg.resize(420, 480)
+        self._rmsd_result = res  # für Tests
+        if getattr(self, "_no_exec", False):
+            dlg.show()
+        else:
+            dlg.exec()
 
     def _filter_atoms(self):
         if self.plot.s is None:
