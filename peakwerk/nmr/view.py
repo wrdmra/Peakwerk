@@ -695,7 +695,8 @@ class NmrView(QtWidgets.QWidget):
             self.curve.setData([], [])
             return
         s = ds.spec
-        self.curve.setData(s.ppm, s.real)
+        # clipToView setzt aufsteigendes x voraus, die ppm-Achse fällt: sonst blieben nach dem Zoomen zwei Punkte (Video 18.12.2026)
+        self.curve.setData(s.ppm[::-1], s.real[::-1])
         top = float(s.real.max()) or 1.0
         self._overlays(top)
         if autorange:

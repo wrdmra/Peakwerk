@@ -26,3 +26,17 @@ def test_wechsel_1h_13c_zeigt_ganzes_spektrum():
             x0, x1 = sorted(v.vb.viewRange()[0])
             assert x0 <= float(ppm.min()) + 0.1 * (ppm.max() - ppm.min())
             assert x1 >= float(ppm.max()) - 0.1 * (ppm.max() - ppm.min())
+
+
+def test_zoom_laesst_kurve_sichtbar():
+    """pyqtgraph-clipToView setzt aufsteigendes x voraus, die ppm-Achse fällt: nach dem Zoomen blieben 2 Punkte (Video 17:14)."""
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    v = NmrView()
+    v.open_path(DATA / "ibuprofen_1h")
+    app.processEvents()
+    for lo, hi in ((6.4, 8.8), (0.0, 2.0), (-0.5, 10.5)):
+        v.vb.setXRange(lo, hi, padding=0)
+        v._fit_y()
+        app.processEvents()
+        x, y = v.curve.getData()
+        assert ((x >= lo) & (x <= hi)).sum() > 50
