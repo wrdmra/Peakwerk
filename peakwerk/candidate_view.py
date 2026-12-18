@@ -127,6 +127,18 @@ class CandidateDialog(W.QDialog):
         tabs = W.QTabWidget()
         tabs.addTab(self.findings, "Übersicht (Doppelklick springt zum Signal)")
         tabs.addTab(self.details, "Einzelheiten")
+        self.cross_label = W.QLabel(textFormat=QtCore.Qt.TextFormat.PlainText)
+        self.cross_table = W.QTableWidget(0, 5)
+        self.cross_table.setHorizontalHeaderLabels(["Status", "Typ", "δ2 (ppm)", "δ1 (ppm)", "Beschreibung"])
+        self.cross_table.setEditTriggers(W.QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.cross_table.horizontalHeader().setSectionResizeMode(W.QHeaderView.ResizeMode.ResizeToContents)
+        self.cross_table.horizontalHeader().setStretchLastSection(True)
+        cross_tab = W.QWidget()
+        cross_box = W.QVBoxLayout(cross_tab)
+        cross_box.setContentsMargins(0, 0, 0, 0)
+        cross_box.addWidget(self.cross_label)
+        cross_box.addWidget(self.cross_table)
+        tabs.addTab(cross_tab, "2D-Kreuzpeaks")
         layout.addWidget(tabs, 2)
         layout.addWidget(self.decision)
         footer = W.QDialogButtonBox(W.QDialogButtonBox.StandardButton.Close)
@@ -283,8 +295,26 @@ class CandidateDialog(W.QDialog):
                 if f["target"]:
                     item.setToolTip("Doppelklick: im NMR-Reiter anzeigen")
                 self.findings.setItem(i, j, item)
+        self.show_cross(r)
         self.decision.setEnabled(True)
         self.decision.setText(self.window.candidate_choice.setdefault("notes", {}).get(r.smiles, ""))
+
+    def show_cross(self, r):
+        """2D-Auswertung des Kandidaten; Felder fehlen bei älterem candidates.py (dann leer)."""
+        cross = getattr(r, "cross", None) or {}
+        score = getattr(r, "cross_score", None)
+        self.cross_label.setText("Keine 2D-Daten." if score is None else f"2D-Punktzahl: {score:.2f}")
+        labels = (("matched", "Treffer", "#1e7b34"), ("unexplained", "Nicht erklärt", "#c07a00"),
+                  ("missing", "Fehlt", "#b03a2e"))
+        rows = [(label, color, p) for key, label, color in labels for p in cross.get(key) or []]
+        self.cross_table.setRowCount(len(rows))
+        for i, (label, color, p) in enumerate(rows):
+            texts = (label, p.get("type", ""), f"{p.get('f2', float('nan')):.2f}", f"{p.get('f1', float('nan')):.2f}",
+                     p.get("text", ""))
+            for j, text in enumerate(texts):
+                item = W.QTableWidgetItem(text)
+                item.setForeground(QtGui.QColor(color))  # shortcut: Farbe statt Symbol, bei Farbenblindheit Symbol ergänzen
+                self.cross_table.setItem(i, j, item)
 
     def goto(self, row, _col=0):
         """Zum Signal oder Kreuzpeak des Befunds im NMR-Reiter springen."""

@@ -97,6 +97,8 @@ class Comparison:
     conflicts: dict = field(default_factory=dict)
     findings: list = field(default_factory=list)  # Befund: passt / widerspricht / offen, mit Sprungziel
     twod: float | None = None  # Anteil vereinbarer 2D-Kontakte; zählt nur, wenn ausdrücklich eingeschaltet
+    cross: dict = field(default_factory=dict)  # matched/unexplained/missing: [{"type","f2","f1","text"}]
+    cross_score: float | None = None  # 0..1, None ohne 2D-Daten
     position: int = 0  # Platz in der bisherigen Reihenfolge ohne 2D (1 = vorn), zum Vergleich
 
     def find(self, status, method, text, target=None):
@@ -194,6 +196,74 @@ def _contacts(result, mol, contacts, h, c):
                               f"{len(contacts) - total} nicht bewertet. Zählt für die Reihenfolge nur mit „2D bewerten“.")
 
 
+def _dist(mol, i, limit):
+    """Bindungsabstände (Schweratome) von Atom i bis ``limit``."""
+    d = {i: 0}
+    todo = [i]
+    while todo:
+        k = todo.pop(0)
+        if d[k] < limit:
+            for j, _ in mol.atoms[k].nbrs:
+                if j not in d:
+                    d[j] = d[k] + 1
+                    todo.append(j)
+    return d
+
+
+def expected_cross(mol, h, c):
+    """Erwartete Kreuzpeaks (Art, F2, F1, Text) aus den zugeordneten 1H-/13C-Signalen ``[(ppm, Atome)]``.
+    # shortcut: nur Signale, die schon einem Atom zugeordnet sind; 4J und W-Kopplungen fehlen, wann nachrüsten: bei Bedarf."""
+    out = []
+    protonated = lambda i: mol.atoms[i].h > 0
+    for k, (x, a) in enumerate(h):
+        for y, b in c:
+            if any(i in b and protonated(i) and mol.atoms[i].el == "C" for i in a):
+                out.append(("HSQC", x, y, f"1J C–H {x:.2f}/{y:.1f}"))
+            for i in (i for i in a if protonated(i)):
+                dist = _dist(mol, i, 2)
+                if any(1 <= dist.get(j, 9) <= 2 for j in b):
+                    out.append(("HMBC", x, y, f"2–3J H–C {x:.2f}/{y:.1f}"))
+                    break
+        for x2, a2 in h[k + 1:]:
+            if abs(x - x2) > H_TOL and any(protonated(i) and protonated(j) and any(n == j for n, _ in mol.atoms[i].nbrs)
+                                           for i in a for j in a2):
+                out.append(("COSY", x, x2, f"3J H–H {x:.2f}/{x2:.2f}"))
+    return out
+
+
+def _cross(result, mol, contacts, h, c):
+    """Erwartete gegen gepickte Kreuzpeaks; füllt ``result.cross`` und ``cross_score``."""
+    tol = {"HSQC": (H_TOL, C_TOL_HSQC), "HMBC": (H_TOL, C_TOL_HMBC), "COSY": (H_TOL, H_TOL)}
+    observed = [(k, x, y) for k, x, y in contacts if k in tol and not (k == "COSY" and abs(x - y) <= H_TOL)]
+
+    def hit(exp, obs):
+        (k, x, y, _), (k2, ox, oy) = exp, obs
+        if k != k2:
+            return False
+        t2, t1 = tol[k]
+        return (abs(x - ox) <= t2 and abs(y - oy) <= t1) or (k == "COSY" and abs(x - oy) <= t2 and abs(y - ox) <= t1)
+
+    expected = expected_cross(mol, h, c)
+    entry = lambda k, x, y, text: {"type": k, "f2": x, "f1": y, "text": text}
+    matched = []
+    for e in expected:
+        for o in observed:
+            if hit(e, o):
+                matched.append(entry(e[0], o[1], o[2], e[3] + " gefunden"))
+                break
+    result.cross = {
+        "matched": matched,
+        "unexplained": [entry(k, x, y, f"{k} {x:.2f}/{y:.2f} nicht erklärt") for k, x, y in observed
+                        if not any(hit(e, (k, x, y)) for e in expected)],
+        "missing": [entry(e[0], e[1], e[2], e[3] + " fehlt") for e in expected
+                    if not any(hit(e, o) for o in observed)],
+    }
+    # shortcut: fehlende HMBC zählen nicht (oft zu schwach), wann nachrüsten: bei Messungen mit langer Mischzeit
+    miss = sum(m["type"] != "HMBC" for m in result.cross["missing"])
+    total = len(matched) + len(result.cross["unexplained"]) + miss
+    result.cross_score = len(matched) / total if contacts and total else None
+
+
 def parse_candidate(smiles):
     # Klammeratome (Stereo wie ChemDraw sie schreibt, explizite H, Ladungen) liest chem.parse_smiles selbst
     if len(smiles) > 300:
@@ -228,6 +298,8 @@ def compare(smiles, name, data, mol):
     h = _nmr(r, structure.match_h(mol, data.h)) if data.h else []
     c = _nmr(r, structure.match_c(mol, data.c)) if data.c else []
     _contacts(r, mol, data.contacts, h, c)
+    if data.contacts:
+        _cross(r, mol, data.contacts, h, c)
     if data.groups:
         rows = ir.compare(smiles, data.groups, 0.5)
         r.evidence("IR", sum(row["status"] == "erwartet + gefunden" for row in rows), len(rows))
