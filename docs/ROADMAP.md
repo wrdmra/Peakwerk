@@ -396,6 +396,26 @@ Dicts `{"type": "COSY|HSQC|HMBC", "f2": ppm, "f1": ppm, "text": str}`; dazu `Com
 - S-B (Oberfläche): `series_view.py` (und nur falls nötig minimal `series.py`): eine Einstellung auf ausgewählte Proben
   anwenden und die Ergebnistabelle als CSV exportieren, soweit nicht schon vorhanden; Test mit Offscreen-Qt.
 
+### Umsetzungsplan 3.2.0 und 3.5.0 (Start 18. Dezember 2026, je zwei Sonnet-Agenten)
+
+**3.2.0 Gemeinsame Peakanpassung.** Schnittstelle: `peakwerk/peakfit.py` mit
+`fit_peaks(x, y, peaks, shape="voigt", baseline="linear", bounds=None) -> FitResult`; `peaks` Liste von Dicts
+`{"x0", "height", "width"}` (Startwerte), `shape` in gauss|lorentz|voigt|pseudovoigt, `baseline` in none|const|linear.
+`FitResult`: `params` (je Peak x0, height, fwhm, Anteil, Fläche), `errors` (Standardabweichungen aus der Jacobi-Matrix),
+`curve`, `components`, `baseline_curve`, `chi2`, `r2`, `ok`, `message`. Kein Rust, bevor gemessen ist.
+- P-A (Kern): `peakfit.py` mit `scipy.optimize.least_squares` (lazy importieren), `tests/test_peakfit.py` mit synthetischen
+  Spektren (Rausch-Sollwerte, überlappende Peaks, Grenzen, Fehlerangaben).
+- P-B (Oberfläche): `peakwerk/peakfit_view.py` (Dialog: Peaks aus Peakliste, Linienform, Grundlinie, Ergebnistabelle,
+  Kurve über dem Spektrum) und Einhängen in IR, Raman, UV, PL, XRD (je ein Knopf „Peakanpassung …“ in `view.py`).
+  Test mit Offscreen-Qt und einer Stub-Fassung der Schnittstelle.
+
+**3.5.0 Austauschformate.** Import von Varian/JEOL bleibt zurückgestellt (nur mit echten Dateien).
+- E-A (Schreiber): neues `peakwerk/exporters.py`: JCAMP-DX für IR/Raman/UV/XRD (XYDATA/XYPOINTS), MS-Peaktabelle als JCAMP,
+  mzML-Auszug (ein Spektrum, Zentroid) und nmrML (1D, minimal) mit `tests/test_exporters.py` (Rundlauf über die
+  vorhandenen Leser, nmrML gegen die eigenen Erwartungen; Schema-Abweichungen als `# shortcut:` benennen).
+- E-B (Menü): `app.py` und die `view.py` der betroffenen Methoden: Menüpunkt „Exportieren als …“ je aktiver Methode mit
+  Dateidialog (nie in Messdatenordner schreiben); Test mit Offscreen-Qt.
+
 ### Weitere Ideen (ohne Version, nach Bedarf)
 
 - ¹³C-Verschiebungsvorhersage (HOSE-Codes) und DEPT-Zuordnung im Programm; ähnliche Pfade liegen in `nmr/` (AILSA).
