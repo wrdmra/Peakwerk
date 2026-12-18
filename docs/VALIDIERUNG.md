@@ -168,3 +168,13 @@ nicht auf den Ableitungsdaten. 13C (nur grober Schlüssel): 6,52 ppm (Mitte) geg
 die Aromaten-H schlechter als der feine Median (0,32 gegen 0,26 ppm, 3030 Signale) und wurden nicht übernommen. Ibuprofen: alle Signale
 innerhalb 0,32 ppm der Messung. Grenzen: seltene Umgebungen (unter 5 Belegen) bleiben bei der Bereichsmitte; Lösungsmittel und
 Konzentration sind nicht berücksichtigt; austauschbare H (OH, NH) nutzen weiter die Bereichsmitte.
+
+## Austauschformate und Peakanpassung (18. Dezember 2026)
+
+- **nmrML und mzML** (`peakwerk/exporters.py`): nur auf Wohlgeformtheit und Rundlauf der Daten geprüft. Weder gegen das
+  offizielle Schema (XSD) noch mit einem fremden Programm geöffnet; die CV-Akzessionen sind nicht gegen die OBO-Datei
+  verifiziert. Vor Weitergabe an Dritte mit einem Fremdleser prüfen.
+- **JCAMP-DX-Export:** ohne Kompression; Rundlauf über die eigenen Leser. Export-Menü: nur Raman → JCAMP gegen den echten
+  Schreiber getestet, IR, UV, XRD, MS und NMR-Wege ungeprüft.
+- **Peakanpassung** (`peakwerk/peakfit.py`): synthetische Spektren mit festem Rauschen, Parameter innerhalb von 4σ, Fläche
+  analytisch. Dialog nur gegen einen Stub getestet, nicht mit echten Messspektren; Laufzeit nicht gemessen.
