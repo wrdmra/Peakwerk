@@ -49,27 +49,89 @@ def parse_pubchem(text: str) -> list[Compound]:
     """Antwort der PubChem-PUG-REST-Eigenschaftsabfrage (JSON: ``PropertyTable.Properties``). SMILES steht je nach
     Antwort unter ``SMILES``, ``ConnectivitySMILES`` oder ``CanonicalSMILES`` (in dieser Reihenfolge nehmen);
     ``MolecularWeight`` kommt als Text. Einträge ohne SMILES entfallen. Kein JSON oder ohne ``PropertyTable``: ``ValueError``."""
-    raise NotImplementedError
+    try:
+        payload = json.loads(text)
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise ValueError("Ungültige PubChem-Antwort") from exc
+    table = payload.get("PropertyTable") if isinstance(payload, dict) else None
+    if not isinstance(table, dict):
+        raise ValueError("PubChem-Antwort enthält keine PropertyTable")
+    properties = table.get("Properties")
+    if not isinstance(properties, list):
+        raise ValueError("PubChem-Antwort enthält keine Eigenschaften")
+
+    compounds = []
+    for item in properties:
+        if not isinstance(item, dict):
+            continue
+        smiles = item.get("SMILES") or item.get("ConnectivitySMILES") or item.get("CanonicalSMILES")
+        if not smiles:
+            continue
+        try:
+            compounds.append(Compound(
+                cid=int(item["CID"]),
+                formula=str(item["MolecularFormula"]),
+                mass=float(item["MolecularWeight"]),
+                smiles=str(smiles),
+                name=str(item.get("IUPACName") or ""),
+            ))
+        except (KeyError, TypeError, ValueError):
+            continue
+    return compounds
 
 
 def lookup_name(query: str, fetch: Callable[[str], str] = fetch_text) -> list[Compound]:
     """Sucht einen Namen oder CAS bei PubChem. Leere Eingabe: ``ValueError``. Der Text wird für die URL kodiert
     (``urllib.parse.quote``, auch „/“). Nicht gefunden (``LookupError`` aus ``fetch``): leere Liste."""
-    raise NotImplementedError
+    query = query.strip()
+    if not query:
+        raise ValueError("Suchbegriff darf nicht leer sein")
+    url = PUBCHEM.format(q=urllib.parse.quote(query, safe=""))
+    try:
+        return parse_pubchem(fetch(url))
+    except LookupError:
+        return []
 
 
 def parse_cod(text: str) -> list[CodEntry]:
     """Antwort der COD-Suche (JSON-Liste von Objekten mit ``file`` = COD-Nummer, ``formula``, optional ``commonname``
     oder ``chemname`` als Titel). Einträge ohne ``file`` entfallen. Kein JSON oder keine Liste: ``ValueError``."""
-    raise NotImplementedError
+    try:
+        payload = json.loads(text)
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise ValueError("Ungültige COD-Antwort") from exc
+    if not isinstance(payload, list):
+        raise ValueError("COD-Antwort ist keine Liste")
+    entries = []
+    for item in payload:
+        if not isinstance(item, dict) or not item.get("file"):
+            continue
+        entries.append(CodEntry(
+            code=str(item["file"]),
+            formula=str(item.get("formula") or ""),
+            title=str(item.get("commonname") or item.get("chemname") or ""),
+        ))
+    return entries
 
 
 def search_cod(text: str, fetch: Callable[[str], str] = fetch_text) -> list[CodEntry]:
     """Textsuche in der COD; leere Eingabe ``ValueError``; ``LookupError`` aus ``fetch`` → leere Liste."""
-    raise NotImplementedError
+    text = text.strip()
+    if not text:
+        raise ValueError("Suchbegriff darf nicht leer sein")
+    url = COD_SEARCH.format(q=urllib.parse.quote(text, safe=""))
+    try:
+        return parse_cod(fetch(url))
+    except LookupError:
+        return []
 
 
 def fetch_cod_cif(code: str, fetch: Callable[[str], str] = fetch_text) -> str:
     """CIF-Text zu einer COD-Nummer (genau 7 Ziffern, sonst ``ValueError``). Ergebnis ohne ``data_`` am Anfang
     (nach Entfernen von Leerraum): ``ValueError``."""
-    raise NotImplementedError
+    if not isinstance(code, str) or len(code) != 7 or not code.isdigit():
+        raise ValueError("COD-Nummer muss aus sieben Ziffern bestehen")
+    text = fetch(COD_CIF.format(code=code))
+    if not isinstance(text, str) or not text.lstrip().startswith("data_"):
+        raise ValueError("Ungültiger CIF-Inhalt")
+    return text
