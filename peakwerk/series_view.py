@@ -27,7 +27,7 @@ class SeriesDialog(W.QDialog):
         self.table = W.QTableWidget(0, 0)
         self.table.setEditTriggers(W.QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(W.QAbstractItemView.SelectionBehavior.SelectRows)
-        self.table.setSelectionMode(W.QAbstractItemView.SelectionMode.SingleSelection)
+        self.table.setSelectionMode(W.QAbstractItemView.SelectionMode.ExtendedSelection)
         self.table.horizontalHeader().setSectionResizeMode(W.QHeaderView.ResizeMode.ResizeToContents)
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.cellDoubleClicked.connect(lambda *_: self.open_sample())
@@ -41,7 +41,13 @@ class SeriesDialog(W.QDialog):
         self.run_button = ui.button("Reihe auswerten", self.run, primary=True)
         row.addWidget(self.run_button)
         row.addWidget(ui.button("Berichte speichern …", self.save_reports))
+        row.addWidget(ui.button("Tabelle als CSV …", self.export_csv))
         lay.addLayout(row)
+        sel = W.QHBoxLayout()
+        sel.addWidget(ui.button("Einstellung dieser Probe auf Auswahl anwenden", self.apply_to_selection))
+        sel.addWidget(ui.button("Auswahl auf Reihen-Vorlage zurücksetzen", lambda: self.apply_to_selection(reset=True)))
+        sel.addStretch()
+        lay.addLayout(sel)
         low = W.QHBoxLayout()
         self.output = W.QPlainTextEdit(readOnly=True)
         low.addWidget(self.output, 2)
@@ -69,6 +75,39 @@ class SeriesDialog(W.QDialog):
         r = self.table.currentRow()
         return self.ser["samples"][r] if 0 <= r < len(self.ser["samples"]) else None
 
+    def selected_rows(self) -> list[int]:
+        return sorted({i.row() for i in self.table.selectedIndexes()})
+
+    def apply_to_selection(self, _checked=False, reset: bool = False):
+        """Einstellung der aktuellen Probe (Reihen-Vorlage + eigene Abweichung) auf die ausgewählten Proben übertragen;
+        die Messdaten bleiben unberührt, betroffene Methoden werten beim nächsten Lauf neu aus. ``reset``: Abweichung löschen."""
+        src, rows = self.current(), self.selected_rows()
+        if not rows or (src is None and not reset):
+            self.output.setPlainText("Keine Probe ausgewählt.")
+            return
+        own = json.loads(json.dumps(series.template_for(self.ser, src))) if not reset else None
+        for r in rows:
+            s = self.ser["samples"][r]
+            if reset:
+                s.pop("template", None)
+            elif s is not src:
+                s["template"] = json.loads(json.dumps(own))
+        self.output.setPlainText(f"Einstellung {'zurückgesetzt' if reset else 'übernommen'} für {len(rows)} Proben. "
+                                 "„Reihe auswerten“ wertet die geänderten Methoden neu aus.")
+        self.refresh()
+
+    def export_csv(self, path: str | None = None):
+        if path is None:
+            path, _ = W.QFileDialog.getSaveFileName(self, "Ergebnistabelle als CSV", "vergleich.csv", "CSV (*.csv)")
+            if not path:
+                return
+        try:
+            series._csv(Path(path), series.TABLE_HEAD, series.table(self.ser))
+        except OSError as exc:
+            W.QMessageBox.warning(self, "CSV", f"Nicht gespeichert: {exc}")
+            return
+        self.output.setPlainText(f"Ergebnistabelle ({len(self.ser['samples'])} Proben) gespeichert: {path}")
+
     def refresh(self):
         series.fill(self.ser)  # alte Sitzungen: Vorlage für neue Methoden ergänzen
         ms = series.active(self.ser)
@@ -76,6 +115,7 @@ class SeriesDialog(W.QDialog):
             f"{series.LABELS[m]} {json.dumps(self.ser['template'].get(m, {}), ensure_ascii=False)}" for m in ms)
             + f"\nReferenz: {self.ser.get('reference') or 'keine (in der Liste wählen)'}")
         row = self.table.currentRow()
+        chosen = self.selected_rows()
         self.table.setColumnCount(len(ms) + 2)
         self.table.setHorizontalHeaderLabels(["Probe", *(series.LABELS[m] for m in ms), "Offene Prüfungen"])
         self.table.setRowCount(len(self.ser["samples"]))
@@ -102,6 +142,11 @@ class SeriesDialog(W.QDialog):
                 self.table.setItem(i, j, item)
         if self.ser["samples"]:
             self.table.selectRow(min(max(row, 0), len(self.ser["samples"]) - 1))
+            for r in chosen:  # Mehrfachauswahl überlebt das Neuzeichnen
+                if r < self.table.rowCount():
+                    self.table.selectionModel().select(self.table.model().index(r, 0),
+                                                       QtCore.QItemSelectionModel.SelectionFlag.Select
+                                                       | QtCore.QItemSelectionModel.SelectionFlag.Rows)
         self.update_trend_keys()
 
     def update_trend_keys(self):
@@ -206,7 +251,7 @@ class SeriesDialog(W.QDialog):
         s = self.current()
         if not s:
             return
-        results, status = series.evaluate(s, self.ser["template"])
+        results, status = series.evaluate(s, series.template_for(self.ser, s))
         lines = [f"Vorschau für {s['name']} mit der aktuellen Vorlage (nicht gespeichert):"]
         for m in series.active(self.ser):
             lines.append(f"\n{series.LABELS[m]}: {status[m]}")

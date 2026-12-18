@@ -186,6 +186,12 @@ def evaluate(sample: dict, template: dict, methods: tuple[str, ...] | None = Non
     return results, status
 
 
+def template_for(series: dict, sample: dict) -> dict:
+    """Vorlage der Reihe, je Methode überlagert mit der Einstellung der Probe (``sample["template"]``, optional)."""
+    own = sample.get("template") or {}
+    return {m: {**v, **own.get(m, {})} for m, v in series["template"].items()}
+
+
 def run(series: dict, progress: Callable[[int, int, str], bool] | None = None,
         save: Callable[[], None] | None = None, only: list[str] | None = None) -> int:
     """Alle einbezogenen Proben (oder ``only``) auswerten; unveränderte, bereits ausgewertete Methoden werden
@@ -197,15 +203,16 @@ def run(series: dict, progress: Callable[[int, int, str], bool] | None = None,
     for i, s in enumerate(todo):
         if progress and progress(i, len(todo), s["name"]) is False:
             break
+        tpl = template_for(series, s)
         for m in active(series):
             path = s["files"].get(m)
             try:
-                stamp = _stamp(m, path, series["template"]) if path and Path(path).exists() else ""
+                stamp = _stamp(m, path, tpl) if path and Path(path).exists() else ""
             except OSError:
                 stamp = ""
             if stamp and s.get("stamp", {}).get(m) == stamp and m in s.get("status", {}):
                 continue  # Fortsetzen: gleiche Datei, gleiche Vorlage, schon ausgewertet (auch mit Fehler)
-            results, status = evaluate({"files": {m: path}}, series["template"], (m,))
+            results, status = evaluate({"files": {m: path}}, tpl, (m,))
             s.setdefault("results", {}).pop(m, None)
             s["results"].update(results)
             s.setdefault("status", {})[m] = status[m]
