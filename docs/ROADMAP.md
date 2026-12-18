@@ -462,6 +462,12 @@ mit den wichtigsten Schritten und Tastenkürzeln.
 - Oberfläche (Claude): „RMSD zu anderer Struktur …“ in der CIF-Ansicht: zweite Datei wählen, Tabelle mit Abstand je Atompaar und Gesamt-RMSD.
 - Abnahme: dieselbe Struktur gegen sich selbst ergibt RMSD 0; `sucrose.cif` gegen ein gedrehtes, verschobenes Duplikat ebenfalls.
 
+### 3.11.0 qNMR mit Messunsicherheit (18. Dezember 2026, vierter Versuch mit GitHub Copilot)
+
+**Warum?** Der qNMR-Gehalt (Tab Integrale) hat bisher keine Unsicherheitsangabe.
+- Kern (Copilot): `peakwerk/nmr/qnmr.py` mit `qnmr_uncertainty` (GUM, quadratische Fortpflanzung, Anteile je Größe); Vorgabe `tests/test_nmr_qnmr.py`, Anweisung `docs/copilot/AUFGABE_qnmr_unsicherheit.md`.
+- Oberfläche (Claude): Eingabefelder für relative Unsicherheiten im qNMR-Kasten, Ausgabe „Gehalt ± U (k = 2)“ und größter Beitrag.
+
 ### Weitere Ideen (ohne Version, nach Bedarf)
 
 - ¹³C-Verschiebungsvorhersage (HOSE-Codes) und DEPT-Zuordnung im Programm; ähnliche Pfade liegen in `nmr/` (AILSA).
