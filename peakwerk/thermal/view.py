@@ -25,6 +25,8 @@ class ThermalView(QtWidgets.QWidget):
         self.t = self.y = np.zeros(0)
         self.result: core.Tga | list[core.Event] | None = None
         self._items: list[pg.GraphicsObject] = []
+        self._kinetics_state = {}
+        self._kinetics_dialog = None
 
         self.plot, self.vb = make_plot("T / °C")
         self.vb.invertX(False)
@@ -67,6 +69,7 @@ class ThermalView(QtWidgets.QWidget):
         f.addRow("Einwaage", self.mass)
         f.addRow(self.endo_up)
         f.addRow("Peakhöhe", self.rel)
+        f.addRow(ui.button("Kinetik …", self.kinetics_dialog))
         self.form = f
         f.setRowVisible(self.segment, False)  # nur bei Mehrsegment-Programmen
         side = ui.inspector(
@@ -214,6 +217,111 @@ class ThermalView(QtWidgets.QWidget):
         self.plot.addItem(t)
         self._items.append(t)
 
+    def _kinetics_rows(self):
+        from .. import series
+        row = max(0,self.table.currentRow())
+        target = None
+        kind = self.kind.currentText()
+        event_kind = None
+        if isinstance(self.result,core.Tga) and row < len(self.result.steps):
+            target = self.result.steps[row].dtg_peak
+        elif isinstance(self.result,list) and row < len(self.result):
+            target = self.result[row].peak
+            event_kind = self.result[row].kind
+        data = getattr(self.window(),"series",{})
+        rows = []
+        for sample in data.get("samples",[]):
+            r = sample.get("results",{}).get("thermal",{})
+            if sample.get("excluded") or r.get("kind")!=kind:
+                continue
+            candidates = [s[3] for s in r.get("steps",[])] if kind=="TGA" else [e[2] for e in r.get("events",[]) if event_kind is None or e[0]==event_kind]
+            if candidates:
+                temp = min(candidates,key=lambda t:abs(t-target)) if target is not None else candidates[0]
+                rate = series.template_for(data,sample).get("thermal",{}).get("rate")
+                if rate:
+                    rows.append((rate,temp+273.15))
+        if not rows and target is not None:
+            rows.append((self.rate.value(),target+273.15))
+        if not rows:
+            raise ValueError("Keine Peaktemperaturen vorhanden.")
+        # shortcut: nächste Peaktemperatur gleicher Art; Zuordnung bei überlappenden Reaktionen manuell in der Tabelle prüfen.
+        return rows,{},None
+
+    def kinetics_dialog(self):
+        from ..tabledialog import TableFitDialog, _spin
+        from . import kinetics
+        if self._kinetics_dialog is not None:
+            self._kinetics_dialog.show()
+            return self._kinetics_dialog
+        def compute(rows,p):
+            dialog.fits = None
+            dialog.plot.clear()
+            dialog.ozawa_plot.clear()
+            if not np.isfinite(rows).all():
+                raise ValueError("Heizraten und Temperaturen müssen endlich sein.")
+            beta,temp = rows.T
+            kiss,oz = kinetics.kissinger(beta,temp),kinetics.ozawa(beta,temp)
+            x = 1/temp
+            y1,y2 = np.log(beta/temp**2),np.log(beta)
+            xx = np.array([x.min(),x.max()])
+            errors = []
+            dialog.ozawa_plot.clear()
+            for fit,y,factor in ((kiss,y1,1.),(oz,y2,1.052)):
+                slope = -fit.ea_kj*1000*factor/kinetics.R
+                residual = y-(slope*x+fit.intercept)
+                sd = np.sqrt(np.dot(residual,residual)/(len(x)-2)/np.sum((x-x.mean())**2))
+                errors.append(sd*kinetics.R/(1000*factor))
+            slope2 = -oz.ea_kj*1000*1.052/kinetics.R
+            dialog.ozawa_plot.plot(x,y2,pen=None,symbol="o")
+            dialog.ozawa_plot.plot(xx,slope2*xx+oz.intercept,pen=pg.mkPen("#e67e22",width=2))
+            dialog.fits = (kiss,oz)
+            text = f"Kissinger: Eₐ = {kiss.ea_kj:.3f} ± {errors[0]:.3f} kJ/mol (R² = {kiss.r2:.4f})<br>Ozawa: Eₐ = {oz.ea_kj:.3f} ± {errors[1]:.3f} kJ/mol (R² = {oz.r2:.4f})"
+            return text,dict(x=x,y=y1,fx=xx,fy=-kiss.ea_kj*1000/kinetics.R*xx+kiss.intercept,xlabel="1/T (K⁻¹)",ylabel="ln(β/T²)")
+        params = [("melt",tr("ΔH Schmelzen (J/g)"),_spin(0,0,10000,2)),
+                  ("standard",tr("ΔH 100 % kristallin (J/g)"),_spin(100,0,10000,2)),
+                  ("cold",tr("ΔH Kaltkristallisation (J/g)"),_spin(0,0,10000,2)),
+                  ("filler",tr("Füllstoffanteil"),_spin(0,0,1,3))]
+        class KineticsDialog(TableFitDialog):
+            def calculate_crystallinity(self):
+                try:
+                    self.crystallinity = kinetics.crystallinity(*(self.params[k].value() for k in ("melt","standard","cold","filler")))
+                    self.crystal_result.setText(f"{tr('Kristallinität')} = {self.crystallinity:.2f} %")
+                except ValueError as exc:
+                    self.crystallinity = None
+                    self.crystal_result.setText(tr(str(exc)))
+        dialog = KineticsDialog("Kinetik …",["β (K/min)","Tp (K)"],params,compute,
+                                tr("Peaktemperaturen in Kelvin eingeben."),self)
+        dialog.fits = None
+        dialog.crystallinity = None
+        dialog.plot.setTitle("Kissinger")
+        dialog.ozawa_plot = pg.PlotWidget(background="w")
+        dialog.ozawa_plot.setTitle("Ozawa")
+        dialog.ozawa_plot.setLabel("bottom","1/T (K⁻¹)")
+        dialog.ozawa_plot.setLabel("left","ln β")
+        right = dialog.layout().itemAt(1).layout()
+        right.insertWidget(1,dialog.ozawa_plot,1)
+        left = dialog.layout().itemAt(0).layout()
+        dialog.crystal_result = QtWidgets.QLabel()
+        dialog.crystal_result.setWordWrap(True)
+        left.addWidget(ui.button("Kristallinität berechnen",dialog.calculate_crystallinity))
+        left.addWidget(dialog.crystal_result)
+        dialog.set_source(self._kinetics_rows)
+        if self._kinetics_state:
+            dialog.restore(self._kinetics_state)
+        else:
+            if isinstance(self.result,list):
+                row=max(0,self.table.currentRow())
+                if row<len(self.result) and self.result[row].kind=="endo" and self.result[row].enthalpy is not None:
+                    dialog.params["melt"].setValue(self.result[row].enthalpy)
+            if self.result is not None:
+                dialog.import_measurements()
+        self._kinetics_dialog = dialog
+        from ..i18n import translate_tree
+        translate_tree(dialog)
+        dialog.resize(940,680)
+        dialog.show()
+        return dialog
+
     def _line(self) -> None:
         self.line_edit.setText(self.exp_line())
 
@@ -240,9 +348,15 @@ class ThermalView(QtWidgets.QWidget):
         return {"path": str(self.path) if self.path else None, "kind": self.kind.currentText(),
                 "segment": self.segment.currentIndex(),
                 "atmosphere": self.atmosphere.currentText(), "rate": self.rate.value(), "mass": self.mass.value(),
-                "endo_up": self.endo_up.isChecked(), "min_loss": self.min_loss.value(), "rel": self.rel.value()}
+                "endo_up": self.endo_up.isChecked(), "min_loss": self.min_loss.value(), "rel": self.rel.value(),
+                "kinetics": self._kinetics_dialog.state() if self._kinetics_dialog else self._kinetics_state}
 
     def restore(self, s: dict, path: Path | None) -> None:
+        self._kinetics_state = s.get("kinetics", {})
+        if self._kinetics_dialog:
+            self._kinetics_dialog.close()
+            self._kinetics_dialog.deleteLater()
+            self._kinetics_dialog = None
         for w, k, default in ((self.rate, "rate", 10.0), (self.mass, "mass", 0.0), (self.min_loss, "min_loss", 0.5),
                               (self.rel, "rel", 0.1)):
             w.blockSignals(True)

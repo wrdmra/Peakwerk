@@ -26,6 +26,8 @@ class CvView(QtWidgets.QWidget):
         self.pk: list[core.Peak] = []
         self.cs: list[core.Couple] = []
         self._items: list[pg.GraphicsObject] = []
+        self._diffusion_state = {}
+        self._diffusion_dialog = None
 
         self.plot, self.vb = make_plot("E / V")
         self.vb.invertX(False)
@@ -60,6 +62,7 @@ class CvView(QtWidgets.QWidget):
         f.addRow("Vorschub", self.rate)
         f.addRow("Zyklus", self.cycle)
         f.addRow("Peakhöhe", self.rel)
+        f.addRow(ui.button("Diffusionskoeffizient …", self.diffusion_dialog))
         g = QtWidgets.QFormLayout()
         g.addRow("E1/2 (Fc)", self.ref)
         g.addRow("Bezug", self.ref_name)
@@ -162,6 +165,97 @@ class CvView(QtWidgets.QWidget):
         self.info.setText("" if fc else "HOMO/LUMO erst mit Bezug Fc/Fc⁺.")
         self.line_edit.setText(self.exp_line())
 
+    def _diffusion_rows(self):
+        if not len(self.e):
+            raise ValueError("Kein Voltammogramm geladen.")
+        # shortcut: pro Zyklus nur explizite CSV-Vorschübe übernehmen; Gerätemetadaten bei Bedarf nachrüsten.
+        # Fehlen sie, wird der eingestellte Vorschub zur manuellen Kontrolle vorgeschlagen.
+        rates = None
+        factor = 1.0
+        if self.path and self.path.suffix.lower() in (".csv", ".txt", ".asc", ".dat"):
+            import re
+            lines = self.path.read_text(encoding="utf-8-sig", errors="replace").splitlines()
+            for k, line in enumerate(lines):
+                sep = ";" if ";" in line else "\t" if "\t" in line else ","
+                cols = [c.strip().lower() for c in line.split(sep)]
+                current = next((c for c in cols if re.search(r"current|^i\b",c)), "")
+                if current:
+                    factor = 1e-6 if "µa" in current or "ua" in current else 1e-3 if "ma" in current else 1.0
+                    j = next((j for j,c in enumerate(cols) if re.search(r"scan.?rate|vorschub|^v\s*[/ (]",c)), None)
+                    if j is not None:
+                        try:
+                            rate_values = [float(row.split(sep)[j].replace(",",".")) for row in lines[k+1:] if row.strip()]
+                            if len(rate_values) == len(self.e):
+                                rates = np.asarray(rate_values) / (1000 if "mv" in cols[j] else 1)
+                        except (ValueError, IndexError):
+                            pass
+                    break
+        pair = self._selected_pair()
+        anodic = bool(pair is None or pair.ipa is not None)
+        target = pair.epa if pair and anodic else pair.epc if pair else None
+        sw = core.sweeps(self.e)
+        rows = []
+        for k in range(max(1, len(sw)//2)):
+            peaks = [p for p in core.peaks(self.e,self.i,self.rel.value(),k+1) if p.anodic == anodic]
+            if not peaks:
+                continue
+            peak = min(peaks,key=lambda p:abs(p.e-target)) if target is not None else max(peaks,key=lambda p:abs(p.i))
+            rate = self.rate.value()/1000
+            if rates is not None:
+                section = next((section for section in sw[2*k:2*k+2] if (self.e[section][-1]>self.e[section][0]) == anodic),None)
+                if section is not None:
+                    rate = float(np.median(rates[section]))
+            rows.append((rate,abs(peak.i)*factor))
+        if not rows:
+            raise ValueError("Keine Peakströme vorhanden.")
+        return rows, {}, None
+
+    def _selected_pair(self):
+        row = self.table.currentRow()
+        return self.cs[row] if 0 <= row < len(self.cs) else self.cs[0] if self.cs else None
+
+    def diffusion_dialog(self):
+        from ..tabledialog import TableFitDialog, _spin
+        from . import randles
+        if self._diffusion_dialog is not None:
+            self._diffusion_dialog.show()
+            return self._diffusion_dialog
+        def compute(rows,p):
+            dialog.diffusion = None
+            dialog.plot.clear()
+            if len(rows)<2 or len(np.unique(rows[:,0]))<2:
+                raise ValueError("Mindestens zwei verschiedene Vorschubgeschwindigkeiten erforderlich.")
+            if not np.isfinite(rows).all() or np.any(rows[:,0]<=0) or np.any(rows[:,1]==0):
+                raise ValueError("Vorschub und Peakstrom müssen gültig und von null verschieden sein.")
+            x,y = np.sqrt(rows[:,0]),abs(rows[:,1])
+            slope,intercept = np.polyfit(x,y,1)
+            dialog.diffusion = randles.diffusion_from_slope(slope,int(p["n"]),p["area"],p["conc"]/1000,p["temp"])
+            expected = randles.nernst_delta_ep(int(p["n"]),p["temp"])
+            text = f"D = {dialog.diffusion:.5g} cm²/s; ΔEp (Nernst) = {expected*1000:.2f} mV"
+            pair = self._selected_pair()
+            if pair and pair.dep_mv is not None:
+                label = tr("reversibel") if randles.reversible(pair.dep_mv/1000,int(p["n"]),p["temp"]) else tr("quasi-reversibel")
+                text += f"; ΔEp = {pair.dep_mv:.2f} mV ({label})"
+            xx = np.array([x.min(),x.max()])
+            return text,dict(x=x,y=y,fx=xx,fy=slope*xx+intercept,xlabel="√v / (V/s)⁰·⁵",ylabel="|ip| / A")
+        params = [("n","n",QtWidgets.QSpinBox(minimum=1,maximum=20,value=1)),
+                  ("area",tr("Elektrodenfläche (cm²)"),_spin(.1,0,100,5)),
+                  ("conc",tr("Konzentration (mol/L)"),_spin(.001,0,100,6)),
+                  ("temp",tr("Temperatur (K)"),_spin(298.15,1,1000,2))]
+        dialog = TableFitDialog("Diffusionskoeffizient …",["v (V/s)","ip (A)"],params,compute,
+                                tr("Vorschub je Zyklus prüfen und bei Bedarf eintragen."),self)
+        dialog.diffusion = None
+        dialog.set_source(self._diffusion_rows)
+        if self._diffusion_state:
+            dialog.restore(self._diffusion_state)
+        elif len(self.e):
+            dialog.import_measurements()
+        self._diffusion_dialog = dialog
+        from ..i18n import translate_tree
+        translate_tree(dialog)
+        dialog.show()
+        return dialog
+
     def exp_line(self) -> str:
         return core.exp_line(self.cs, self.ref.value(), self.ref_name.currentText().strip(), self.conditions.text(),
                              self.rate.value())
@@ -179,9 +273,15 @@ class CvView(QtWidgets.QWidget):
     def state(self) -> dict:
         return {"path": str(self.path) if self.path else None, "conditions": self.conditions.text(),
                 "rate": self.rate.value(), "cycle": self.cycle.value(), "rel": self.rel.value(),
-                "ref": self.ref.value(), "ref_name": self.ref_name.currentText(), "offset": self.offset.value()}
+                "ref": self.ref.value(), "ref_name": self.ref_name.currentText(), "offset": self.offset.value(),
+                "diffusion": self._diffusion_dialog.state() if self._diffusion_dialog else self._diffusion_state}
 
     def restore(self, s: dict, path: Path | None) -> None:
+        self._diffusion_state = s.get("diffusion", {})
+        if self._diffusion_dialog:
+            self._diffusion_dialog.close()
+            self._diffusion_dialog.deleteLater()
+            self._diffusion_dialog = None
         for w, k, d in ((self.rate, "rate", 100.0), (self.rel, "rel", 0.1), (self.ref, "ref", 0.0),
                         (self.offset, "offset", 4.8)):
             w.blockSignals(True)

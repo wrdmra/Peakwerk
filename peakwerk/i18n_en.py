@@ -830,3 +830,31 @@ EN.update({"Modell": "Model", "Viskosität": "Viscosity", "Signalintensität": "
            "Integral": "Integral", "Maximum": "Maximum",
            "Gradientenparameter müssen größer als 0 sein": "Gradient parameters must be greater than zero",
            "Ungültige Diffusionszeit": "Invalid diffusion time"})
+
+EN.update({
+    "Totzeit t₀": "Dead time t₀", "Breitenmethode": "Width method", "Halbwertsbreite": "Half-height width",
+    "Tangentenmethode": "Tangent method", "Diffusionskoeffizient …": "Diffusion coefficient …",
+    "Elektrodenfläche (cm²)": "Electrode area (cm²)", "Konzentration (mol/L)": "Concentration (mol/L)",
+    "Vorschub je Zyklus prüfen und bei Bedarf eintragen.": "Check and enter the scan rate for each cycle as needed.",
+    "Mindestens zwei verschiedene Vorschubgeschwindigkeiten erforderlich.": "At least two different scan rates are required.",
+    "Vorschub und Peakstrom müssen gültig und von null verschieden sein.": "Scan rate and peak current must be valid and nonzero.",
+    "Keine Peakströme vorhanden.": "No peak currents available.", "quasi-reversibel": "Quasi-reversible",
+    "Kinetik …": "Kinetics …", "ΔH Schmelzen (J/g)": "ΔH melting (J/g)",
+    "Kristallinität berechnen": "Calculate crystallinity", "Keine Peaktemperaturen vorhanden.": "No peak temperatures available.",
+    "Peaktemperaturen in Kelvin eingeben.": "Enter peak temperatures in kelvin.",
+    "Heizraten und Temperaturen müssen endlich sein.": "Heating rates and temperatures must be finite.",
+    "Mindestens 3 gleich lange Messreihen nötig": "At least 3 matching data pairs are required",
+    "Heizrate und Peaktemperatur müssen positiv sein": "Heating rate and peak temperature must be positive",
+    "Peaktemperaturen müssen verschieden sein": "Peak temperatures must be distinct",
+    "Schmelzenthalpie des 100 % kristallinen Standards muss positiv sein": "Melting enthalpy of the 100% crystalline standard must be positive",
+    "Füllstoffanteil muss in [0, 1) liegen": "Filler fraction must be in [0, 1)",
+    "Enthalpien dürfen nicht negativ sein": "Enthalpies must not be negative",
+    "Kaltschmelzenthalpie größer als Gesamtschmelzenthalpie": "Cold crystallisation enthalpy exceeds total melting enthalpy",
+    "Kendrick-Diagramm": "Kendrick plot", "Nominale Kendrick-Masse": "Nominal Kendrick mass",
+    "Homologe Reihen: {0}": "Homologous series: {0}", "Erklärt durch": "Explained by",
+    "Keine Peaks vorhanden.": "No peaks available.", "³J (Karplus) / Hz": "³J (Karplus) / Hz",
+    "Alle Werte müssen positiv sein": "All values must be positive",
+    "n und Temperatur müssen positiv sein": "n and temperature must be positive",
+})
+
+EN.update({"Basis (u)": "Base (u)", "reversibel": "reversible", "quasireversibel": "quasi-reversible", "irreversibel": "irreversible"})

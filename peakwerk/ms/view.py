@@ -15,9 +15,64 @@ from PySide6 import QtCore, QtWidgets
 from .. import chem, ui
 from ..nmr.view import BLUE, _fill, _table
 from ..plot import make_plot
-from . import core, lcms
+from . import core, lcms, kendrick, adducts
 
 ORANGE = "#e67e22"
+
+
+class KendrickDialog(QtWidgets.QDialog):
+    def __init__(self, owner, state):
+        super().__init__(owner)
+        self.owner = owner
+        self.setWindowTitle(tr("Kendrick-Diagramm"))
+        self.resize(800,520)
+        self.base = QtWidgets.QDoubleSpinBox(decimals=6,minimum=.000001,maximum=10000,value=state.get("base",kendrick.CH2))
+        self.nominal = QtWidgets.QSpinBox(minimum=1,maximum=10000,value=state.get("nominal",14))
+        self.plot = pg.PlotWidget(background="w")
+        self.plot.setLabel("bottom",tr("Nominale Kendrick-Masse"))
+        self.plot.setLabel("left","KMD")
+        self.scatter = pg.ScatterPlotItem(size=10,pen=pg.mkPen("#313131"))
+        self.plot.addItem(self.scatter)
+        self.scatter.sigClicked.connect(lambda _,points,*args: self.select_peak(points[0].data()) if points else None)
+        self.hint = QtWidgets.QLabel()
+        row = QtWidgets.QHBoxLayout()
+        for label,widget in (("Basis (u)",self.base),("Nominalmasse",self.nominal)):
+            row.addWidget(QtWidgets.QLabel(tr(label))); row.addWidget(widget)
+        row.addWidget(ui.button("CH₂",self.reset_base))
+        layout = QtWidgets.QVBoxLayout(self)
+        layout.addLayout(row); layout.addWidget(self.plot,1); layout.addWidget(self.hint)
+        self.base.valueChanged.connect(self.refresh)
+        self.nominal.valueChanged.connect(self.refresh)
+        self.refresh()
+
+    def reset_base(self):
+        self.base.setValue(kendrick.CH2); self.nominal.setValue(14)
+
+    def refresh(self,*_):
+        entries = [(i,m) for i,(m,_) in enumerate(sorted(self.owner.peaks,key=lambda p:-p[1])) if np.isfinite(m) and m>0]
+        self.peak_rows = [i for i,_ in entries]
+        self.masses = [m for _,m in entries]
+        base,nominal = self.base.value(),self.nominal.value()
+        self.groups = kendrick.homologous_series(self.masses,base,nominal)
+        self.defects = [kendrick.kendrick_defect(m,base,nominal) for m in self.masses]
+        colors = [pg.mkBrush("#8b929b") for _ in self.masses]
+        for n,group in enumerate(self.groups):
+            for i in group:
+                colors[i] = pg.mkBrush(pg.intColor(n,hues=max(6,len(self.groups)),values=1))
+        positions = [(round(kendrick.kendrick_mass(m,base,nominal)),d) for m,d in zip(self.masses,self.defects)]
+        self.scatter.setData(pos=np.asarray(positions).reshape(-1,2),data=list(range(len(self.masses))),brush=colors)
+        self.hint.setText(tr("Homologe Reihen: {0}").format(len(self.groups)) if self.masses else tr("Keine Peaks vorhanden."))
+
+    def select_peak(self,index):
+        if 0 <= index < len(self.masses):
+            self.owner.results.setCurrentIndex(2)
+            row = self.peak_rows[index]
+            self.owner.peak_t.selectRow(row)
+            self.owner._take_peak(row)
+            self.hint.setText(f"m/z {self.masses[index]:.4f}, KMD {self.defects[index]:.5f}")
+
+    def state(self):
+        return {"base":self.base.value(),"nominal":self.nominal.value()}
 
 
 class MsView(QtWidgets.QWidget):
@@ -30,6 +85,8 @@ class MsView(QtWidgets.QWidget):
         self.peaks: list[tuple[float, float]] = []
         self.cands: list[core.Candidate] = []
         self.run: lcms.Run | None = None
+        self._kendrick_state = {}
+        self._kendrick_dialog = None
         self._busy = False  # Bereichsänderung durch das Programm selbst löst keine neue Anzeige aus
 
         self.plot, self.vb = make_plot("m/z")
@@ -64,7 +121,10 @@ class MsView(QtWidgets.QWidget):
         calc.addRow(self.show_iso)
         calc.addRow("Methode", self.method)
         calc.addRow("m/z gef.", self.found)
+        self.explanation = ui.muted("")
+        self.explanation.setWordWrap(True)
         calc.addRow(self.result)
+        calc.addRow(self.explanation)
         calc.addRow(ui.button("HRMS-Zeile kopieren", lambda: QtWidgets.QApplication.clipboard().setText(
             self.line())))
 
@@ -131,7 +191,7 @@ class MsView(QtWidgets.QWidget):
             ui.Section("Summenformel aus m/z", srch),
             ui.Section("Elementaranalyse (CHNS)", ea, open_=False))
 
-        self.cand_t = _table(["Summenformel (M)", "Ion m/z", "Δ ppm", "DBE", "Isotopenmuster"])
+        self.cand_t = _table(["Summenformel (M)", "Ion m/z", "Δ ppm", "DBE", "Isotopenmuster", "Erklärt durch"])
         self.cand_t.cellDoubleClicked.connect(self._take_candidate)
         self.tol.valueChanged.connect(self.calculate)
         for signal in (self.tol.valueChanged, self.adduct.currentIndexChanged,
@@ -147,7 +207,7 @@ class MsView(QtWidgets.QWidget):
                                       margins=(0, 6, 0, 0)), "Kandidaten")
         self.results.addTab(ui.column(self.iso_t, margins=(0, 6, 0, 0)), "Isotopenmuster")
         self.results.addTab(ui.column(ui.muted("Doppelklick übernimmt m/z als gemessenen Wert."), self.peak_t,
-                                      margins=(0, 6, 0, 0)), "Peaks")
+                                      ui.button("Kendrick-Diagramm",self.kendrick_dialog), margins=(0, 6, 0, 0)), "Peaks")
 
         self.ms2_t = _table(["Zeit (s)", "Vorläufer m/z"])
         self.ms2_t.cellDoubleClicked.connect(self._show_ms2)
@@ -212,6 +272,8 @@ class MsView(QtWidgets.QWidget):
                           f"{'Strichspektrum' if core.is_centroid(self.x) else 'Profil'}, {len(self.peaks)} Peaks"
                           + (f"<br>{label}" if label else "") + getattr(self, "notes", "")))
         _fill(self.peak_t, [[f"{m:.4f}", f"{100 * i / top:.1f}"] for m, i in sorted(self.peaks, key=lambda p: -p[1])])
+        if self._kendrick_dialog is not None:
+            self._kendrick_dialog.refresh()
         if core.is_centroid(self.x):
             self.curve.setData([], [])
             self._stick(self.x, self.y, BLUE, own=True)
@@ -350,7 +412,24 @@ class MsView(QtWidgets.QWidget):
         except ValueError:
             return None
 
+    def kendrick_dialog(self):
+        if self._kendrick_dialog is None:
+            self._kendrick_dialog = KendrickDialog(self,self._kendrick_state)
+        self._kendrick_dialog.show()
+        self._kendrick_dialog.raise_()
+        return self._kendrick_dialog
+
+    def _explain(self, found, formula):
+        if not found or not formula:
+            return "–"
+        try:
+            matches = adducts.explain(found,[core.mass(formula)],self.tol.value())
+        except (ValueError, ZeroDivisionError):
+            return "–"
+        return ", ".join(f"{e.adduct} ({e.ppm:+.2f} ppm)" for e in matches) or "–"
+
     def calculate(self) -> None:
+        self.explanation.clear()
         try:
             f = self._formula()
             if f is None:
@@ -376,6 +455,7 @@ class MsView(QtWidgets.QWidget):
         elif self.found.text().strip():
             txt += "<br>Ungültiges m/z. Bitte eine positive, endliche Zahl eingeben."
         self.result.setText(txt)
+        self.explanation.setText(tr("Erklärt durch") + ": " + self._explain(found,f))
         self.metrics.set(tiles)
         pat = core.isotope_pattern(f, name, min_rel=1e-3)
         _fill(self.iso_t, [[f"{m:.4f}", f"{100 * p:.1f}"] for m, p in pat])
@@ -461,7 +541,7 @@ class MsView(QtWidgets.QWidget):
         finally:
             QtWidgets.QApplication.restoreOverrideCursor()
         _fill(self.cand_t, [[c.text, f"{c.mz:.4f}", f"{c.ppm:+.1f}", f"{c.dbe:g}",
-                             "" if c.iso is None else f"{100 * c.iso:.1f} % Abw."] for c in self.cands])
+                             "" if c.iso is None else f"{100 * c.iso:.1f} % Abw.", self._explain(found,c.formula)] for c in self.cands])
         self.results.setCurrentIndex(0)
         return self.cands
 
@@ -485,11 +565,17 @@ class MsView(QtWidgets.QWidget):
                 "adduct": self.adduct.currentText(), "method": self.method.currentText(), "found": self.found.text(),
                 "elements": self.elements.text(), "tol": self.tol.value(), "solvate": self.solvate.text(),
                 "ea": {e: w.text() for e, w in self.ea.items()},
+                "kendrick": self._kendrick_dialog.state() if self._kendrick_dialog else self._kendrick_state,
                 "lc": {"range": list(self.region.getRegion()), "eic": self.eic_text.text(), "ppm": self.eic_ppm.value(),
                        "bg": list(self.bg_region.getRegion()) if self.use_bg.isChecked() else None}
                 if self.run is not None and self.run.is_lc else None}
 
     def restore(self, s: dict, path: Path | None) -> None:
+        self._kendrick_state = s.get("kendrick", {})
+        if self._kendrick_dialog:
+            self._kendrick_dialog.close()
+            self._kendrick_dialog.deleteLater()
+            self._kendrick_dialog = None
         self.formula.setText(s.get("formula", ""))
         self.show_iso.setChecked(s.get("iso", True))  # ältere Sitzungen: an
         self.adduct.setCurrentText(s.get("adduct", "[M+Na]+"))
