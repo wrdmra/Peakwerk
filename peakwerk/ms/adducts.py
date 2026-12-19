@@ -28,16 +28,43 @@ class Explanation:
 
 def mz(neutral_mass: float, adduct: str) -> float:
     """m/z des Addukts. Neutrale Masse ≤ 0 oder unbekannter Adduktname: ``ValueError``."""
-    raise NotImplementedError
+    if neutral_mass <= 0:
+        raise ValueError("Neutrale Masse muss positiv sein")
+    if adduct not in ADDUCTS:
+        raise ValueError(f"Unbekannter Adduktname: {adduct}")
+    n, zuwachs, z = ADDUCTS[adduct]
+    return (n * neutral_mass + zuwachs) / abs(z)
 
 
 def neutral_mass(mz_value: float, adduct: str) -> float:
     """Neutrale Masse aus dem gemessenen m/z: (m/z·|z| − Zuwachs)/n. m/z ≤ 0 oder unbekannter Adduktname: ``ValueError``."""
-    raise NotImplementedError
+    if mz_value <= 0:
+        raise ValueError("m/z muss positiv sein")
+    if adduct not in ADDUCTS:
+        raise ValueError(f"Unbekannter Adduktname: {adduct}")
+    n, zuwachs, z = ADDUCTS[adduct]
+    return (mz_value * abs(z) - zuwachs) / n
 
 
 def explain(mz_value: float, neutral_masses: list[float], tol_ppm: float = 5.0) -> list[Explanation]:
     """Alle (neutrale Masse, Addukt)-Paare, deren berechnetes m/z höchstens ``tol_ppm`` vom gemessenen abweicht.
     Sortiert nach dem Betrag der Abweichung, bei Gleichstand nach der Reihenfolge der Masse in der Liste und dann der
     Reihenfolge in ``ADDUCTS``. Neutrale Massen ≤ 0 in der Liste: ``ValueError``; m/z ≤ 0 oder tol_ppm < 0: ``ValueError``."""
-    raise NotImplementedError
+    if mz_value <= 0:
+        raise ValueError("m/z muss positiv sein")
+    if tol_ppm < 0:
+        raise ValueError("Toleranz darf nicht negativ sein")
+    for masse in neutral_masses:
+        if masse <= 0:
+            raise ValueError("Neutrale Masse muss positiv sein")
+
+    treffer: list[Explanation] = []
+    for masse in neutral_masses:
+        for name in ADDUCTS:
+            berechnet = mz(masse, name)
+            ppm = (mz_value - berechnet) / berechnet * 1e6
+            if abs(ppm) <= tol_ppm:
+                treffer.append(Explanation(masse, name, ppm))
+    # stabil sortiert: bei gleichem Betrag bleibt die Reihenfolge Masse → ADDUCTS erhalten
+    treffer.sort(key=lambda e: abs(e.ppm))
+    return treffer
