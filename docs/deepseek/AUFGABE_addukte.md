@@ -1,13 +1,13 @@
 # Aufgabe für DeepSeek: ESI-Addukte (m/z und neutrale Masse) (`peakwerk/ms/adducts.py`)
 
-Du hast **keinen Zugriff auf mein Repository**. Alles Nötige steht in dieser Nachricht.
+Du arbeitest direkt im Projektordner `D:\claude\aprogram` (Git-Repository, Python 3.14 in `.venv`). Gerüst und Tests stehen unten und liegen schon als Dateien dort.
 
 ## Kontext
 Peakwerk ist ein Python-Desktopprogramm (PySide6) zur Auswertung von NMR, IR, MS, UV/Vis und Kristallstrukturen. In der ESI-Massenspektrometrie erscheint dieselbe Substanz als [M+H]⁺, [M+Na]⁺, [M−H]⁻ und weitere Addukte.
 Gesucht ist ein kleines reines Rechenmodul ohne Oberfläche.
 
 ## Was du tun sollst
-Schreibe die **komplette Datei `peakwerk/ms/adducts.py`**: das unten stehende Gerüst, aber mit echten Funktionsrümpfen statt
+Ändere die Datei `peakwerk/ms/adducts.py`: das unten stehende Gerüst, aber mit echten Funktionsrümpfen statt
 `raise NotImplementedError`. Es sind 3 Funktionen. Die Tests unten sind die Vorgabe; alle 13 müssen bestehen.
 
 ## Regeln
@@ -15,7 +15,8 @@ Schreibe die **komplette Datei `peakwerk/ms/adducts.py`**: das unten stehende Ge
 - Signaturen, Namen, Konstanten, Datenklassen und Docstrings **unverändert** lassen; nur die Rümpfe ersetzen.
 - Ungültige Eingaben lösen `ValueError` aus (genau die Fälle, die der Docstring nennt), mit kurzer deutscher Meldung.
 - Kommentare auf Deutsch, kurz. Keine zusätzlichen Funktionen, Klassen, Dateien oder Beispiele.
-- Antworte mit **genau einem** Codeblock, der den gesamten Inhalt von `peakwerk/ms/adducts.py` enthält, und sonst nichts.
+- Ändere **nur** `peakwerk/ms/adducts.py`. Die Tests nicht ändern, keine neuen Dateien anlegen, **nicht committen und nicht pushen**.
+- Speichere die Datei selbst und führe danach die Tests aus (siehe „Prüfen“). Sind sie nicht alle grün, behebe es, bis sie es sind.
 
 ## Gerüst (`peakwerk/ms/adducts.py`)
 ```python
@@ -117,6 +118,8 @@ def test_fehlerfaelle():
         ad.explain(47.0, [M], tol_ppm=-1)
 ```
 
-## Weiter (für mich, nicht für DeepSeek)
-1. Antwort als `peakwerk/ms/adducts.py` speichern (Gerüst ersetzen).
-2. `.venv\Scripts\python -m pytest tests/test_ms_adducts.py -q` muss 13 Tests grün zeigen; dann Diff an Claude zur Prüfung.
+## Prüfen
+```powershell
+D:\claude\aprogram\.venv\Scripts\python -m pytest tests/test_ms_adducts.py -q
+```
+Alle Tests müssen grün sein. Antworte danach kurz: welche Datei geändert wurde und das Testergebnis. Mehr nicht.
