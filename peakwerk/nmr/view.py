@@ -1680,6 +1680,13 @@ class NmrView(QtWidgets.QWidget):
     def _residuals(self) -> None:
         QtWidgets.QMessageBox.information(self, tr("Restlösungsmittel"), tr(self.residuals_text()))
 
+    def dosy_map_source(self):
+        ds = self.ds
+        if ds is None or not dosy.is_dosy(ds.spec.path):
+            raise ValueError("Kein DOSY-Experiment mit difflist geladen.")
+        _, delta, big = dosy.parameters(ds.spec.path)
+        return ds.spec, ds.peaks or None, delta, big
+
     def dosy_rows(self):
         ds = self.ds
         if ds is None or not dosy.is_dosy(ds.spec.path):

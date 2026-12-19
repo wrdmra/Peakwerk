@@ -807,3 +807,26 @@ EN.update({
     "Logo nicht lesbar (PNG/JPG).": "Cannot read logo (PNG/JPG).",
     "Berichte als PDF …": "Reports as PDF …", "Vorschau": "Preview",
 })
+
+EN.update({
+    "DOSY-Auswertung …": "DOSY evaluation …", "Alle Signale": "All signals", "Einzelsignal": "Single signal",
+    "Mono-exponentiell": "Mono-exponential", "Relative Toleranz": "Relative tolerance", "Fenster": "Window",
+    "Nicht gesetzt": "Not set", "Logarithmische Intensität": "Logarithmic intensity", "Anteile": "Fractions",
+    "Status / Grund": "Status / reason", "Signale (ppm)": "Signals (ppm)", "Radius (Å)": "Radius (Å)",
+    "Tabelle kopieren": "Copy table", "CSV exportieren …": "Export CSV …",
+    "Mindestens vier Gradientenstufen mit passenden Spektren erforderlich.": "At least four gradient steps with matching spectra are required.",
+    "DOSY-Daten enthalten NaN oder unendliche Werte.": "DOSY data contain NaN or infinite values.",
+    "Mindestens vier verschiedene b-Werte erforderlich.": "At least four distinct b values are required.",
+    "Ungültige DOSY-Auswerteparameter.": "Invalid DOSY evaluation parameters.",
+    "Signal im letzten Gradientenschritt zu klein.": "Signal too small at the last gradient step.",
+    "Diffusionskoeffizient außerhalb des Bereichs.": "Diffusion coefficient outside the range.",
+    "Standardfehler nicht bestimmbar.": "Standard error cannot be determined.",
+    "DOSY-Anpassung fehlgeschlagen.": "DOSY fitting failed.", "Ungültiges Diffusionsgitter.": "Invalid diffusion grid.",
+    "Diffusionskarte: mono-exponentielle Spaltenanpassung, keine Auflösung überlappender Diffusionsanteile.":
+        "Diffusion map: mono-exponential column fitting; overlapping diffusion components are unresolved.",
+})
+
+EN.update({"Modell": "Model", "Viskosität": "Viscosity", "Signalintensität": "Signal intensity",
+           "Integral": "Integral", "Maximum": "Maximum",
+           "Gradientenparameter müssen größer als 0 sein": "Gradient parameters must be greater than zero",
+           "Ungültige Diffusionszeit": "Invalid diffusion time"})
