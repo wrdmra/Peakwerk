@@ -33,7 +33,13 @@ class SeriesDialog(W.QDialog):
         self.table.horizontalHeader().setSectionResizeMode(W.QHeaderView.ResizeMode.ResizeToContents)
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.cellDoubleClicked.connect(lambda *_: self.open_sample())
-        lay.addWidget(self.table, 3)
+        self.kinetics_table = W.QTableWidget(0, 3)
+        self.kinetics_table.setHorizontalHeaderLabels(translated_items(["Probe", "Temperatur (K)", "k (1/s)"]))
+        self.kinetics_table.itemChanged.connect(self._kinetics_edited)
+        pages = W.QTabWidget()
+        pages.addTab(self.table, tr("Messreihe"))
+        pages.addTab(self.kinetics_table, tr("Temperatur und k"))
+        lay.addWidget(pages, 3)
         row = W.QHBoxLayout()
         for text, slot in (("Als Referenz", self.set_reference), ("Ausnehmen / einbeziehen", self.toggle_excluded),
                            ("Datei zuordnen …", self.assign_file), ("In den Reitern öffnen", self.open_sample),
@@ -149,7 +155,32 @@ class SeriesDialog(W.QDialog):
                     self.table.selectionModel().select(self.table.model().index(r, 0),
                                                        QtCore.QItemSelectionModel.SelectionFlag.Select
                                                        | QtCore.QItemSelectionModel.SelectionFlag.Rows)
+        self.kinetics_table.blockSignals(True)
+        self.kinetics_table.setRowCount(len(self.ser["samples"]))
+        for i, sample in enumerate(self.ser["samples"]):
+            for j, text in enumerate((sample["name"], str(sample.get("temperature") or ""), str(sample.get("k") or ""))):
+                item = W.QTableWidgetItem(text)
+                if j == 0:
+                    item.setFlags(item.flags() & ~QtCore.Qt.ItemFlag.ItemIsEditable)
+                self.kinetics_table.setItem(i, j, item)
+        self.kinetics_table.blockSignals(False)
         self.update_trend_keys()
+
+    def _kinetics_edited(self, item):
+        offset = item.column() - 1
+        if offset not in (0, 1):
+            return
+        key = ('temperature', 'k')[offset]
+        sample = self.ser['samples'][item.row()]
+        try:
+            value = float(item.text().replace(',', '.')) if item.text().strip() else None
+            if value is not None and (not np.isfinite(value) or value <= 0):
+                raise ValueError()
+        except ValueError:
+            self.output.setPlainText(tr('Temperatur und k müssen positiv sein.'))
+            self.refresh()
+            return
+        sample[key] = value
 
     def update_trend_keys(self):
         """Kennwertliste nach Auswertung oder Dateiwechsel neu füllen; die Auswahl bleibt, solange es sie gibt."""
@@ -229,6 +260,8 @@ class SeriesDialog(W.QDialog):
             if not path:
                 return
         s["files"][method] = path
+        if method == "nmr" and s.get("temperature") is None:
+            s["temperature"] = series.temperature(path)
         for key in ("status", "results", "stamp"):
             s.get(key, {}).pop(method, None)
         self.refresh()

@@ -25,6 +25,9 @@ class UvView(QtWidgets.QWidget):
         self.path: Path | None = None
         self.x = self.y = np.zeros(0)
         self.bands: list[core.Band] = []
+        self.calibration_points = []
+        self.calibration_unit = 'µmol/L'
+        self.calibration_nm = None
         self._marks: list[pg.TextItem] = []
 
         self.plot, self.vb = make_plot("λ / nm")
@@ -81,6 +84,7 @@ class UvView(QtWidgets.QWidget):
         f.addRow("Schichtdicke", self.d)
         f.addRow("Maxima ab", self.lo)
         f.addRow("Prominenz", self.rel)
+        f.addRow(ui.button(tr("Zur Kalibriergeraden hinzufügen"), self.calibration_prompt))
         f.addRow(ui.button("Peakanpassung …", self.open_peakfit, "Banden mit Voigt/Gauß/Lorentz anpassen"))
         f.addRow("Bandlücke", self.gap_mode)
         f.addRow(self.km)
@@ -263,14 +267,61 @@ class UvView(QtWidgets.QWidget):
             f"<p>{html.escape(self.gap.text())}</p>" if self.gap.text() else "",
         ]), self.path.name if self.path else "UV/Vis")
 
+    def add_calibration_point(self, concentration, wavelength, unit):
+        if not len(self.x) or wavelength is None or not self.x.min() <= wavelength <= self.x.max():
+            raise ValueError("Keine gültige Messwellenlänge gewählt.")
+        if not np.isfinite(concentration) or concentration < 0:
+            raise ValueError("Konzentration muss nicht negativ sein.")
+        if self.km.isChecked():
+            raise ValueError("Kalibrierung erfordert Absorbanz.")
+        if self.calibration_points and (unit != self.calibration_unit or abs(wavelength - self.calibration_nm) > 1e-6):
+            raise ValueError("Alle Punkte müssen dieselbe Einheit und Wellenlänge verwenden.")
+        self.calibration_unit, self.calibration_nm = unit, wavelength
+        self.calibration_points.append([float(concentration), float(np.interp(wavelength, self.x, self.y))])
+
+    def calibration_prompt(self):
+        if not len(self.x):
+            QtWidgets.QMessageBox.warning(self, tr("Kalibriergerade"), tr("Keine gültige Messwellenlänge gewählt."))
+            return
+        d = QtWidgets.QDialog(self, windowTitle=tr("Zur Kalibriergeraden hinzufügen"))
+        form = QtWidgets.QFormLayout(d)
+        c = QtWidgets.QDoubleSpinBox(decimals=8, maximum=1e9)
+        nm = QtWidgets.QDoubleSpinBox(decimals=2, minimum=float(self.x.min()), maximum=float(self.x.max()),
+                                     value=self.calibration_nm or (max(self.bands, key=lambda b: b.a).nm if self.bands else float(self.x[np.argmax(self.y)])))
+        unit = QtWidgets.QComboBox()
+        unit.addItems(["mol/L", "mmol/L", "µmol/L", "mg/mL"])
+        unit.setCurrentText(self.calibration_unit)
+        form.addRow(tr("Konzentration"), c)
+        form.addRow(tr("Wellenlänge (nm)"), nm)
+        form.addRow(tr("Einheit"), unit)
+        buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.StandardButton.Ok | QtWidgets.QDialogButtonBox.StandardButton.Cancel)
+        form.addRow(buttons)
+        buttons.accepted.connect(d.accept)
+        buttons.rejected.connect(d.reject)
+        if d.exec():
+            try:
+                self.add_calibration_point(c.value(), nm.value(), unit.currentText())
+            except ValueError as exc:
+                QtWidgets.QMessageBox.warning(self, tr("Kalibriergerade"), tr(str(exc)))
+                return
+            window = self.window()
+            if hasattr(window, "_tool"):
+                window._tool("calibration_dialog")
+                window._tool_dialog.import_measurements()
+
     def state(self) -> dict:
         return {"path": str(self.path) if self.path else None, "solvent": self.solvent.currentText(),
                 "formula": self.formula.text(), "conc": self.conc.value(), "conc_m": self.conc_m.value(),
                 "d": self.d.value(), "lo": self.lo.value(), "rel": self.rel.value(),
                 "gap_mode": self.gap_mode.currentIndex(), "km": self.km.isChecked(),
-                "tauc_range": list(self._tauc_range) if self._tauc_range else None}
+                "tauc_range": list(self._tauc_range) if self._tauc_range else None,
+                "calibration_points": self.calibration_points, "calibration_unit": self.calibration_unit,
+                "calibration_nm": self.calibration_nm}
 
     def restore(self, s: dict, path: Path | None) -> None:
+        self.calibration_points = s.get('calibration_points', [])
+        self.calibration_unit = s.get('calibration_unit', 'µmol/L')
+        self.calibration_nm = s.get('calibration_nm')
         for w, k, default in ((self.conc, "conc", 0.0), (self.conc_m, "conc_m", 0.0), (self.d, "d", 1.0),
                               (self.lo, "lo", 200.0), (self.rel, "rel", 0.05)):
             w.blockSignals(True)

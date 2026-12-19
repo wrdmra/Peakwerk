@@ -74,3 +74,65 @@ def stokes_einstein_radius(d: float, temperature: float = 298.15, viscosity: flo
     if d <= 0 or temperature <= 0 or viscosity <= 0:
         raise ValueError("Diffusionskoeffizient, Temperatur und Viskosität müssen größer als 0 sein")
     return float(K_B * temperature / (6 * np.pi * viscosity * d))
+
+
+def is_dosy(path):
+    from pathlib import Path
+    p = Path(path)
+    return all((p / f).is_file() for f in ("acqus", "acqu2s", "ser", "difflist"))
+
+
+def parameters(path):
+    """Gradienten in T/m, δ und Δ in Sekunden; Einheit muss explizit dokumentiert sein."""
+    import nmrglue as ng
+    from pathlib import Path
+    import re
+    p = Path(path)
+    if not is_dosy(p):
+        raise ValueError("Kein DOSY-Experiment mit difflist geladen.")
+    acq = ng.bruker.read_acqus_file(str(p))["acqus"]
+    unit = next((str(acq[k]) for k in ("DIFLISTUNIT", "GRADUNIT", "GUNIT", "DIFFUNIT") if k in acq), "")
+    values = []
+    for line in (p / "difflist").read_text(encoding="utf-8", errors="replace").splitlines():
+        line = line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        match = re.fullmatch(r"([-+0-9.eE]+)\s*(.*)", line)
+        if not match:
+            raise ValueError("Ungültige Gradientenliste.")
+        suffix = (match[2] or unit).strip("<> ").lower().replace(" ", "")
+        if suffix not in ("t/m", "g/cm"):
+            raise ValueError("Gradienteneinheit fehlt oder ist nicht T/m bzw. G/cm.")
+        values.append(float(match[1]) * (0.01 if suffix == "g/cm" else 1))
+    d, pulses = acq.get("D", []), acq.get("P", [])
+    big = float(d[20]) if len(d) > 20 else 0
+    delta = float(pulses[30]) * 1e-6 if len(pulses) > 30 else 0
+    # shortcut: einfache rechteckige Gradienten; für bipolare oder geformte Pulse effektives b nachrüsten.
+    # D16 ist bei vielen Programmen Erholzeit; nur mit ausdrücklich dokumentierter Verwendung als δ übernehmen.
+    if not delta and len(d) > 16 and str(acq.get("DOSYDELTA", "")).upper().strip("<>") == "D16":
+        delta = float(d[16])
+    b_value(values, delta, big)
+    if len(values) < 3 or not np.isfinite(values).all():
+        raise ValueError("Mindestens drei gültige Gradientenstufen erforderlich.")
+    return np.array(values), delta, big
+
+
+def load(path):
+    from . import relax
+    gradients, _, _ = parameters(path)
+    return relax.load(path, coordinates=gradients)
+
+
+def spectrum_rows(spec, lo, hi=None):
+    """Intensitäten aus gleich verarbeiteten SER-Zeilen, am Peak oder im Integralbereich."""
+    g, delta, big = parameters(spec.path)
+    if spec.series is None or len(g) != len(spec.series):
+        raise ValueError("Gradientenliste und SER-Zeilen stimmen nicht überein.")
+    phased = [spec.phased(row) for row in spec.series]
+    if hi is None:
+        i = int(np.argmin(abs(spec.ppm - lo)))
+        intensities = [float(y[i] - np.median(y)) for y in phased]
+    else:
+        sl = spec.window(lo, hi)
+        intensities = [float(np.sum(y[sl] - np.median(y))) for y in phased]
+    return np.column_stack((g, intensities)), delta, big

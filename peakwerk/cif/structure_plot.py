@@ -159,6 +159,13 @@ class StructurePlot(pg.PlotWidget):
         self.cell_item = pg.PlotDataItem(pen=pg.mkPen("#b8b6b0", width=1, style=QtCore.Qt.PenStyle.DashLine),
                                          connect="pairs")
         self.atom_item = pg.ScatterPlotItem(pxMode=False)
+        self.overlay_xyz = np.empty((0, 3))
+        self.overlay_bonds = []
+        self.overlay_atoms = pg.ScatterPlotItem(size=8, brush=pg.mkBrush(220, 100, 30, 140), pen=None)
+        self.overlay_lines = pg.PlotDataItem(pen=pg.mkPen("#dc641e", width=2), connect="pairs")
+        for item in (self.overlay_lines, self.overlay_atoms):
+            item.setZValue(7)
+            self.addItem(item)
         self.peaks = np.empty((0, 3))
         self.show_peaks = False
         self.peak_item = pg.ScatterPlotItem(symbol="d", size=12, brush="#bf2875", pen="w")
@@ -217,6 +224,7 @@ class StructurePlot(pg.PlotWidget):
     def set_structure(self, s: core.Structure | None) -> None:
         self._drag = None
         self.s = s
+        self.set_overlay(None)
         self.selection = []
         self.focus, self.detail = [], ""
         self._draw_selection()
@@ -384,12 +392,26 @@ class StructurePlot(pg.PlotWidget):
         centre = s.xyz[self._vis].mean(axis=0) if self._vis.any() else np.zeros(3)
         return (s.xyz - centre) @ self.rot.T, centre
 
+    def set_overlay(self, xyz, bonds=()):
+        self.overlay_xyz = np.asarray(xyz, float) if xyz is not None else np.empty((0, 3))
+        self.overlay_bonds = list(bonds)
+        if not len(self.overlay_xyz):
+            self.overlay_atoms.setData([], [])
+            self.overlay_lines.setData([], [])
+        elif self.s is not None:
+            self._update()
+
     def _update(self) -> None:
         """Vorhandene Zeichenobjekte auf die aktuelle Drehung setzen."""
         s = self.s
         if s is None:
             return
         p, centre = self._project()
+        if len(self.overlay_xyz):
+            q = (self.overlay_xyz - centre) @ self.rot.T
+            self.overlay_atoms.setData(q[:, 0], q[:, 1])
+            lines = q[np.asarray(self.overlay_bonds).ravel()] if self.overlay_bonds else np.empty((0, 3))
+            self.overlay_lines.setData(lines[:, 0], lines[:, 1])
         self.peak_label.hide()
         self.peak_item.setVisible(self.show_peaks)
         if self.show_peaks:
@@ -764,6 +786,8 @@ class StructurePlot(pg.PlotWidget):
             return
         p, _c = self._project()
         q = p[self._vis if indices is None else indices, :2]
+        if len(self.overlay_xyz) and indices is None:
+            q = np.vstack((q, ((self.overlay_xyz - _c) @ self.rot.T)[:, :2]))
         if self.show_peaks and indices is None:
             q = np.vstack((q, ((self.peaks @ self.s.cell_m.T - _c) @ self.rot.T)[:, :2]))
         if self.show_cell and indices is None and self.counts != (1, 1, 1):

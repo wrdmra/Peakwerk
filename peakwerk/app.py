@@ -1166,6 +1166,24 @@ class MainWindow(QtWidgets.QMainWindow):
         if dialog is None:
             dialog = getattr(tabledialog, name)(self)
             dialog.restore(self.tool_states.get(name, {}))
+            if name == "dosy_dialog":
+                def source():
+                    rows, delta, big = self.views[0].dosy_rows()
+                    return rows, {"percent": False, "delta": delta*1000, "big": big*1000}, ["g (T/m)", "I"]
+                dialog.set_source(source, "Aus Spektrum übernehmen")
+            elif name == "calibration_dialog":
+                def source():
+                    uv = self.views[3]
+                    if not uv.calibration_points:
+                        raise ValueError("Keine UV-Kalibrierpunkte vorhanden.")
+                    return uv.calibration_points, {}, [f"c ({uv.calibration_unit})", f"A ({uv.calibration_nm or 'λ'} nm)"]
+                dialog.set_source(source)
+                if self.views[3].calibration_points and not len(dialog.values()):
+                    dialog.import_measurements()
+            elif name == "arrhenius_dialog":
+                dialog.set_source(lambda: (series.arrhenius_rows(self.series), {"kelvin": True}, ["T (K)", "k (1/s)"]))
+                if self.series.get("samples") and not len(dialog.values()):
+                    dialog.import_measurements()
             self._tool_dialogs[name] = dialog
             dialog.finished.connect(lambda _, n=name, d=dialog: self.tool_states.update({n: d.state()}))
             i18n.translate_tree(dialog)

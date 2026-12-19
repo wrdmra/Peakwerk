@@ -45,14 +45,16 @@ def read_vdlist(path: Path) -> np.ndarray:
     return np.array(out)
 
 
-def load(path: Path) -> core.Spectrum:
+def load(path: Path, coordinates=None) -> core.Spectrum:
     """Alle Zeilen wie ein 1D-Spektrum verarbeiten (Fenster und SI aus procs). Angezeigt wird bei T1 die Zeile mit der
     längsten Wartezeit (voll relaxiert), bei T2 die mit der kürzesten; ihre Phase gilt für alle Zeilen."""
     import nmrglue as ng
     path = Path(path)
     acq = ng.bruker.read_acqus_file(str(path))
     dic, data = ng.bruker.read(str(path))
-    delays = read_times(path)
+    delays = read_times(path) if coordinates is None else coordinates
+    if coordinates is not None and len(np.atleast_2d(data)) != len(delays):
+        raise ValueError('Gradientenliste und SER-Zeilen stimmen nicht überein.')
     data = np.atleast_2d(data)[: len(delays)]
     delays = delays[: len(data)]
     proc = core.read_proc(path)
@@ -68,10 +70,11 @@ def load(path: Path) -> core.Spectrum:
     size = min(1 << int(np.ceil(np.log2(max(size, rows.shape[1], 2)))), 1 << 18)
     spec_rows = ng.proc_base.fft(ng.proc_base.zf_size(rows, size))[:, ::-1]
     ppm = np.asarray(bruker.ppm_scale(dic, spec_rows.shape[1]), dtype=np.float64)
-    last = int(np.argmax(delays) if kind(path) == "T1" else np.argmin(delays))  # jeweils stärkstes, positives Signal
+    last = int(np.argmin(abs(delays)) if coordinates is not None else
+               np.argmax(delays) if kind(path) == "T1" else np.argmin(delays))  # jeweils stärkstes, positives Signal
     s = core.Spectrum(path=path, complex_data=spec_rows[last], ppm=ppm, nucleus=nuc,
                       mhz=float(core._p(dic, "acqus", "SFO1", 0.0)), solvent=core._p(acq, "acqus", "SOLVENT"),
-                      pulprog=core._p(acq, "acqus", "PULPROG", ""), title=f"{kind(path)}-Serie, {len(delays)} Zeiten",
+                      pulprog=core._p(acq, "acqus", "PULPROG", ""), title=f"{kind(path) or 'DOSY'}-Serie, {len(delays)} {'Stufen' if coordinates is not None else 'Zeiten'}",
                       from_fid=True, lb=proc["LB"], proc=proc, series=spec_rows, delays=delays)
     s.autophase()
     s.baseline = True
