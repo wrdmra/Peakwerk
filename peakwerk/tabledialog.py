@@ -174,13 +174,37 @@ def _dosy(rows: np.ndarray, p: dict) -> tuple[str, Plot]:
                      xlabel="b / 10⁹ s m⁻²", ylabel="ln I")
 
 
+class DosyDialog(TableFitDialog):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from .nmr.dosy_map_view import DosyMapPanel
+        single = QtWidgets.QWidget()
+        single.setLayout(self.layout())
+        self.map_panel = DosyMapPanel(self)
+        self.tabs = QtWidgets.QTabWidget()
+        self.tabs.addTab(self.map_panel, tr("Alle Signale"))
+        self.tabs.addTab(single, tr("Einzelsignal"))
+        QtWidgets.QVBoxLayout(self).addWidget(self.tabs)
+        self.resize(1250, 730)
+
+    def state(self):
+        return super().state() | {"map": self.map_panel.state(), "tab": self.tabs.currentIndex()}
+
+    def restore(self, state):
+        super().restore(state)
+        if "map" in state:
+            self.map_panel.restore(state["map"])
+        if "tab" in state:
+            self.tabs.setCurrentIndex(state["tab"])
+
+
 def dosy_dialog(parent=None) -> TableFitDialog:
     params = [("percent", "Gradient in % von g_max", QtWidgets.QCheckBox()),
               ("gmax", "g_max (T/m)", _spin(0.5, 0.001, 100, 3)), ("delta", "δ Gradientenlänge (ms)", _spin(2.0, 0.01, 100, 2)),
               ("big", "Δ Diffusionszeit (ms)", _spin(100.0, 0.1, 5000, 1)), ("temp", "Temperatur (K)", _spin(298.15, 1, 1000, 2)),
               ("eta", "Viskosität (mPa·s)", _spin(0.89, 0.001, 1000, 3))]
     params[0][2].setChecked(True)
-    return TableFitDialog("Diffusion (DOSY)", ["Gradient", "Intensität"], params, _dosy,
+    return DosyDialog("DOSY-Auswertung …", ["Gradient", "Intensität"], params, _dosy,
                           "Signalintensität eines Peaks gegen den Gradienten (Integrale je Gradientenschritt).", parent)
 
 

@@ -224,7 +224,7 @@ class MainWindow(QtWidgets.QMainWindow):
                     ).setShortcutContext(QtCore.Qt.ShortcutContext.ApplicationShortcut)
         m.addAction("Messreihe (mehrere Proben) …", self.series_dialog)
         m.addAction("Rechner …", self._calculator, QtGui.QKeySequence("Ctrl+Shift+R"))
-        m.addAction("Diffusion (DOSY) auswerten …", lambda: self._tool("dosy_dialog"))
+        m.addAction("DOSY-Auswertung …", lambda: self._tool("dosy_dialog"))
         m.addAction("Kalibriergerade (UV/Vis) …", lambda: self._tool("calibration_dialog"))
         m.addAction("Arrhenius und Eyring …", lambda: self._tool("arrhenius_dialog"))
         m.addAction("Substanz bei PubChem suchen …", lambda: self._lookup("pubchem"))
@@ -1176,6 +1176,7 @@ class MainWindow(QtWidgets.QMainWindow):
                     rows, delta, big = self.views[0].dosy_rows()
                     return rows, {"percent": False, "delta": delta*1000, "big": big*1000}, ["g (T/m)", "I"]
                 dialog.set_source(source, "Aus Spektrum übernehmen")
+                dialog.map_panel.set_source(self.views[0].dosy_map_source)
             elif name == "calibration_dialog":
                 def source():
                     uv = self.views[3]
