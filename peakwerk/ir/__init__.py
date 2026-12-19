@@ -28,3 +28,24 @@ def analyze(path, min_prom=0.05, formula=None, **pre):
         roh = irlib.analyze(path, min_prom, formula, **{**pre, "atr": False})
         res["groups"] = roh["groups"]
     return res
+
+def analyze_arrays(xs, ys, metadata, min_prom=0.05, formula=None):
+    """IR-Analyse auf bereits korrigierten Absorbanzdaten mit den Vendor-Rechenfunktionen."""
+    xs, ys = list(xs), list(ys)
+    f = irlib.formula(formula) if formula else None
+    gas = irlib.is_gas(metadata["STATE"])
+    pk = irlib.assign(irlib.peaks(xs,ys,min_prom),irlib._bands(),f,gas,
+                      irlib.peaks(xs,ys,min(min_prom,.02)))
+    groups = irlib.fg_predict(xs,ys,gas,None,f)
+    irlib.rerank(pk,groups)
+    irlib.label_evidence(groups,pk)
+    probabilities = {g["group"]:g["p"] for g in groups}
+    absent = [a for a in irlib.absence(pk,xs) if not (
+        "O-H/N-H" in a and probabilities.get("O-H oder N-H",0)>=.5 or
+        "C=O" in a and probabilities.get("Aldehyd/Keton/Ester/Säure (C=O)",0)>=.5)]
+    result = {"title":metadata["TITLE"],"state":metadata["STATE"],
+              "range_cm-1":[round(xs[0]),round(xs[-1])],"groups":groups,"peaks":pk,
+              "absent":absent,"notes":irlib.notes(metadata["STATE"],f,groups)}
+    if formula:
+        result.update(formula=formula,DBE=irlib.dbe(formula))
+    return result

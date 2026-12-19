@@ -58,9 +58,12 @@ Automatische Phase
 Banden ab
 Banden löschen
 Bandenbereiche anzeigen
+Bandenentfaltung
 Bandlücke
+Basislinie
 Basislinie (Gummiband)
 Basislinie abziehen (Fluoreszenz)
+Basislinie …
 Basislinienkorrektur
 Bedienung
 Bedingungen
@@ -298,6 +301,7 @@ Reinheit Std.
 Rezepte öffnen …
 Rf-Werte lassen sich nicht vorhersagen. Alle Vorschläge sind experimentell zu prüfen.
 Ringe und π–π-Kontakte
+Rückgängig
 SHELX läuft …
 SHELX starten …
 SMILES

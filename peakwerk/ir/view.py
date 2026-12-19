@@ -17,6 +17,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from ..nmr.view import BLUE, PEAK_C, LEAD_C, _fill, _table
 from .. import ui
 from ..undo import UndoStack
+from ..baseline_dialog import BaselineMixin
 import copy
 from ..plot import label_font, make_plot, spread, text_px
 from . import analyze, core, irlib, library, measurement, structure
@@ -25,7 +26,7 @@ BANDS = [(3200, 3650, "O–H / N–H"), (2800, 3100, "C–H"), (2100, 2270, "Dre
          (1650, 1820, "C=O"), (1450, 1650, "C=C / Aromat"), (400, 1500, "Fingerprint")]
 
 
-class IrView(QtWidgets.QWidget):
+class IrView(QtWidgets.QWidget, BaselineMixin):
     title = "IR"
 
     def __init__(self) -> None:
@@ -33,6 +34,7 @@ class IrView(QtWidgets.QWidget):
         self.path: Path | None = None
         self.res: dict | None = None
         self.undo_stack = UndoStack()
+        self.init_baseline()
         for key, fn in (("Ctrl+Z", self.undo_stack.undo), ("Ctrl+Y", self.undo_stack.redo), ("Ctrl+Shift+Z", self.undo_stack.redo)):
             QtGui.QShortcut(QtGui.QKeySequence(key), self, activated=fn,
                             context=QtCore.Qt.ShortcutContext.WidgetWithChildrenShortcut)
@@ -85,6 +87,8 @@ class IrView(QtWidgets.QWidget):
         self.smiles = QtWidgets.QLineEdit(placeholderText="Erwartete Struktur als SMILES (optional), z. B. CC(C)=O")
         self.smiles.editingFinished.connect(self._struct)
         settings = QtWidgets.QFormLayout()
+        settings.addRow(self.baseline_buttons())
+        settings.addRow(ui.button(translate('Entfalten …'), self.open_deconvolution))
         settings.addRow("Summenformel", self.formula)
         settings.addRow("Prominenz", self.prom)
         settings.addRow(self.diff_cb)
@@ -230,6 +234,7 @@ class IrView(QtWidgets.QWidget):
             self.redraw()
 
     def open_path(self, path: Path) -> None:
+        self.reset_baseline()
         self.path, self.ref = path, None
         self.compare.clear()
         self._clear_analysis()
@@ -237,9 +242,32 @@ class IrView(QtWidgets.QWidget):
                           + (f"<br>{h}" if (h := core.hint(path)) else ""))
         self.redraw(autorange=True)
 
+    def baseline_input(self):
+        if not self.path:
+            return np.array([]),np.array([])
+        xs,ys,_=irlib.load(str(self.path),baseline=False,atr=self.atr.isChecked())
+        return np.asarray(xs,float),np.asarray(ys,float)
+
+    def baseline_changed(self):
+        if self.res is not None:
+            self.analyse(record=False)
+        else:
+            self.redraw()
+
+    def open_deconvolution(self):
+        from ..deconvolution_view import open_deconvolution
+        if not self.path:
+            return open_deconvolution(self,[],[])
+        x,y,_=self._load()
+        return open_deconvolution(self,x,y,lambda a:100*(1-a) if self.trans.isChecked() else a)
+
     def _load(self):
         try:
-            return irlib.load(str(self.path), baseline=self.base.isChecked(), atr=self.atr.isChecked())
+            xs,ys,meta=irlib.load(str(self.path), baseline=self.base.isChecked() and not self.baseline_config, atr=self.atr.isChecked())
+            if self.baseline_config:
+                from .. import baseline
+                ys=baseline.subtract(xs,ys,**self.baseline_config)[0].tolist()
+            return xs,ys,meta
         except (Exception, SystemExit) as e:  # ir.py beendet sich bei zu wenigen Punkten mit sys.exit
             name = self.path.name
             self.path = None
@@ -592,14 +620,18 @@ class IrView(QtWidgets.QWidget):
         ]))
         ui.save_pdf(doc, path)
 
-    def analyse(self) -> None:
+    def analyse(self, record=True) -> None:
         if not self.path:
             return
         before = copy.deepcopy(self.res)
         formula = self.formula.text().strip() or None
         QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.CursorShape.WaitCursor)
         try:
-            self.res = analyze(str(self.path), self.prom.value(), formula,
+            if self.baseline_config:
+                from . import analyze_arrays
+                self.res=analyze_arrays(*self._load(),self.prom.value(),formula)
+            else:
+                self.res = analyze(str(self.path), self.prom.value(), formula,
                                      baseline=self.base.isChecked(), atr=self.atr.isChecked())
         except (Exception, SystemExit) as e:
             self._clear_analysis()
@@ -607,7 +639,8 @@ class IrView(QtWidgets.QWidget):
             return
         finally:
             QtWidgets.QApplication.restoreOverrideCursor()
-        self._record_analysis(before, "IR-Analyse")
+        if record:
+            self._record_analysis(before, "IR-Analyse")
         self._render_analysis()
 
     def _record_analysis(self, before, label):
@@ -639,7 +672,7 @@ class IrView(QtWidgets.QWidget):
         self._render_analysis()
 
     def state(self):
-        return {"path": str(self.path) if self.path else None, "ref": str(self.ref) if self.ref else None,
+        return {"baseline_config": self.baseline_config,"deconvolution": self.deconvolution_config,"path": str(self.path) if self.path else None, "ref": str(self.ref) if self.ref else None,
                 "formula": self.formula.text(), "smiles": self.smiles.text(), "atr": self.atr.isChecked(),
                 "baseline": self.base.isChecked(), "trans": self.trans.isChecked(), "prom": self.prom.value(),
                 "analysed": self.res is not None, "diff": self.diff_cb.isChecked(),
@@ -657,6 +690,7 @@ class IrView(QtWidgets.QWidget):
         self.diff_cb.setChecked(state.get("diff", False))
         if path:
             self.open_path(path)
+            self.restore_baseline(state)
             if self.path and state.get("analysed"):
                 self.analyse()
                 if self.res is not None and state.get("peaks") is not None:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ..baseline_dialog import BaselineMixin
 from ..i18n import tr, KeyComboBox
 
 from collections.abc import Callable
@@ -20,11 +21,12 @@ from . import core
 REF_C = "#d9822b"
 
 
-class PlView(QtWidgets.QWidget):
+class PlView(QtWidgets.QWidget, BaselineMixin):
     title = "Fluoreszenz"
 
     def __init__(self) -> None:
         super().__init__()
+        self.init_baseline()
         self.path: Path | None = None
         self.ref_path: Path | None = None
         self.x = self.y = np.zeros(0)
@@ -69,6 +71,7 @@ class PlView(QtWidgets.QWidget):
         f.addRow("Auswerten ab", self.lo)
         f.addRow("Prominenz", self.rel)
         f.addRow(ui.button("Peakanpassung …", self.open_peakfit, "Emissionsbanden mit Voigt/Gauß/Lorentz anpassen"))
+        f.addRow(self.baseline_buttons())
         f.addRow("λabs", self.lam_abs)
         f.addRow("A(λex)", self.a)
         f.addRow(ui.button("λabs und A(λex) aus UV/Vis-Reiter", self.take_uv,
@@ -165,6 +168,7 @@ class PlView(QtWidgets.QWidget):
         except (OSError, ValueError) as e:
             QtWidgets.QMessageBox.warning(self, tr("Fluoreszenz"), tr(str(e)))
             return
+        self.reset_baseline()
         self.path = path
         self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.x.min():.0f}–{self.x.max():.0f} nm, {len(self.x)} Punkte"))
         self.analyse()
@@ -321,7 +325,7 @@ class PlView(QtWidgets.QWidget):
     _NUM = ("n", "lam_ex", "lo", "rel", "lam_abs", "a", "phi_ref", "n_ref", "a_ref", "f_ref")
 
     def state(self) -> dict:
-        return {"path": str(self.path) if self.path else None, "ref": str(self.ref_path) if self.ref_path else None,
+        return {"baseline_config": self.baseline_config, "deconvolution": self.deconvolution_config, "path": str(self.path) if self.path else None, "ref": str(self.ref_path) if self.ref_path else None,
                 "ex": str(self.ex_path) if self.ex_path else None,
                 "solvent": self.solvent.currentText(), "standard": self.standard.currentIndex(),
                 **{k: getattr(self, k).value() for k in self._NUM}}
@@ -339,6 +343,7 @@ class PlView(QtWidgets.QWidget):
             w.blockSignals(False)
         if path:
             self.open_path(path)
+        self.restore_baseline(s)
         if ref:
             self.set_reference(ref)
         if ex:

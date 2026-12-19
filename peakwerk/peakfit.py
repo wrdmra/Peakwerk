@@ -37,6 +37,8 @@ class FitResult:
     r2: float = float("nan")
     ok: bool = False
     message: str = ""
+    area_covariance: np.ndarray | None = None
+    active_bounds: list[bool] = field(default_factory=list)
 
 
 def _voigt_split(fwhm, eta):
@@ -195,6 +197,7 @@ def _fit(x, y, peaks, shape, baseline, bounds):
             cov = None
     nan = float("nan")
     params, errors = [], []
+    area_gradients = []
     for i, (c, h, w, e) in enumerate(pk):
         a = _area(h, w, e, shape)
         params.append({"x0": float(c + xm), "height": float(h), "fwhm": float(w), "eta": float(e), "area": float(a)})
@@ -215,8 +218,13 @@ def _fit(x, y, peaks, shape, baseline, bounds):
                 grad[m] = (_area(vp[0], vp[1], vp[2] if free_eta else e, shape) - a) / d
             sub = cov[np.ix_([s + j for j in idx], [s + j for j in idx])]
             err["area"] = float(math.sqrt(max(grad @ sub @ grad, 0.0)))
+            full_grad = np.zeros(npar)
+            full_grad[[s + j for j in idx]] = grad
+            area_gradients.append(full_grad)
         errors.append(err)
     msg = "" if res.success else str(res.message)
     if cov is None:
         msg = (msg + " " if msg else "") + "Fehler nicht bestimmbar (singuläre Matrix oder zu wenige Punkte)."
-    return FitResult(params, errors, curve, comps, bl, chi2, r2, bool(res.success), msg.strip())
+    area_cov = np.asarray(area_gradients) @ cov @ np.asarray(area_gradients).T if cov is not None else None
+    active = [bool(np.any(res.active_mask[i*npk:(i+1)*npk])) for i in range(len(peaks))]
+    return FitResult(params, errors, curve, comps, bl, chi2, r2, bool(res.success), msg.strip(), area_cov, active)
