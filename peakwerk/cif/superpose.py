@@ -23,6 +23,11 @@ class Comparison:
     pairs: list[tuple[int, int]]  # (Index in a, Index in b)
     deviations: np.ndarray  # Abstand je Paar nach der Überlagerung, Å
     inverted: bool
+    rotation: np.ndarray
+    translation: np.ndarray
+    unmatched_a: int = 0
+    unmatched_b: int = 0
+    ambiguous: bool = False
 
 
 def kabsch(P: np.ndarray, Q: np.ndarray, weights: np.ndarray | None = None,
@@ -77,15 +82,18 @@ def kabsch(P: np.ndarray, Q: np.ndarray, weights: np.ndarray | None = None,
 
 
 def match_atoms(labels_a: list[str], elements_a: list[str], labels_b: list[str], elements_b: list[str],
-                by: str = "label", skip_h: bool = True) -> list[tuple[int, int]]:
+                by: str = "label", skip_h: bool = True, *, xyz_a=None, xyz_b=None) -> list[tuple[int, int]]:
     """Atompaare (i in a, j in b). ``by="label"``: gleiche Bezeichnung (Groß-/Kleinschreibung egal) und gleiches Element;
     ``by="element"``: je Element der Reihe nach (das k-te C in a mit dem k-ten C in b, überzählige entfallen).
+    ``by="graph"``: Nachbarschaft und Elementfolge (xyz_a, xyz_b erforderlich).
     ``skip_h``: H und D auslassen. Ergebnis nach Index in a sortiert. Unbekanntes ``by``: ``ValueError``."""
-    if by not in ("label", "element"):
+    if by not in ("label", "element", "graph"):
         raise ValueError("Unbekannte Zuordnung")
     if len(labels_a) != len(elements_a) or len(labels_b) != len(elements_b):
         raise ValueError("Bezeichnungen und Elemente passen nicht")
 
+    if by == "graph":
+        return _graph_match(elements_a, elements_b, xyz_a, xyz_b, skip_h)[0]
     excluded = {"H", "D"} if skip_h else set()
     pairs: list[tuple[int, int]] = []
     if by == "label":
@@ -123,10 +131,72 @@ def match_atoms(labels_a: list[str], elements_a: list[str], labels_b: list[str],
     return sorted(pairs)
 
 
-def compare(a, b, by: str = "label", skip_h: bool = True, allow_inversion: bool = True) -> Comparison:
-    """Strukturen a und b (Objekte mit ``labels``, ``elements`` und ``xyz`` wie ``cif.core.Structure``) zuordnen
-    (``match_atoms``), mit ``kabsch`` überlagern und RMSD sowie Abstand je Paar liefern. Weniger als 3 Paare: ``ValueError``."""
-    pairs = match_atoms(a.labels, a.elements, b.labels, b.elements, by=by, skip_h=skip_h)
+def _neighbors(elements, xyz):
+    from . import core
+    if xyz is None:
+        raise ValueError("Atomkoordinaten für Gerüstzuordnung erforderlich.")
+    xyz = np.asarray(xyz, float)
+    if xyz.shape != (len(elements), 3):
+        raise ValueError("Atomkoordinaten passen nicht zu den Elementen.")
+    graph = [set() for _ in elements]
+    for i, j in core._bond_list(elements, xyz, np.zeros(len(elements), dtype=int)):
+        graph[i].add(j)
+        graph[j].add(i)
+    return graph
+
+
+def _graph_match(ea, eb, xa, xb, skip_h):
+    # shortcut: lokale Nachbarschaften und greedy Zuordnung, keine kanonische Isomorphie für symmetrische Ringe.
+    ga, gb = _neighbors(ea, xa), _neighbors(eb, xb)
+    def signature(elements, graph, i):
+        return tuple(sorted(elements[j].casefold() for j in graph[i]))
+    sa = [signature(ea, ga, i) for i in range(len(ea))]
+    sb = [signature(eb, gb, j) for j in range(len(eb))]
+    excluded = {"H", "D"} if skip_h else set()
+    eligible = [i for i, e in enumerate(ea) if e.upper() not in excluded]
+    available = {j for j, e in enumerate(eb) if e.upper() not in excluded}
+    order = sorted(eligible, key=lambda i: (sum(ea[i].casefold() == eb[j].casefold() and sa[i] == sb[j] for j in available), -len(ga[i]), i))
+    mapping = {}
+    ambiguous = False
+    for i in order:
+        candidates = [j for j in available if ea[i].casefold() == eb[j].casefold()]
+        if not candidates:
+            continue
+        def score(j):
+            consistency = sum((k in ga[i]) != (m in gb[j]) for k, m in mapping.items())
+            return consistency, sa[i] != sb[j], abs(len(ga[i])-len(gb[j]))
+        best = min(score(j) for j in candidates)
+        tied = [j for j in candidates if score(j) == best]
+        ambiguous |= len(tied) > 1
+        j = min(tied)
+        mapping[i] = j
+        available.remove(j)
+    return sorted(mapping.items()), ambiguous
+
+
+def compare(a, b, by: str = "label", skip_h: bool = True, allow_inversion: bool = True, pairs=None) -> Comparison:
+    """Atompaare zuordnen oder explizit vorgeben, RMSD und Transformation bestimmen."""
+    ambiguous = False
+    if pairs is None:
+        if by == "graph":
+            pairs, ambiguous = _graph_match(a.elements, b.elements, a.xyz, b.xyz, skip_h)
+        else:
+            pairs = match_atoms(a.labels, a.elements, b.labels, b.elements, by=by, skip_h=skip_h)
+            def keys(structure):
+                return [(label.casefold() if by == "label" else "", element.casefold())
+                        for label, element in zip(structure.labels, structure.elements)
+                        if not skip_h or element.upper() not in {"H", "D"}]
+            ka, kb = keys(a), keys(b)
+            ambiguous = len(ka) != len(set(ka)) or len(kb) != len(set(kb))
+    else:
+        pairs = list(pairs)
+        if len(set(i for i, _ in pairs)) != len(pairs) or len(set(j for _, j in pairs)) != len(pairs):
+            raise ValueError("Jedes Atom darf nur einmal zugeordnet werden.")
+        for i, j in pairs:
+            if (not (0 <= i < len(a.labels) and 0 <= j < len(b.labels))
+                    or a.elements[i].casefold() != b.elements[j].casefold()
+                    or (skip_h and a.elements[i].upper() in {"H", "D"})):
+                raise ValueError("Atompaare müssen gültig sein und dasselbe Element enthalten.")
     if len(pairs) < 3:
         raise ValueError("Weniger als drei Atompaare")
     indices_a, indices_b = zip(*pairs)
@@ -135,4 +205,50 @@ def compare(a, b, by: str = "label", skip_h: bool = True, allow_inversion: bool 
     result = kabsch(xyz_a, xyz_b, allow_inversion=allow_inversion)
     aligned_a = xyz_a @ result.rotation.T + result.translation
     deviations = np.linalg.norm(aligned_a - xyz_b, axis=1)
-    return Comparison(result.rmsd, pairs, deviations, result.inverted)
+    excluded = {"H", "D"} if skip_h else set()
+    return Comparison(result.rmsd, pairs, deviations, result.inverted, result.rotation, result.translation,
+                      sum(e.upper() not in excluded for e in a.elements)-len(pairs),
+                      sum(e.upper() not in excluded for e in b.elements)-len(pairs), ambiguous)
+
+
+def refinement_differences(a, b, esd_a, esd_b, pairs, limit=10):
+    """Gemeinsame Bindungen/Winkel, separat nach absoluter Abweichung sortiert."""
+    from . import core
+    from itertools import combinations
+    import math
+    import re
+    ga, gb = _neighbors(a.elements, a.xyz), _neighbors(b.elements, b.xyz)
+    mapping = dict(pairs)
+    rows = {2: [], 3: []}
+
+    def value(xyz, ids):
+        x = xyz[list(ids)]
+        if len(ids) == 2:
+            return float(np.linalg.norm(x[0]-x[1]))
+        u, v = x[0]-x[1], x[2]-x[1]
+        return float(np.degrees(np.arccos(np.clip(u @ v / (np.linalg.norm(u)*np.linalg.norm(v)), -1, 1))))
+
+    def sigma(raw):
+        m = re.fullmatch(r"([-+]?\d+(?:\.\d+)?)(?:\((\d+)\))", raw or "")
+        return int(m[2])*10**(-len(m[1].partition(".")[2])) if m else None
+
+    def add(ids):
+        js = tuple(mapping[i] for i in ids)
+        va, vb = value(a.xyz, ids), value(b.xyz, js)
+        la, lb = tuple(a.labels[i] for i in ids), tuple(b.labels[j] for j in js)
+        unit_tol = 0.01 if len(ids) == 2 else 0.2
+        ea = core.with_esd(esd_a, list(la), va, unit_tol)
+        eb = core.with_esd(esd_b, list(lb), vb, unit_tol)
+        delta = (core.number(eb) if eb else vb) - (core.number(ea) if ea else va)
+        sa, sb = sigma(ea), sigma(eb)
+        combined = math.hypot(sa, sb) if sa is not None and sb is not None else 0
+        rows[len(ids)].append(("–".join(la), va, vb, delta, delta/combined if combined else None))
+
+    for i in mapping:
+        neighbors = sorted(j for j in ga[i] if j in mapping and mapping[j] in gb[mapping[i]])
+        for j in neighbors:
+            if i < j:
+                add((i, j))
+        for j, k in combinations(neighbors, 2):
+            add((j, i, k))
+    return {n: sorted(values, key=lambda r: abs(r[3]), reverse=True)[:limit] for n, values in rows.items()}

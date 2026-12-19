@@ -37,6 +37,7 @@ Atomfilter …
 Auf Lösungsmittel referenzieren
 Aus FID neu verarbeiten
 Aus Fluoreszenz übernehmen
+Aus Messdaten übernehmen
 Aus SER neu verarbeiten (Betrag)
 Aus TopSpin
 Aus Zwischenablage einfügen (Strg+V)
@@ -176,6 +177,7 @@ Import …
 In Bibliothek aufnehmen
 In Bibliothek suchen
 Integral kalibrieren …
+Inversion erlauben
 Ion
 Isoflächen im Modell
 Isomere bis C6
@@ -283,7 +285,6 @@ Publikation und Supporting Information …
 Pulverdiffraktogramm (PXRD) öffnen …
 Q-Peaks anzeigen
 Quantenausbeute (relativ)
-RMSD zu anderer Struktur
 RMSD zu anderer Struktur …
 Raman-Spektrum öffnen …
 Rechner
@@ -355,6 +356,7 @@ Toleranz
 Typ aus DEPT (wenn vorhanden), sonst aus dem editierten HSQC (CH2 negativ) bzw. aus 
 UV/Vis-Spektrum öffnen …
 Ueq / Å² mindestens
+Ungültige oder unvollständige Atompaare.
 Untergrund (grau) abziehen
 Verarbeitung
 Verbindung
@@ -370,6 +372,7 @@ Vorschub
 Wasserstoff
 Wasserstoffbrücken
 Weitere CIF-, RES- oder INS-Dateien als Lauf B hinzufügen.
+Wellenlänge (nm)
 Wellenlänge λ
 Werkzeuge
 Wert ändern = normieren · rechts: Linienzerlegung
@@ -382,7 +385,9 @@ Zuerst die passende CIF-, RES- oder INS-Datei öffnen.
 Zuletzt geöffnet
 Zuletzt geöffnete Dateien und Auswertungen
 Zuordnung nach 2θ-Lage; systematische Auslöschungen werden nicht berücksichtigt.
+Zur Kalibriergeraden hinzufügen
 Zurücksetzen
+Zwei Verfeinerungen vergleichen …
 Zwei verschiedene Integrale aus der Tabelle wählen (Nr. = Zeile).
 Zyklus
 bei (°C)
@@ -402,6 +407,7 @@ qNMR (interner Standard)
 u Reinheit Std. (rel.)
 von
 Öffnen …
+Überlagerung anzeigen
 Übernehmen
 Φ Standard
 λabs

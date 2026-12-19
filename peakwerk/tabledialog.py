@@ -29,8 +29,10 @@ class TableFitDialog(QtWidgets.QDialog):
         self.setModal(False)
         self.resize(760, 460)
         self.compute, self.params = compute, {k: w for k, _, w in params}
+        self.measurement_source = None
         self.table = QtWidgets.QTableWidget(8, 2)
-        self.table.setHorizontalHeaderLabels(translated_items(headers))
+        self.headers = list(headers)
+        self.table.setHorizontalHeaderLabels(translated_items(self.headers))
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.setMinimumWidth(240)
         form = QtWidgets.QFormLayout()
@@ -49,6 +51,9 @@ class TableFitDialog(QtWidgets.QDialog):
         row.addWidget(ui.button("Einfügen", self.paste, "Zwei Spalten aus der Zwischenablage"))
         row.addWidget(ui.button("Leeren", lambda: self.set_rows([])))
         row.addWidget(ui.button("Berechnen", self.calculate, primary=True))
+        self.import_button = ui.button(tr("Aus Messdaten übernehmen"), self.import_measurements)
+        self.import_button.hide()
+        row.addWidget(self.import_button)
         left.addLayout(row)
         right = QtWidgets.QVBoxLayout()
         right.addWidget(self.plot, 1)
@@ -57,6 +62,25 @@ class TableFitDialog(QtWidgets.QDialog):
         lay.addLayout(left, 1)
         lay.addLayout(right, 2)
         QtGui.QShortcut(QtGui.QKeySequence.StandardKey.Paste, self.table, self.paste)
+
+    def set_source(self, source, label="Aus Messdaten übernehmen"):
+        self.measurement_source = source
+        self.import_button.setText(tr(label))
+        self.import_button.show()
+
+    def import_measurements(self):
+        if self.measurement_source is None:
+            return
+        try:
+            rows, params, headers = self.measurement_source()
+        except ValueError as e:
+            self.result.setText(tr(str(e)))
+            return
+        self.set_rows(rows)
+        self.restore({"params": params})
+        if headers:
+            self.headers = list(headers)
+            self.table.setHorizontalHeaderLabels(translated_items(self.headers))
 
     def set_rows(self, rows) -> None:
         self.table.clearContents()
@@ -90,11 +114,15 @@ class TableFitDialog(QtWidgets.QDialog):
         return np.array(out, float).reshape(-1, 2)
 
     def state(self) -> dict:
-        return {"rows": [[self.table.item(r, c).text() if self.table.item(r, c) else ""
+        return {"headers": self.headers,
+                "rows": [[self.table.item(r, c).text() if self.table.item(r, c) else ""
                           for c in (0, 1)] for r in range(self.table.rowCount())],
                 "params": {k: (w.value() if hasattr(w, "value") else w.isChecked()) for k, w in self.params.items()}}
 
     def restore(self, state: dict) -> None:
+        if "headers" in state:
+            self.headers = list(state["headers"])
+            self.table.setHorizontalHeaderLabels(translated_items(self.headers))
         if "rows" in state:
             self.table.clearContents()
             self.table.setRowCount(max(8, len(state["rows"])))
@@ -163,7 +191,7 @@ def _calib(rows: np.ndarray, p: dict) -> tuple[str, Plot]:
     c = calibrate(rows[:, 0], rows[:, 1])
     txt = (f"<b>A = {c.slope:.4g}·c + {c.intercept:.4g}</b> (R² = {c.r2:.5f}, n = {c.n})<br>"
            f"Nachweisgrenze {c.lod:.3g}, Bestimmungsgrenze {c.loq:.3g} (Einheit der Konzentration); "
-           f"Steigung = ε·d, bei 1 cm ε = {c.slope:.4g}")
+           "Steigung = ε·d für Konzentration in mol/L.")
     if p["unknown"] > 0:
         txt += f"<br>Probe: A = {p['unknown']:g} → c = {concentration(c, p['unknown']):.4g}"
     xs = np.array([rows[:, 0].min(), rows[:, 0].max()])

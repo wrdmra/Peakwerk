@@ -13,7 +13,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from . import fileio, series
-from .nmr import core, core2d, relax
+from .nmr import core, core2d, dosy, relax
 from .nmr import literature as lit
 from .nmr.view import Dataset
 from .nmr.view2d import Dataset2D
@@ -287,6 +287,8 @@ def _restore(window, data: dict, path: Path) -> list[str]:
             else:
                 if core.is_nmr_jcamp(p):
                     s = core.read_jcamp(p)
+                elif dosy.is_dosy(p):
+                    s = dosy.load(p)
                 elif relax.is_relaxation(p):
                     s = relax.load(p)
                 else:

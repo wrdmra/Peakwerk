@@ -153,9 +153,13 @@ die Ergebnisse lassen sich als Text kopieren.
 
 - **Diffusion (DOSY) auswerten …:** Gradient (in % von g_max oder absolut) und Signalintensität eintragen oder aus der Zwischenablage
   einfügen; mit δ, Δ, Temperatur und Viskosität ergibt sich D (± Fehler) und der Radius nach Stokes-Einstein, dazu das Diagramm ln I gegen b.
+  Bei Bruker-Pseudo-2D mit ser und difflist übernimmt der Dialog das ausgewählte Signal oder Integral, Gradienten in T/m (bzw. G/cm) und D20/P30.
+  Nur ausdrücklich dokumentierte Einheiten und einfache rechteckige Gradienten werden für Stejskal–Tanner verwendet; echte DOSY-Daten sind noch nicht validiert.
 - **Kalibriergerade (UV/Vis) …:** Konzentration und Extinktion; Steigung, R², Nachweis- (3,3·s/m) und Bestimmungsgrenze (10·s/m),
-  auf Wunsch die Konzentration einer Probe aus ihrer Extinktion.
+  auf Wunsch die Konzentration einer Probe aus ihrer Extinktion. Im UV-Reiter lassen sich Konzentration und Absorbanz bei gewählter
+  Wellenlänge sammeln; alle Punkte verwenden dieselbe Einheit und Wellenlänge und werden in der Sitzung gespeichert.
 - **Arrhenius und Eyring …:** Geschwindigkeitskonstanten (1/s) bei mindestens drei Temperaturen: Eₐ, ln A, ΔH‡, ΔS‡ und ΔG‡ (298 K).
+  Die Messreihe hat einen Tab für Temperatur (TE/TEMP in K, wenn verfügbar) und manuell eingetragenes k (1/s); beide erscheinen in der CSV.
 - **Substanz bei PubChem suchen …:** Name oder CAS liefert Formel, Molmasse und SMILES; „SMILES übernehmen“ trägt es in die NMR- und
   IR-Ansicht ein. **Struktur aus der COD laden …:** Suche in der Crystallography Open Database, die CIF-Datei wird im Benutzerdatenordner
   gespeichert und geöffnet. Beide senden nur den eingegebenen Suchtext, und erst auf „Suchen“ (Hinweis im Dialog).
@@ -658,8 +662,10 @@ Kleine Ringe oder Mehrfachbindungen können solche Werte erklären.
 ### RMSD zu anderer Struktur ab 2.10.0
 
 Mit **RMSD zu anderer Struktur …** eine zweite CIF-, RES- oder INS-Datei wählen. Die Atome der asymmetrischen Einheit (ohne H)
-werden nach Bezeichnung zugeordnet und nach Kabsch überlagert (bei Bedarf mit Inversion). Das Fenster zeigt den RMSD in Å und den
-Abstand je Atompaar. Tragen die beiden Dateien verschiedene Atombezeichnungen, findet das Programm keine Paare und meldet es.
+werden nach Bezeichnung, Elementfolge oder Bindungsnachbarschaft zugeordnet; die Atompaare lassen sich von Hand ändern.
+Das Fenster zeigt RMSD, jedes Atompaar und seinen Abstand, fehlende und mehrdeutige Zuordnungen sowie eine farbige Überlagerung mit optionaler Inversion.
+Bei symmetrischen Molekülen und Ringen ist die greedy Zuordnung nicht kanonisch. „Zwei Verfeinerungen vergleichen …“ zeigt zusätzlich die
+zehn größten Abweichungen gemeinsamer Bindungslängen und Winkel einschließlich kombinierter Standardabweichung, sofern CIF-Werte vorliegen.
 
 ### Kristallpackung und Kontakte ab 1.2.0
 

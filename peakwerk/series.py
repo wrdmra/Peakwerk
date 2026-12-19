@@ -39,6 +39,10 @@ def fill(series: dict) -> dict:
     for m, defaults in TEMPLATE.items():
         for k, v in defaults.items():
             tpl.setdefault(m, {}).setdefault(k, v)
+    for sample in series.get("samples", []):
+        if "temperature" not in sample:
+            sample["temperature"] = temperature(sample.get("files", {}).get("nmr"))
+        sample.setdefault("k", None)
     return series
 
 
@@ -87,7 +91,7 @@ def scan(folder: Path) -> list[dict]:
             else:
                 notes.append(f"{LABELS[k]}: mehrere Dateien ({', '.join(f.name for f in fs)}), bitte zuordnen")
         out.append({"name": sub.name, "files": files, "excluded": False, "note": "; ".join(notes),
-                    "status": {}, "results": {}, "stamp": {}})
+                    "status": {}, "results": {}, "stamp": {}, "temperature": temperature(files.get("nmr")), "k": None})
     return out
 
 
@@ -407,7 +411,7 @@ def trend(series: dict, key: str) -> list[tuple[str, float | None]]:
 
 
 TABLE_HEAD = ["Probe", "Referenz", "¹H-NMR", "Signale", "IR-Gruppen", "Hauptpeak (min)", "Hauptpeak (%)", "Peaks",
-              "UV/Vis", "Thermoanalyse", "PXRD", "Offene Prüfungen"]
+              "UV/Vis", "Thermoanalyse", "PXRD", "Offene Prüfungen", "Temperatur (K)", "k (1/s)"]
 
 
 def table(series: dict) -> list[list[str]]:
@@ -423,7 +427,8 @@ def table(series: dict) -> list[list[str]]:
                      cell("chrom", f"{ch['main'][1]:.1f}" if ch and ch["main"] else "–"),
                      cell("chrom", str(len(ch["peaks"])) if ch else ""),
                      *(cell(m, line(m, r[m]) if m in r else "") for m in ("uv", "thermal", "xrd")),
-                     "; ".join(checks(series, s)) or "keine"])
+                     "; ".join(checks(series, s)) or "keine",
+                     str(s.get("temperature") or ""), str(s.get("k") or "")])
     return rows
 
 
@@ -501,3 +506,42 @@ def write_reports(series: dict, folder: Path) -> list[Path]:
     _csv(folder / "vergleich.csv", TABLE_HEAD, table(series))
     _csv(folder / "messdateien.csv", FILES_HEAD, files(series))
     return out + [folder / "vergleich.csv", folder / "messdateien.csv"]
+
+
+def temperature(path):
+    """Temperatur in K aus acqus (TE bzw. TEMP), falls angegeben."""
+    if not path:
+        return None
+    try:
+        text = (Path(path) / "acqus").read_text(errors="replace")
+    except OSError:
+        return None
+    for key in ("TE", "TEMP"):
+        match = re.search(r"^##\$" + key + r"=\s*([-+0-9.eE]+)", text, re.M)
+        if match:
+            try:
+                value = float(match[1])
+                if value > 0:
+                    return value
+            except ValueError:
+                pass
+    return None
+
+
+def arrhenius_rows(series):
+    import math
+    rows = []
+    for sample in series["samples"]:
+        if sample.get("excluded"):
+            continue
+        t, k = sample.get("temperature"), sample.get("k")
+        if k is None:
+            continue
+        if t is None:
+            raise ValueError("Temperatur fehlt für eine Probe mit k.")
+        if not math.isfinite(t) or not math.isfinite(k) or t <= 0 or k <= 0:
+            raise ValueError("Temperatur und k müssen positiv sein.")
+        rows.append((t, k))
+    if len(rows) < 3:
+        raise ValueError("Mindestens drei Proben mit Temperatur und k erforderlich.")
+    return rows

@@ -19,7 +19,7 @@ from ..undo import UndoStack
 from ..plot import label_font, make_plot, spread, text_px
 from . import core
 from . import simulate as simmod
-from . import assign2d, core2d, fragments, library, purity, relax, structure
+from . import assign2d, core2d, dosy, fragments, library, purity, relax, structure
 from .assign_view import AssignDialog
 from . import literature as lit
 from .view2d import Dataset2D, Nmr2DPanel
@@ -609,7 +609,9 @@ class NmrView(QtWidgets.QWidget):
         errors = []
         for p in exps:
             try:
-                if relax.is_relaxation(p):  # Pseudo-2D mit vdlist: T1-Serie, angezeigt als 1D
+                if dosy.is_dosy(p):
+                    ds = Dataset(dosy.load(p))
+                elif relax.is_relaxation(p):  # Pseudo-2D mit vdlist: T1-Serie, angezeigt als 1D
                     ds = Dataset(relax.load(p))
                 else:
                     ds = Dataset2D(core2d.load(p)) if core.is_2d(p) else Dataset(core.load(p))
@@ -1678,9 +1680,27 @@ class NmrView(QtWidgets.QWidget):
     def _residuals(self) -> None:
         QtWidgets.QMessageBox.information(self, tr("Restlösungsmittel"), tr(self.residuals_text()))
 
+    def dosy_rows(self):
+        ds = self.ds
+        if ds is None or not dosy.is_dosy(ds.spec.path):
+            raise ValueError("Kein DOSY-Experiment mit difflist geladen.")
+        integral = self.int_table.currentRow()
+        peak = self.peak_table.currentRow()
+        if 0 <= peak < len(ds.peaks) and self.peak_table.isVisibleTo(self):
+            return dosy.spectrum_rows(ds.spec, ds.peaks[peak].ppm)
+        if 0 <= integral < len(ds.integrals):
+            lo, hi, _ = ds.integrals[integral]
+            return dosy.spectrum_rows(ds.spec, lo, hi)
+        if 0 <= peak < len(ds.peaks):
+            return dosy.spectrum_rows(ds.spec, ds.peaks[peak].ppm)
+        if len(ds.integrals) == 1:
+            lo, hi, _ = ds.integrals[0]
+            return dosy.spectrum_rows(ds.spec, lo, hi)
+        raise ValueError("Bitte einen Peak oder Integralbereich auswählen.")
+
     def _t1(self) -> None:
         s = self.ds.spec if self.ds else None
-        if s is None or s.series is None or not self.ds.integrals:
+        if s is None or s.series is None or not relax.is_relaxation(s.path) or not self.ds.integrals:
             QtWidgets.QMessageBox.information(self, tr("T1/T2"), tr("Eine T1- oder T2-Messung (Pseudo-2D mit vdlist bzw. vclist) öffnen und "
                                               "Integralbereiche setzen (z. B. „Automatisch“)."))
             return

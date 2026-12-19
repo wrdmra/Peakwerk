@@ -155,8 +155,8 @@ class Spectrum:
     lb: float | None = None  # Linienverbreiterung, wenn aus der FID verarbeitet
     proc: dict = field(default_factory=dict)  # Fensterfunktion wie in procs: WDW, LB, GB, SSB, TM1, TM2
     derived: bool = False  # berechnet (z. B. Differenz), nicht aus einem Bruker-Ordner
-    series: np.ndarray | None = None  # Pseudo-2D (T1): ungephaste Spektren je Wartezeit, Zeile = delays[i]
-    delays: np.ndarray | None = None  # Wartezeiten in s (vdlist)
+    series: np.ndarray | None = None  # Pseudo-2D: ungephaste Spektren je Zeit/Gradient, Zeile = delays[i]
+    delays: np.ndarray | None = None  # Wartezeiten in s oder DOSY-Gradienten in T/m
     real: np.ndarray = field(init=False)
     # Rauschen zu genau diesem real-Array (update() legt ein neues an): auto_analyse fragt es ~20-mal ab
     _noise: tuple = field(default=(None, 0.0), init=False, repr=False, compare=False)
