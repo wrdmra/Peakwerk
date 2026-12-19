@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ..baseline_dialog import BaselineMixin
 from ..i18n import tr, KeyComboBox
 
 from collections.abc import Callable
@@ -17,11 +18,12 @@ from ..plot import make_plot
 from . import core
 
 
-class RamanView(QtWidgets.QWidget):
+class RamanView(QtWidgets.QWidget, BaselineMixin):
     title = "Raman"
 
     def __init__(self) -> None:
         super().__init__()
+        self.init_baseline()
         self.path: Path | None = None
         self.x = self.y = self.yc = np.zeros(0)
         self.bs: list[core.Band] = []
@@ -65,6 +67,8 @@ class RamanView(QtWidgets.QWidget):
         f.addRow("Banden ab", self.lo)
         f.addRow("Prominenz", self.rel)
         f.addRow(ui.button("Peakanpassung …", self.open_peakfit, "Banden mit Voigt/Gauß/Lorentz anpassen"))
+        f.addRow(self.baseline_buttons())
+        f.addRow(ui.button(tr('Entfalten …'), self.open_deconvolution))
         side = ui.inspector(
             ui.column(ui.button("Raman-Spektrum öffnen …", self.open_dialog,
                                 "CSV/TXT: Raman-Verschiebung (cm⁻¹), Intensität", primary=True), self.name),
@@ -102,6 +106,7 @@ class RamanView(QtWidgets.QWidget):
         except (OSError, ValueError) as e:
             QtWidgets.QMessageBox.warning(self, tr("Raman"), tr(str(e)))
             return
+        self.reset_baseline()
         self.path = path
         self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.x.min():.0f}–{self.x.max():.0f} cm⁻¹, {len(self.x)} Punkte"
                           + (f"<br>{h}" if (h := core.hint(path)) else "")))
@@ -124,13 +129,21 @@ class RamanView(QtWidgets.QWidget):
         except ValueError:
             return 0.0
 
+    def baseline_changed(self):
+        self.analyse()
+
     def analyse(self) -> None:
         for t in self._marks:
             self.plot.removeItem(t)
         self._marks = []
         if not len(self.x):
             return
-        if self.use_base.isChecked():
+        if self.baseline_config:
+            from .. import baseline
+            self.yc, b = baseline.subtract(self.x,self.y,**self.baseline_config)
+            self.raw.setData(self.x,self.y)
+            self.base.setData(self.x,b)
+        elif self.use_base.isChecked():
             b = core.baseline(self.x, self.y, self.width.value())
             self.yc = self.y - b
             self.raw.setData(self.x, self.y)
@@ -181,7 +194,7 @@ class RamanView(QtWidgets.QWidget):
         ]), self.path.name if self.path else "Raman")
 
     def state(self) -> dict:
-        return {"path": str(self.path) if self.path else None, "laser": self.laser.currentText(),
+        return {"baseline_config": self.baseline_config, "deconvolution": self.deconvolution_config, "path": str(self.path) if self.path else None, "laser": self.laser.currentText(),
                 "conditions": self.conditions.text(), "base": self.use_base.isChecked(), "width": self.width.value(),
                 "lo": self.lo.value(), "rel": self.rel.value()}
 
@@ -199,4 +212,5 @@ class RamanView(QtWidgets.QWidget):
         self.conditions.setText(s.get("conditions", ""))
         if path:
             self.open_path(path)
+        self.restore_baseline(s)
         self.analyse()

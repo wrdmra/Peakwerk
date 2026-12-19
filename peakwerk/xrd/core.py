@@ -240,11 +240,11 @@ class Reflex:
 
 
 def reflexes(tt: np.ndarray, y: np.ndarray, wavelength: float = ANODES["Cu Kα"], min_rel: float = 2.0,
-             instrument_deg: float = 0.0, k: float = 0.9) -> list[Reflex]:
+             instrument_deg: float = 0.0, k: float = 0.9, *, background_curve=None) -> list[Reflex]:
     """Reflexe über ``min_rel`` % des stärksten (nach Untergrundabzug), mit Schwerpunkt der oberen Hälfte als Lage."""
     from scipy.signal import find_peaks, peak_widths
     tt, y = np.asarray(tt, dtype=float), np.asarray(y, dtype=float)
-    net = y - background(tt, y)
+    net = y - (background(tt, y) if background_curve is None else background_curve)
     if len(net) < 5 or net.max() <= 0:
         return []
     noise = 1.4826 * float(np.median(np.abs(np.diff(net)))) / np.sqrt(2)

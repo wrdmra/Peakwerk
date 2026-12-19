@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ..baseline_dialog import BaselineMixin
 from ..i18n import tr, KeyComboBox
 
 from pathlib import Path
@@ -18,11 +19,12 @@ from . import core, indexing
 REF_C = "#d9822b"
 
 
-class XrdView(QtWidgets.QWidget):
+class XrdView(QtWidgets.QWidget, BaselineMixin):
     title = "PXRD"
 
     def __init__(self) -> None:
         super().__init__()
+        self.init_baseline()
         self.path: Path | None = None
         self.ref_path: Path | None = None
         self.tt = self.y = np.zeros(0)
@@ -66,6 +68,8 @@ class XrdView(QtWidgets.QWidget):
         f.addRow("Gerätebreite", self.instr)
         f.addRow("Scherrer K", self.k)
         f.addRow(ui.button("Peakanpassung …", self.open_peakfit, "Reflexe mit Voigt/Gauß/Lorentz anpassen"))
+        f.addRow(self.baseline_buttons())
+        f.addRow(ui.button(tr('Entfalten …'), self.open_deconvolution))
         f.addRow(ui.button("Elementarzelle …", self.cell_dialog))
         self.ref_name = ui.muted("Keine Referenz.")
         self.ref_name.setWordWrap(True)
@@ -136,6 +140,7 @@ class XrdView(QtWidgets.QWidget):
             return
         if info.get("anode"):  # Strahlung aus dem Dateikopf (Gerätedateien)
             self.anode.setCurrentText(info["anode"])
+        self.reset_baseline()
         self.path = path
         self.wh_selection = None
         self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>2θ {self.tt.min():.1f}–{self.tt.max():.1f}°, {len(self.tt)} Punkte"))
@@ -260,8 +265,9 @@ class XrdView(QtWidgets.QWidget):
         if not len(self.tt):
             return
         lam = core.ANODES[self.anode.currentText()]
-        self.refl = core.reflexes(self.tt, self.y, lam, self.min_rel.value(), self.instr.value(), self.k.value())
-        self.bg_curve.setData(self.tt, core.background(self.tt, self.y))
+        self.refl = core.reflexes(self.tt, self.y, lam, self.min_rel.value(), self.instr.value(), self.k.value(),
+                                   background_curve=np.zeros_like(self.y) if self.baseline_config else None)
+        self.bg_curve.setData(self.tt, np.zeros_like(self.y) if self.baseline_config else core.background(self.tt, self.y))
         self.matches, self.extra = core.compare(self.refl, self.ref, self.tol.value()) if self.ref else ([], [])
         hit = {round(m.found, 4) for m in self.matches if m.found is not None}
         _fill(self.table, [[f"{r.two_theta:.2f}", f"{r.d:.3f}", f"{r.rel:.0f}", f"{r.fwhm:.3f}",
@@ -348,7 +354,7 @@ class XrdView(QtWidgets.QWidget):
     # ------------------------------------------------------------ Sitzung
 
     def state(self) -> dict:
-        return {"path": str(self.path) if self.path else None, "ref": str(self.ref_path) if self.ref_path else None,
+        return {"baseline_config": self.baseline_config, "deconvolution": self.deconvolution_config, "path": str(self.path) if self.path else None, "ref": str(self.ref_path) if self.ref_path else None,
                 "anode": self.anode.currentText(), "min_rel": self.min_rel.value(), "instr": self.instr.value(),
                 "k": self.k.value(), "tol": self.tol.value(), "wh_selection": self.wh_selection,
                 "cell": list(self.cell) if self.cell is not None else None}
@@ -364,6 +370,7 @@ class XrdView(QtWidgets.QWidget):
         self.anode.blockSignals(False)
         if path:
             self.open_path(path)
+        self.restore_baseline(s)
         self.wh_selection = s.get("wh_selection")
         self.set_cell(s.get("cell"))
         if path:

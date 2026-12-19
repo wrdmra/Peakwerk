@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ..baseline_dialog import BaselineMixin
 from ..i18n import tr, KeyComboBox
 
 from pathlib import Path
@@ -17,11 +18,12 @@ from ..plot import make_plot
 from . import core
 
 
-class UvView(QtWidgets.QWidget):
+class UvView(QtWidgets.QWidget, BaselineMixin):
     title = "UV/Vis"
 
     def __init__(self) -> None:
         super().__init__()
+        self.init_baseline()
         self.path: Path | None = None
         self.x = self.y = np.zeros(0)
         self.bands: list[core.Band] = []
@@ -86,6 +88,7 @@ class UvView(QtWidgets.QWidget):
         f.addRow("Prominenz", self.rel)
         f.addRow(ui.button(tr("Zur Kalibriergeraden hinzufügen"), self.calibration_prompt))
         f.addRow(ui.button("Peakanpassung …", self.open_peakfit, "Banden mit Voigt/Gauß/Lorentz anpassen"))
+        f.addRow(self.baseline_buttons())
         f.addRow("Bandlücke", self.gap_mode)
         f.addRow(self.km)
         f.addRow(ui.button("Tauc-Bereich automatisch", self._tauc_reset, "Gezogenen Fitbereich verwerfen"))
@@ -128,6 +131,7 @@ class UvView(QtWidgets.QWidget):
         except (OSError, ValueError) as e:
             QtWidgets.QMessageBox.warning(self, tr("UV/Vis"), tr(str(e)))
             return
+        self.reset_baseline()
         self.path = path
         self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.x.min():.0f}–{self.x.max():.0f} nm, {len(self.x)} Punkte"
                           + (f"<br>{h}" if (h := core.hint(path)) else "")))
@@ -310,7 +314,7 @@ class UvView(QtWidgets.QWidget):
                 window._tool_dialog.import_measurements()
 
     def state(self) -> dict:
-        return {"path": str(self.path) if self.path else None, "solvent": self.solvent.currentText(),
+        return {"baseline_config": self.baseline_config, "deconvolution": self.deconvolution_config, "path": str(self.path) if self.path else None, "solvent": self.solvent.currentText(),
                 "formula": self.formula.text(), "conc": self.conc.value(), "conc_m": self.conc_m.value(),
                 "d": self.d.value(), "lo": self.lo.value(), "rel": self.rel.value(),
                 "gap_mode": self.gap_mode.currentIndex(), "km": self.km.isChecked(),
@@ -338,4 +342,5 @@ class UvView(QtWidgets.QWidget):
         self.formula.setText(s.get("formula", ""))
         if path:
             self.open_path(path)
+        self.restore_baseline(s)
         self.analyse()

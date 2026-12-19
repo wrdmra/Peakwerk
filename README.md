@@ -352,6 +352,21 @@ FIDs werden wie bei Bruker verarbeitet (Fensterfunktion, Fourier-Transformation,
 werden abgelehnt.
 „Zuletzt geöffnet“ merkt sich die letzten zehn Ordner/Dateien.
 
+## Gemeinsame Basislinie und Bandenentfaltung
+
+IR, Raman, UV/Vis, Fluoreszenz und PXRD bieten „Basislinie …“ mit Vorschau für arPLS, iterative
+Polynome und lineare Ankerpunktinterpolation. Ausschlussbereiche werden bei der Schätzung nicht
+gewichtet. Übernehmen korrigiert die Messkurve im Speicher; Rückgängig stellt die vorherige
+Einstellung wieder her. Die ursprüngliche Datei bleibt unverändert.
+
+IR, Raman und PXRD bieten „Entfalten …“ für einen gewählten Bereich. Mehrere Bandenzahlen werden
+nach BIC oder AIC verglichen, einschließlich Einzelkurven, Residuum, Standardfehlern und
+Flächenanteilen. ΔBIC/ΔAIC unter 2 kennzeichnet eine mehrdeutige Bandenzahl; zusammenfallende,
+an Grenzen liegende oder statistisch schlecht bestimmte Banden sind als instabil markiert.
+Die Peaktabelle kann kopiert werden. Einstellungen und ausgewähltes Modell werden in der Sitzung gespeichert.
+Die Entfaltung setzt ein Gauß-Rauschmodell und eine gemeinsame Profilform voraus; breite, stark
+überlappende oder asymmetrische Banden sind gegebenenfalls nicht eindeutig trennbar.
+
 ## IR
 
 CSV (auch deutsches Excel mit `;` und Dezimalkomma) oder JCAMP-DX öffnen, optional Summenformel, ATR-Korrektur und

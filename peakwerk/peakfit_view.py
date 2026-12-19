@@ -147,6 +147,10 @@ class PeakFitDialog(QtWidgets.QDialog):
 
 def open_peakfit(view, x, y, peaks: list[dict], to_plot: Callable | None = None) -> PeakFitDialog | None:
     """Gemeinsamer Einstieg der Ansichten: alte Kurven entfernen, Dialog (nicht modal) öffnen."""
+    automatic = getattr(view, "_deconvolution", None)
+    if automatic is not None:
+        automatic._clear_items()
+        automatic.reject()
     old = getattr(view, "_peakfit", None)
     if old is not None:
         old._clear_items()
