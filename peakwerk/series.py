@@ -465,7 +465,7 @@ def _csv(path: Path, head: list[str], rows: list[list[str]]) -> None:
         w.writerows([[("'" + c) if c[:1] in "=+-@" else c for c in map(str, r)] for r in rows])
 
 
-def sample_report(series: dict, sample: dict) -> str:
+def sample_report(series: dict, sample: dict, include_head=False) -> str:
     esc = html.escape
     r = sample.get("results", {})
     body = [f"<h2>{esc(sample['name'])}</h2>",
@@ -489,10 +489,26 @@ def sample_report(series: dict, sample: dict) -> str:
         body.append(f"<p><b>Einstellung weicht von der Reihe ab:</b> {esc(', '.join(dev))}</p>")
     body.append("<h3>Offene Prüfungen</h3><ul>" + "".join(f"<li>{esc(c)}</li>" for c in checks(series, sample))
                 + "</ul>" if checks(series, sample) else "<h3>Offene Prüfungen</h3><p>keine</p>")
+    if include_head:
+        from . import reporthead
+        import base64
+        head = reporthead.active()
+        lines = reporthead.lines(head)
+        logo, _ = reporthead.logo(head)
+        header = "<br>".join(esc(line) for line in lines)
+        if logo:
+            mime = "png" if logo.extension == "png" else "jpeg"
+            data = base64.b64encode(logo.data).decode("ascii")
+            header = f'<img style="max-height:25mm;max-width:100%" src="data:image/{mime};base64,{data}"><br>' + header
+        if header:
+            body.insert(0, f"<header>{header}</header>")
+        # shortcut: HTML hat keine feste Seiteneinteilung; Seitenzahlen im PDF verwenden.
+        if head.footer_text.strip():
+            body.append(f"<footer>{esc(head.footer_text)}</footer>")
     return "<html><head><meta charset='utf-8'></head><body>" + "".join(body) + "</body></html>"
 
 
-def write_reports(series: dict, folder: Path) -> list[Path]:
+def write_reports(series: dict, folder: Path, pdf=False, include_head=False) -> list[Path]:
     """Probenberichte (HTML), Vergleichstabelle und Dateiverzeichnis (CSV) in einen neuen Ordner schreiben."""
     fill(series)
     folder = Path(folder)
@@ -500,8 +516,16 @@ def write_reports(series: dict, folder: Path) -> list[Path]:
     out = []
     for k, s in enumerate(series["samples"], 1):
         safe = "".join(c if c.isalnum() or c in "-_." else "_" for c in s["name"]) or "probe"
-        p = folder / f"{k:02d}_{safe}.html"
-        p.write_text(sample_report(series, s), encoding="utf-8")
+        if pdf:
+            from PySide6.QtGui import QTextDocument
+            from .ui import save_pdf
+            p = folder / f"{k:02d}_{safe}.pdf"
+            doc = QTextDocument()
+            doc.setHtml(sample_report(series, s, include_head=False))
+            save_pdf(doc, p)
+        else:
+            p = folder / f"{k:02d}_{safe}.html"
+            p.write_text(sample_report(series, s, include_head=include_head), encoding="utf-8")
         out.append(p)
     _csv(folder / "vergleich.csv", TABLE_HEAD, table(series))
     _csv(folder / "messdateien.csv", FILES_HEAD, files(series))

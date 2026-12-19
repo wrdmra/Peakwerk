@@ -6,7 +6,8 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from PySide6 import QtCore as C, QtGui as G
 
-from . import publication, ui
+from . import publication, ui, reporthead
+from .i18n import tr
 
 
 def export(folder, content, language):
@@ -77,6 +78,25 @@ def _latex(path, headings, images):
              r"\IfFontExistsTF{Arial}{\setmainfont{Arial}}{\setmainfont{Latin Modern Roman}}",
              r"\setlength{\parindent}{0pt}", r"\setlength{\parskip}{6pt}", r"\emergencystretch=3em",
              r"\begin{document}", r"\raggedright"]
+    head = reporthead.active()
+    header = reporthead.lines(head)
+    logo, _ = reporthead.logo(head)
+    foot = reporthead.footer(head, r"\thepage", r"\pageref{LastPage}")
+    if header or logo or foot:
+        preamble = [r"\usepackage{fancyhdr,lastpage,geometry}", r"\pagestyle{fancy}", r"\fancyhf{}"]
+        parts = [tex(line) for line in header]
+        if logo:
+            name = "Report-Logo." + logo.extension
+            (path.parent / name).write_bytes(logo.data)
+            parts.insert(0, r"\includegraphics[height=25mm,width=0.9\linewidth,keepaspectratio]{" + name + "}")
+        height = 16 * len(header) + (78 if logo else 0) + 10
+        preamble.extend([r"\geometry{includeheadfoot,headheight=" + str(height) + "pt}",
+                         r"\fancyhead[L]{\footnotesize\begin{tabular}[b]{@{}l@{}}" + r"\\".join(parts) + r"\end{tabular}}" if parts else r"\fancyhead[L]{}"])
+        footer_parts = [tex(head.footer_text.strip())] if head.footer_text.strip() else []
+        if head.show_page_numbers:
+            footer_parts.append(tex(tr("Seite")) + r" \thepage/\pageref{LastPage}")
+        preamble.append(r"\fancyfoot[C]{" + " · ".join(footer_parts) + "}")
+        lines[lines.index(r"\begin{document}"):lines.index(r"\begin{document}")] = preamble
     for i, (head, body) in enumerate(headings):
         if i == 2:
             lines.append(r"\clearpage")
@@ -109,12 +129,52 @@ def _docx(path, headings, images):
         for line in text.splitlines():
             paragraph(line)
     rels = [f'<Relationships xmlns="{package}/relationships">']
+    head = reporthead.active()
+    header = reporthead.lines(head)
+    logo, _ = reporthead.logo(head)
+    foot = reporthead.footer(head, 1, 1)
+    extra_types = ""
+    references = ""
+    top, bottom = 1134, 1134
     with ZipFile(path, "w", ZIP_DEFLATED) as z:
+        if header or logo:
+            extra_types += '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>'
+            references += '<w:headerReference w:type="default" r:id="rIdHeader"/>'
+            rels.append(f'<Relationship Id="rIdHeader" Type="{office}/header" Target="header1.xml"/>')
+            parts = [f'<w:hdr xmlns:w="{word}" xmlns:r="{office}" xmlns:wp="{drawing}/wordprocessingDrawing" xmlns:a="{drawing}/main" xmlns:pic="{drawing}/picture">']
+            if logo:
+                name = "Report-Logo." + logo.extension
+                z.writestr("word/media/" + name, logo.data)
+                if logo.extension == "jpg":
+                    extra_types += '<Default Extension="jpg" ContentType="image/jpeg"/>'
+                z.writestr("word/_rels/header1.xml.rels", f'<Relationships xmlns="{package}/relationships"><Relationship Id="rIdLogo" Type="{office}/image" Target="media/{name}"/></Relationships>')
+                width = min(5940000, int(900000 * logo.width / logo.height))
+                dims = f'cx="{width}" cy="{int(width * logo.height / logo.width)}"'
+                parts.append(f'<w:p><w:r><w:drawing><wp:inline><wp:extent {dims}/><wp:docPr id="999" name="Logo"/>'
+                             f'<a:graphic><a:graphicData uri="{drawing}/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="999" name="Logo"/><pic:cNvPicPr/></pic:nvPicPr>'
+                             f'<pic:blipFill><a:blip r:embed="rIdLogo"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
+                             f'<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext {dims}/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>'
+                             '</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>')
+            parts.extend(f'<w:p><w:r><w:t xml:space="preserve">{escape(line)}</w:t></w:r></w:p>' for line in header)
+            z.writestr("word/header1.xml", "".join(parts) + "</w:hdr>")
+            top = max(top, 900 + 320 * len(header) + (1600 if logo else 0))
+        if foot:
+            extra_types += '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>'
+            references += '<w:footerReference w:type="default" r:id="rIdFooter"/>'
+            rels.append(f'<Relationship Id="rIdFooter" Type="{office}/footer" Target="footer1.xml"/>')
+            text = escape(head.footer_text.strip())
+            if head.show_page_numbers:
+                text += (" · " if text else "") + escape(tr("Seite")) + " "
+            body_footer = f'<w:r><w:t xml:space="preserve">{text}</w:t></w:r>'
+            if head.show_page_numbers:
+                body_footer += '<w:fldSimple w:instr="PAGE"/><w:r><w:t>/</w:t></w:r><w:fldSimple w:instr="NUMPAGES"/>'
+            z.writestr("word/footer1.xml", f'<w:ftr xmlns:w="{word}"><w:p>{body_footer}</w:p></w:ftr>')
+            bottom = 1500
         z.writestr("[Content_Types].xml", f'<Types xmlns="{package}/content-types">'
                    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
                    '<Default Extension="png" ContentType="image/png"/>'
                    '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.'
-                   'wordprocessingml.document.main+xml"/></Types>')
+                   'wordprocessingml.document.main+xml"/>' + extra_types + '</Types>')
         z.writestr("_rels/.rels", f'<Relationships xmlns="{package}/relationships">'
                    f'<Relationship Id="rId1" Type="{office}/officeDocument" Target="word/document.xml"/></Relationships>')
         for i, (label, name, ratio) in enumerate(images, 1):
@@ -131,8 +191,8 @@ def _docx(path, headings, images):
                         f'<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext {dims}/></a:xfrm>'
                         '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>'
                         '</a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>')
-        body.append('<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>'
-                    '<w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" '
+        body.append('<w:sectPr>' + references + '<w:pgSz w:w="11906" w:h="16838"/>'
+                    f'<w:pgMar w:top="{top}" w:right="1134" w:bottom="{bottom}" w:left="1134" '
                     'w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>')
         z.writestr("word/document.xml", "".join(body))
         z.writestr("word/_rels/document.xml.rels", "".join(rels) + "</Relationships>")

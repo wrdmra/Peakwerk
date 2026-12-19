@@ -214,6 +214,7 @@ class MainWindow(QtWidgets.QMainWindow):
         m.addAction("1D-Spektrum als JCAMP-DX exportieren …", self.export_jcamp)
         m.addAction("Exportieren als … (JCAMP-DX, nmrML, mzML)", self.export_as)
         m.addAction("Bericht als PDF …", self.export_pdf, QtGui.QKeySequence("Ctrl+P"))
+        m.addAction("Berichtskopf …", self.reporthead_dialog)
         m.addAction("Probenbericht (alle Methoden) als PDF …", self.sample_report, QtGui.QKeySequence("Ctrl+Shift+P"))
         m.addAction("Publikation und Supporting Information …", self.publish_dialog, QtGui.QKeySequence("Ctrl+Shift+E"))
         m.addAction("Probe und Zuordnung …", self.sample_dialog)
@@ -828,6 +829,10 @@ class MainWindow(QtWidgets.QMainWindow):
             e.parameters()["width"] = 2400  # druckfähig
             e.export(f if f.lower().endswith(".png") else f + ".png")
         self.statusBar().showMessage(tr(f"Exportiert: {f}"), 5000)
+
+    def reporthead_dialog(self):
+        from .reporthead_view import ReportHeadDialog
+        ReportHeadDialog(self).exec()
 
     def export_pdf(self) -> None:
         v = self.tabs.currentWidget()
