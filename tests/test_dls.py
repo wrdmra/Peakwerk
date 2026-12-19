@@ -99,7 +99,7 @@ def test_reiter_und_sitzung(tmp_path):
         rows.append(f"{a},{tau[i] * 1e6:.6g},{g2[i] - 1:.6g}")
     p.write_text("\n".join(rows), encoding="utf-8")
     w = MainWindow()
-    v = w.views[-1]
+    v = next(view for view in w.views if isinstance(view, DlsView))
     assert isinstance(v, DlsView)
     v.open_path(p)
     assert v.cu.z == pytest.approx(100, rel=1e-3) and v.st.d50 == pytest.approx(100, rel=0.01)
@@ -116,7 +116,8 @@ def test_reiter_und_sitzung(tmp_path):
     session.save(w, s)
     w2 = MainWindow()
     assert session.load(w2, s) == []
-    assert w2.views[-1].exp_line() == v.exp_line()
+    restored = next(view for view in w2.views if isinstance(view, DlsView))
+    assert restored.exp_line() == v.exp_line()
 
 
 def _zeilen_export(path, sep, rows):

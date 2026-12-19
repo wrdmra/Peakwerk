@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from ..i18n import tr as translate
+
 import datetime
 import re
 import tempfile
@@ -14,6 +16,8 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..nmr.view import BLUE, PEAK_C, LEAD_C, _fill, _table
 from .. import ui
+from ..undo import UndoStack
+import copy
 from ..plot import label_font, make_plot, spread, text_px
 from . import analyze, core, irlib, library, measurement, structure
 
@@ -28,6 +32,10 @@ class IrView(QtWidgets.QWidget):
         super().__init__()
         self.path: Path | None = None
         self.res: dict | None = None
+        self.undo_stack = UndoStack()
+        for key, fn in (("Ctrl+Z", self.undo_stack.undo), ("Ctrl+Y", self.undo_stack.redo), ("Ctrl+Shift+Z", self.undo_stack.redo)):
+            QtGui.QShortcut(QtGui.QKeySequence(key), self, activated=fn,
+                            context=QtCore.Qt.ShortcutContext.WidgetWithChildrenShortcut)
         self.struct_rows: list[list[str]] = []
         self._labels: list[pg.TextItem] = []
 
@@ -52,7 +60,7 @@ class IrView(QtWidgets.QWidget):
         for lo, hi, name in BANDS:
             r = pg.LinearRegionItem((lo, hi), movable=False, brush=pg.mkBrush(150, 150, 150, 28),
                                     pen=pg.mkPen(None))
-            r.setToolTip(f"{name} ({lo}–{hi} cm⁻¹)")
+            r.setToolTip(translate(f"{name} ({lo}–{hi} cm⁻¹)"))
             r.setZValue(-10)
             self.plot.addItem(r, ignoreBounds=True)
             self.regions.append(r)
@@ -67,13 +75,13 @@ class IrView(QtWidgets.QWidget):
         self.trans.setChecked(True)
         self.trans.toggled.connect(self.redraw)
         self.diff_cb = QtWidgets.QCheckBox("Referenz abziehen (Differenz)")
-        self.diff_cb.setToolTip("Probe − k·Referenz (grün), z. B. Lösungsmittel- oder Hintergrundabzug; die Referenz zuerst überlagern")
+        self.diff_cb.setToolTip(translate("Probe − k·Referenz (grün), z. B. Lösungsmittel- oder Hintergrundabzug; die Referenz zuerst überlagern"))
         self.diff_k = QtWidgets.QDoubleSpinBox(decimals=3, minimum=0.0, maximum=100.0, singleStep=0.05, specialValueText="automatisch")
-        self.diff_k.setToolTip("Faktor k der Referenz; „automatisch“: kleinste Quadrate über den gemeinsamen Bereich")
+        self.diff_k.setToolTip(translate("Faktor k der Referenz; „automatisch“: kleinste Quadrate über den gemeinsamen Bereich"))
         self.diff_cb.toggled.connect(self.redraw)
         self.diff_k.valueChanged.connect(self.redraw)
         self.prom = QtWidgets.QDoubleSpinBox(decimals=2, minimum=0.01, maximum=0.5, singleStep=0.01, value=0.05)
-        self.prom.setToolTip("Mindest-Prominenz der Banden (Anteil der stärksten)")
+        self.prom.setToolTip(translate("Mindest-Prominenz der Banden (Anteil der stärksten)"))
         self.smiles = QtWidgets.QLineEdit(placeholderText="Erwartete Struktur als SMILES (optional), z. B. CC(C)=O")
         self.smiles.editingFinished.connect(self._struct)
         settings = QtWidgets.QFormLayout()
@@ -111,13 +119,14 @@ class IrView(QtWidgets.QWidget):
         self.struct = _table(["Gruppe (SMILES)", "Art", "Abgleich"])
         self.peaks = _table(["cm⁻¹", "Int.", "Form", "wahrscheinlichste Zuordnung"])
         self.peaks.cellDoubleClicked.connect(self._zoom_peak)
+        QtGui.QShortcut(QtGui.QKeySequence("Delete"), self.peaks, activated=self._delete_peaks)
         self.notes = QtWidgets.QLabel()
         self.notes.setWordWrap(True)
         self.notes.setAlignment(QtCore.Qt.AlignmentFlag.AlignTop)
         self.results.addTab(ui.column(ui.muted("Gruppenmodell: trainiert auf Transmissions- und ATR-Spektren"), self.groups, margins=(0, 6, 0, 0)),
                             "Funktionelle Gruppen")
         self.results.addTab(ui.column(self.struct_msg, self.struct, margins=(0, 6, 0, 0)), "Struktur")
-        self.results.addTab(ui.column(self.peaks, margins=(0, 6, 0, 0)), "Banden")
+        self.results.addTab(ui.column(self.peaks, ui.button("Banden löschen", self._delete_peaks), margins=(0, 6, 0, 0)), "Banden")
         self.results.addTab(ui.column(self.notes, margins=(0, 6, 0, 0)), "Hinweise")
         self.metrics = ui.Metrics()
         self.line_edit = ui.exp_text()
@@ -189,7 +198,7 @@ class IrView(QtWidgets.QWidget):
             except (ValueError, IndexError):
                 continue  # Kopfzeile o. ä.
         if len(rows) < 10:
-            QtWidgets.QMessageBox.information(self, "Einfügen", "Keine zwei Zahlenspalten in der Zwischenablage gefunden.")
+            QtWidgets.QMessageBox.information(self, translate("Einfügen"), translate("Keine zwei Zahlenspalten in der Zwischenablage gefunden."))
             return
         # im Benutzerdatenordner statt im Temp-Ordner: die gespeicherte Auswertung verweist auf diese Datei
         d = Path(QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.StandardLocation.AppDataLocation)) / "eingefuegt"
@@ -200,6 +209,7 @@ class IrView(QtWidgets.QWidget):
         (w.open_path if hasattr(w, "open_path") else self.open_path)(f)
 
     def _clear_analysis(self) -> None:
+        self.undo_stack.clear()
         self.res = None
         self.peaks.setRowCount(0)
         self.groups.setRowCount(0)
@@ -237,9 +247,9 @@ class IrView(QtWidgets.QWidget):
             self.curve.clear()
             self.ref_curve.clear()
             self.compare.clear()
-            self.name.setText("Kein Spektrum geladen.")
+            self.name.setText(translate("Kein Spektrum geladen."))
             self._clear_analysis()
-            QtWidgets.QMessageBox.warning(self, "Datei nicht lesbar", f"{name}: {e}")
+            QtWidgets.QMessageBox.warning(self, translate("Datei nicht lesbar"), translate(f"{name}: {e}"))
             return None
 
     def redraw(self, autorange: bool = False) -> None:
@@ -254,7 +264,7 @@ class IrView(QtWidgets.QWidget):
         xs, ys, _ = data
         tr = self.trans.isChecked()
         y = [100 * (1 - v) for v in ys] if tr else ys  # normierte Absorbanz → „Transmission“ (Peaks nach unten)
-        self.plot.setLabel("left", "T (normiert, %)" if tr else "A (normiert)")
+        self.plot.setLabel("left", translate("T (normiert, %)" if tr else "A (normiert)"))
         self.curve.setData(xs, y)
         self.ref_curve.setData([], [])
         if self.ref:
@@ -356,7 +366,7 @@ class IrView(QtWidgets.QWidget):
 
     def reference_dialog(self) -> None:
         if not self.path:
-            QtWidgets.QMessageBox.information(self, "Referenz", "Zuerst die Probe öffnen.")
+            QtWidgets.QMessageBox.information(self, translate("Referenz"), translate("Zuerst die Probe öffnen."))
             return
         f, _ = QtWidgets.QFileDialog.getOpenFileName(self, "Referenzspektrum", str(self.path.parent),
                                                      "IR-Spektren (*.csv *.txt *.dpt *.jdx *.dx *.jcamp *.spc *.[0-9]*);;Alle (*)")
@@ -368,7 +378,7 @@ class IrView(QtWidgets.QWidget):
             r = irlib.compare(str(self.path), str(ref), self.prom.value(),
                               baseline=self.base.isChecked(), atr=self.atr.isChecked())
         except (Exception, SystemExit) as e:
-            QtWidgets.QMessageBox.warning(self, "Vergleich fehlgeschlagen", str(e))
+            QtWidgets.QMessageBox.warning(self, translate("Vergleich fehlgeschlagen"), translate(str(e)))
             return
         self.ref = ref
         sim = r["similarity"]
@@ -385,13 +395,12 @@ class IrView(QtWidgets.QWidget):
         """Differenz Probe − k·Referenz als grüne Kurve; gibt die (erweiterten) Achsengrenzen zurück."""
         from .difference import difference
 
-        # shortcut: Faktor und Schalter werden nicht in der Sitzung gespeichert, bei Bedarf in session.py nachrüsten
         try:
             rx, ry, _ = irlib.load(str(self.ref))
             k = self.diff_k.value() or None
             x, d, k = difference(np.asarray(xs, float), np.asarray(ys, float), np.asarray(rx, float), np.asarray(ry, float), k=k)
         except (ValueError, Exception, SystemExit) as e:
-            self.compare.setText(f"<i>Differenz nicht möglich: {e}</i>")
+            self.compare.setText(translate(f"<i>Differenz nicht möglich: {e}</i>"))
             return lo, hi
         d = 100 * (1 - d) if tr else d
         self.diff_curve.setData(x, d)
@@ -406,18 +415,18 @@ class IrView(QtWidgets.QWidget):
         if not self.path:
             return
         if self._build and self._build.is_alive():
-            QtWidgets.QMessageBox.information(self, "Bibliothek", "Die Bibliothek wird gerade aufgebaut.")
+            QtWidgets.QMessageBox.information(self, translate("Bibliothek"), translate("Die Bibliothek wird gerade aufgebaut."))
             return
         try:
             lib = irlib.library_load()
         except (OSError, ValueError) as e:
-            QtWidgets.QMessageBox.warning(self, "Bibliothek nicht lesbar", str(e))
+            QtWidgets.QMessageBox.warning(self, translate("Bibliothek nicht lesbar"), translate(str(e)))
             return
         if not lib:
             b = QtWidgets.QMessageBox.question(
-                self, "NIST-Bibliothek fehlt",
-                "Die Referenzbibliothek (~500 IR-Spektren von NIST) ist noch nicht auf diesem Rechner.\n"
-                "Jetzt im Hintergrund herunterladen? (einmalig ca. 20–30 min, Internet nötig, fortsetzbar)")
+                self, translate("NIST-Bibliothek fehlt"),
+                translate("Die Referenzbibliothek (~500 IR-Spektren von NIST) ist noch nicht auf diesem Rechner.\n"
+                "Jetzt im Hintergrund herunterladen? (einmalig ca. 20–30 min, Internet nötig, fortsetzbar)"))
             if b == QtWidgets.QMessageBox.StandardButton.Yes:
                 self._start_build()
             return
@@ -426,12 +435,12 @@ class IrView(QtWidgets.QWidget):
             r = irlib.search(str(self.path), 10, self.formula.text().strip() or None, lib=lib,
                              baseline=self.base.isChecked(), atr=self.atr.isChecked())
         except (Exception, SystemExit) as e:
-            QtWidgets.QMessageBox.warning(self, "Suche fehlgeschlagen", str(e))
+            QtWidgets.QMessageBox.warning(self, translate("Suche fehlgeschlagen"), translate(str(e)))
             return
         finally:
             QtWidgets.QApplication.restoreOverrideCursor()
         d = QtWidgets.QDialog(self)
-        d.setWindowTitle("Bibliothekssuche")
+        d.setWindowTitle(translate("Bibliothekssuche"))
         d.resize(800, 420)
         lay = QtWidgets.QVBoxLayout(d)
         lay.addWidget(QtWidgets.QLabel(f"<b>{r['verdict']}</b> · Bibliothek mit {r['library_size']} Referenzen"))
@@ -454,7 +463,7 @@ class IrView(QtWidgets.QWidget):
                 return
             smiles, _ = QtWidgets.QInputDialog.getText(self, "Eigene Bibliothek", "SMILES (optional):")
         library.add_spectrum(self.lib_path, name.strip(), data[0], data[1], (smiles or "").strip(), self.mode())
-        self.compare.setText(f"„{name.strip()}“ in der eigenen Bibliothek gespeichert ({self.lib_path}).")
+        self.compare.setText(translate(f"„{name.strip()}“ in der eigenen Bibliothek gespeichert ({self.lib_path})."))
 
     def own_search(self) -> list[dict]:
         """Eigene Bibliothek durchsuchen; Trefferliste im Dialog, Doppelklick überlagert den Treffer als Referenz."""
@@ -462,10 +471,10 @@ class IrView(QtWidgets.QWidget):
             return []
         hits = library.search(self.lib_path, data[0], data[1], mode=self.mode())
         if not hits:
-            QtWidgets.QMessageBox.information(self, "Eigene Bibliothek", "Die eigene Bibliothek ist leer.")
+            QtWidgets.QMessageBox.information(self, translate("Eigene Bibliothek"), translate("Die eigene Bibliothek ist leer."))
             return []
         d = QtWidgets.QDialog(self)
-        d.setWindowTitle("Eigene Bibliothek")
+        d.setWindowTitle(translate("Eigene Bibliothek"))
         d.resize(600, 350)
         lay = QtWidgets.QVBoxLayout(d)
         t = _table(["Name", "SMILES", "Messart", "r"])
@@ -498,7 +507,7 @@ class IrView(QtWidgets.QWidget):
 
         self._build = threading.Thread(target=run, daemon=True)
         self._build.start()
-        self.compare.setText("NIST-Bibliothek wird im Hintergrund aufgebaut …")
+        self.compare.setText(translate("NIST-Bibliothek wird im Hintergrund aufgebaut …"))
         self._timer = QtCore.QTimer(self, interval=5000)
         self._timer.timeout.connect(self._check_build)
         self._timer.start()
@@ -532,7 +541,7 @@ class IrView(QtWidgets.QWidget):
 
     def export_csv(self, path: str | None = None) -> None:
         if not self.res:
-            QtWidgets.QMessageBox.information(self, "Peaks", "Zuerst analysieren.")
+            QtWidgets.QMessageBox.information(self, translate("Peaks"), translate("Zuerst analysieren."))
             return
         if path is None:
             path, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Peaks als CSV", "", "CSV (*.csv)")
@@ -586,6 +595,7 @@ class IrView(QtWidgets.QWidget):
     def analyse(self) -> None:
         if not self.path:
             return
+        before = copy.deepcopy(self.res)
         formula = self.formula.text().strip() or None
         QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.CursorShape.WaitCursor)
         try:
@@ -593,10 +603,71 @@ class IrView(QtWidgets.QWidget):
                                      baseline=self.base.isChecked(), atr=self.atr.isChecked())
         except (Exception, SystemExit) as e:
             self._clear_analysis()
-            QtWidgets.QMessageBox.warning(self, "Analyse fehlgeschlagen", str(e))
+            QtWidgets.QMessageBox.warning(self, translate("Analyse fehlgeschlagen"), translate(str(e)))
             return
         finally:
             QtWidgets.QApplication.restoreOverrideCursor()
+        self._record_analysis(before, "IR-Analyse")
+        self._render_analysis()
+
+    def _record_analysis(self, before, label):
+        after = copy.deepcopy(self.res)
+        self.undo_stack.push(lambda: self._restore_analysis(after), lambda: self._restore_analysis(before), label)
+
+    def _restore_analysis(self, result):
+        self.res = copy.deepcopy(result)
+        if self.res is None:
+            self.peaks.setRowCount(0)
+            self.groups.setRowCount(0)
+            self.notes.clear()
+            self.metrics.set([])
+            self.line_edit.clear()
+            self._struct()
+            self._annotate()
+        else:
+            self._render_analysis()
+
+    def _delete_peaks(self):
+        if not self.res:
+            return
+        selected = {i.row() for i in self.peaks.selectedIndexes()}
+        if not selected:
+            return
+        before = copy.deepcopy(self.res)
+        self.res["peaks"] = [p for i, p in enumerate(self.res["peaks"]) if i not in selected]
+        self._record_analysis(before, "Banden löschen")
+        self._render_analysis()
+
+    def state(self):
+        return {"path": str(self.path) if self.path else None, "ref": str(self.ref) if self.ref else None,
+                "formula": self.formula.text(), "smiles": self.smiles.text(), "atr": self.atr.isChecked(),
+                "baseline": self.base.isChecked(), "trans": self.trans.isChecked(), "prom": self.prom.value(),
+                "analysed": self.res is not None, "diff": self.diff_cb.isChecked(),
+                "diff_k": self.diff_k.value(), "diff_auto": self.diff_k.value() == 0,
+                "peaks": [p["cm-1"] for p in self.res["peaks"]] if self.res is not None else None}
+
+    def restore(self, state, path=None, ref=None):
+        self.formula.setText(state.get("formula", ""))
+        self.smiles.setText(state.get("smiles", ""))
+        self.atr.setChecked(state.get("atr", False))
+        self.base.setChecked(state.get("baseline", False))
+        self.trans.setChecked(state.get("trans", True))
+        self.prom.setValue(state.get("prom", 0.05))
+        self.diff_k.setValue(0 if state.get("diff_auto", False) else state.get("diff_k", 0))
+        self.diff_cb.setChecked(state.get("diff", False))
+        if path:
+            self.open_path(path)
+            if self.path and state.get("analysed"):
+                self.analyse()
+                if self.res is not None and state.get("peaks") is not None:
+                    keep = set(state["peaks"])
+                    self.res["peaks"] = [p for p in self.res["peaks"] if p["cm-1"] in keep]
+                    self._render_analysis()
+            if self.path and ref:
+                self.set_reference(ref)
+        self.undo_stack.clear()
+
+    def _render_analysis(self):
         r = self.res
         _fill(self.groups, [[g["group"], f"{g['p']:.2f}", ", ".join(f"{e['cm-1']} ({e['band']})" for e in g["evidence"])]
                             for g in r["groups"] if g["p"] >= 0.2])
@@ -609,7 +680,7 @@ class IrView(QtWidgets.QWidget):
                          + (f" · dagegen: {', '.join(x['against'])}" if x["against"] else ""))
         if "DBE" in r:
             extra.insert(0, f"Doppelbindungsäquivalente (DBE): {r['DBE']:g}")
-        self.notes.setText("<br>".join(f"• {n}" for n in extra))
+        self.notes.setText("<br>".join(f"• {translate(n)}" for n in extra))
         top = sorted(r["peaks"], key=lambda p: -p["rel_int"])[:4]
         likely = [g["group"] for g in r["groups"] if g["p"] >= 0.8]
         tiles = [("Banden", str(len(r["peaks"]))),

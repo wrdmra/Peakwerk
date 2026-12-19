@@ -146,6 +146,11 @@ gehen mit in die Projektkopie.
 
 ## Weitere Werkzeuge im Menü
 
+**Rechner … (Strg+Umschalt+R):** Einheiten, Karplus, ESI-Addukte, Chromatographie-Kennzahlen,
+Randles–Ševčík und Gitterparameter in einem Dialog. Zusätzlich stehen DSC-Kinetik,
+Kristallinität, AB-System und Kendrick-Defekt zur Verfügung. Zahlen akzeptieren Komma oder Punkt;
+die Ergebnisse lassen sich als Text kopieren.
+
 - **Diffusion (DOSY) auswerten …:** Gradient (in % von g_max oder absolut) und Signalintensität eintragen oder aus der Zwischenablage
   einfügen; mit δ, Δ, Temperatur und Viskosität ergibt sich D (± Fehler) und der Radius nach Stokes-Einstein, dazu das Diagramm ln I gegen b.
 - **Kalibriergerade (UV/Vis) …:** Konzentration und Extinktion; Steigung, R², Nachweis- (3,3·s/m) und Bestimmungsgrenze (10·s/m),
@@ -330,7 +335,8 @@ oben und links, sonst die Maximalprojektion.
 ## Auswertung speichern
 
 **Menü → Auswertung speichern** (Strg+S) legt eine `.aprog`-Datei an: Verarbeitung, Referenz, Peaks, Integrale,
-Multipletts, Literaturtext, qNMR-Eingaben, 2D-Schwellen und Kreuzpeaks, IR-Einstellungen. Die Spektren werden beim Öffnen wieder
+Multipletts, Literaturtext, qNMR-Eingaben, 2D-Schwellen und Kreuzpeaks, IR-Einstellungen, IR-Differenzreferenz,
+Williamson–Hall-Auswahl und Tabellenwerte aus DOSY, UV-Kalibrierung und Arrhenius/Eyring. Die Spektren werden beim Öffnen wieder
 aus den Bruker-Ordnern gelesen (auch wenn Ordner und Auswertung zusammen verschoben wurden). Beim Beenden fragt das
 Programm nach, wenn etwas ungespeichert ist. **Strg+E** exportiert das Spektrum als PNG (2400 px) oder SVG.
 **Menü → Bericht als PDF** (Strg+P) schreibt für das aktuelle 1D-Spektrum eine A4-Seite mit Kopfdaten, Spektrum,
@@ -366,7 +372,7 @@ C–O, NO2) bestimmt und mit den gefundenen (p ≥ 0,5) verglichen: „erwartet 
 „unerwartet“. Das SMILES wird in der Auswertung gespeichert und steht im PDF-Bericht.
 **Referenz abziehen:** Mit „Referenz abziehen (Differenz)“ zeigt eine grüne Kurve Probe − k·Referenz (Lösungsmittel- oder
 Hintergrundabzug). Der Faktor k ist automatisch (kleinste Quadrate über den gemeinsamen Bereich) oder von Hand einstellbar.
-Der Schalter wird noch nicht in der Auswertung gespeichert.
+Referenz, Faktor, automatische Skalierung und Differenzschalter werden in der Auswertung gespeichert.
 
 ## MS (HRMS)
 
@@ -395,6 +401,14 @@ Reiter **MS** (`peakwerk/ms/`), auch ohne Spektrum nutzbar:
   `Anal. calcd for C13H18O2: C 75.69, H 8.80. Found: C 75.52, H 8.91.`
 - Eingaben und Spektrum werden in der `.aprog`-Auswertung gespeichert; **Bericht als PDF** (Strg+P) mit Spektrum,
   HRMS-Zeile, Isotopenmuster, Kandidaten und Peaks.
+
+## DC-Laufmittel
+
+Der Reiter **DC** berechnet binäre Laufmittelgemische für Kieselgel, Aluminiumoxid und RP-18.
+Die Literaturwerte und Modellparameter stammen aus der Tabelle DC-Laufmitteloptimierung v5.
+Die Abschätzung nach Snyder und die Selektivitätsparameter liefern bis zu 20 mischbare Alternativen.
+Rezepte können als CSV geladen und Alternativen als CSV gespeichert werden.
+Rf-Werte sind nicht vorhersagbar; alle Vorschläge sind experimentell zu prüfen.
 
 ## UV/Vis
 

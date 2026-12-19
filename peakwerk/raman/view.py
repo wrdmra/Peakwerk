@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from ..i18n import tr, KeyComboBox
+
 from collections.abc import Callable
 from pathlib import Path
 
@@ -31,7 +33,7 @@ class RamanView(QtWidgets.QWidget):
         self.plot, self.vb = make_plot("Raman-Verschiebung / cm⁻¹")
         self.vb.invertX(False)
         self.plot.getPlotItem().showAxis("left")
-        self.plot.setLabel("left", "Intensität")
+        self.plot.setLabel("left", tr("Intensität"))
         self.raw = self.plot.plot([], [], pen=pg.mkPen("#b8c4d6", width=1))
         self.base = self.plot.plot([], [], pen=pg.mkPen("#9aa5b5", width=1, style=QtCore.Qt.PenStyle.DashLine))
         self.curve = self.plot.plot([], [], pen=pg.mkPen(BLUE, width=1.4))
@@ -39,17 +41,17 @@ class RamanView(QtWidgets.QWidget):
         self.name = QtWidgets.QLabel("Kein Raman-Spektrum geladen.")
         self.name.setObjectName("infoCard")
         self.name.setWordWrap(True)
-        self.laser = QtWidgets.QComboBox(editable=True)
+        self.laser = KeyComboBox(editable=True)
         self.laser.addItems(["532", "633", "785", "1064", "488", "514"])
-        self.laser.setToolTip("Anregungswellenlänge in nm")
+        self.laser.setToolTip(tr("Anregungswellenlänge in nm"))
         self.conditions = QtWidgets.QLineEdit(placeholderText="z. B. solid, 10 mW, 10 × 10 s")
         self.use_base = QtWidgets.QCheckBox("Basislinie abziehen (Fluoreszenz)")
         self.use_base.setChecked(True)
         self.width = QtWidgets.QDoubleSpinBox(decimals=0, minimum=20, maximum=2000, value=150, suffix=" cm⁻¹")
-        self.width.setToolTip("Breiter als jede Bande; kleiner = Basislinie folgt stärker")
+        self.width.setToolTip(tr("Breiter als jede Bande; kleiner = Basislinie folgt stärker"))
         self.lo = QtWidgets.QDoubleSpinBox(decimals=0, minimum=0, maximum=4000, value=100, suffix=" cm⁻¹")
         self.rel = QtWidgets.QDoubleSpinBox(decimals=2, minimum=0.01, maximum=0.9, singleStep=0.01, value=0.05)
-        self.rel.setToolTip("Mindest-Prominenz einer Bande (Anteil der stärksten)")
+        self.rel.setToolTip(tr("Mindest-Prominenz einer Bande (Anteil der stärksten)"))
         for w in (self.width, self.lo, self.rel):
             w.valueChanged.connect(lambda _: self.analyse())
         self.use_base.toggled.connect(lambda _: self.analyse())
@@ -98,11 +100,11 @@ class RamanView(QtWidgets.QWidget):
         try:
             self.x, self.y = core.load(path)
         except (OSError, ValueError) as e:
-            QtWidgets.QMessageBox.warning(self, "Raman", str(e))
+            QtWidgets.QMessageBox.warning(self, tr("Raman"), tr(str(e)))
             return
         self.path = path
-        self.name.setText(f"<b>{ui.breakable(path.name)}</b><br>{self.x.min():.0f}–{self.x.max():.0f} cm⁻¹, {len(self.x)} Punkte"
-                          + (f"<br>{h}" if (h := core.hint(path)) else ""))
+        self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.x.min():.0f}–{self.x.max():.0f} cm⁻¹, {len(self.x)} Punkte"
+                          + (f"<br>{h}" if (h := core.hint(path)) else "")))
         self.analyse()
         self.vb.autoRange(padding=0.05)
 
@@ -155,7 +157,7 @@ class RamanView(QtWidgets.QWidget):
             if "I2D/IG" in self.c:
                 tiles += [("2D", f"{self.c['2D']:.0f} cm⁻¹"), ("I2D/IG (Höhen)", f"{self.c['I2D/IG']:.2f}")]
         self.metrics.set(tiles)
-        self.info.setText(self.ir_note + ("." if self.ir_note else ""))
+        self.info.setText(tr(self.ir_note) + ("." if self.ir_note else ""))
         self.line_edit.setText(self.exp_line())
 
     def showEvent(self, e) -> None:  # IR kann inzwischen ausgewertet sein

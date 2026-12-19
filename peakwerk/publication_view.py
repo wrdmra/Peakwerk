@@ -1,4 +1,6 @@
 """Vorschau und Auswahl für das Publikationspaket."""
+
+from .i18n import tr
 from pathlib import Path
 
 from PySide6 import QtCore as C, QtWidgets as W
@@ -33,7 +35,7 @@ class PublicationDialog(W.QDialog):
         for s in self.sections:
             item = W.QListWidgetItem(f"{s.label}   ·   {s.source}", self.listing)
             item.setCheckState(C.Qt.CheckState.Checked)
-            item.setToolTip(s.warning or s.text or s.label)
+            item.setToolTip(tr(s.warning or s.text or s.label))
         split.addWidget(self.listing)
         panel = W.QWidget()
         right = W.QVBoxLayout(panel)
@@ -53,7 +55,7 @@ class PublicationDialog(W.QDialog):
         layout.addWidget(self.warnings, 1)
         layout.addWidget(W.QLabel("Die Stilvorlagen sind an Zeitschriften angelehnt. Vor Einreichung die Autorenvorgaben prüfen."))
         footer = W.QDialogButtonBox(W.QDialogButtonBox.StandardButton.Close)
-        footer.button(W.QDialogButtonBox.StandardButton.Close).setText("Schließen")
+        footer.button(W.QDialogButtonBox.StandardButton.Close).setText(tr("Schließen"))
         footer.rejected.connect(self.reject)
         self.copy = footer.addButton("Text kopieren", W.QDialogButtonBox.ButtonRole.ActionRole)
         self.copy.clicked.connect(lambda: W.QApplication.clipboard().setText(self.preview.toPlainText()))
@@ -96,8 +98,8 @@ class PublicationDialog(W.QDialog):
         try:
             folder = publication_export.export(Path(target), self.content, self.language.currentText())
         except (OSError, ValueError, RuntimeError) as exc:
-            W.QMessageBox.warning(self, "Export fehlgeschlagen", str(exc))
+            W.QMessageBox.warning(self, tr("Export fehlgeschlagen"), tr(str(exc)))
             return
         finally:
             W.QApplication.restoreOverrideCursor()
-        W.QMessageBox.information(self, "Publikationspaket gespeichert", str(folder))
+        W.QMessageBox.information(self, tr("Publikationspaket gespeichert"), tr(str(folder)))

@@ -1,5 +1,7 @@
 """Dialog „Messreihe“ (Roadmap 2.0.0): Probenliste mit Messstatus und offenen Prüfungen, Referenz, Vorlage,
 Vorschau für eine Probe, fortsetzbare Auswertung der Reihe und Berichte."""
+
+from .i18n import tr, translated_items
 import json
 from pathlib import Path
 
@@ -53,7 +55,7 @@ class SeriesDialog(W.QDialog):
         low.addWidget(self.output, 2)
         trend = W.QVBoxLayout()  # Trenddiagramm: ein Kennwert über die Proben der Reihe
         self.trend_key = W.QComboBox()
-        self.trend_key.setToolTip("Kennwert über die Proben der Reihe auftragen (nur ausgewertete, einbezogene Proben)")
+        self.trend_key.setToolTip(tr("Kennwert über die Proben der Reihe auftragen (nur ausgewertete, einbezogene Proben)"))
         self.trend_key.currentIndexChanged.connect(lambda _: self.draw_trend())
         trend.addWidget(self.trend_key)
         self.trend_plot = pg.PlotWidget()
@@ -83,7 +85,7 @@ class SeriesDialog(W.QDialog):
         die Messdaten bleiben unberührt, betroffene Methoden werten beim nächsten Lauf neu aus. ``reset``: Abweichung löschen."""
         src, rows = self.current(), self.selected_rows()
         if not rows or (src is None and not reset):
-            self.output.setPlainText("Keine Probe ausgewählt.")
+            self.output.setPlainText(tr("Keine Probe ausgewählt."))
             return
         own = json.loads(json.dumps(series.template_for(self.ser, src))) if not reset else None
         for r in rows:
@@ -92,8 +94,8 @@ class SeriesDialog(W.QDialog):
                 s.pop("template", None)
             elif s is not src:
                 s["template"] = json.loads(json.dumps(own))
-        self.output.setPlainText(f"Einstellung {'zurückgesetzt' if reset else 'übernommen'} für {len(rows)} Proben. "
-                                 "„Reihe auswerten“ wertet die geänderten Methoden neu aus.")
+        self.output.setPlainText(tr(f"Einstellung {'zurückgesetzt' if reset else 'übernommen'} für {len(rows)} Proben. "
+                                 "„Reihe auswerten“ wertet die geänderten Methoden neu aus."))
         self.refresh()
 
     def export_csv(self, path: str | None = None):
@@ -104,9 +106,9 @@ class SeriesDialog(W.QDialog):
         try:
             series._csv(Path(path), series.TABLE_HEAD, series.table(self.ser))
         except OSError as exc:
-            W.QMessageBox.warning(self, "CSV", f"Nicht gespeichert: {exc}")
+            W.QMessageBox.warning(self, tr("CSV"), tr(f"Nicht gespeichert: {exc}"))
             return
-        self.output.setPlainText(f"Ergebnistabelle ({len(self.ser['samples'])} Proben) gespeichert: {path}")
+        self.output.setPlainText(tr(f"Ergebnistabelle ({len(self.ser['samples'])} Proben) gespeichert: {path}"))
 
     def refresh(self):
         series.fill(self.ser)  # alte Sitzungen: Vorlage für neue Methoden ergänzen
@@ -117,7 +119,7 @@ class SeriesDialog(W.QDialog):
         row = self.table.currentRow()
         chosen = self.selected_rows()
         self.table.setColumnCount(len(ms) + 2)
-        self.table.setHorizontalHeaderLabels(["Probe", *(series.LABELS[m] for m in ms), "Offene Prüfungen"])
+        self.table.setHorizontalHeaderLabels(translated_items(["Probe", *(series.LABELS[m] for m in ms), "Offene Prüfungen"]))
         self.table.setRowCount(len(self.ser["samples"]))
         colors = {"ok": "#1e7b34", "fehlt": "#7a7a7a"}
         for i, s in enumerate(self.ser["samples"]):
@@ -136,9 +138,9 @@ class SeriesDialog(W.QDialog):
                     st = s.get("status", {}).get(ms[j - 1], "")
                     item.setForeground(QtGui.QColor(colors.get(st, "#b03a2e" if st.startswith(("Fehler", "Datei"))
                                                                else "#4a4a4a")))
-                    item.setToolTip(s["files"].get(ms[j - 1]) or "keine Datei")
+                    item.setToolTip(tr(s["files"].get(ms[j - 1]) or "keine Datei"))
                 if j == len(ms) + 1 and checks:
-                    item.setToolTip("\n".join(checks))
+                    item.setToolTip(tr("\n".join(checks)))
                 self.table.setItem(i, j, item)
         if self.ser["samples"]:
             self.table.selectRow(min(max(row, 0), len(self.ser["samples"]) - 1))
@@ -167,7 +169,7 @@ class SeriesDialog(W.QDialog):
         self.trend_curve.setData(np.arange(1, len(vals) + 1, dtype=float),
                                  np.array([np.nan if v is None else v for _, v in vals], dtype=float))
         self.trend_plot.getAxis("bottom").setTicks([[(i, n) for i, (n, _) in enumerate(vals, 1)]])
-        self.trend_plot.setLabel("left", self.trend_key.currentText().split(": ", 1)[-1] if key else "")
+        self.trend_plot.setLabel("left", tr(self.trend_key.currentText().split(": ", 1)[-1] if key else ""))
 
     # ------------------------------------------------------------------ Aktionen
 
@@ -196,8 +198,8 @@ class SeriesDialog(W.QDialog):
                                           "endo_up": thermal.endo_up.isChecked(), "rel": thermal.rel.value()},
                               "xrd": {"anode": xrd.anode.currentText(), "min_rel": xrd.min_rel.value(),
                                       "instr": xrd.instr.value(), "k": xrd.k.value()}}
-        self.output.setPlainText("Vorlage aus den Reitern übernommen. Vor dem Auswerten mit „Vorschau“ an einer "
-                                 "Probe prüfen. Geänderte Parameter werten die betroffenen Methoden neu aus.")
+        self.output.setPlainText(tr("Vorlage aus den Reitern übernommen. Vor dem Auswerten mit „Vorschau“ an einer "
+                                 "Probe prüfen. Geänderte Parameter werten die betroffenen Methoden neu aus."))
         self.refresh()
 
     def set_reference(self):
@@ -276,7 +278,7 @@ class SeriesDialog(W.QDialog):
     def run(self):
         todo = [s for s in self.ser["samples"] if not s.get("excluded")]
         if not todo:
-            self.output.setPlainText("Keine einbezogenen Proben.")
+            self.output.setPlainText(tr("Keine einbezogenen Proben."))
             return
         bar = W.QProgressDialog("Messreihe wird ausgewertet …", "Abbrechen", 0, len(todo), self)
         bar.setWindowModality(QtCore.Qt.WindowModality.WindowModal)
@@ -306,6 +308,6 @@ class SeriesDialog(W.QDialog):
         try:
             out = series.write_reports(self.ser, Path(folder))
         except OSError as exc:  # z. B. Ordner existiert schon
-            W.QMessageBox.warning(self, "Berichte", f"Nicht gespeichert: {exc}")
+            W.QMessageBox.warning(self, tr("Berichte"), tr(f"Nicht gespeichert: {exc}"))
             return
-        self.output.setPlainText(f"{len(out)} Dateien in {folder}: Probenberichte, vergleich.csv, messdateien.csv.")
+        self.output.setPlainText(tr(f"{len(out)} Dateien in {folder}: Probenberichte, vergleich.csv, messdateien.csv."))

@@ -1,4 +1,6 @@
 """Verfeinerungsläufe vergleichen, ohne die geöffnete Struktur zu ersetzen."""
+
+from ..i18n import tr, KeyComboBox, translated_items
 import csv
 import html
 from pathlib import Path
@@ -29,7 +31,7 @@ class CompareView(QtWidgets.QWidget):
         self._paths, self._prov = [], []
         self.reference = _label()
         self.status = _label()
-        self.runs = QtWidgets.QComboBox()
+        self.runs = KeyComboBox()
         self.runs.setSizeAdjustPolicy(QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.runs.currentIndexChanged.connect(self.refresh)
         self.add = ui.button("Läufe hinzufügen …", self.choose, primary=True)
@@ -55,11 +57,11 @@ class CompareView(QtWidgets.QWidget):
         self.history = _table(["Kennzahl"])
         self.history_notes = _label()
         self.trend = pg.PlotWidget(background="w")
-        self.trend.setLabel("bottom", "Lauf (Reihenfolge der Liste, 1 = geöffnete Struktur)")
-        self.trend.setLabel("left", "R-Wert")
+        self.trend.setLabel("bottom", tr("Lauf (Reihenfolge der Liste, 1 = geöffnete Struktur)"))
+        self.trend.setLabel("left", tr("R-Wert"))
         self.trend.addLegend()
         self.trend.setMaximumHeight(220)
-        self.run_pick = QtWidgets.QComboBox()
+        self.run_pick = KeyComboBox()
         self.run_pick.currentIndexChanged.connect(lambda _: self._show_run())
         self.run_info = _label()
         self.run_note = QtWidgets.QLineEdit(placeholderText="Eigene Notiz zu diesem Lauf")
@@ -135,8 +137,8 @@ class CompareView(QtWidgets.QWidget):
             self.preferred = None  # bevorzugter Lauf entfernt
         star = lambda p: ("★ " if self.preferred and self.preferred[0] == p else "") + ("✗ " if p in self.failed else "")  # noqa: E731
         self.history.setColumnCount(1 + len(runs))
-        self.history.setHorizontalHeaderLabels(["Kennzahl", *(f"{star(p)}{k} · {name}" for k, (p, (name, _))
-                                                              in enumerate(zip(self._paths, runs), 1))])
+        self.history.setHorizontalHeaderLabels(translated_items(["Kennzahl", *(f"{star(p)}{k} · {name}" for k, (p, (name, _))
+                                                              in enumerate(zip(self._paths, runs), 1))]))
         table = [[name, *(compare.DASH if v is None else f"{v:.{compare.digits(name)}f}" for v in values)]
                  for name, *values in rows]
         table.append(["Programm", *(v or compare.DASH for v, _, _ in self._prov)])
@@ -172,9 +174,9 @@ class CompareView(QtWidgets.QWidget):
             self.run_note.clear()
             return
         version, inputs, log = self._prov[k]
-        self.run_info.setText(f"Programm: {version or 'unbekannt'} · Eingabedateien: "
+        self.run_info.setText(tr(f"Programm: {version or 'unbekannt'} · Eingabedateien: "
                               f"{', '.join(p.name for p in inputs) or 'keine gleichnamigen gefunden'} · "
-                              f"Protokoll: {log.name if log else 'keine .lst gefunden'}")
+                              f"Protokoll: {log.name if log else 'keine .lst gefunden'}"))
         self.run_note.setText(self.meta.get(self._paths[k], {}).get("note", ""))
         mine = bool(self.preferred) and self.preferred[0] == self._paths[k]
         self.prefer.setText("Markierung aufheben" if mine else "Als bevorzugt markieren")
@@ -210,24 +212,24 @@ class CompareView(QtWidgets.QWidget):
         _fill(self.metrics, [])
         _fill(self.atoms, [])
         if not name:
-            self.status.setText("Weitere CIF-, RES- oder INS-Dateien als Lauf B hinzufügen.")
+            self.status.setText(tr("Weitere CIF-, RES- oder INS-Dateien als Lauf B hinzufügen."))
             return
         if name in self.failed:
-            self.status.setText(f"Lauf B ist fehlgeschlagen und wird nicht verglichen. {self.failed[name]}")
+            self.status.setText(tr(f"Lauf B ist fehlgeschlagen und wird nicht verglichen. {self.failed[name]}"))
             return
         try:
             candidate = core.read(Path(name))
             self.result = compare.compare((self.owner.d, self.owner.lps), candidate)
         except (ValueError, RuntimeError, OSError, IndexError, OverflowError) as exc:
-            self.status.setText(f"Lauf B konnte nicht verglichen werden. {exc}")
+            self.status.setText(tr(f"Lauf B konnte nicht verglichen werden. {exc}"))
             return
         notes = " ".join(self.result.notes)
         self.status.setText((f"Prüfen · {notes} " if notes else "") +
                             "Differenz B − A. Gleichen Reflexsatz und Ursprung prüfen. — bedeutet fehlend.")
         _fill(self.metrics, self.result.metrics)
         _fill(self.atoms, self.result.atoms)
-        self.summary.setText(f"{len(self.result.atoms)} geänderte oder mehrdeutige Atomnamen · "
-                             "Zuordnung nach Namen, einschließlich Nebenlagen")
+        self.summary.setText(tr(f"{len(self.result.atoms)} geänderte oder mehrdeutige Atomnamen · "
+                             "Zuordnung nach Namen, einschließlich Nebenlagen"))
         self.export.setEnabled(True)
 
     def state(self):
@@ -300,4 +302,4 @@ class CompareView(QtWidgets.QWidget):
             try:
                 self.write_csv(Path(name))
             except OSError as exc:
-                QtWidgets.QMessageBox.warning(self, "CSV-Export", str(exc))
+                QtWidgets.QMessageBox.warning(self, tr("CSV-Export"), tr(str(exc)))

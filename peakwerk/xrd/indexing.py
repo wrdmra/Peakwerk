@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from itertools import product
+from math import isfinite
+
+from .lattice import cell_volume, two_theta
 
 
 @dataclass
@@ -22,4 +26,35 @@ def assign_hkl(two_thetas: list[float], cell: tuple[float, float, float, float, 
     Ergebnis: Liste gleicher Länge wie ``two_thetas``, ``None`` wo nichts passt.
     # shortcut: Auslöschungsregeln des Gitters (F, I, C …) werden nicht angewendet, bei Bedarf nachrüsten.
     ``cell`` ohne genau sechs Werte, ``wavelength`` ≤ 0, ``tol_deg`` < 0 oder ``max_index`` < 1: ``ValueError``."""
-    raise NotImplementedError
+    if len(cell) != 6 or not all(isfinite(x) for x in cell):
+        raise ValueError("Sechs endliche Zellparameter erforderlich.")
+    if not all(0 < angle < 180 for angle in cell[3:]):
+        raise ValueError("Zellwinkel müssen zwischen 0 und 180 Grad liegen.")
+    cell_volume(*cell)
+    if not isfinite(wavelength) or wavelength <= 0 or not isfinite(tol_deg) or tol_deg < 0:
+        raise ValueError("Wellenlänge muss positiv und Toleranz nicht negativ sein.")
+    if not isinstance(max_index, int) or max_index < 1:
+        raise ValueError("Maximaler Index muss eine positive ganze Zahl sein.")
+    if not two_thetas:
+        return []
+
+    candidates = []
+    for hkl in product(range(-max_index, max_index + 1), repeat=3):
+        if next((i for i in hkl if i), 0) <= 0:
+            continue
+        angle = two_theta(*hkl, *cell[:3], wavelength, *cell[3:])
+        if angle is not None:
+            candidates.append((hkl, angle))
+
+    matches = []
+    for measured in two_thetas:
+        nearby = [(hkl, angle, abs(angle - measured)) for hkl, angle in candidates
+                  if abs(angle - measured) <= tol_deg]
+        if not nearby:
+            matches.append(None)
+            continue
+        best_distance = min(distance for _, _, distance in nearby)
+        tied = [(hkl, angle) for hkl, angle, distance in nearby if distance - best_distance < 1e-9]
+        hkl, angle = min(tied, key=lambda pair: (sum(i*i for i in pair[0]), tuple(-i for i in pair[0])))
+        matches.append(HklMatch(hkl, angle, angle - measured))
+    return matches

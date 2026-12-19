@@ -89,3 +89,25 @@ def test_ungueltige_eingaben_melden_status(q):
     m = dc.analyse(q)
     assert m.status != "OK" and m.strength is None
     assert dc.alternatives(q) == []
+
+@pytest.mark.parametrize("query, expected, pairs, deltas", [
+    (dc.Query("Toluol", "Aceton", 80, 20, "Aluminiumoxid", exclude=["Benzol", "Tetrachlormethan"]),
+     (0.410, 2.94, 0.150, "VIa"),
+     [("Toluol", "Dimethylsulfoxid (DMSO)", "95:5", 91), ("Toluol", "Ethylacetat", "80:20", 90),
+      ("Toluol", "1,4-Dioxan", "85:15", 87)],
+     [0.000706515650788331, 0.00766751796829618, -0.00907115196620667]),
+    (dc.Query("Wasser", "Methanol", 50, 50, "RP-18", exclude=["Benzol", "Tetrachlormethan"]),
+     (1.500, 7.65, 0.881, "II"),
+     [("Wasser", "Ethanol", "60:40", 86), ("Wasser", "Isopropanol (2-Propanol)", "65:35", 85),
+      ("Wasser", "Tetrahydrofuran (THF)", "65:35", 62)],
+     [-0.06, -0.03, 0.04]),
+])
+def test_weitere_excel_rezepte(query, expected, pairs, deltas):
+    # Excel CalculateFull, Blatt Laufmittelrechner: K7–K12 sowie Zeilen 18–20.
+    m = dc.analyse(query)
+    assert m.status == "OK"
+    assert (m.strength, m.polarity_index, m.etn) == pytest.approx(expected[:3], abs=0.0005)
+    assert m.group == expected[3]
+    alternatives = dc.alternatives(query, 3)
+    assert [(a.a, a.b, a.ratio, round(a.score)) for a in alternatives] == pairs
+    assert [a.d_strength for a in alternatives] == pytest.approx(deltas, abs=1e-10)

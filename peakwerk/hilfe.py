@@ -75,6 +75,11 @@ Ist das Absorptionsspektrum derselben Lösung im UV/Vis-Reiter geöffnet, wird d
 Prüfe Q-Peaks, Strukturauffälligkeiten und Verfeinerungen; für Karten stehen Fo und Fo − Fc zur Verfügung.
 Die Ansicht lässt sich als PNG, SVG oder einseitige PDF-Abbildung speichern; der Kristallbericht kann ebenfalls als PDF erstellt werden.
 Bei Elektronendichtekarten exportiert „CCP4 speichern“ das ganze Volumen.""",
+    "DcView": """Der DC-Reiter vergleicht binäre Laufmittelgemische für Kieselgel, Aluminiumoxid und RP-18.
+Wähle Lösungsmittel, Volumenanteile und optional das Gesamtvolumen; die Anteile werden normiert.
+Bis zu 20 mischbare Alternativen werden nach Ähnlichkeit sortiert; Ausschlüsse und ein Chlorfilter sind einstellbar.
+Doppelklick übernimmt eine Alternative, CSV lädt Rezepte oder speichert die Ergebnistabelle.
+Alle Berechnungen sind Abschätzungen nach Snyder. Rf-Werte lassen sich nicht vorhersagen; Vorschläge experimentell prüfen.""",
     "DlsView": """Die DLS-Auswertung analysiert Partikelgrößenverteilungen und Korrelationsdaten aus dynamischer Lichtstreuung.
 Öffne CSV/TXT-Exporte mit Größenklassen, Intensitäts-, Volumen- oder Anzahlverteilung und optionalen Korrelogrammdaten.
 Das Histogramm zeigt die Größenverteilung auf logarithmischer Achse; D10, D50, D90, gewichteter Mittelwert, Modus und Span werden berechnet.
@@ -85,4 +90,90 @@ Der Experimentalteil enthält eine DLS-Zeile, die nach der PXRD-Zeile steht.""",
 
 def hilfe_text(widget) -> str:
     """Hilfetext der Methode, zu der das Widget gehört (leer, wenn es keinen gibt)."""
-    return HILFE.get(type(widget).__name__, "")
+    from . import i18n
+    return (HELP_EN if i18n.LANG == "en" else HILFE).get(type(widget).__name__, "")
+
+HELP_EN = {
+    "NmrView": """NMR analysis processes 1D and 2D spectra for studying molecular structures.
+Open a Bruker sample folder with experiment numbers or a single experiment; existing pdata/1 is read, otherwise the FID is processed.
+For 1D spectra, evaluate phase, baseline, reference, zero-filling, peaks, integrals and multiplets.
+Automatic analysis adds fragments and structure matching; COSY, TOCSY, NOESY/ROESY, HSQC and HMBC are shown as 2D contour plots.
+Pick cross-peaks or determine region integrals in 2D spectra; multiple spectra of the same nucleus can be compared.
+Commands include lb, gb, ssb, wdw, si, ph0/ph1, ef/ft, efp/fp, apk, abs, sref, pp, int, mana, sino and help.
+Drag to zoom; double-click shows the entire spectrum; Ctrl+mouse wheel zooms in 2D spectra.""",
+    "IrView": """IR analysis finds bands and functional groups in infrared spectra.
+Open CSV or JCAMP-DX, Bruker OPUS (.0, .1, …), or Thermo/Galactic SPC (.spc) files.
+Molecular formula, ATR correction and baseline can optionally be considered; results show peaks, groups, structure and notes.
+Overlay a second spectrum as a reference and compare correlation and bands found only in the sample or reference.
+Create a PDF report with Ctrl+P; the peak table can be copied or saved as CSV.""",
+    "MsView": """MS analysis determines exact masses, isotope patterns and possible molecular formulas.
+Open mass spectra as CSV/TXT, mzXML, mzML, MGF, JCAMP-DX or AIA-MS-CDF; mzML.gz is also supported.
+Enter a molecular formula or SMILES, ion, method and measured m/z for the HRMS error in ppm.
+Peaks are picked; formula search ranks candidates by ppm and can compare isotope patterns to a loaded spectrum.
+For LC-MS, TIC, EIC and MS2 support analysis of scan time, m/z windows and fragments.
+Inputs and spectra are saved in the .aprog analysis; the PDF report (Ctrl+P) includes the spectrum and results.""",
+    "UvView": """UV/Vis analysis determines absorption bands, extinction coefficients and optical band gaps.
+Open CSV/TXT, Thermo/Galactic SPC (.spc) or JCAMP-DX in UV/Vis format.
+The program recognises wavelength or wavenumber and absorbance or %T; λmax can be determined above a selectable wavelength.
+Concentration and path length give ε using Lambert–Beer, absorption edge and band gap; Tauc analysis is also available.
+For solids, diffuse reflectance can be analysed using Kubelka–Munk; results and spectrum are retained in the .aprog analysis.
+Create the PDF report with Ctrl+P.""",
+    "ChromView": """HPLC/GC analysis finds peaks and calculates retention times and area fractions in a chromatogram.
+Open CSV/TXT/ASC or AIA/ANDI CDF files; time in minutes or seconds is recognised.
+Peaks are detected from the signal-to-noise ratio and their boundaries, areas and area percentages are displayed in a table.
+Time window, dead time and minimum area can be specified; for chiral phases, ee and resolution Rs are calculated.
+The table can be copied to Excel; create a PDF report with Ctrl+P, and settings are saved in the .aprog analysis.""",
+    "ThermalView": """Thermal analysis evaluates thermogravimetric TGA and DSC measurements.
+Open CSV or TXT instrument exports; temperature, mass and heat-flow columns are recognised by their headers.
+TGA shows mass losses, steps, onsets, DTG maxima, Td5% and residue at the final temperature.
+DSC determines endothermic and exothermic peaks with onset, peak, end and enthalpy; ΔH requires the heating rate.
+Create a PDF report with Ctrl+P; analysis is saved in the .aprog file.""",
+    "XrdView": """PXRD analysis examines powder diffraction patterns and compares reflections with references.
+Open .xy, CSV/TXT/DAT, PANalytical .xrdml, Bruker .brml or Rigaku .rasx/.ras files.
+Reflections are determined with background correction; 2θ, d spacing, relative intensity, full width at half maximum and Scherrer crystallite size are displayed.
+Compare reference reflections from CIF or a calculated or measured diffraction pattern with the detected reflections.
+Create a PDF report with Ctrl+P; analysis and reference are saved in the .aprog file.""",
+    "PlView": """Fluorescence analysis determines emission maxima, Stokes shift and relative quantum yield.
+Open an emission spectrum as CSV/TXT with wavelength and intensity.
+Maxima are analysed with relative intensity and full width at half maximum; excitation stray light is excluded above the selected region.
+Display a UV/Vis spectrum for comparison; standards allow relative quantum yield and the emission spectrum yields CIE coordinates.
+Compare excitation spectra with UV/Vis bands; results are saved in the analysis and reported as PDF.""",
+    "CvView": """CV analysis evaluates cyclic voltammograms and assigns anodic and cathodic redox peaks.
+Open CSV/TXT or Gamry DTA, BioLogic EC-Lab MPT or CH Instruments text files.
+Measurement order is retained; forward and reverse scans are separated and redox pairs are evaluated with Epa, Epc, E1/2 and ΔEp.
+A ferrocene pair can be used as reference to determine HOMO, LUMO and the electrochemical band gap.
+Create a PDF report with Ctrl+P; the analysis is saved.""",
+    "DecayView": """Lifetime analysis fits exponential models to time-resolved decay curves.
+Open TCSPC time and count data as CSV/TXT; seconds are converted to ns, while µs and ms are selectable for phosphorescence.
+Fit 1–3 exponential terms with Poisson weighting, with or without IRF; set the fitting interval in fields or by dragging.
+Results include lifetimes, amplitudes, intensity fractions and averages; Φ provides kr and knr.
+Stern–Volmer series can be determined from τ or intensity; results are saved and included in the characterisation paragraph and sample report.""",
+    "EprView": """EPR analysis determines g values, linewidths and hyperfine structure from derivative spectra.
+Open CSV/TXT or Bruker BES3T (.DSC/.DTA) and ESP/WinEPR (.par/.spc); microwave frequency is read from the header.
+Lines are identified from maximum–minimum pairs; field and frequency yield g values and linewidth ΔBpp.
+For hyperfine multiplets, giso and nuclear coupling A are determined; double integration provides a relative measure of spin count.""",
+    "RamanView": """Raman analysis determines bands and intensities in Raman spectra.
+Open CSV/TXT, Thermo/Galactic SPC (.spc) or JCAMP-DX in Raman format.
+A SNIP baseline corrects the fluorescence background; bands are displayed with relative intensity, full width at half maximum and assignment.
+Carbon materials are evaluated for D, G and 2D bands and ID/IG and I2D/IG.
+An analysed IR spectrum can be used to compare positions; the experimental-section sentence summarises Raman bands.""",
+    "CdView": """CD analysis evaluates circular dichroism and Cotton effects.
+Open CSV/TXT files with wavelength and CD in mdeg, ΔA or Δε.
+Using concentration and path length, Δε and molar ellipticity are calculated; positive and negative extrema and zero crossings are determined.
+If an absorption spectrum of the same solution is open in UV/Vis, the dissymmetry factor g_abs is calculated.""",
+    "CifView": """The crystal module displays crystal structures from structure and refinement files and supports their assessment.
+Open CIF, RES or INS files; suitable reflection files such as FCF or HKL can be loaded for electron density maps.
+Check Q peaks, structural alerts and refinements; Fo and Fo − Fc maps are available.
+Save the view as PNG, SVG or single-page PDF; the crystal report can also be created as PDF.
+For electron density maps, “Save CCP4” exports the whole volume.""",
+    "DcView": """The TLC tab compares binary eluent mixtures for silica gel, alumina and RP-18.
+Choose solvents, volume ratios and optional total volume; ratios are normalised.
+Up to 20 miscible alternatives are sorted by similarity; exclusions and a chlorinated-solvent filter can be configured.
+Double-click an alternative to adopt it; CSV loads recipes or saves the results table.
+All calculations are Snyder estimates. Rf values cannot be predicted; test suggestions experimentally.""",
+    "DlsView": """DLS analysis evaluates particle size distributions and correlation data from dynamic light scattering.
+Open CSV/TXT exports with size bins, intensity, volume or number distributions and optional correlogram data.
+The histogram shows size distribution on a logarithmic axis; D10, D50, D90, weighted mean, mode and span are calculated.
+Cumulants analysis of g2(τ) determines Z-average and PDI according to ISO 22412; temperature and viscosity can be configured.
+The experimental section includes a DLS sentence after the PXRD sentence.""",
+}

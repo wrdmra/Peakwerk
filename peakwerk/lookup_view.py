@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from .i18n import tr
+
 from pathlib import Path
 
 from PySide6 import QtCore, QtWidgets
@@ -19,7 +21,7 @@ class LookupDialog(QtWidgets.QDialog):
     def __init__(self, window, kind: str = "pubchem", fetch=lookup.fetch_text) -> None:
         super().__init__(window)
         self.win, self.kind, self.fetch, self.chosen, self.rows = window, kind, fetch, None, []
-        self.setWindowTitle("Substanz bei PubChem suchen" if kind == "pubchem" else "Struktur aus der COD laden")
+        self.setWindowTitle(tr("Substanz bei PubChem suchen" if kind == "pubchem" else "Struktur aus der COD laden"))
         self.resize(640, 420)
         self.query = QtWidgets.QLineEdit(placeholderText="Name oder CAS-Nummer" if kind == "pubchem" else "Name oder Formel")
         self.query.returnPressed.connect(self.search)
@@ -43,7 +45,7 @@ class LookupDialog(QtWidgets.QDialog):
             self.rows = (lookup.lookup_name(q, self.fetch) if self.kind == "pubchem" else lookup.search_cod(q, self.fetch))
         except (ConnectionError, ValueError) as e:
             self.rows = []
-            self.status.setText(f"Abfrage nicht möglich: {e}")
+            self.status.setText(tr(f"Abfrage nicht möglich: {e}"))
             _fill(self.table, [])
             return
         finally:
@@ -64,16 +66,16 @@ class LookupDialog(QtWidgets.QDialog):
                 if hasattr(v, "smiles"):
                     v.smiles.setText(self.chosen.smiles)
                     v.smiles.editingFinished.emit()
-            self.status.setText(f"SMILES {self.chosen.smiles} übernommen.")
+            self.status.setText(tr(f"SMILES {self.chosen.smiles} übernommen."))
         else:
             try:
                 cif = lookup.fetch_cod_cif(self.chosen.code, self.fetch)
             except (ConnectionError, LookupError, ValueError) as e:
-                self.status.setText(f"Abruf nicht möglich: {e}")
+                self.status.setText(tr(f"Abruf nicht möglich: {e}"))
                 return
             local = QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.StandardLocation.AppLocalDataLocation)
             path = Path(local) / "cod" / f"{self.chosen.code}.cif"
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(cif, encoding="utf-8")
             self.win.open_path(path)
-            self.status.setText(f"{path.name} geladen.")
+            self.status.setText(tr(f"{path.name} geladen."))

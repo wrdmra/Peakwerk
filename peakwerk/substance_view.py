@@ -1,4 +1,6 @@
 """Gemeinsame Ansicht für Chargen, vorhandene Bibliotheken und Fremdsignale."""
+
+from .i18n import tr, translated_items
 from dataclasses import replace
 import sqlite3
 
@@ -56,7 +58,7 @@ class SubstanceDialog(W.QDialog):
         self.status = W.QLabel(wordWrap=True, textFormat=C.Qt.TextFormat.PlainText)
         layout.addWidget(self.status)
         self.table = W.QTableWidget(0, 7)
-        self.table.setHorizontalHeaderLabels(["Referenz", "Charge", "Formel", "¹H", "¹³C", "IR · r", "Quelle"])
+        self.table.setHorizontalHeaderLabels(translated_items(["Referenz", "Charge", "Formel", "¹H", "¹³C", "IR · r", "Quelle"]))
         self.table.setEditTriggers(W.QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSelectionMode(W.QAbstractItemView.SelectionMode.SingleSelection)
         self.table.setSelectionBehavior(W.QAbstractItemView.SelectionBehavior.SelectRows)
@@ -72,7 +74,7 @@ class SubstanceDialog(W.QDialog):
         self.tabs.addTab(self.sources, "Datenquellen")
         layout.addWidget(self.tabs, 2)
         footer = W.QDialogButtonBox(W.QDialogButtonBox.StandardButton.Close)
-        footer.button(W.QDialogButtonBox.StandardButton.Close).setText("Schließen")
+        footer.button(W.QDialogButtonBox.StandardButton.Close).setText(tr("Schließen"))
         footer.rejected.connect(self.reject)
         copy = footer.addButton("Text kopieren", W.QDialogButtonBox.ButtonRole.ActionRole)
         copy.clicked.connect(lambda: W.QApplication.clipboard().setText(self.tabs.currentWidget().toPlainText()))
@@ -179,9 +181,9 @@ class SubstanceDialog(W.QDialog):
                 lines.append(f"Referenz ¹³C  {ref.solvent_c}    {db._ppm(ref.c)}")
             self.details.setPlainText("\n".join(filter(None, lines)))
         else:
-            self.details.setPlainText("Keine passende Referenz. Filter prüfen oder eine Probe speichern.")
+            self.details.setPlainText(tr("Keine passende Referenz. Filter prüfen oder eine Probe speichern."))
         if self.sample.currentIndex() or not self.use_nmr.isChecked():
-            self.foreign.setPlainText("Für die Fremdsignalprüfung die aktuelle Probe mit ¹H-NMR auswählen.")
+            self.foreign.setPlainText(tr("Für die Fremdsignalprüfung die aktuelle Probe mit ¹H-NMR auswählen."))
             return
         notes = db.impurities(self.data, ref, self.records)
         notes.extend(self.peak_notes)
@@ -214,8 +216,8 @@ class SubstanceDialog(W.QDialog):
         form.addRow("Notiz", note)
         form.addRow(W.QLabel(f"{len(entry.h)} ¹H-Signale · {len(entry.c)} ¹³C-Signale · IR " + ("ja" if entry.grid else "nein")))
         buttons = W.QDialogButtonBox(W.QDialogButtonBox.StandardButton.Save | W.QDialogButtonBox.StandardButton.Cancel)
-        buttons.button(W.QDialogButtonBox.StandardButton.Save).setText("Speichern")
-        buttons.button(W.QDialogButtonBox.StandardButton.Cancel).setText("Abbrechen")
+        buttons.button(W.QDialogButtonBox.StandardButton.Save).setText(tr("Speichern"))
+        buttons.button(W.QDialogButtonBox.StandardButton.Cancel).setText(tr("Abbrechen"))
         buttons.accepted.connect(dialog.accept)
         buttons.rejected.connect(dialog.reject)
         form.addRow(buttons)
@@ -225,7 +227,7 @@ class SubstanceDialog(W.QDialog):
             try:
                 db.save(self.window.substance_path, entry)
             except (ValueError, sqlite3.Error, OSError) as exc:
-                W.QMessageBox.warning(self, "Charge nicht gespeichert", str(exc))
+                W.QMessageBox.warning(self, tr("Charge nicht gespeichert"), tr(str(exc)))
                 continue
             self.search.clear()
             self.fragment.clear()

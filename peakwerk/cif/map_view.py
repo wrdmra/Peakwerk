@@ -1,4 +1,6 @@
 """Schnitte durch die Fourier-Karte und optionaler externer SHELX-Lauf."""
+
+from ..i18n import tr, KeyComboBox, translated_items
 from pathlib import Path
 import shutil
 import tempfile
@@ -15,9 +17,9 @@ class MapView(QtWidgets.QWidget):
     def __init__(self, owner):
         super().__init__()
         self.owner = owner
-        self.mode = QtWidgets.QComboBox()
+        self.mode = KeyComboBox()
         self.mode.addItems(["Fo − Fc", "Fo"])
-        self.axis = QtWidgets.QComboBox()
+        self.axis = KeyComboBox()
         self.axis.addItems(["x konstant", "y konstant", "z konstant"])
         self.axis.setCurrentIndex(2)
         self.slider = QtWidgets.QSlider(QtCore.Qt.Orientation.Horizontal)
@@ -46,7 +48,7 @@ class MapView(QtWidgets.QWidget):
             box.valueChanged.connect(lambda _: (self.draw(), self.update_surfaces()))
             self.levels_sigma.append(box)
         self.iso = QtWidgets.QCheckBox("Isoflächen im Modell")
-        self.iso.setToolTip("Dichte bei den Konturhöhen (±σ) als Fläche über den sichtbaren Strukturteil (2 Å Rand) in der Strukturansicht")
+        self.iso.setToolTip(tr("Dichte bei den Konturhöhen (±σ) als Fläche über den sichtbaren Strukturteil (2 Å Rand) in der Strukturansicht"))
         self.opacity = QtWidgets.QSlider(QtCore.Qt.Orientation.Horizontal, minimum=5, maximum=100, value=35,
                                          toolTip="Deckkraft der Isoflächen")
         self.opacity.setMaximumWidth(90)
@@ -59,11 +61,11 @@ class MapView(QtWidgets.QWidget):
             self.plot.addItem(item)
         self.extrema = []
         self.extrema_table = QtWidgets.QTableWidget(0, 6)
-        self.extrema_table.setHorizontalHeaderLabels(["Kartenextremum", "x", "y", "z", "ρ / e Å⁻³", "ρ / σ"])
+        self.extrema_table.setHorizontalHeaderLabels(translated_items(["Kartenextremum", "x", "y", "z", "ρ / e Å⁻³", "ρ / σ"]))
         self.extrema_table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
         self.extrema_table.setMaximumHeight(150)
-        self.extrema_table.setToolTip("Lokale Extrema der berechneten Karte (Kreise). Symmetrieäquivalente Stellen zählen einmal. Doppelklick zeigt die Stelle. "
-                                      "Rauten sind Q-Peaks aus der RES-Datei.")
+        self.extrema_table.setToolTip(tr("Lokale Extrema der berechneten Karte (Kreise). Symmetrieäquivalente Stellen zählen einmal. Doppelklick zeigt die Stelle. "
+                                      "Rauten sind Q-Peaks aus der RES-Datei."))
         self.extrema_table.cellDoubleClicked.connect(lambda row, _: self.show_point(*self.extrema[row][:2]))
         self.point = QtWidgets.QLabel()
         self.point.setWordWrap(True)
@@ -88,7 +90,7 @@ class MapView(QtWidgets.QWidget):
         layout.addWidget(self.status)
         self.slider.valueChanged.connect(self.draw)
         self.plot.scene().sigMouseClicked.connect(self._clicked)
-        self.plot.setToolTip("Klick in die Karte: Koordinaten, Dichte und nächste Atome an dieser Stelle")
+        self.plot.setToolTip(tr("Klick in die Karte: Koordinaten, Dichte und nächste Atome an dieser Stelle"))
         self.axis.currentIndexChanged.connect(self.plane)
         self.mode.currentIndexChanged.connect(self.calculate)
         self.reset()
@@ -109,11 +111,11 @@ class MapView(QtWidgets.QWidget):
         for button in (self.export, self.picture):
             button.setEnabled(False)
         self.update_surfaces()
-        self.status.setText("Struktur öffnen und zugehörige Reflexe laden (HKLF 4 oder FCF LIST 4/6).")
+        self.status.setText(tr("Struktur öffnen und zugehörige Reflexe laden (HKLF 4 oder FCF LIST 4/6)."))
 
     def choose(self):
         if not self.owner.path:
-            self.status.setText("Zuerst die passende CIF-, RES- oder INS-Datei öffnen.")
+            self.status.setText(tr("Zuerst die passende CIF-, RES- oder INS-Datei öffnen."))
             return
         path, _ = QtWidgets.QFileDialog.getOpenFileName(self, "Reflexe öffnen", str(self.owner.path.parent),
                                                         "Reflexe (*.fcf *.hkl)")
@@ -124,14 +126,14 @@ class MapView(QtWidgets.QWidget):
         self.reset()
         self.owner.tabs.setCurrentWidget(self)
         if not self.owner.path:
-            self.status.setText("Bitte zuerst die passende Kristallstruktur öffnen.")
+            self.status.setText(tr("Bitte zuerst die passende Kristallstruktur öffnen."))
             return
         try:
             self.data = maps.load(path, self.owner.d, self.owner.lps, self.owner.path.suffix.lower() != ".cif")
             self.path = path
             self.calculate()
         except (ValueError, RuntimeError, OSError, IndexError, OverflowError) as exc:
-            self.status.setText(f"{path.name} konnte nicht ausgewertet werden. {exc}")
+            self.status.setText(tr(f"{path.name} konnte nicht ausgewertet werden. {exc}"))
 
     def calculate(self):
         if self.data is None:
@@ -140,15 +142,15 @@ class MapView(QtWidgets.QWidget):
             self.grid = self.data.grid(self.mode.currentIndex() == 0)
         except (ValueError, RuntimeError, MemoryError) as exc:
             self.reset()
-            self.status.setText(f"Keine Karte berechnet. {exc}")
+            self.status.setText(tr(f"Keine Karte berechnet. {exc}"))
             return
         a = self.grid.array
         low, high = float(a.min()), float(a.max())
         limit = max(abs(low), abs(high), 1e-10)
         self.levels = (-limit, limit)
-        self.status.setText(f"{self.path.name} · {len(self.data.indices)} unabhängige Reflexe · {self.data.source}\n"
+        self.status.setText(tr(f"{self.path.name} · {len(self.data.indices)} unabhängige Reflexe · {self.data.source}\n"
                             f"Minimum {low:.4g} · Maximum {high:.4g} · σ = {maps.sigma(self.grid):.4g} e/Å³ · "
-                            "Rot negativ · Weiß null · Blau positiv")
+                            "Rot negativ · Weiß null · Blau positiv"))
         self.extrema = maps.extrema(self.grid)
         sigma = maps.sigma(self.grid)
         self.extrema_table.setRowCount(len(self.extrema))
@@ -169,8 +171,8 @@ class MapView(QtWidgets.QWidget):
         axis = self.axis.currentIndex()
         self.slider.setRange(0, self.grid.array.shape[axis] - 1)
         x, y = [key for i, key in enumerate("xyz") if i != axis]
-        self.plot.setLabel("bottom", x + " (fraktionell)")
-        self.plot.setLabel("left", y + " (fraktionell)")
+        self.plot.setLabel("bottom", tr(x + " (fraktionell)"))
+        self.plot.setLabel("left", tr(y + " (fraktionell)"))
         self.draw()
         self.plot.setRange(xRange=(0, 1), yRange=(0, 1), padding=.02)
 
@@ -180,7 +182,7 @@ class MapView(QtWidgets.QWidget):
         axis, n = self.axis.currentIndex(), self.slider.value()
         a = self.grid.array
         section = np.take(a, n, axis=axis)
-        self.position.setText(f"{'xyz'[axis]} = {n/a.shape[axis]:.4f}")
+        self.position.setText(tr(f"{'xyz'[axis]} = {n/a.shape[axis]:.4f}"))
         self.image.setImage(section, autoLevels=False, levels=self.levels)
         self.image.setRect(QtCore.QRectF(-.5/section.shape[0], -.5/section.shape[1], 1, 1))
         sigma = maps.sigma(self.grid)
@@ -247,7 +249,7 @@ class MapView(QtWidgets.QWidget):
         path, _ = QtWidgets.QFileDialog.getSaveFileName(
             self, "Kartenschnitt speichern", str(self.path.with_suffix("")) + "-schnitt.png", "PNG (*.png)")
         if path and not self.save_image(path):
-            QtWidgets.QMessageBox.warning(self, "Bild", f"{path} konnte nicht geschrieben werden.")
+            QtWidgets.QMessageBox.warning(self, tr("Bild"), tr(f"{path} konnte nicht geschrieben werden."))
 
     def save_image(self, path):
         """PNG des Schnitts mit Bildunterschrift; die Angaben stehen zusätzlich als PNG-Text „Description“."""
@@ -265,8 +267,8 @@ class MapView(QtWidgets.QWidget):
         painter.setPen(QtGui.QColor("#222222"))
         painter.drawText(QtCore.QRect(10, pix.height() + 10, width - 20, box.height()), flags, text)
         painter.end()
-        img.setText("Description", text)
-        img.setText("Software", "Peakwerk")
+        img.setText(tr("Description"), text)
+        img.setText(tr("Software"), "Peakwerk")
         return img.save(str(path), "PNG")
 
     def _clicked(self, event):
@@ -304,12 +306,12 @@ class MapView(QtWidgets.QWidget):
             try:
                 maps.write_grid(self.grid, path)
             except (RuntimeError, OSError) as exc:
-                QtWidgets.QMessageBox.warning(self, "Export", str(exc))
+                QtWidgets.QMessageBox.warning(self, tr("Export"), tr(str(exc)))
 
     def run_external(self):
         source = self.owner.path
         if not source or source.suffix.lower() not in (".ins", ".res"):
-            QtWidgets.QMessageBox.information(self, "SHELX", "Zuerst eine INS- oder RES-Datei öffnen.")
+            QtWidgets.QMessageBox.information(self, tr("SHELX"), tr("Zuerst eine INS- oder RES-Datei öffnen."))
             return
         hkl, _ = QtWidgets.QFileDialog.getOpenFileName(self, "HKL-Datei auswählen", str(source.parent), "HKL (*.hkl)")
         if not hkl:
@@ -321,7 +323,7 @@ class MapView(QtWidgets.QWidget):
         try:
             folder = prepare_job(source, Path(hkl))
         except (OSError, ValueError) as exc:
-            QtWidgets.QMessageBox.warning(self, "SHELX", str(exc))
+            QtWidgets.QMessageBox.warning(self, tr("SHELX"), tr(str(exc)))
             return
         job = QtCore.QProcess(self)
         self.job = job
@@ -329,11 +331,11 @@ class MapView(QtWidgets.QWidget):
         job.setProcessChannelMode(QtCore.QProcess.ProcessChannelMode.MergedChannels)
         job.setStandardOutputFile(str(folder / "lauf.log"))
         self.external.setEnabled(False)
-        self.external.setText("SHELX läuft …")
+        self.external.setText(tr("SHELX läuft …"))
 
         def done(ok):
             self.external.setEnabled(True)
-            self.external.setText("SHELX starten …")
+            self.external.setText(tr("SHELX starten …"))
             job.deleteLater()
             self.offer_result(folder, ok)
 
@@ -346,7 +348,7 @@ class MapView(QtWidgets.QWidget):
         path, error = job_result(folder, ok)
         text = (f"Lauf fehlgeschlagen: {error}." if error else f"Lauf beendet: {path.name}.") + \
             f"\nProtokoll und Ausgaben in\n{folder}\n\nIn den Verlauf der Läufe übernehmen?"
-        answer = QtWidgets.QMessageBox.question(self, "SHELX", text)
+        answer = QtWidgets.QMessageBox.question(self, tr("SHELX"), tr(text))
         if answer == QtWidgets.QMessageBox.StandardButton.Yes:
             self.owner.comparison.add_result(path, error)
 

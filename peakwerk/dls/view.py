@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from ..i18n import tr, KeyComboBox
+
 from pathlib import Path
 
 import numpy as np
@@ -30,7 +32,7 @@ class DlsView(QtWidgets.QWidget):
         self.plot, self.vb = make_plot("d / nm")
         self.vb.invertX(False)
         self.plot.getPlotItem().showAxis("left")
-        self.plot.setLabel("left", "Anteil / %")
+        self.plot.setLabel("left", tr("Anteil / %"))
         # BarGraphItem kennt keinen Log-Modus: Balken liegen bei log10(d), die Achse beschriftet 10^x
         self.plot.getPlotItem().getAxis("bottom").setLogMode(True)
         self.bars = pg.BarGraphItem(x=[], height=[], width=1, brush=BAR_C, pen=pg.mkPen(BLUE, width=0.8))
@@ -39,7 +41,7 @@ class DlsView(QtWidgets.QWidget):
         self.g2_plot, self.g2_vb = make_plot("τ / µs")
         self.g2_vb.invertX(False)
         self.g2_plot.getPlotItem().showAxis("left")
-        self.g2_plot.setLabel("left", "g2 − 1")
+        self.g2_plot.setLabel("left", tr("g2 − 1"))
         self.g2_plot.setLogMode(x=True)
         self.g2_plot.setMinimumHeight(160)
         self.g2_curve = self.g2_plot.plot([], [], pen=None, symbol="o", symbolSize=3, symbolBrush=BLUE,
@@ -50,17 +52,17 @@ class DlsView(QtWidgets.QWidget):
         self.name = QtWidgets.QLabel("Keine DLS-Messung geladen.")
         self.name.setObjectName("infoCard")
         self.name.setWordWrap(True)
-        self.basis = QtWidgets.QComboBox()
-        self.basis.setToolTip("Gewichtung der Verteilung (nur die in der Datei vorhandenen)")
+        self.basis = KeyComboBox()
+        self.basis.setToolTip(tr("Gewichtung der Verteilung (nur die in der Datei vorhandenen)"))
         self.t = QtWidgets.QDoubleSpinBox(decimals=1, minimum=-20, maximum=150, value=25.0, suffix=" °C")
         self.eta = QtWidgets.QDoubleSpinBox(decimals=4, minimum=0.01, maximum=1000, singleStep=0.01, value=0.8872,
                                             suffix=" mPa·s")
-        self.eta.setToolTip("Viskosität des Dispersionsmittels (Wasser 25 °C: 0,8872 mPa·s)")
+        self.eta.setToolTip(tr("Viskosität des Dispersionsmittels (Wasser 25 °C: 0,8872 mPa·s)"))
         self.n = QtWidgets.QDoubleSpinBox(decimals=3, minimum=1.0, maximum=2.0, singleStep=0.001, value=1.330)
-        self.n.setToolTip("Brechungsindex des Dispersionsmittels (Wasser: 1,330)")
+        self.n.setToolTip(tr("Brechungsindex des Dispersionsmittels (Wasser: 1,330)"))
         self.lam = QtWidgets.QDoubleSpinBox(decimals=1, minimum=200, maximum=2000, value=633.0, suffix=" nm")
         self.theta = QtWidgets.QDoubleSpinBox(decimals=1, minimum=1, maximum=179, value=173.0, suffix=" °")
-        self.theta.setToolTip("Streuwinkel (Zetasizer Rückstreuung 173°, klassisch 90°)")
+        self.theta.setToolTip(tr("Streuwinkel (Zetasizer Rückstreuung 173°, klassisch 90°)"))
         f = QtWidgets.QFormLayout()
         f.addRow("Temperatur", self.t)
         f.addRow("Viskosität η", self.eta)
@@ -110,14 +112,14 @@ class DlsView(QtWidgets.QWidget):
         try:
             self.data = core.load(path)
         except (OSError, ValueError) as e:
-            QtWidgets.QMessageBox.warning(self, "DLS", str(e))
+            QtWidgets.QMessageBox.warning(self, tr("DLS"), tr(str(e)))
             return
         self.path = path
         d = self.data
         parts = [f"{len(d.d)} Größenklassen, {d.d.min():.3g}–{d.d.max():.4g} nm"] if len(d.d) else []
         if d.tau is not None:
             parts.append(f"g2(τ) mit {len(d.tau)} Punkten")
-        self.name.setText(f"<b>{ui.breakable(path.name)}</b><br>" + ", ".join(parts))
+        self.name.setText(f"<b>{ui.breakable(path.name)}</b><br>" + ", ".join(tr(h) for h in parts))
         self.basis.blockSignals(True)
         keep = self.basis.currentData()
         self.basis.clear()

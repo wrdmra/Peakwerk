@@ -41,7 +41,9 @@ Aus SER neu verarbeiten (Betrag)
 Aus TopSpin
 Aus Zwischenablage einfügen (Strg+V)
 Ausbeute
+Ausgangsgemisch
 Ausgewählte entfernen
+Ausschlussliste (bis 8)
 Aussehen
 Auswahl auf Reihen-Vorlage zurücksetzen
 Auswerten ab
@@ -53,6 +55,7 @@ Automatisch
 Automatisch auswerten
 Automatische Phase
 Banden ab
+Banden löschen
 Bandenbereiche anzeigen
 Bandlücke
 Basislinie (Gummiband)
@@ -84,11 +87,13 @@ CSV speichern …
 Charakterisierung
 Charakterisierung für den Experimentalteil …
 Charge
+Chlorierte Lösungsmittel ausschließen
 Chromatogramm (HPLC/GC) öffnen …
 Chromatogramm (LC-MS)
 Chromatogramm öffnen …
 Cursor: –
 Cyclovoltammogramm öffnen …
+DC-Rezepte öffnen …
 DLS-Messung (Partikelgröße) öffnen …
 DLS-Messung öffnen …
 Datei …
@@ -122,10 +127,13 @@ Einzelne Bindung …
 Element
 Elementaranalyse (CHNS)
 Elementarzelle
+Elementarzelle …
 Elemente
 Emission des Standards laden …
 Emissionsspektrum öffnen …
+English interface (after restart)
 Entfernen
+Ergebnis kopieren
 Erste Zeile: Probe ohne Löscher ([Q] = 0). Dezimalkomma geht.
 Evans
 Exakte Masse & HRMS
@@ -278,16 +286,21 @@ Quantenausbeute (relativ)
 RMSD zu anderer Struktur
 RMSD zu anderer Struktur …
 Raman-Spektrum öffnen …
+Rechner
+Rechner …
 Referenz abziehen (Differenz)
 Referenz entfernen
 Referenz laden …
 Referenzvergleich
 Reihe auswerten
 Reinheit Std.
+Rezepte öffnen …
+Rf-Werte lassen sich nicht vorhersagen. Alle Vorschläge sind experimentell zu prüfen.
 Ringe und π–π-Kontakte
 SHELX läuft …
 SHELX starten …
 SMILES
+SMILES übernehmen
 SSB
 Scherrer K
 Schichtdicke
@@ -315,16 +328,21 @@ Stern-Volmer …
 Strahlung
 Streuwinkel θ
 Strg+1 bis 9: Methode wählen · Strg+0: diese Seite
+Struktur aus der COD laden …
 Struktur öffnen und zugehörige Reflexe laden (HKLF 4 oder FCF LIST 4/6).
 Struktur öffnen …
 Strukturaufklärung …
 Strukturen vergleichen
+Substanz bei PubChem suchen
+Substanz bei PubChem suchen …
 Substanzdatenbank und Fremdsignale …
+Suchen
 Summenformel
 Summenformel aus m/z
 Summenformel suchen
 Symmetrisieren (sym)
 TGA/DSC-Messung öffnen …
+Tabelle als CSV speichern …
 Tabelle als CSV …
 Tabelle kopieren
 Tabelle kopieren (für Excel)
@@ -363,6 +381,7 @@ Zuerst Ebene A setzen.
 Zuerst die passende CIF-, RES- oder INS-Datei öffnen.
 Zuletzt geöffnet
 Zuletzt geöffnete Dateien und Auswertungen
+Zuordnung nach 2θ-Lage; systematische Auslöschungen werden nicht berücksichtigt.
 Zurücksetzen
 Zwei verschiedene Integrale aus der Tabelle wählen (Nr. = Zeile).
 Zyklus

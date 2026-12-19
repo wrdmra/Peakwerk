@@ -3,6 +3,8 @@ einfügbar), Parameter, Ergebnistext und Diagramm; gerechnet wird in den Kernen 
 
 from __future__ import annotations
 
+from .i18n import tr, translated_items
+
 import re
 from collections.abc import Callable
 
@@ -23,12 +25,12 @@ class TableFitDialog(QtWidgets.QDialog):
                  compute: Callable[[np.ndarray, dict], tuple[str, Plot]], hint: str = "",
                  parent: QtWidgets.QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setWindowTitle(title)
+        self.setWindowTitle(tr(title))
         self.setModal(False)
         self.resize(760, 460)
         self.compute, self.params = compute, {k: w for k, _, w in params}
         self.table = QtWidgets.QTableWidget(8, 2)
-        self.table.setHorizontalHeaderLabels(headers)
+        self.table.setHorizontalHeaderLabels(translated_items(headers))
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.setMinimumWidth(240)
         form = QtWidgets.QFormLayout()
@@ -87,17 +89,38 @@ class TableFitDialog(QtWidgets.QDialog):
                     pass
         return np.array(out, float).reshape(-1, 2)
 
+    def state(self) -> dict:
+        return {"rows": [[self.table.item(r, c).text() if self.table.item(r, c) else ""
+                          for c in (0, 1)] for r in range(self.table.rowCount())],
+                "params": {k: (w.value() if hasattr(w, "value") else w.isChecked()) for k, w in self.params.items()}}
+
+    def restore(self, state: dict) -> None:
+        if "rows" in state:
+            self.table.clearContents()
+            self.table.setRowCount(max(8, len(state["rows"])))
+            for r, row in enumerate(state["rows"]):
+                for c, text in enumerate(row[:2]):
+                    if text:
+                        self.table.setItem(r, c, QtWidgets.QTableWidgetItem(str(text)))
+        for k, value in state.get("params", {}).items():
+            if k in self.params:
+                w = self.params[k]
+                if hasattr(w, "setValue"):
+                    w.setValue(value)
+                else:
+                    w.setChecked(value)
+
     def calculate(self) -> None:
         p = {k: (w.value() if hasattr(w, "value") else w.isChecked()) for k, w in self.params.items()}
         try:
             text, pl = self.compute(self.values(), p)
         except ValueError as e:
-            self.result.setText(f"<i>{e}</i>")
+            self.result.setText(tr(f"<i>{e}</i>"))
             return
         self.result.setText(text)
         self.plot.clear()
-        self.plot.setLabel("bottom", pl["xlabel"])
-        self.plot.setLabel("left", pl["ylabel"])
+        self.plot.setLabel("bottom", tr(pl["xlabel"]))
+        self.plot.setLabel("left", tr(pl["ylabel"]))
         self.plot.plot(pl["fx"], pl["fy"], pen=pg.mkPen("#e67e22", width=1.5))
         self.plot.plot(pl["x"], pl["y"], pen=None, symbol="o", symbolSize=7, symbolBrush="#2f6fb3")
 

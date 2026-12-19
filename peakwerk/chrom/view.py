@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from ..i18n import tr, KeyComboBox
+
 from pathlib import Path
 
 import numpy as np
@@ -32,22 +34,22 @@ class ChromView(QtWidgets.QWidget):
         self.name = QtWidgets.QLabel("Kein Chromatogramm geladen.")
         self.name.setObjectName("infoCard")
         self.name.setWordWrap(True)
-        self.method = QtWidgets.QComboBox(editable=True)
+        self.method = KeyComboBox(editable=True)
         self.method.addItems(["HPLC", "UPLC", "GC", "SFC"])
         self.conditions = QtWidgets.QLineEdit(placeholderText="z. B. C18, MeCN/H2O 60:40, 1 mL/min")
         self.detector = QtWidgets.QLineEdit(placeholderText="z. B. 254 nm, FID")
         self.t_from = QtWidgets.QDoubleSpinBox(decimals=2, minimum=0, maximum=1000, value=0, suffix=" min")
-        self.t_from.setToolTip("Peaks erst ab dieser Zeit (Totzeit, Lösungsmittelpeak auslassen)")
+        self.t_from.setToolTip(tr("Peaks erst ab dieser Zeit (Totzeit, Lösungsmittelpeak auslassen)"))
         self.t_to = QtWidgets.QDoubleSpinBox(decimals=2, minimum=0, maximum=1000, value=0, suffix=" min")
-        self.t_to.setToolTip("Peaks nur bis zu dieser Zeit (0 = bis zum Ende)")
+        self.t_to.setToolTip(tr("Peaks nur bis zu dieser Zeit (0 = bis zum Ende)"))
         self.min_pct = QtWidgets.QDoubleSpinBox(decimals=2, minimum=0, maximum=10, value=0.05, suffix=" %")
-        self.min_pct.setToolTip("Kleinere Peaks (Flächen-%) werden verworfen")
+        self.min_pct.setToolTip(tr("Kleinere Peaks (Flächen-%) werden verworfen"))
         self.snr = QtWidgets.QDoubleSpinBox(decimals=0, minimum=3, maximum=1000, value=10)
-        self.snr.setToolTip("Mindesthöhe eines Peaks in Vielfachen des Rauschens")
+        self.snr.setToolTip(tr("Mindesthöhe eines Peaks in Vielfachen des Rauschens"))
         for w in (self.t_from, self.t_to, self.min_pct, self.snr):
             w.valueChanged.connect(lambda _: self.analyse())
         self.chiral = QtWidgets.QCheckBox("chiral: ee aus den zwei größten Peaks")
-        self.chiral.setToolTip("Enantiomerentrennung: ee, Haupt-/Nebenenantiomer und Auflösung Rs")
+        self.chiral.setToolTip(tr("Enantiomerentrennung: ee, Haupt-/Nebenenantiomer und Auflösung Rs"))
         self.chiral.toggled.connect(lambda _: self._line())
         self.ee = ui.muted("")
         self.ee.setWordWrap(True)
@@ -102,10 +104,10 @@ class ChromView(QtWidgets.QWidget):
         try:
             self.t, self.y = core.load(path)
         except (OSError, ValueError) as e:
-            QtWidgets.QMessageBox.warning(self, "HPLC/GC", str(e))
+            QtWidgets.QMessageBox.warning(self, tr("HPLC/GC"), tr(str(e)))
             return
         self.path = path
-        self.name.setText(f"<b>{ui.breakable(path.name)}</b><br>{self.t.min():.2f}–{self.t.max():.2f} min, {len(self.t)} Punkte")
+        self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.t.min():.2f}–{self.t.max():.2f} min, {len(self.t)} Punkte"))
         self.curve.setData(self.t, self.y)
         self.vb.autoRange()
         self.analyse()

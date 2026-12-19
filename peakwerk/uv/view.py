@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from ..i18n import tr, KeyComboBox
+
 from pathlib import Path
 
 import numpy as np
@@ -29,37 +31,37 @@ class UvView(QtWidgets.QWidget):
         self.vb.invertX(False)
         self.vb.fit_y = self._fit_y
         self.plot.getPlotItem().showAxis("left")
-        self.plot.setLabel("left", "Extinktion")
+        self.plot.setLabel("left", tr("Extinktion"))
         self.curve = self.plot.plot([], [], pen=pg.mkPen(BLUE, width=1.4))
 
         self.name = QtWidgets.QLabel("Kein Spektrum geladen.")
         self.name.setObjectName("infoCard")
         self.name.setWordWrap(True)
-        self.solvent = QtWidgets.QComboBox(editable=True)
+        self.solvent = KeyComboBox(editable=True)
         self.solvent.addItems(["MeCN", "MeOH", "EtOH", "CH2Cl2", "CHCl3", "H2O", "THF", "DMSO", "Hexan", "Toluol"])
         self.formula = QtWidgets.QLineEdit(placeholderText="Summenformel oder SMILES (für die Molmasse)")
         self.conc = QtWidgets.QDoubleSpinBox(decimals=4, minimum=0, maximum=1000, value=0, suffix=" mg/mL")
         self.conc_m = QtWidgets.QDoubleSpinBox(decimals=3, minimum=0, maximum=1e6, value=0, suffix=" µmol/L")
-        self.conc_m.setToolTip("Statt mg/mL direkt die Stoffmengenkonzentration (hat Vorrang)")
+        self.conc_m.setToolTip(tr("Statt mg/mL direkt die Stoffmengenkonzentration (hat Vorrang)"))
         self.d = QtWidgets.QDoubleSpinBox(decimals=2, minimum=0.01, maximum=10, value=1.0, suffix=" cm")
         self.lo = QtWidgets.QDoubleSpinBox(decimals=0, minimum=150, maximum=1000, value=200, suffix=" nm")
-        self.lo.setToolTip("Maxima erst ab dieser Wellenlänge (darunter absorbieren Lösungsmittel und Küvette)")
+        self.lo.setToolTip(tr("Maxima erst ab dieser Wellenlänge (darunter absorbieren Lösungsmittel und Küvette)"))
         self.rel = QtWidgets.QDoubleSpinBox(decimals=2, minimum=0.01, maximum=0.5, singleStep=0.01, value=0.05)
-        self.rel.setToolTip("Mindest-Prominenz eines Maximums (Anteil der stärksten Extinktion)")
+        self.rel.setToolTip(tr("Mindest-Prominenz eines Maximums (Anteil der stärksten Extinktion)"))
         self.mw = ui.muted("")
-        self.gap_mode = QtWidgets.QComboBox()
+        self.gap_mode = KeyComboBox()
         self.gap_mode.addItems(["Wendetangente", "Tauc direkt", "Tauc indirekt"])
-        self.gap_mode.setToolTip("Optische Bandlücke: Tangente an die Absorptionskante oder Tauc-Auftragung "
-                                 "(F·hν)² bzw. (F·hν)^½ gegen hν")
+        self.gap_mode.setToolTip(tr("Optische Bandlücke: Tangente an die Absorptionskante oder Tauc-Auftragung "
+                                 "(F·hν)² bzw. (F·hν)^½ gegen hν"))
         self.km = QtWidgets.QCheckBox("Diffuse Reflexion (%R, Kubelka-Munk)")
-        self.km.setToolTip("Festkörper: Datei enthält Reflexion in %; F(R) = (1−R)²/2R statt Extinktion")
+        self.km.setToolTip(tr("Festkörper: Datei enthält Reflexion in %; F(R) = (1−R)²/2R statt Extinktion"))
         self.gap_mode.currentIndexChanged.connect(lambda _: self._tauc_reset())
         self.km.toggled.connect(lambda _: self._tauc_reset())
         self._tauc_range: tuple[float, float] | None = None  # None = automatisch
         self.tauc_res: core.Tauc | None = None
         self.tauc_plot = pg.PlotWidget()
         self.tauc_plot.setBackground(None)
-        self.tauc_plot.setLabel("bottom", "hν / eV")
+        self.tauc_plot.setLabel("bottom", tr("hν / eV"))
         self.tauc_curve = self.tauc_plot.plot([], [], pen=pg.mkPen(BLUE, width=1.4))
         self.tauc_fit = self.tauc_plot.plot([], [], pen=pg.mkPen(PEAK_C, width=1.5))
         self.tauc_region = pg.LinearRegionItem((1, 2), brush=pg.mkBrush(255, 160, 0, 40))
@@ -120,11 +122,11 @@ class UvView(QtWidgets.QWidget):
         try:
             self.x, self.y = core.load(path)
         except (OSError, ValueError) as e:
-            QtWidgets.QMessageBox.warning(self, "UV/Vis", str(e))
+            QtWidgets.QMessageBox.warning(self, tr("UV/Vis"), tr(str(e)))
             return
         self.path = path
-        self.name.setText(f"<b>{ui.breakable(path.name)}</b><br>{self.x.min():.0f}–{self.x.max():.0f} nm, {len(self.x)} Punkte"
-                          + (f"<br>{h}" if (h := core.hint(path)) else ""))
+        self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.x.min():.0f}–{self.x.max():.0f} nm, {len(self.x)} Punkte"
+                          + (f"<br>{h}" if (h := core.hint(path)) else "")))
         self.curve.setData(self.x, self.y)
         self.vb.autoRange()
         self.analyse()
@@ -171,7 +173,7 @@ class UvView(QtWidgets.QWidget):
             b.eps = core.epsilon(b.a, c, self.d.value()) if c else None
         _fill(self.table, [[f"{b.nm:.1f}", f"{b.a:.3f}", f"{b.eps:,.0f}".replace(",", " ") if b.eps else "–",
                             f"{b.lg_eps:.2f}" if b.lg_eps else "–"] for b in self.bands])
-        self.plot.setLabel("left", "−lg R" if self.km.isChecked() else "Extinktion")
+        self.plot.setLabel("left", tr("−lg R" if self.km.isChecked() else "Extinktion"))
         self.tauc_res = None
         if self.gap_mode.currentIndex():
             self._tauc()
@@ -197,14 +199,14 @@ class UvView(QtWidgets.QWidget):
         lo, hi = self._tauc_range or (None, None)
         self.tauc_res = t = core.tauc(self.x, self.y, direct, self.km.isChecked(), lo, hi)
         f = "F(R)" if self.km.isChecked() else "A"
-        self.tauc_plot.setLabel("left", f"({f}·hν)" + ("²" if direct else "^½"))
+        self.tauc_plot.setLabel("left", tr(f"({f}·hν)" + ("²" if direct else "^½")))
         if self.tauc_plot.isHidden():
             self.tauc_plot.show()
             ui.share_plot(self.vsplit)
         if t is None:
             self.tauc_curve.setData([], [])
             self.tauc_fit.setData([], [])
-            self.gap.setText("Tauc: keine ansteigende Kante gefunden – Bereich im Tauc-Plot ziehen.")
+            self.gap.setText(tr("Tauc: keine ansteigende Kante gefunden – Bereich im Tauc-Plot ziehen."))
             self._tiles(None)
             return
         self.tauc_curve.setData(t.e, t.t)

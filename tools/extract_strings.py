@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PAT = re.compile(r'(?:ui\.button|addAction|addMenu|addRow|QLabel|QCheckBox|QPushButton|QGroupBox|setText|setWindowTitle|ui\.muted|ui\.Section)'
-                 r'\(\s*f?"([^"{}\\]{2,120})"')
+                 r'\(\s*(?:(?:tr|translate)\(\s*)?f?"([^"{}\\]{2,120})"')
 
 
 def strings() -> list[str]:

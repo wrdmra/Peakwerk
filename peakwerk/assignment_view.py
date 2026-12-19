@@ -1,4 +1,6 @@
 """Interaktiver Abgleich einer Struktur mit den Signalen der ausgewählten Probe."""
+
+from .i18n import tr, translated_items
 from collections import deque
 from cmath import phase, rect
 from math import pi
@@ -164,7 +166,7 @@ class Molecule(W.QGraphicsView):
             for item in (disk, text):
                 item.setData(0, i)
                 item.setCursor(C.Qt.CursorShape.PointingHandCursor)
-                item.setToolTip(f"{atom.el}{i+1} · {atom.h} H · {states.get(i, 'ohne Signal')}")
+                item.setToolTip(tr(f"{atom.el}{i+1} · {atom.h} H · {states.get(i, 'ohne Signal')}"))
         if self.sceneRect().isEmpty() or self.zoom == 1:
             bounds = G.QPolygonF(points).boundingRect().adjusted(-54, -54, 54, 54)
             self.setSceneRect(bounds.united(C.QRectF(-110, -80, 220, 160)))
@@ -217,7 +219,7 @@ class AssignmentDialog(W.QDialog):
         self.info = W.QLabel(wordWrap=True, textFormat=C.Qt.TextFormat.PlainText)
         layout.addWidget(self.info)
         self.table = W.QTableWidget(0, 5)
-        self.table.setHorizontalHeaderLabels(["Atome", "Umgebung", "Erwartet (ppm)", "Gemessen (ppm)", "Bewertung"])
+        self.table.setHorizontalHeaderLabels(translated_items(["Atome", "Umgebung", "Erwartet (ppm)", "Gemessen (ppm)", "Bewertung"]))
         self.table.setEditTriggers(W.QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(W.QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(W.QAbstractItemView.SelectionMode.SingleSelection)
@@ -229,7 +231,7 @@ class AssignmentDialog(W.QDialog):
         footer.addWidget(W.QLabel("Grün · passt     Orange · prüfen     Grau · offen     |     Bereiche sind Schätzungen."))
         footer.addStretch()
         source = W.QPushButton("Messdaten …")
-        source.clicked.connect(lambda: W.QMessageBox.information(self, "Messdaten", notes or "Keine Messdaten ausgewählt."))
+        source.clicked.connect(lambda: W.QMessageBox.information(self, tr("Messdaten"), tr(notes or "Keine Messdaten ausgewählt.")))
         footer.addWidget(source)
         close = W.QPushButton("Schließen")
         close.clicked.connect(self.accept)
@@ -265,13 +267,13 @@ class AssignmentDialog(W.QDialog):
                     if j == 4:
                         cell.setBackground(G.QColor(COLORS[status]))
                         cell.setForeground(G.QColor("#102b43"))
-                    cell.setToolTip(note or value)
+                    cell.setToolTip(tr(note or value))
                     self.table.setItem(i, j, cell)
         self.plot.clear()
         spec = self.data.spectra.get(self.key)
         if spec is not None:
             self.plot.plot(spec.ppm, spec.real / (np.max(np.abs(spec.real)) or 1), pen=pg.mkPen("#1a596f", width=1.3))
-        self.plot.setLabel("bottom", f"{self.nucleus.currentText()}   δ (ppm)", color="#314a65")
+        self.plot.setLabel("bottom", tr(f"{self.nucleus.currentText()}   δ (ppm)"), color="#314a65")
         self.marker = pg.InfiniteLine(pen=pg.mkPen(BLUE, width=2), movable=False,
                                       label="{value:.3f}", labelOpts={"position": .90, "color": "w", "fill": BLUE})
         self.plot.addItem(self.marker, ignoreBounds=True)
@@ -297,7 +299,7 @@ class AssignmentDialog(W.QDialog):
         self.contact.setCurrentIndex(0)
         self.marker.hide()
         self.highlight({index})
-        self.info.setText(f"{self.mol.atoms[index].el}{index+1} hat keine {self.nucleus.currentText()}-Umgebung.")
+        self.info.setText(tr(f"{self.mol.atoms[index].el}{index+1} hat keine {self.nucleus.currentText()}-Umgebung."))
 
     def select_row(self, i):
         if not 0 <= i < len(self.rows):
@@ -334,7 +336,7 @@ class AssignmentDialog(W.QDialog):
             self.second.hide()
             self.marker.hide()
             self.highlight(set())
-            self.info.setText("Atom, Tabellenzeile oder Signal auswählen.")
+            self.info.setText(tr("Atom, Tabellenzeile oder Signal auswählen."))
             return
         kind, x, y, a, b, fits = self.links[index-1]
         self.table.setCurrentCell(-1, -1)

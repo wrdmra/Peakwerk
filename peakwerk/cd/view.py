@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from ..i18n import tr, KeyComboBox
+
 from pathlib import Path
 from typing import Callable
 
@@ -36,15 +38,15 @@ class CdView(QtWidgets.QWidget):
         self.name = QtWidgets.QLabel("Kein CD-Spektrum geladen.")
         self.name.setObjectName("infoCard")
         self.name.setWordWrap(True)
-        self.unit = QtWidgets.QComboBox()
+        self.unit = KeyComboBox()
         self.unit.addItems(core.UNITS)
-        self.unit.setToolTip("Einheit der Datei (Gerät liefert meist mdeg)")
-        self.solvent = QtWidgets.QComboBox(editable=True)
+        self.unit.setToolTip(tr("Einheit der Datei (Gerät liefert meist mdeg)"))
+        self.solvent = KeyComboBox(editable=True)
         self.solvent.addItems(["MeCN", "MeOH", "EtOH", "CH2Cl2", "CHCl3", "H2O", "THF", "Hexan", "Phosphatpuffer"])
         self.conc = QtWidgets.QDoubleSpinBox(decimals=3, maximum=1e6, suffix=" µmol/L")
         self.d = QtWidgets.QDoubleSpinBox(decimals=3, minimum=0.001, maximum=10, value=1.0, suffix=" cm")
         self.lo = QtWidgets.QDoubleSpinBox(decimals=0, minimum=150, maximum=1000, value=190, suffix=" nm")
-        self.lo.setToolTip("Erst ab dieser Wellenlänge (HT-Spannung zu hoch darunter)")
+        self.lo.setToolTip(tr("Erst ab dieser Wellenlänge (HT-Spannung zu hoch darunter)"))
         self.rel = QtWidgets.QDoubleSpinBox(decimals=2, minimum=0.01, maximum=0.9, singleStep=0.01, value=0.05)
         for w in (self.conc, self.d, self.lo, self.rel):
             w.valueChanged.connect(lambda _: self.analyse())
@@ -94,10 +96,10 @@ class CdView(QtWidgets.QWidget):
         try:
             self.x, self.y = core.load(path)
         except (OSError, ValueError) as e:
-            QtWidgets.QMessageBox.warning(self, "CD", str(e))
+            QtWidgets.QMessageBox.warning(self, tr("CD"), tr(str(e)))
             return
         self.path = path
-        self.name.setText(f"<b>{ui.breakable(path.name)}</b><br>{self.x.min():.0f}–{self.x.max():.0f} nm, {len(self.x)} Punkte")
+        self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.x.min():.0f}–{self.x.max():.0f} nm, {len(self.x)} Punkte"))
         self.analyse()
         self.vb.autoRange(padding=0.08)
 
@@ -111,7 +113,7 @@ class CdView(QtWidgets.QWidget):
         de = core.to_delta_eps(self.y, self.unit.currentText(), c, d)
         self.converted = de is not None
         self.de = de if de is not None else self.y
-        self.plot.setLabel("left", "Δε / L mol⁻¹ cm⁻¹" if self.converted else f"CD / {self.unit.currentText()}")
+        self.plot.setLabel("left", tr("Δε / L mol⁻¹ cm⁻¹" if self.converted else f"CD / {self.unit.currentText()}"))
         self.curve.setData(self.x, self.de)
         self.bs = core.cotton(self.x, self.de, self.lo.value(), self.rel.value())
         if self.converted:
@@ -138,7 +140,7 @@ class CdView(QtWidgets.QWidget):
             info.append("Für Δε Konzentration und Schichtdicke eintragen")
         elif not any(b.g is not None for b in self.bs):
             info.append("g_abs: UV/Vis-Spektrum derselben Lösung im UV/Vis-Reiter öffnen")
-        self.info.setText("; ".join(info) + ("." if info else ""))
+        self.info.setText("; ".join(tr(h) for h in info) + ("." if info else ""))
         self.line_edit.setText(self.exp_line())
 
     def exp_line(self) -> str:

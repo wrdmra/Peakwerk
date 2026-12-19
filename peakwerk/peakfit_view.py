@@ -3,6 +3,8 @@ als Tabelle und als Kurven über dem Spektrum. Der Rechenkern ist `peakfit.fit_p
 
 from __future__ import annotations
 
+from .i18n import tr, KeyComboBox, translated_items
+
 import importlib
 from collections.abc import Callable
 
@@ -29,7 +31,7 @@ class PeakFitDialog(QtWidgets.QDialog):
     def __init__(self, plot: pg.PlotWidget, x, y, peaks: list[dict], to_plot: Callable | None = None,
                  parent: QtWidgets.QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Peakanpassung")
+        self.setWindowTitle(tr("Peakanpassung"))
         self.setModal(False)
         self.plot = plot
         self.x, self.y = np.asarray(x, float), np.asarray(y, float)
@@ -38,14 +40,14 @@ class PeakFitDialog(QtWidgets.QDialog):
         self.result = None
         self.items: list[pg.PlotDataItem] = []
 
-        self.shape = QtWidgets.QComboBox()
+        self.shape = KeyComboBox()
         for t, k in SHAPES:
             self.shape.addItem(t, k)
-        self.baseline = QtWidgets.QComboBox()
+        self.baseline = KeyComboBox()
         for t, k in BASELINES:
             self.baseline.addItem(t, k)
         self.table = QtWidgets.QTableWidget(0, len(HEAD))
-        self.table.setHorizontalHeaderLabels(HEAD)
+        self.table.setHorizontalHeaderLabels(translated_items(HEAD))
         self.table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.ResizeMode.Stretch)
         self.info = ui.Hint()
@@ -78,7 +80,7 @@ class PeakFitDialog(QtWidgets.QDialog):
                 self.table.setItem(r, c, QtWidgets.QTableWidgetItem(t))
 
     def _start_rows(self) -> None:
-        self.info.setText("Startwerte aus der Peakliste; „Anpassen“ rechnet über den sichtbaren Bereich.")
+        self.info.setText(tr("Startwerte aus der Peakliste; „Anpassen“ rechnet über den sichtbaren Bereich."))
         self._set_rows([[str(i + 1), f"{p['x0']:.5g}", f"{p['height']:.5g}", f"{p['width']:.5g}", "–"]
                         for i, p in enumerate(self.peaks)])
 
@@ -104,19 +106,19 @@ class PeakFitDialog(QtWidgets.QDialog):
         m = (self.x >= lo) & (self.x <= hi)
         start = [p for p in self.peaks if lo <= p["x0"] <= hi]
         if m.sum() < 5 + 3 * len(start) or not start:
-            self.info.setText("Im sichtbaren Bereich fehlen Peaks oder Messpunkte – Bereich anpassen.")
+            self.info.setText(tr("Im sichtbaren Bereich fehlen Peaks oder Messpunkte – Bereich anpassen."))
             return
         try:
             pf = importlib.import_module("peakwerk.peakfit")  # lazy: scipy erst beim Anpassen
             res = pf.fit_peaks(self.x[m], self.y[m], [dict(p) for p in start], self.shape.currentData(),
                                self.baseline.currentData())
         except Exception as e:  # Rechenkern darf die Oberfläche nicht beenden
-            self.info.setText(f"Anpassung fehlgeschlagen: {e}")
+            self.info.setText(tr(f"Anpassung fehlgeschlagen: {e}"))
             return
         self.result = res
         self._clear_items()
         if not res.ok:
-            self.info.setText(f"Anpassung nicht erfolgreich: {res.message}")
+            self.info.setText(tr(f"Anpassung nicht erfolgreich: {res.message}"))
             return
         self._set_rows([[str(i + 1)] + [_pm(p[k], e.get(k)) for k in KEYS]
                         for i, (p, e) in enumerate(zip(res.params, res.errors))])
@@ -149,7 +151,7 @@ def open_peakfit(view, x, y, peaks: list[dict], to_plot: Callable | None = None)
     if old is not None:
         old._clear_items()
     if len(np.atleast_1d(x)) < 10 or not peaks:
-        QtWidgets.QMessageBox.information(view, "Peakanpassung", "Zuerst ein Spektrum mit Peaks laden.")
+        QtWidgets.QMessageBox.information(view, tr("Peakanpassung"), tr("Zuerst ein Spektrum mit Peaks laden."))
         return None
     dlg = PeakFitDialog(view.plot, x, y, peaks, to_plot, parent=view)
     view._peakfit = dlg

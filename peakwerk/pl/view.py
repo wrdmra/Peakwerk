@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from ..i18n import tr, KeyComboBox
+
 from collections.abc import Callable
 from pathlib import Path
 
@@ -38,7 +40,7 @@ class PlView(QtWidgets.QWidget):
         self.plot, self.vb = make_plot("λ / nm")
         self.vb.invertX(False)
         self.plot.getPlotItem().showAxis("left")
-        self.plot.setLabel("left", "Emission (normiert)")
+        self.plot.setLabel("left", tr("Emission (normiert)"))
         self.curve = self.plot.plot([], [], pen=pg.mkPen(BLUE, width=1.4))
         self.ref_curve = self.plot.plot([], [], pen=pg.mkPen(REF_C, width=1, style=QtCore.Qt.PenStyle.DashLine))
         self.abs_curve = self.plot.plot([], [], pen=pg.mkPen("#888888", width=1))
@@ -47,19 +49,19 @@ class PlView(QtWidgets.QWidget):
         self.name = QtWidgets.QLabel("Kein Emissionsspektrum geladen.")
         self.name.setObjectName("infoCard")
         self.name.setWordWrap(True)
-        self.solvent = QtWidgets.QComboBox(editable=True)
+        self.solvent = KeyComboBox(editable=True)
         self.solvent.addItems(list(core.REFRACTIVE))
         self.solvent.setCurrentText("MeCN")
         self.n = QtWidgets.QDoubleSpinBox(decimals=3, minimum=1.0, maximum=2.0, singleStep=0.001, value=1.344)
         self.lam_ex = QtWidgets.QDoubleSpinBox(decimals=0, minimum=0, maximum=1500, value=0, suffix=" nm")
-        self.lam_ex.setToolTip("Anregungswellenlänge (0 = nicht angeben)")
+        self.lam_ex.setToolTip(tr("Anregungswellenlänge (0 = nicht angeben)"))
         self.lo = QtWidgets.QDoubleSpinBox(decimals=0, minimum=0, maximum=1500, value=0, suffix=" nm")
-        self.lo.setToolTip("Maxima und Integral erst ab hier (Streulicht der Anregung ausschließen; 0 = λex + 10 nm)")
+        self.lo.setToolTip(tr("Maxima und Integral erst ab hier (Streulicht der Anregung ausschließen; 0 = λex + 10 nm)"))
         self.rel = QtWidgets.QDoubleSpinBox(decimals=2, minimum=0.01, maximum=0.9, singleStep=0.01, value=0.1)
         self.lam_abs = QtWidgets.QDoubleSpinBox(decimals=0, minimum=0, maximum=1500, value=0, suffix=" nm")
-        self.lam_abs.setToolTip("Absorptionsmaximum für die Stokes-Verschiebung (0 = keine)")
+        self.lam_abs.setToolTip(tr("Absorptionsmaximum für die Stokes-Verschiebung (0 = keine)"))
         self.a = QtWidgets.QDoubleSpinBox(decimals=4, minimum=0, maximum=3, singleStep=0.01, value=0)
-        self.a.setToolTip("Extinktion der Probe bei λex (für die Quantenausbeute; ideal ≤ 0,1)")
+        self.a.setToolTip(tr("Extinktion der Probe bei λex (für die Quantenausbeute; ideal ≤ 0,1)"))
         f = QtWidgets.QFormLayout()
         f.addRow("Lösungsmittel", self.solvent)
         f.addRow("n", self.n)
@@ -72,13 +74,13 @@ class PlView(QtWidgets.QWidget):
         f.addRow(ui.button("λabs und A(λex) aus UV/Vis-Reiter", self.take_uv,
                            "Längstwellige Bande und Extinktion bei λex aus dem geöffneten UV/Vis-Spektrum"))
 
-        self.standard = QtWidgets.QComboBox()
+        self.standard = KeyComboBox()
         self.standard.addItems(["– keine –"] + [f"{s.name} ({s.solvent}), Φ = {s.phi}" for s in core.STANDARDS])
         self.phi_ref = QtWidgets.QDoubleSpinBox(decimals=3, minimum=0, maximum=1, singleStep=0.01, value=0)
         self.n_ref = QtWidgets.QDoubleSpinBox(decimals=3, minimum=1.0, maximum=2.0, singleStep=0.001, value=1.333)
         self.a_ref = QtWidgets.QDoubleSpinBox(decimals=4, minimum=0, maximum=3, singleStep=0.01, value=0)
         self.f_ref = QtWidgets.QDoubleSpinBox(decimals=1, minimum=0, maximum=1e15, value=0)
-        self.f_ref.setToolTip("Integrierte Emission des Standards (gleiche Geräteeinstellungen) – oder Spektrum laden")
+        self.f_ref.setToolTip(tr("Integrierte Emission des Standards (gleiche Geräteeinstellungen) – oder Spektrum laden"))
         self.ref_name = ui.muted("")
         self.ex_name = ui.muted("")
         self.ex_name.setWordWrap(True)
@@ -99,7 +101,7 @@ class PlView(QtWidgets.QWidget):
                 ui.button("λex = stärkstes Anregungsmaximum", self.take_ex), self.ex_name)),
             ui.Section("Quantenausbeute (relativ)", g))
 
-        self.solvent.currentTextChanged.connect(self._solvent)
+        self.solvent.currentTextChanged.connect(lambda _: self._solvent(self.solvent.currentText()))
         self.standard.currentIndexChanged.connect(self._standard)
         for w in (self.n, self.lam_ex, self.lo, self.rel, self.lam_abs, self.a, self.phi_ref, self.n_ref, self.a_ref,
                   self.f_ref):
@@ -149,7 +151,7 @@ class PlView(QtWidgets.QWidget):
             try:
                 self.ex_xy = core.load(path)
             except (OSError, ValueError) as e:
-                QtWidgets.QMessageBox.warning(self, "Anregungsspektrum", str(e))
+                QtWidgets.QMessageBox.warning(self, tr("Anregungsspektrum"), tr(str(e)))
                 self.ex_path = None
         self.analyse()
 
@@ -161,10 +163,10 @@ class PlView(QtWidgets.QWidget):
         try:
             self.x, self.y = core.load(path)
         except (OSError, ValueError) as e:
-            QtWidgets.QMessageBox.warning(self, "Fluoreszenz", str(e))
+            QtWidgets.QMessageBox.warning(self, tr("Fluoreszenz"), tr(str(e)))
             return
         self.path = path
-        self.name.setText(f"<b>{ui.breakable(path.name)}</b><br>{self.x.min():.0f}–{self.x.max():.0f} nm, {len(self.x)} Punkte")
+        self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.x.min():.0f}–{self.x.max():.0f} nm, {len(self.x)} Punkte"))
         self.analyse()
         self.vb.autoRange()
 
@@ -174,7 +176,7 @@ class PlView(QtWidgets.QWidget):
             try:
                 self.ref_xy = core.load(path)
             except (OSError, ValueError) as e:
-                QtWidgets.QMessageBox.warning(self, "Fluoreszenz-Standard", str(e))
+                QtWidgets.QMessageBox.warning(self, tr("Fluoreszenz-Standard"), tr(str(e)))
                 self.ref_path = None
         self.ref_name.setText(self.ref_path.name if self.ref_path else "")
         self.analyse()
@@ -192,7 +194,7 @@ class PlView(QtWidgets.QWidget):
     def take_uv(self) -> None:
         xy = self.absorption()
         if xy is None:
-            QtWidgets.QMessageBox.information(self, "Fluoreszenz", "Im UV/Vis-Reiter ist kein Spektrum geöffnet.")
+            QtWidgets.QMessageBox.information(self, tr("Fluoreszenz"), tr("Im UV/Vis-Reiter ist kein Spektrum geöffnet."))
             return
         x, y = xy
         b = uvc.bands(x, y)
@@ -269,7 +271,7 @@ class PlView(QtWidgets.QWidget):
             hints.append("Stokes-Verschiebung: λabs eintragen oder aus dem UV/Vis-Reiter übernehmen")
         if max(self.a.value(), self.a_ref.value()) > 0.1:
             hints.insert(0, "Achtung: A > 0,1 – Innerer-Filter-Effekt, verdünnen")
-        self.info.setText(" · ".join(hints))
+        self.info.setText(" · ".join(tr(h) for h in hints))
         self.line_edit.setText(self.exp_line())
 
     def _excitation(self, absorption: tuple[np.ndarray, np.ndarray] | None) -> None:
