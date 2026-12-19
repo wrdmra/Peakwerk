@@ -796,3 +796,14 @@ EN.update({
 })
 
 EN.update({"Konvergenzschwelle": "Convergence threshold", "Maximale Iterationen": "Maximum iterations"})
+
+EN.update({
+    "Berichtskopf …": "Report header …", "Organisation": "Organisation", "Gruppe": "Group",
+    "Adresse": "Address", "Bearbeiter": "Operator", "Projekt": "Project", "Logo": "Logo",
+    "Fußzeile": "Footer", "Datum anzeigen": "Show date", "Seitenzahlen anzeigen": "Show page numbers",
+    "Logo wählen …": "Choose logo …", "Aktive Vorlage": "Active template", "Aktivieren": "Activate",
+    "Deaktivieren": "Deactivate", "Vorlage": "Template", "Seite": "Page",
+    "Logo ist größer als 2 MB.": "Logo is larger than 2 MB.",
+    "Logo nicht lesbar (PNG/JPG).": "Cannot read logo (PNG/JPG).",
+    "Berichte als PDF …": "Reports as PDF …", "Vorschau": "Preview",
+})

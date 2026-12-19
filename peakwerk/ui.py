@@ -214,7 +214,12 @@ def save_pdf(doc: QtGui.QTextDocument, path) -> None:
     w.setResolution(150)
     w.setPageMargins(QtCore.QMarginsF(15, 15, 15, 15), QtGui.QPageLayout.Unit.Millimeter)
     # Selbst zeichnen statt doc.print_: nur so speichert Qt Diagramme verlustfrei statt als JPEG (unscharfe Linien)
-    doc.setPageSize(QtCore.QSizeF(w.width(), w.height()))
+    from . import reporthead
+    from .reporthead_view import PdfHead
+    template = reporthead.active()
+    head = PdfHead(template, w.width(), w.height()) if reporthead.lines(template) or reporthead.footer(template, 1, 1) or template.logo_path else None
+    height = w.height() - (head.top + head.bottom if head else 0)
+    doc.setPageSize(QtCore.QSizeF(w.width(), height))
     painter = QtGui.QPainter(w)
     painter.setRenderHint(QtGui.QPainter.RenderHint.LosslessImageRendering)
     ctx = QtGui.QAbstractTextDocumentLayout.PaintContext()
@@ -222,10 +227,12 @@ def save_pdf(doc: QtGui.QTextDocument, path) -> None:
     for page in range(doc.pageCount()):
         if page:
             w.newPage()
-        top = page * w.height()
+        if head:
+            head.draw(painter, page + 1, doc.pageCount())
+        top = page * height
         painter.save()
-        painter.translate(0, -top)
-        ctx.clip = QtCore.QRectF(0, top, w.width(), w.height())
+        painter.translate(0, (head.top if head else 0) - top)
+        ctx.clip = QtCore.QRectF(0, top, w.width(), height)
         painter.setClipRect(ctx.clip)
         doc.documentLayout().draw(painter, ctx)
         painter.restore()

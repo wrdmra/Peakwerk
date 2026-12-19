@@ -49,6 +49,7 @@ class SeriesDialog(W.QDialog):
         self.run_button = ui.button("Reihe auswerten", self.run, primary=True)
         row.addWidget(self.run_button)
         row.addWidget(ui.button("Berichte speichern …", self.save_reports))
+        row.addWidget(ui.button("Berichte als PDF …", lambda: self.save_reports(pdf=True)))
         row.addWidget(ui.button("Tabelle als CSV …", self.export_csv))
         lay.addLayout(row)
         sel = W.QHBoxLayout()
@@ -332,14 +333,14 @@ class SeriesDialog(W.QDialog):
                                  + " Unveränderte Messungen wurden übersprungen.")
         self.refresh()
 
-    def save_reports(self, folder: str | None = None):
+    def save_reports(self, folder: str | None = None, pdf=False):
         if folder is None:
             base = W.QFileDialog.getExistingDirectory(self, "Ordner für die Berichte (ein neuer Unterordner)")
             if not base:
                 return
             folder = str(Path(base) / "Messreihe-Berichte")
         try:
-            out = series.write_reports(self.ser, Path(folder))
+            out = series.write_reports(self.ser, Path(folder), pdf=pdf, include_head=True)
         except OSError as exc:  # z. B. Ordner existiert schon
             W.QMessageBox.warning(self, tr("Berichte"), tr(f"Nicht gespeichert: {exc}"))
             return
