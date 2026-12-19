@@ -324,6 +324,27 @@ liegt. Die Verschiebungsbereiche je Umgebung (nmrshiftdb2, 2.6.0) und die Äquiv
 - Windows-Installer und portable Fassung mit denselben Beispielen testen.
   Den tatsächlich installierten Stand und die veröffentlichten Dateien überprüfen.
 
+## Ab 3.14.0 · Planungsstand 19. Dezember 2026
+
+Stand: 2.10.0 ist veröffentlicht. Hier steht, was noch fehlt, nach Nutzen geordnet. „Copilot“ = reiner Rechenkern nach Testvorgabe
+möglich (Gerüst und Anweisung baut Claude, Oberfläche und Prüfung bleiben bei Claude); „Claude“ = Entscheidung, Oberfläche oder
+querschneidend; „Daten“ = zuerst eine Entscheidung des Nutzers.
+
+| Nr. | Punkt | Wer | Zustand |
+|---|---|---|---|
+| 3.14.0 | **Einheiten-Umrechner**: nm ↔ cm⁻¹ ↔ eV, ppm ↔ Hz, 2θ ↔ q (`units.py`), danach kleiner Dialog im Menü | DeepSeek (Kern, Test `test_units.py`), Claude (Dialog) | Gerüst und Aufgabe liegen bereit |
+| 3.15.0 | **Werkzeuge an Messdaten anbinden**: DOSY aus Bruker-Gradientenliste (`difflist`, pseudo-2D), UV-Kalibrierung mit Absorbanz bei λ aus der UV-Ansicht, Arrhenius aus Messreihe (Temperatur je Probe) | Claude | Dialoge nehmen bisher nur Tabellenwerte |
+| 3.16.0 | **Sitzung vollständig**: „Referenz abziehen“ samt Faktor, Williamson–Hall-Auswahl, Dialogwerte und Sprache in `.aprog` speichern; Rückgängig für 2D-NMR und IR | Claude | Lücken sind im README genannt |
+| 3.17.0 | **Englisch vollständig**: zur Laufzeit gesetzte Texte (Ergebnisse, Hinweise), Auswahllisten und Kurzhilfe übersetzen (`tr` an den Stellen, wo Texte entstehen); Test, der deutsche Reste in der englischen Oberfläche meldet | Claude (Stellen), Copilot (Übersetzungen) | Menüs, Knöpfe, Beschriftungen fertig |
+| 3.18.0 | **Strukturvergleich ausbauen**: Zuordnung nach Element oder von Hand wählbar, Überlagerung im 3D-Bild zeigen, Vergleich zweier Verfeinerungen mit RMSD je Atom | Claude, Copilot (Zuordnung) | RMSD nur nach Atombezeichnung |
+| 3.19.0 | **Echtprüfung**: PubChem/COD gegen die echten Dienste, nmrML/mzML gegen Schema oder Fremdprogramm, Numpress gegen Fremddatei, zweiter Windows-Rechner, echte ATR-/KBr-Spektren | Nutzer + Claude | seit 2.9.0 offen; nur Testantworten und Eigenprüfung |
+| 3.20.0 | **¹³C-Vorhersage** (HOSE): Verschiebungstabelle aus AILSA oder nmrshiftdb2 übernehmen, ohne RDKit rechnen (eigenes `chem.py` nutzen), Abgleich mit Messwerten | Daten, dann Claude/Copilot | Datenentscheidung offen: welche Tabelle, welche Größe im Installer |
+| 3.21.0 | **Startzeit**: Methoden-Ansichten erst beim ersten Öffnen bauen (lazy `MODULES`), erwarteter Gewinn ~0,15–0,25 s, vorher messen | Claude | gemessen nur offscreen |
+| Danach | qNMR-Molmassenunsicherheit, Berichtsvorlagen mit Gruppenkopf, DAD-Kanäle, Rauschen-Spektrum `DAD71 / 12 – 77Se` untersuchen | nach Bedarf | |
+
+**Arbeitsweise:** Je Punkt ein Test als Vorgabe, Rechenkern an Copilot oder DeepSeek, Prüfung und Oberfläche durch Claude, volle Suite
+vor jedem Commit, Windows-Build auf GitHub ohne Tag, Tag nur für Veröffentlichungen. Ungeprüftes steht in den Release-Notizen.
+
 ## Entwurf ab 3.0.0 · Planungsstand 18. Dezember 2026 (noch nicht abgestimmt)
 
 Grundlage: die 72 `shortcut:`-Kommentare im Code, die offenen Abnahmen oben und die Größe der Dateien
