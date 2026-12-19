@@ -1,13 +1,13 @@
 # Aufgabe für DeepSeek: Karplus-Beziehung (³J aus Diederwinkel) (`peakwerk/nmr/karplus.py`)
 
-Du hast **keinen Zugriff auf mein Repository**. Alles Nötige steht in dieser Nachricht.
+Du arbeitest direkt im Projektordner `D:\claude\aprogram` (Git-Repository, Python 3.14 in `.venv`). Gerüst und Tests stehen unten und liegen schon als Dateien dort.
 
 ## Kontext
 Peakwerk ist ein Python-Desktopprogramm (PySide6) zur Auswertung von NMR, IR, MS, UV/Vis und Kristallstrukturen. Aus der vicinalen ¹H-¹H-Kopplung lassen sich Diederwinkel abschätzen.
 Gesucht ist ein kleines reines Rechenmodul ohne Oberfläche.
 
 ## Was du tun sollst
-Schreibe die **komplette Datei `peakwerk/nmr/karplus.py`**: das unten stehende Gerüst, aber mit echten Funktionsrümpfen statt
+Ändere die Datei `peakwerk/nmr/karplus.py`: das unten stehende Gerüst, aber mit echten Funktionsrümpfen statt
 `raise NotImplementedError`. Es sind 3 Funktionen. Die Tests unten sind die Vorgabe; alle 5 müssen bestehen.
 
 ## Regeln
@@ -15,7 +15,8 @@ Schreibe die **komplette Datei `peakwerk/nmr/karplus.py`**: das unten stehende G
 - Signaturen, Namen, Konstanten, Datenklassen und Docstrings **unverändert** lassen; nur die Rümpfe ersetzen.
 - Ungültige Eingaben lösen `ValueError` aus (genau die Fälle, die der Docstring nennt), mit kurzer deutscher Meldung.
 - Kommentare auf Deutsch, kurz. Keine zusätzlichen Funktionen, Klassen, Dateien oder Beispiele.
-- Antworte mit **genau einem** Codeblock, der den gesamten Inhalt von `peakwerk/nmr/karplus.py` enthält, und sonst nichts.
+- Ändere **nur** `peakwerk/nmr/karplus.py`. Die Tests nicht ändern, keine neuen Dateien anlegen, **nicht committen und nicht pushen**.
+- Speichere die Datei selbst und führe danach die Tests aus (siehe „Prüfen“). Sind sie nicht alle grün, behebe es, bis sie es sind.
 
 ## Gerüst (`peakwerk/nmr/karplus.py`)
 ```python
@@ -96,6 +97,8 @@ def test_j_bereich():
     assert k.j_range(a=1.0, b=4.0, c=0.0) == pytest.approx((-3.0, 5.0))  # Minimum x = −2 liegt außerhalb → Rand x = −1
 ```
 
-## Weiter (für mich, nicht für DeepSeek)
-1. Antwort als `peakwerk/nmr/karplus.py` speichern (Gerüst ersetzen).
-2. `.venv\Scripts\python -m pytest tests/test_nmr_karplus.py -q` muss 5 Tests grün zeigen; dann Diff an Claude zur Prüfung.
+## Prüfen
+```powershell
+D:\claude\aprogram\.venv\Scripts\python -m pytest tests/test_nmr_karplus.py -q
+```
+Alle Tests müssen grün sein. Antworte danach kurz: welche Datei geändert wurde und das Testergebnis. Mehr nicht.
