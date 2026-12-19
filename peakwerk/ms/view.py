@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from ..i18n import tr, KeyComboBox
+
 import html
 import warnings
 from pathlib import Path
@@ -41,10 +43,10 @@ class MsView(QtWidgets.QWidget):
         self.name.setObjectName("infoCard")
         self.name.setWordWrap(True)
         self.formula = QtWidgets.QLineEdit(placeholderText="Summenformel oder SMILES, z. B. C13H18O2")
-        self.adduct = QtWidgets.QComboBox()
+        self.adduct = KeyComboBox()
         self.adduct.addItems([a[0] for a in core.ADDUCTS])
         self.adduct.setCurrentText("[M+Na]+")
-        self.method = QtWidgets.QComboBox(editable=True)
+        self.method = KeyComboBox(editable=True)
         self.method.addItems(["ESI", "APCI", "EI", "MALDI", "FD", "CI"])
         self.found = QtWidgets.QLineEdit(placeholderText="gemessen, z. B. 229.1201")
         self.result = ui.muted("")
@@ -54,7 +56,7 @@ class MsView(QtWidgets.QWidget):
         self.adduct.currentIndexChanged.connect(lambda _: self.calculate())
         self.method.currentTextChanged.connect(lambda _: self.calculate())
         self.show_iso = QtWidgets.QCheckBox("Isotopenmuster im Spektrum", checked=True)
-        self.show_iso.setToolTip("Berechnetes Isotopenmuster der Formel (orange) über dem gemessenen Spektrum")
+        self.show_iso.setToolTip(tr("Berechnetes Isotopenmuster der Formel (orange) über dem gemessenen Spektrum"))
         self.show_iso.toggled.connect(lambda _: self.calculate())
         calc = QtWidgets.QFormLayout()
         calc.addRow("Formel", self.formula)
@@ -67,7 +69,7 @@ class MsView(QtWidgets.QWidget):
             self.line())))
 
         self.elements = QtWidgets.QLineEdit("CHNO")
-        self.elements.setToolTip("Erlaubte Elemente, z. B. CHNOS, CHNOClBr, CHNOPSF")
+        self.elements.setToolTip(tr("Erlaubte Elemente, z. B. CHNOS, CHNOClBr, CHNOPSF"))
         self.tol = QtWidgets.QDoubleSpinBox(decimals=1, minimum=0.1, maximum=50, value=5.0, suffix=" ppm")
         srch = QtWidgets.QFormLayout()
         srch.addRow("Elemente", self.elements)
@@ -192,7 +194,7 @@ class MsView(QtWidgets.QWidget):
                     run = None  # kein Lauf (CSV, MGF, …) oder defekt: der bisherige Weg meldet Fehler selbst
                 self.x, self.y = run.spectrum() if run else core.read_spectrum(path)
         except (OSError, ValueError) as e:
-            QtWidgets.QMessageBox.warning(self, "MS", str(e))
+            QtWidgets.QMessageBox.warning(self, tr("MS"), tr(str(e)))
             return
         self._clear_candidates()
         self.path = path
@@ -206,9 +208,9 @@ class MsView(QtWidgets.QWidget):
         self.x, self.y = x, y
         top = float(self.y.max()) or 1.0
         self.peaks = core.pick(self.x, self.y)
-        self.name.setText(f"<b>{ui.breakable(self.path.name)}</b><br>{len(self.x)} Punkte, "
+        self.name.setText(tr(f"<b>{ui.breakable(self.path.name)}</b><br>{len(self.x)} Punkte, "
                           f"{'Strichspektrum' if core.is_centroid(self.x) else 'Profil'}, {len(self.peaks)} Peaks"
-                          + (f"<br>{label}" if label else "") + getattr(self, "notes", ""))
+                          + (f"<br>{label}" if label else "") + getattr(self, "notes", "")))
         _fill(self.peak_t, [[f"{m:.4f}", f"{100 * i / top:.1f}"] for m, i in sorted(self.peaks, key=lambda p: -p[1])])
         if core.is_centroid(self.x):
             self.curve.setData([], [])
@@ -218,7 +220,7 @@ class MsView(QtWidgets.QWidget):
             if hasattr(self, "own_sticks"):
                 self.own_sticks.setOpts(x=[], height=[])
         if not self.found.text() and self.peaks:
-            self.found.setText(f"{max(self.peaks, key=lambda p: p[1])[0]:.4f}")
+            self.found.setText(tr(f"{max(self.peaks, key=lambda p: p[1])[0]:.4f}"))
         self.calculate()
 
     # ------------------------------------------------------------ LC-MS
@@ -305,7 +307,7 @@ class MsView(QtWidgets.QWidget):
             pos = self.run.majority_polarity() >= 0
             self.eic_text.setText(", ".join(f"{m:.4f}" for m in lcms.eic_masses(f, pos)))
         except (ValueError, KeyError) as e:
-            self.result.setText(f"<span style='color:#c0392b'>{e}</span>")
+            self.result.setText(tr(f"<span style='color:#c0392b'>{e}</span>"))
             return
         self._draw_eic()
 
@@ -359,7 +361,7 @@ class MsView(QtWidgets.QWidget):
             name = self.adduct.currentText()
             calc = core.mz(f, name)
         except (ValueError, KeyError) as e:
-            self.result.setText(f"<span style='color:#c0392b'>{e}</span>")
+            self.result.setText(tr(f"<span style='color:#c0392b'>{e}</span>"))
             self.metrics.set([])
             return
         found = self._found()
@@ -411,7 +413,7 @@ class MsView(QtWidgets.QWidget):
             calc = core.composition(core.with_solvate(f, self.solvate.text()))
             chk = core.ea_check(f, self._ea_found(), self.solvate.text())
         except (ValueError, KeyError) as e:
-            self.ea_result.setText(f"<span style='color:#c0392b'>{e}</span>")
+            self.ea_result.setText(tr(f"<span style='color:#c0392b'>{e}</span>"))
             return
         rows = []
         for e in core.EA_ELEMENTS:
@@ -447,14 +449,14 @@ class MsView(QtWidgets.QWidget):
     def search(self) -> list[core.Candidate]:
         found = self._found()
         if not found:
-            QtWidgets.QMessageBox.information(self, "Summenformel", "Zuerst das gemessene m/z eintragen.")
+            QtWidgets.QMessageBox.information(self, tr("Summenformel"), tr("Zuerst das gemessene m/z eintragen."))
             return []
         QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.CursorShape.WaitCursor)
         try:
             self.cands = core.search(found, self.adduct.currentText(), self.tol.value(), self.elements.text() or "CHNO",
                                      observed=self.peaks or None)
         except (ValueError, KeyError) as e:
-            QtWidgets.QMessageBox.warning(self, "Summenformel", str(e))
+            QtWidgets.QMessageBox.warning(self, tr("Summenformel"), tr(str(e)))
             return []
         finally:
             QtWidgets.QApplication.restoreOverrideCursor()

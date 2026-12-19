@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from ..i18n import tr, KeyComboBox
+
 from pathlib import Path
 
 import numpy as np
@@ -11,7 +13,7 @@ from PySide6 import QtCore, QtWidgets
 from .. import ui
 from ..nmr.view import BLUE, PEAK_C, _fill, _table
 from ..plot import make_plot
-from . import core
+from . import core, indexing
 
 REF_C = "#d9822b"
 
@@ -25,6 +27,9 @@ class XrdView(QtWidgets.QWidget):
         self.ref_path: Path | None = None
         self.tt = self.y = np.zeros(0)
         self.refl: list[core.Reflex] = []
+        self.wh_selection = None  # None: automatische Auswahl, sonst 2θ-Werte
+        self.cell = None
+        self.ref_cell = None
         self.ref: list[core.Reflex] = []
         self.matches: list[core.Match] = []
         self.extra: list[core.Reflex] = []
@@ -34,23 +39,23 @@ class XrdView(QtWidgets.QWidget):
         self.vb.invertX(False)
         self.vb.fit_y = self._fit_y
         self.plot.getPlotItem().showAxis("left")
-        self.plot.setLabel("left", "Intensität (Referenz nach unten)")
+        self.plot.setLabel("left", tr("Intensität (Referenz nach unten)"))
         self.curve = self.plot.plot([], [], pen=pg.mkPen(BLUE, width=1.2))
         self.bg_curve = self.plot.plot([], [], pen=pg.mkPen("#999999", width=1, style=QtCore.Qt.PenStyle.DashLine))
 
         self.name = QtWidgets.QLabel("Kein Diffraktogramm geladen.")
         self.name.setObjectName("infoCard")
         self.name.setWordWrap(True)
-        self.anode = QtWidgets.QComboBox()
+        self.anode = KeyComboBox()
         self.anode.addItems(list(core.ANODES))
         self.min_rel = QtWidgets.QDoubleSpinBox(decimals=1, minimum=0.1, maximum=50, value=2.0, suffix=" %")
-        self.min_rel.setToolTip("Schwächere Reflexe (relativ zum stärksten) werden nicht gelistet")
+        self.min_rel.setToolTip(tr("Schwächere Reflexe (relativ zum stärksten) werden nicht gelistet"))
         self.instr = QtWidgets.QDoubleSpinBox(decimals=3, minimum=0, maximum=1, singleStep=0.01, value=0.0, suffix=" °")
-        self.instr.setToolTip("Gerätebreite (FWHM eines Standards wie LaB6/Si) – wird für Scherrer abgezogen")
+        self.instr.setToolTip(tr("Gerätebreite (FWHM eines Standards wie LaB6/Si) – wird für Scherrer abgezogen"))
         self.k = QtWidgets.QDoubleSpinBox(decimals=2, minimum=0.5, maximum=1.5, singleStep=0.01, value=0.9)
-        self.k.setToolTip("Scherrer-Formfaktor (0,9 kugelähnlich)")
+        self.k.setToolTip(tr("Scherrer-Formfaktor (0,9 kugelähnlich)"))
         self.tol = QtWidgets.QDoubleSpinBox(decimals=2, minimum=0.02, maximum=1, singleStep=0.05, value=0.2, suffix=" °")
-        self.tol.setToolTip("Referenzvergleich: höchstens so weit dürfen Reflexe auseinanderliegen")
+        self.tol.setToolTip(tr("Referenzvergleich: höchstens so weit dürfen Reflexe auseinanderliegen"))
         for w in (self.min_rel, self.instr, self.k, self.tol):
             w.valueChanged.connect(lambda _: self.analyse())
         self.anode.currentTextChanged.connect(lambda _: self.set_reference(self.ref_path) if self._ref_is_cif()
@@ -61,6 +66,7 @@ class XrdView(QtWidgets.QWidget):
         f.addRow("Gerätebreite", self.instr)
         f.addRow("Scherrer K", self.k)
         f.addRow(ui.button("Peakanpassung …", self.open_peakfit, "Reflexe mit Voigt/Gauß/Lorentz anpassen"))
+        f.addRow(ui.button("Elementarzelle …", self.cell_dialog))
         self.ref_name = ui.muted("Keine Referenz.")
         self.ref_name.setWordWrap(True)
         g = QtWidgets.QFormLayout()
@@ -74,7 +80,8 @@ class XrdView(QtWidgets.QWidget):
                                 primary=True), self.name),
             ui.Section("Auswertung", f), ui.Section("Referenzvergleich", g))
 
-        self.table = _table(["2θ / °", "d / Å", "I rel. %", "FWHM / °", "Kristallit / nm", "Referenz"])
+        self.table = _table(["2θ / °", "d / Å", "I rel. %", "FWHM / °", "Kristallit / nm", "Referenz", "Williamson–Hall"])
+        self.table.itemChanged.connect(self._wh_changed)
         self.table.cellDoubleClicked.connect(self._zoom)
         self.summary = ui.Hint()
         self.line_edit = ui.exp_text()
@@ -125,18 +132,20 @@ class XrdView(QtWidgets.QWidget):
         try:
             self.tt, self.y, info = core.read(path)
         except (OSError, ValueError) as e:
-            QtWidgets.QMessageBox.warning(self, "PXRD", str(e))
+            QtWidgets.QMessageBox.warning(self, tr("PXRD"), tr(str(e)))
             return
         if info.get("anode"):  # Strahlung aus dem Dateikopf (Gerätedateien)
             self.anode.setCurrentText(info["anode"])
         self.path = path
-        self.name.setText(f"<b>{ui.breakable(path.name)}</b><br>2θ {self.tt.min():.1f}–{self.tt.max():.1f}°, {len(self.tt)} Punkte")
+        self.wh_selection = None
+        self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>2θ {self.tt.min():.1f}–{self.tt.max():.1f}°, {len(self.tt)} Punkte"))
         self.curve.setData(self.tt, self.y)
         self.analyse()
         self.vb.autoRange()
 
     def set_reference(self, path: Path | None) -> None:
         self.ref_path, self.ref = path, []
+        self.ref_cell = None
         note = ""
         lam = core.ANODES[self.anode.currentText()]
         if path and path.suffix.lower() in (".cif", ".res", ".ins"):
@@ -144,6 +153,13 @@ class XrdView(QtWidgets.QWidget):
 
             try:
                 data, lps = cif.read(path)
+                reference_cell = cif.cell(data)
+                try:
+                    indexing.assign_hkl([], reference_cell, lam)
+                except ValueError:
+                    pass
+                else:
+                    self.ref_cell = reference_cell
                 note = data.get("symmetry_note", "")
                 calc = cif.powder(data, lps, lam, float(self.tt.max()) if len(self.tt) else 80.0)
             except (OSError, ValueError, np.linalg.LinAlgError) as e:
@@ -151,20 +167,77 @@ class XrdView(QtWidgets.QWidget):
             else:
                 err = "Keine Atomlagen oder Zelle in der CIF."
             if not calc:
-                QtWidgets.QMessageBox.warning(self, "PXRD-Referenz", err)
+                QtWidgets.QMessageBox.warning(self, tr("PXRD-Referenz"), tr(err))
                 self.ref_path = None
             self.ref = [core.Reflex(t, d, 0.0, rel, 0.0, None) for t, d, rel, _ in calc]
         elif path:
             try:
                 tt, y = core.load(path)
             except (OSError, ValueError) as e:
-                QtWidgets.QMessageBox.warning(self, "PXRD-Referenz", str(e))
+                QtWidgets.QMessageBox.warning(self, tr("PXRD-Referenz"), tr(str(e)))
                 self.ref_path = None
             else:
                 self.ref = core.reflexes(tt, y, lam, 1.0)
         self.ref_name.setText(f"{path.name}: {len(self.ref)} Reflexe" + (" (aus der Struktur berechnet)" if self._ref_is_cif() else "")
                               + (f"\n{note}" if note else "") if self.ref_path else "Keine Referenz.")
         self.analyse()
+
+    def set_cell(self, cell: tuple[float, ...] | None) -> None:
+        """Elementarzelle für die hkl-Zuordnung setzen oder die Spalte entfernen."""
+        if cell is not None:
+            cell = tuple(cell)
+            indexing.assign_hkl([], cell, core.ANODES[self.anode.currentText()])
+        self.cell = cell
+        self._refresh_hkl()
+
+    def cell_dialog(self) -> None:
+        dialog = QtWidgets.QDialog(self)
+        dialog.setWindowTitle(tr("Elementarzelle"))
+        form = QtWidgets.QFormLayout(dialog)
+        fields = []
+        values = self.cell or self.ref_cell or (5.0, 5.0, 5.0, 90.0, 90.0, 90.0)
+        for i, (label, value) in enumerate(zip(("a / Å", "b / Å", "c / Å", "α / °", "β / °", "γ / °"), values)):
+            field = QtWidgets.QDoubleSpinBox(decimals=5, minimum=0.00001,
+                                             maximum=100000 if i < 3 else 179.99999, value=value)
+            form.addRow(label, field)
+            fields.append(field)
+        form.addRow(QtWidgets.QLabel(tr("Zuordnung nach 2θ-Lage; systematische Auslöschungen werden nicht berücksichtigt.")))
+        buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.StandardButton.Ok |
+                                               QtWidgets.QDialogButtonBox.StandardButton.Cancel)
+        remove = buttons.addButton(tr("Zelle entfernen"), QtWidgets.QDialogButtonBox.ButtonRole.ResetRole)
+
+        def accept():
+            try:
+                self.set_cell(tuple(field.value() for field in fields))
+            except ValueError as error:
+                QtWidgets.QMessageBox.warning(dialog, tr("Elementarzelle"), tr(str(error)))
+            else:
+                dialog.accept()
+
+        def clear():
+            self.set_cell(None)
+            dialog.accept()
+
+        buttons.accepted.connect(accept)
+        buttons.rejected.connect(dialog.reject)
+        remove.clicked.connect(clear)
+        form.addRow(buttons)
+        dialog.exec()
+
+    def _refresh_hkl(self) -> None:
+        with QtCore.QSignalBlocker(self.table):
+            self.table.setColumnCount(7 if self.cell is None else 8)
+            if self.cell is None:
+                return
+            self.table.setHorizontalHeaderItem(7, QtWidgets.QTableWidgetItem("hkl"))
+            matches = indexing.assign_hkl([r.two_theta for r in self.refl], self.cell,
+                                          core.ANODES[self.anode.currentText()])
+            for row, match in enumerate(matches):
+                text = "(" + "".join(str(i) for i in match.hkl) + ")" if match else ""
+                item = QtWidgets.QTableWidgetItem(text)
+                item.setFlags(item.flags() & ~QtCore.Qt.ItemFlag.ItemIsEditable)
+                self.table.setItem(row, 7, item)
+            self.table.resizeColumnsToContents()
 
     # ------------------------------------------------------------ Auswertung
 
@@ -193,8 +266,16 @@ class XrdView(QtWidgets.QWidget):
         hit = {round(m.found, 4) for m in self.matches if m.found is not None}
         _fill(self.table, [[f"{r.two_theta:.2f}", f"{r.d:.3f}", f"{r.rel:.0f}", f"{r.fwhm:.3f}",
                             "–" if r.size_nm is None else f"{r.size_nm:.0f}",
-                            ("✓" if round(r.two_theta, 4) in hit else "neu" if r in self.extra else "") if self.ref else ""]
+                            ("✓" if round(r.two_theta, 4) in hit else "neu" if r in self.extra else "") if self.ref else "", ""]
                            for r in self.refl])
+        self.table.blockSignals(True)
+        for i, r in enumerate(self.refl):
+            item = self.table.item(i, 6)
+            item.setFlags(item.flags() | QtCore.Qt.ItemFlag.ItemIsUserCheckable)
+            checked = r.rel >= 10 and r.fwhm > 0 if self.wh_selection is None else round(r.two_theta, 4) in self.wh_selection
+            item.setCheckState(QtCore.Qt.CheckState.Checked if checked else QtCore.Qt.CheckState.Unchecked)
+        self.table.blockSignals(False)
+        self._refresh_hkl()
         for r in self.refl:
             if r.rel >= 5:
                 t = pg.TextItem(f"{r.two_theta:.2f}", color=PEAK_C, anchor=(0.5, 1.2))
@@ -212,14 +293,22 @@ class XrdView(QtWidgets.QWidget):
         self.line_edit.setText(self.exp_line())
         self._fit_y()  # Platz für die Referenzstriche unter der Nulllinie
 
+    def _wh_changed(self, item):
+        if item.column() != 6:
+            return
+        self.wh_selection = [round(r.two_theta, 4) for i, r in enumerate(self.refl)
+                             if self.table.item(i, 6).checkState() == QtCore.Qt.CheckState.Checked]
+        self.summary.setText(self._summary())
+
     def _summary(self) -> str:
         """Kacheln setzen; zurück kommen nur die Hinweise (fehlende Reflexe, mögliche Fremdphase)."""
         sizes = [r.size_nm for r in self.refl if r.size_nm and r.rel >= 10]
         tiles = [("Reflexe", str(len(self.refl)))]
         if sizes:
             tiles.append(("Kristallitgröße (Scherrer)", f"{np.mean(sizes):.0f} nm"))
-        strong = [r for r in self.refl if r.rel >= 10 and r.fwhm > 0]
-        if len(strong) >= 3:  # shortcut: nur Reflexe ≥ 10 %, keine Auswahl von Hand; bei Bedarf Tabellenauswahl nutzen
+        strong = [r for r in self.refl if r.fwhm > 0 and (r.rel >= 10 if self.wh_selection is None
+                  else round(r.two_theta, 4) in self.wh_selection)]
+        if len(strong) >= 3:
             from .williamson_hall import williamson_hall
 
             try:
@@ -261,7 +350,8 @@ class XrdView(QtWidgets.QWidget):
     def state(self) -> dict:
         return {"path": str(self.path) if self.path else None, "ref": str(self.ref_path) if self.ref_path else None,
                 "anode": self.anode.currentText(), "min_rel": self.min_rel.value(), "instr": self.instr.value(),
-                "k": self.k.value(), "tol": self.tol.value()}
+                "k": self.k.value(), "tol": self.tol.value(), "wh_selection": self.wh_selection,
+                "cell": list(self.cell) if self.cell is not None else None}
 
     def restore(self, s: dict, path: Path | None, ref: Path | None = None) -> None:
         for w, key, default in ((self.min_rel, "min_rel", 2.0), (self.instr, "instr", 0.0), (self.k, "k", 0.9),
@@ -274,5 +364,9 @@ class XrdView(QtWidgets.QWidget):
         self.anode.blockSignals(False)
         if path:
             self.open_path(path)
+        self.wh_selection = s.get("wh_selection")
+        self.set_cell(s.get("cell"))
+        if path:
+            self.analyse()
         if ref:
             self.set_reference(ref)

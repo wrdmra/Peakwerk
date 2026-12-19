@@ -3,6 +3,8 @@ Strukturbild, Bindungslängen und -winkel, Absatz für den Experimentalteil, For
 
 from __future__ import annotations
 
+from ..i18n import tr, KeyComboBox
+
 from pathlib import Path
 from typing import Callable
 
@@ -37,7 +39,7 @@ class CifView(QtWidgets.QWidget):
         self.name.setObjectName("infoCard")
         self.name.setWordWrap(True)
         self.label = QtWidgets.QLineEdit(placeholderText="z. B. 3a (sonst die Summenformel)")
-        self.label.setToolTip("Bezeichnung der Verbindung im Absatz „Crystal data for …“")
+        self.label.setToolTip(tr("Bezeichnung der Verbindung im Absatz „Crystal data for …“"))
         self.label.editingFinished.connect(self.analyse)
         f = QtWidgets.QFormLayout()
         f.addRow("Verbindung", self.label)
@@ -46,8 +48,8 @@ class CifView(QtWidgets.QWidget):
                            "mit der Messung vergleichen (Phasenreinheit)"))
         self.plot = StructurePlot()
         self.grow = QtWidgets.QCheckBox("Moleküle vervollständigen")
-        self.grow.setToolTip("Über die Symmetrie fortgesetzte Molekülteile ergänzen (z. B. Molekül auf einem "
-                             "Inversionszentrum). Bei periodischen Bindungsnetzen wird eine Zelle angezeigt.")
+        self.grow.setToolTip(tr("Über die Symmetrie fortgesetzte Molekülteile ergänzen (z. B. Molekül auf einem "
+                             "Inversionszentrum). Bei periodischen Bindungsnetzen wird eine Zelle angezeigt."))
         self.grow.setChecked(False)  # wie Olex2: zuerst die asymmetrische Einheit
         self.grow.toggled.connect(lambda _: self._build())
         self.show_h = QtWidgets.QCheckBox("Wasserstoff")
@@ -55,33 +57,33 @@ class CifView(QtWidgets.QWidget):
         self.show_peaks = QtWidgets.QCheckBox("Q-Peaks anzeigen")
         self.show_peaks.setVisible(False)
         self.show_peaks.toggled.connect(lambda _: (self._options(), self.plot.fit()))
-        self.label_mode = QtWidgets.QComboBox()
+        self.label_mode = KeyComboBox()
         self.label_mode.addItems(StructurePlot.LABEL_MODES)
         self.label_mode.setCurrentText("keine")  # wie Olex2; die Legende zeigt die Elemente
-        self.label_mode.setToolTip("„automatisch“: alle Nicht-H-Atome bis 30 Atome, darüber nur Heteroatome")
+        self.label_mode.setToolTip(tr("„automatisch“: alle Nicht-H-Atome bis 30 Atome, darüber nur Heteroatome"))
         self.label_mode.currentTextChanged.connect(lambda _: self._options())
         self.minor = QtWidgets.QCheckBox("Fehlordnung: alle Lagen")
-        self.minor.setToolTip("Sonst nur die Hauptlage fehlgeordneter Gruppen (PART mit Besetzung > 0,5); "
-                              "Bindungen nie zwischen verschiedenen Lagen")
+        self.minor.setToolTip(tr("Sonst nur die Hauptlage fehlgeordneter Gruppen (PART mit Besetzung > 0,5); "
+                              "Bindungen nie zwischen verschiedenen Lagen"))
         self.minor.toggled.connect(lambda _: self._build())
-        self.fragment = QtWidgets.QComboBox()
-        self.fragment.setToolTip("Nur ein Molekül zeigen (z. B. bei mehreren unabhängigen Molekülen oder "
-                                 "Lösungsmittel); die Tabellen gelten weiter für alle")
+        self.fragment = KeyComboBox()
+        self.fragment.setToolTip(tr("Nur ein Molekül zeigen (z. B. bei mehreren unabhängigen Molekülen oder "
+                                 "Lösungsmittel); die Tabellen gelten weiter für alle"))
         self.fragment.currentIndexChanged.connect(lambda _: (self._options(), self.plot.fit()))
         self._frags: list[list[int]] = []
         self.show_hb = QtWidgets.QCheckBox("Wasserstoffbrücken")
-        self.show_hb.setToolTip("D–H···A mit D, A = N, O, F, S, Cl, Br; D···A ≤ 3,2 Å, Winkel ≥ 120°; gestrichelt, "
-                                "auch zu Nachbarmolekülen")
-        self.style = QtWidgets.QComboBox()
+        self.show_hb.setToolTip(tr("D–H···A mit D, A = N, O, F, S, Cl, Br; D···A ≤ 3,2 Å, Winkel ≥ 120°; gestrichelt, "
+                                "auch zu Nachbarmolekülen"))
+        self.style = KeyComboBox()
         self.style.addItems(StructurePlot.STYLES)
-        self.style.setToolTip("Ellipsoide: thermische Auslenkung aus den Uij (30, 50, 70 oder 90 %), "
-                              "isotrope Atome punktiert · Kugeln und Stäbe · Stäbe · Kalotten mit van-der-Waals-Radien")
+        self.style.setToolTip(tr("Ellipsoide: thermische Auslenkung aus den Uij (30, 50, 70 oder 90 %), "
+                              "isotrope Atome punktiert · Kugeln und Stäbe · Stäbe · Kalotten mit van-der-Waals-Radien"))
         self.style.currentTextChanged.connect(lambda _: self._options())
         self.show_poly = QtWidgets.QCheckBox("Polyeder um Metalle")
-        self.show_poly.setToolTip("Koordinationspolyeder: Hülle der gebundenen Nichtmetall-Nachbarn jedes Metalls "
-                                  "(ab drei Nachbarn), durchscheinend in der Metallfarbe")
+        self.show_poly.setToolTip(tr("Koordinationspolyeder: Hülle der gebundenen Nichtmetall-Nachbarn jedes Metalls "
+                                  "(ab drei Nachbarn), durchscheinend in der Metallfarbe"))
         self.packing = QtWidgets.QCheckBox("Kristallpackung")
-        self.packing.setToolTip("Alle symmetrieäquivalenten Moleküle, deren Schwerpunkt in der Elementarzelle liegt")
+        self.packing.setToolTip(tr("Alle symmetrieäquivalenten Moleküle, deren Schwerpunkt in der Elementarzelle liegt"))
         self.packing.toggled.connect(lambda _: self._build())
         g = QtWidgets.QVBoxLayout()
         g.addWidget(self.packing)
@@ -135,7 +137,7 @@ class CifView(QtWidgets.QWidget):
                               "übernehmen; die Liste kommt in den PDF-Bericht"))
         self.bond_width = QtWidgets.QSpinBox(minimum=50, maximum=250, singleStep=10, value=100, suffix=" %")
         self.bond_width.valueChanged.connect(self._bond_width)
-        self.png_scale = QtWidgets.QComboBox()
+        self.png_scale = KeyComboBox()
         self.png_scale.addItems(["1×", "2×", "3×", "4×", "6×"])
         self.png_scale.setCurrentText("3×")
         self.transparent = QtWidgets.QCheckBox("PNG und SVG transparent")
@@ -194,7 +196,7 @@ class CifView(QtWidgets.QWidget):
         self.tabs.addTab(self.ring_page, "Ringe und π–π")
         self.ring_list, self.contacts, self.plane_a = [], [], []
         self.neighbors = []
-        self.network = QtWidgets.QComboBox()
+        self.network = KeyComboBox()
         self.network.currentIndexChanged.connect(lambda _: self._network_changed())
         self.neighbor_table = _table(["Typ", "Atome", "d / Å", "Winkel / °", "Symmetrie A", "Symmetrie B", "Netz"])
         self.neighbor_table.cellDoubleClicked.connect(self._show_neighbor)
@@ -208,7 +210,7 @@ class CifView(QtWidgets.QWidget):
             controls, self.neighbor_table)
         self.tabs.addTab(self.neighbor_page, "Kontakte")
         self.peak_table = _table(["Q-Peak", "x", "y", "z", "Höhe / e Å⁻³"])
-        self.peak_table.setToolTip("Doppelklick markiert den Peak in der Struktur")
+        self.peak_table.setToolTip(tr("Doppelklick markiert den Peak in der Struktur"))
         self.peak_table.cellDoubleClicked.connect(self._select_peak)
         self.peak_tab = self.tabs.addTab(self.peak_table, "Q-Peaks")
         self.tabs.setTabVisible(self.peak_tab, False)
@@ -242,7 +244,7 @@ class CifView(QtWidgets.QWidget):
         try:
             self.d, self.lps = core.read(path)
         except (OSError, ValueError) as e:
-            QtWidgets.QMessageBox.warning(self, "Kristallstruktur", str(e))
+            QtWidgets.QMessageBox.warning(self, tr("Kristallstruktur"), tr(str(e)))
             return
         if auto:
             self.show_poly.blockSignals(True)
@@ -264,9 +266,9 @@ class CifView(QtWidgets.QWidget):
         self.plot.colors.clear()
         self.plot.offsets.clear()
         self.plot.atom_filter = None
-        self.filter_button.setText("Atomfilter …")
+        self.filter_button.setText(tr("Atomfilter …"))
         _fill(self.measure_table, [])  # Messungen gehören zur alten Struktur
-        self.name.setText(f"<b>{ui.breakable(path.name)}</b><br>{core.formula(self.d) or 'ohne Summenformel'}")
+        self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{core.formula(self.d) or 'ohne Summenformel'}"))
         self._build()
 
     def _bond_width(self, value):
@@ -276,7 +278,7 @@ class CifView(QtWidgets.QWidget):
     def _choose_bond(self):
         p = self.plot
         if len(p.selection) != 2 or not any(set(pair) == set(p.selection) for pair in p._bonds):
-            QtWidgets.QMessageBox.information(self, "Bindung", "Bitte zwei verbundene Atome auswählen.")
+            QtWidgets.QMessageBox.information(self, tr("Bindung"), tr("Bitte zwei verbundene Atome auswählen."))
             return
         key = p.bond_key(*p.selection)
         value, ok = QtWidgets.QInputDialog.getInt(self, "Einzelne Bindung", f"{key} in %",
@@ -340,7 +342,7 @@ class CifView(QtWidgets.QWidget):
         if not text:
             return
         box = QtWidgets.QMessageBox(self)
-        box.setWindowTitle("Bildunterschrift")
+        box.setWindowTitle(tr("Bildunterschrift"))
         box.setTextFormat(QtCore.Qt.TextFormat.PlainText)
         box.setText(text)
         copy = box.addButton("Kopieren", QtWidgets.QMessageBox.ButtonRole.AcceptRole)
@@ -362,9 +364,9 @@ class CifView(QtWidgets.QWidget):
             try:
                 shown = contacts.repeat(shown, counts)
                 self.plot.counts = counts
-                self.pack_info.setText(f"{' × '.join(map(str, counts))} Zellen · {len(shown.labels)} Atome")
+                self.pack_info.setText(tr(f"{' × '.join(map(str, counts))} Zellen · {len(shown.labels)} Atome"))
             except ValueError as exc:
-                self.pack_info.setText(f"{exc} Eine Zelle angezeigt.")
+                self.pack_info.setText(tr(f"{exc} Eine Zelle angezeigt."))
         self._neighbors(shown)
         self._fill_fragments(shown)
         self.plot.fragment = self._frags[self.fragment.currentIndex() - 1] if self.fragment.currentIndex() > 0 else None
@@ -478,10 +480,10 @@ class CifView(QtWidgets.QWidget):
     def _plane(self, compare):
         ids = self.plot.selection.copy()
         if compare and not self.plane_a:
-            self.plane_hint.setText("Zuerst Ebene A setzen.")
+            self.plane_hint.setText(tr("Zuerst Ebene A setzen."))
             return
         if len(ids) < 3:
-            self.plane_hint.setText("Mindestens drei Atome auswählen.")
+            self.plane_hint.setText(tr("Mindestens drei Atome auswählen."))
             return
         x = self.plot.s.xyz
         try:
@@ -491,20 +493,20 @@ class CifView(QtWidgets.QWidget):
             return
         if not compare:
             self.plane_a = ids
-            self.plane_hint.setText(f"A = {self._names(ids)}. Jetzt Ebene B auswählen.")
+            self.plane_hint.setText(tr(f"A = {self._names(ids)}. Jetzt Ebene B auswählen."))
             self.plot.selection, self.plot.focus, self.plot.detail = [], [], ""
             self.plot._draw_selection()
             return
         a = x[self.plane_a]
         angle = rings.angle(rings.plane(a), fit)
         self._focus(ids, [a, x[ids]], f"{angle:.2f}° · A {self._names(self.plane_a)} · B {self._names(ids)}")
-        self.plane_hint.setText(f"Ebenenwinkel {angle:.2f}°")
+        self.plane_hint.setText(tr(f"Ebenenwinkel {angle:.2f}°"))
 
     def _reset_visibility(self):
         self.fragment.setCurrentIndex(0)
         self.plane_hint.setText(f"A = {self._names(self.plane_a)}" if self.plane_a else "")
         self.plot.atom_filter = None
-        self.filter_button.setText("Atomfilter …")
+        self.filter_button.setText(tr("Atomfilter …"))
         self._options()
 
     def rmsd_dialog(self, other: Path | None = None) -> None:
@@ -514,7 +516,7 @@ class CifView(QtWidgets.QWidget):
         from .superpose import compare
 
         if not self.d:
-            QtWidgets.QMessageBox.information(self, "RMSD", "Zuerst eine Struktur öffnen.")
+            QtWidgets.QMessageBox.information(self, tr("RMSD"), tr("Zuerst eine Struktur öffnen."))
             return
         if other is None:
             f, _ = QtWidgets.QFileDialog.getOpenFileName(self, "Zweite Struktur", str(self.path.parent if self.path else ""),
@@ -533,11 +535,11 @@ class CifView(QtWidgets.QWidget):
             d2, lps2 = core.read(other)
             res = compare(asym(self.d, self.lps), asym(d2, lps2))
         except (OSError, ValueError, AttributeError) as e:
-            QtWidgets.QMessageBox.warning(self, "RMSD", f"Vergleich nicht möglich: {e}")
+            QtWidgets.QMessageBox.warning(self, tr("RMSD"), tr(f"Vergleich nicht möglich: {e}"))
             return
         a = asym(self.d, self.lps)
         dlg = QtWidgets.QDialog(self)
-        dlg.setWindowTitle("RMSD zu anderer Struktur")
+        dlg.setWindowTitle(tr("RMSD zu anderer Struktur"))
         lay = QtWidgets.QVBoxLayout(dlg)
         lay.addWidget(QtWidgets.QLabel(
             f"<b>RMSD {res.rmsd:.4f} Å</b> über {len(res.pairs)} Atome (ohne H)"
@@ -557,9 +559,9 @@ class CifView(QtWidgets.QWidget):
         if self.plot.s is None:
             return
         dialog = QtWidgets.QDialog(self)
-        dialog.setWindowTitle("Atomfilter")
+        dialog.setWindowTitle(tr("Atomfilter"))
         form = QtWidgets.QFormLayout(dialog)
-        el = QtWidgets.QComboBox()
+        el = KeyComboBox()
         el.addItems(["Alle"] + sorted(set(self.plot.s.elements)))
         occ = QtWidgets.QDoubleSpinBox(maximum=1, decimals=3, singleStep=0.05)
         u = QtWidgets.QDoubleSpinBox(maximum=100, decimals=4, singleStep=0.01)
@@ -583,12 +585,12 @@ class CifView(QtWidgets.QWidget):
             self.plot.atom_filter = (el.currentText() if el.currentIndex() else "", occ.value(), u.value())
             if el.currentText() == "H":
                 self.show_h.setChecked(True)
-            self.filter_button.setText("Atomfilter aktiv …")
+            self.filter_button.setText(tr("Atomfilter aktiv …"))
             self._options()
         self.tabs.setCurrentWidget(self.plot)
         self.plot.fit()
         if not self.plot._vis.any():
-            self.plane_hint.setText("Keine sichtbaren Treffer. Atomfilter oder Ansicht ändern.")
+            self.plane_hint.setText(tr("Keine sichtbaren Treffer. Atomfilter oder Ansicht ändern."))
 
     def _fill_fragments(self, s: core.Structure | None) -> None:
         """Auswahl „Molekül“: zusammenhängende Teile mit Summenformel, größte zuerst."""
@@ -670,10 +672,10 @@ class CifView(QtWidgets.QWidget):
             it = self.quality_table.item(r, 1)
             it.setBackground(QtGui.QColor(bg))
             it.setForeground(QtGui.QColor(fg))
-            it.setToolTip(word)
+            it.setToolTip(tr(word))
         worst = max((lv for *_x, lv, _h in q), default=0)
         self.tabs.setTabText(self.tabs.indexOf(self.quality_table),
-                             "Prüfung" + ("" if not q else (" ●" if worst else " ✓")))
+                             tr("Prüfung" + ("" if not q else (" ●" if worst else " ✓"))))
 
     def exp_line(self) -> str:
         return core.paragraph(self.d, self.label.text().strip()) if self.d else ""
@@ -793,7 +795,7 @@ class CifView(QtWidgets.QWidget):
             if (isinstance(filt, (list, tuple)) and len(filt) == 3 and isinstance(filt[0], str)
                     and all(isinstance(v, (int, float)) and 0 <= v <= limit for v, limit in zip(filt[1:], (1, 100)))):
                 self.plot.atom_filter = tuple(filt)
-                self.filter_button.setText("Atomfilter aktiv …")
+                self.filter_button.setText(tr("Atomfilter aktiv …"))
                 self._options()
                 self.plot.fit()
         _fill(self.measure_table, [[m] for m in s.get("measures", [])])

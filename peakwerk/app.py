@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from .i18n import tr, KeyComboBox
+
 import json
 import os
 import sys
@@ -29,11 +31,12 @@ from .raman.view import RamanView
 from .cd.view import CdView
 from .cif.view import CifView
 from .dls.view import DlsView
+from .dc.view import DcView
 from .nmr import core
 from .nmr.view import NmrView
 from .plot import SpectrumPlot
 
-MODULES = [NmrView, IrView, MsView, UvView, ChromView, ThermalView, XrdView, PlView, CvView, DecayView, EprView, RamanView, CdView, CifView, DlsView]
+MODULES = [NmrView, IrView, MsView, UvView, ChromView, ThermalView, XrdView, PlView, CvView, DecayView, EprView, RamanView, CdView, CifView, DlsView, DcView]
 # Seitenleiste: Gruppe, Pastellfarbe (Hintergrund, Schrift), je Methode Kürzel und Kurzbeschreibung
 NAV = [
     ("Struktur", ("#e1f3fe", "#1f6c9f"), [(NmrView, "NMR", "Bruker-Daten und JCAMP, 1D und 2D, Zuordnung"),
@@ -46,6 +49,7 @@ NAV = [
                                        (CdView, "CD", "Δε, Cotton-Effekte, Dissymmetriefaktor"),
                                        (DlsView, "DLS", "Partikelgröße, Größenverteilung, Z-Average, PDI")]),
     ("Trennung & Thermik", ("#edf3ec", "#346538"), [(ChromView, "LC", "Peaks, Reinheit, Auflösung"),
+                                                    (DcView, "DC", "Laufmittelstärke und alternative Gemische"),
                                                     (ThermalView, "TG", "Massenverlust, Stufen, DSC-Signale")]),
     ("Festkörper", ("#fdebec", "#9f2f2d"), [(XrdView, "XR", "Reflexe, Kristallitgröße, Referenzvergleich"),
                                             (CifView, "CIF", "CIF oder SHELX .res: Strukturbild, Geometrie, Pulverdiagramm")]),
@@ -156,7 +160,7 @@ class MainWindow(QtWidgets.QMainWindow):
         super().__init__()
         self.update_found.connect(self._show_update)
         i18n.set_language(settings().value("language", "de"))
-        self.setWindowTitle(f"Peakwerk {__version__} – Spektrenauswertung")
+        self.setWindowTitle(tr(f"Peakwerk {__version__} – Spektrenauswertung"))
         self.resize(1500, 900)
         self.setAcceptDrops(True)
         self.setWindowIcon(QtGui.QIcon(str(Path(__file__).parent / "icon.png")))
@@ -175,6 +179,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self.series = series.new()  # Messreihe mit mehreren Proben (2.0)
         self.candidate_choice = {}  # Kandidatenvergleich: {"use_2d": bool, "notes": {SMILES: eigene Entscheidung}}
         self.publication = {}
+        self.tool_states = {}
+        self._tool_dialogs = {}
         local = QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.StandardLocation.AppLocalDataLocation)
         self.substance_path = Path(local) / "substanzen.sqlite3"
         self.sample: dict = {}  # Ausbeute, Aussehen, Smp., Rf für die Charakterisierung
@@ -184,6 +190,7 @@ class MainWindow(QtWidgets.QMainWindow):
         o.addAction("IR öffnen …", lambda: self._show(IrView).open_dialog())
         o.addAction("Massenspektrum öffnen …", lambda: self._show(MsView).open_dialog())
         o.addAction("UV/Vis-Spektrum öffnen …", lambda: self._show(UvView).open_dialog())
+        o.addAction("DC-Rezepte öffnen …", lambda: self._show(DcView).open_dialog())
         o.addAction("Chromatogramm (HPLC/GC) öffnen …", lambda: self._show(ChromView).open_dialog())
         o.addAction("Thermoanalyse (TGA/DSC) öffnen …", lambda: self._show(ThermalView).open_dialog())
         o.addAction("Pulverdiffraktogramm (PXRD) öffnen …", lambda: self._show(XrdView).open_dialog())
@@ -215,6 +222,7 @@ class MainWindow(QtWidgets.QMainWindow):
         m.addAction("Strukturaufklärung …", self.compare_candidates, QtGui.QKeySequence("Ctrl+Shift+K")
                     ).setShortcutContext(QtCore.Qt.ShortcutContext.ApplicationShortcut)
         m.addAction("Messreihe (mehrere Proben) …", self.series_dialog)
+        m.addAction("Rechner …", self._calculator, QtGui.QKeySequence("Ctrl+Shift+R"))
         m.addAction("Diffusion (DOSY) auswerten …", lambda: self._tool("dosy_dialog"))
         m.addAction("Kalibriergerade (UV/Vis) …", lambda: self._tool("calibration_dialog"))
         m.addAction("Arrhenius und Eyring …", lambda: self._tool("arrhenius_dialog"))
@@ -260,10 +268,10 @@ class MainWindow(QtWidgets.QMainWindow):
         for k, it in enumerate(order[:9], 1):  # Strg+1 … 9: Methoden in der Reihenfolge der Seitenleiste
             QtGui.QShortcut(QtGui.QKeySequence(f"Ctrl+{k}"), self, activated=lambda it=it: (
                 self.nav.setCurrentItem(it), self._leave_start()))
-            it.setToolTip(f"Strg+{k}")
+            it.setToolTip(tr(f"Strg+{k}"))
         QtGui.QShortcut(QtGui.QKeySequence("Ctrl+0"), self, activated=self.show_start)
         self.menu_button.setMenu(m)
-        self.statusBar().showMessage("Bruker-Ordner oder IR-Datei hierher ziehen oder über Datei öffnen.")
+        self.statusBar().showMessage(tr("Bruker-Ordner oder IR-Datei hierher ziehen oder über Datei öffnen."))
         i18n.translate_tree(self)  # englische Oberfläche, falls gewählt (nur beim Start)
         self._saved = self._state()  # leeres Fenster gilt als unverändert
         self._backup: Path | None = None
@@ -325,7 +333,8 @@ class MainWindow(QtWidgets.QMainWindow):
             for v in old:
                 v.deleteLater()
             for v in self.views:
-                self.tabs.addTab(v, v.title)
+                i18n.translate_tree(v)
+                self.tabs.addTab(v, tr(v.title))
             self.tabs.setCurrentIndex(index)
         self._sync_nav(self.tabs.currentIndex())
 
@@ -374,7 +383,7 @@ class MainWindow(QtWidgets.QMainWindow):
                        (self.left_open, "Seitenleiste links einblenden (Strg+B)"),
                        (self.right_button, "Seitenleiste rechts einblenden (Strg+Umschalt+B)")):
             b.setObjectName("menuButton")
-            b.setToolTip(tip)
+            b.setToolTip(tr(tip))
         self.left_button.setObjectName("sideToggle")  # in der Leiste rahmenlos wie deren Einträge
         self.page_title = QtWidgets.QLabel()
         self.page_title.setObjectName("pageTitle")
@@ -503,7 +512,7 @@ class MainWindow(QtWidgets.QMainWindow):
             kind = "Auswertung" if p.suffix.lower() == SESSION else "Ordner" if p.is_dir() else p.suffix.lstrip(".").upper()
             it = QtWidgets.QListWidgetItem(f"{p.name}    ·  {kind}  ·  {p.parent}")
             it.setData(QtCore.Qt.ItemDataRole.UserRole, x)
-            it.setToolTip(x)
+            it.setToolTip(tr(x))
             it.setSizeHint(QtCore.QSize(0, 34))
             self.start_list.addItem(it)
         self.start_empty.setVisible(not self.start_list.count())
@@ -513,8 +522,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self._fill_start()
         self.pages.setCurrentIndex(0)
         self.nav.setCurrentRow(-1)
-        self.page_title.setText("Start")
-        self.page_sub.setText("Zuletzt geöffnete Dateien und Auswertungen")
+        self.page_title.setText(tr("Start"))
+        self.page_sub.setText(tr("Zuletzt geöffnete Dateien und Auswertungen"))
 
     def _leave_start(self) -> None:
         if self.pages.currentIndex() == 0:
@@ -530,6 +539,8 @@ class MainWindow(QtWidgets.QMainWindow):
         cur = self.tabs.currentWidget()
         if (owner := sniffed(p)) is not None:  # Gerätedatei, am Inhalt eindeutig erkannt (Ablegen wie Öffnen)
             self._show(owner).open_path(p)
+        elif p.is_file() and isinstance(cur, DcView) and p.suffix.lower() in (".csv", ".txt"):
+            cur.open_path(p)
         elif p.is_file() and isinstance(cur,(MsView, UvView, ChromView, ThermalView, XrdView, PlView, CvView, DecayView, EprView, RamanView, CdView, DlsView)) and p.suffix.lower() in (".csv", ".txt", ".xy", ".dat", ".asc"):
             cur.open_path(p)  # CSV ist mehrdeutig: im MS- bzw. UV-Reiter abgelegt = Spektrum dieser Art
         elif p.is_file() and p.suffix.lower() == ".mzxml":  # Massenspektrometer-Export (z. B. Bruker timsTOF)
@@ -549,8 +560,8 @@ class MainWindow(QtWidgets.QMainWindow):
         i = self.tabs.currentIndex()
         if i in session.KEYS and self.sample.get("name") and self.role(self.views[i]) == "unklar":
             sample = " / ".join(x for x in (self.sample.get("name"), self.sample.get("batch")) if x)
-            self.statusBar().showMessage(f"{p.name} passt nicht zu Probe {sample}: als „unklar“ markiert, geht nicht "
-                                         "in Berichte ein. Zuordnung über Datei → Probe und Zuordnung …")
+            self.statusBar().showMessage(tr(f"{p.name} passt nicht zu Probe {sample}: als „unklar“ markiert, geht nicht "
+                                         "in Berichte ein. Zuordnung über Datei → Probe und Zuordnung …"))
         self._sync_nav(i)
 
     # ------------------------------------------------------------ zuletzt geöffnet
@@ -591,7 +602,7 @@ class MainWindow(QtWidgets.QMainWindow):
         try:
             errors = session.load(self, p, *choices)
         except Exception as e:
-            QtWidgets.QMessageBox.warning(self, "Auswertung nicht geöffnet", str(e))
+            QtWidgets.QMessageBox.warning(self, tr("Auswertung nicht geöffnet"), tr(str(e)))
             return False
         finally:
             QtWidgets.QApplication.restoreOverrideCursor()
@@ -601,9 +612,9 @@ class MainWindow(QtWidgets.QMainWindow):
         if not recovery:
             self._remember(p)
         title = "Wiederhergestellt – bitte speichern" if recovery else p.name
-        self.setWindowTitle(f"Peakwerk {__version__} – {title}")
+        self.setWindowTitle(tr(f"Peakwerk {__version__} – {title}"))
         if errors:
-            QtWidgets.QMessageBox.warning(self, "Nicht alles geladen", "\n".join(errors))
+            QtWidgets.QMessageBox.warning(self, tr("Nicht alles geladen"), tr("\n".join(errors)))
         return not errors
 
     def save(self) -> bool:
@@ -613,18 +624,18 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def _save_to(self, path: Path) -> bool:
         if self._backup is not None and path.resolve() == self._backup.resolve():
-            QtWidgets.QMessageBox.warning(self, "Speichern", "Bitte außerhalb der automatischen Sicherung speichern.")
+            QtWidgets.QMessageBox.warning(self, tr("Speichern"), tr("Bitte außerhalb der automatischen Sicherung speichern."))
             return False
         try:
             session.save(self, path)
         except (OSError, ValueError, TypeError) as e:
-            QtWidgets.QMessageBox.warning(self, "Speichern fehlgeschlagen", str(e))
+            QtWidgets.QMessageBox.warning(self, tr("Speichern fehlgeschlagen"), tr(str(e)))
             return False
         self.session_path = path
-        self.setWindowTitle(f"Peakwerk {__version__} – {path.name}")
+        self.setWindowTitle(tr(f"Peakwerk {__version__} – {path.name}"))
         self._saved = self._state()
         self._clear_backup()
-        self.statusBar().showMessage(f"Gespeichert: {self.session_path}", 5000)
+        self.statusBar().showMessage(tr(f"Gespeichert: {self.session_path}"), 5000)
         return True
 
     def save_as(self) -> bool:
@@ -674,9 +685,9 @@ class MainWindow(QtWidgets.QMainWindow):
         try:
             target = session.export_project(self, Path(name), exclude, replace)
         except (OSError, ValueError, TypeError) as exc:
-            QtWidgets.QMessageBox.warning(self, "Projekt konnte nicht kopiert werden", str(exc))
+            QtWidgets.QMessageBox.warning(self, tr("Projekt konnte nicht kopiert werden"), tr(str(exc)))
         else:
-            self.statusBar().showMessage(f"Projektkopie gespeichert: {target}", 10000)
+            self.statusBar().showMessage(tr(f"Projektkopie gespeichert: {target}"), 10000)
         finally:
             QtWidgets.QApplication.restoreOverrideCursor()
 
@@ -695,8 +706,8 @@ class MainWindow(QtWidgets.QMainWindow):
         if not self.changed():
             return True
         buttons = QtWidgets.QMessageBox.StandardButton
-        b = QtWidgets.QMessageBox.question(self, "Auswertung speichern?",
-                                          f"Die Auswertung wurde geändert. {question}",
+        b = QtWidgets.QMessageBox.question(self, tr("Auswertung speichern?"),
+                                          tr(f"Die Auswertung wurde geändert. {question}"),
                                           buttons.Save | buttons.Discard | buttons.Cancel)
         return b == buttons.Discard or (b == buttons.Save and self.save())
 
@@ -719,9 +730,9 @@ class MainWindow(QtWidgets.QMainWindow):
                     continue
                 stamp = QtCore.QFileInfo(str(path)).lastModified().toString("dd.MM.yyyy HH:mm")
                 answer = QtWidgets.QMessageBox.question(
-                    self, "Auswertung wiederherstellen",
-                    f"Ungespeicherte Auswertung vom {stamp} wiederherstellen?\n"
-                    "Verwerfen löscht diese Sicherung. Abbrechen behält sie für den nächsten Start.",
+                    self, tr("Auswertung wiederherstellen"),
+                    tr(f"Ungespeicherte Auswertung vom {stamp} wiederherstellen?\n"
+                    "Verwerfen löscht diese Sicherung. Abbrechen behält sie für den nächsten Start."),
                     buttons.Yes | buttons.Discard | buttons.Cancel, buttons.Yes)
                 if answer == buttons.Cancel:
                     break
@@ -733,7 +744,7 @@ class MainWindow(QtWidgets.QMainWindow):
                     self._backup_state = self._state()
                 break
             except OSError as exc:
-                QtWidgets.QMessageBox.warning(self, "Sicherung", str(exc))
+                QtWidgets.QMessageBox.warning(self, tr("Sicherung"), tr(str(exc)))
             finally:
                 if self._backup_lock is not lock:
                     lock.unlock()
@@ -760,9 +771,9 @@ class MainWindow(QtWidgets.QMainWindow):
                 self._backup, self._backup_lock = path, lock
             session.save(self, self._backup)
             self._backup_state = state
-            self.statusBar().showMessage("Lokale Sicherung aktualisiert", 3000)
+            self.statusBar().showMessage(tr("Lokale Sicherung aktualisiert"), 3000)
         except (OSError, ValueError, TypeError) as exc:
-            self.statusBar().showMessage(f"Automatische Sicherung fehlgeschlagen: {exc}")
+            self.statusBar().showMessage(tr(f"Automatische Sicherung fehlgeschlagen: {exc}"))
 
     def _clear_backup(self) -> None:
         if self._backup is None:
@@ -770,7 +781,7 @@ class MainWindow(QtWidgets.QMainWindow):
         try:
             self._backup.unlink(missing_ok=True)
         except OSError as exc:
-            self.statusBar().showMessage(f"Sicherung konnte nicht entfernt werden: {exc}")
+            self.statusBar().showMessage(tr(f"Sicherung konnte nicht entfernt werden: {exc}"))
         finally:
             self._backup_lock.unlock()
             self._backup = self._backup_lock = self._backup_state = None
@@ -803,12 +814,12 @@ class MainWindow(QtWidgets.QMainWindow):
         if isinstance(v, CifView):  # Kristall: wie auf dem Bildschirm, mit Namen und Legende
             if not f.lower().endswith((".png", ".svg", ".pdf")):
                 f += ".pdf" if selected.startswith("PDF") else ".svg" if selected.startswith("SVG") else ".png"
-                if Path(f).exists() and QtWidgets.QMessageBox.question(self, "Ersetzen", f"{f} ersetzen?") != QtWidgets.QMessageBox.StandardButton.Yes:
+                if Path(f).exists() and QtWidgets.QMessageBox.question(self, tr("Ersetzen"), tr(f"{f} ersetzen?")) != QtWidgets.QMessageBox.StandardButton.Yes:
                     return
             try:
                 v.plot.export(f, int(v.png_scale.currentText()[0]), v.transparent.isChecked())
             except (OSError, ValueError) as exc:
-                QtWidgets.QMessageBox.warning(self, "Kristallbild", str(exc))
+                QtWidgets.QMessageBox.warning(self, tr("Kristallbild"), tr(str(exc)))
                 return
         elif f.lower().endswith(".svg"):
             ex.SVGExporter(item).export(f)
@@ -816,14 +827,14 @@ class MainWindow(QtWidgets.QMainWindow):
             e = ex.ImageExporter(item)
             e.parameters()["width"] = 2400  # druckfähig
             e.export(f if f.lower().endswith(".png") else f + ".png")
-        self.statusBar().showMessage(f"Exportiert: {f}", 5000)
+        self.statusBar().showMessage(tr(f"Exportiert: {f}"), 5000)
 
     def export_pdf(self) -> None:
         v = self.tabs.currentWidget()
         if not ((isinstance(v, NmrView) and v.ds) or (isinstance(v, IrView) and v.path)
                 or (isinstance(v, MsView) and (v.path or v.formula.text().strip())) or (isinstance(v, (UvView, ChromView, ThermalView, XrdView, PlView, CvView, DecayView, EprView, RamanView, CdView, CifView, DlsView)) and v.path)):
-            QtWidgets.QMessageBox.information(self, "Bericht", "Zuerst ein 1D-NMR-, IR-, UV/Vis- oder Massenspektrum, Chromatogramm, TGA/DSC, Diffraktogramm, CV, eine Abklingkurve ein EPR-, Raman-, CD-Spektrum, eine CIF oder DLS-Messung auswählen "
-                                              "(MS: oder eine Formel eintragen).")
+            QtWidgets.QMessageBox.information(self, tr("Bericht"), tr("Zuerst ein 1D-NMR-, IR-, UV/Vis- oder Massenspektrum, Chromatogramm, TGA/DSC, Diffraktogramm, CV, eine Abklingkurve ein EPR-, Raman-, CD-Spektrum, eine CIF oder DLS-Messung auswählen "
+                                              "(MS: oder eine Formel eintragen)."))
             return
         f, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Bericht als PDF", settings().value("last_dir", ""),
                                                      "PDF (*.pdf)")
@@ -831,7 +842,7 @@ class MainWindow(QtWidgets.QMainWindow):
             return
         f = f if f.lower().endswith(".pdf") else f + ".pdf"
         v.write_pdf(Path(f))
-        self.statusBar().showMessage(f"Bericht gespeichert: {f}", 5000)
+        self.statusBar().showMessage(tr(f"Bericht gespeichert: {f}"), 5000)
 
     def sample_name(self) -> str:
         nmr = self.views[0]
@@ -893,7 +904,7 @@ class MainWindow(QtWidgets.QMainWindow):
         for i in session.KEYS:
             v = self.views[i]
             if self._source(v):
-                combos[i] = box = QtWidgets.QComboBox()
+                combos[i] = box = KeyComboBox()
                 box.addItems(session.ROLES)
                 box.setCurrentText(self.role(v))
                 box.activated.connect(lambda _, i=i: (touched.add(i), refresh()))
@@ -960,8 +971,8 @@ class MainWindow(QtWidgets.QMainWindow):
                 sections.append((v.title, v.plot, (f"<p>{html.escape(v.exp_line())}</p>" if v.exp_line() else "")
                                  + (ui.html_table(v.table, 30) if v.table.rowCount() else "")))
         if not sections:
-            QtWidgets.QMessageBox.information(self, "Probenbericht", "Keine Messung der Probe zugeordnet (Datei → Probe und "
-                                              "Zuordnung)." if self.excluded() else "Noch keine Messung geöffnet.")
+            QtWidgets.QMessageBox.information(self, tr("Probenbericht"), tr("Keine Messung der Probe zugeordnet (Datei → Probe und "
+                                              "Zuordnung)." if self.excluded() else "Noch keine Messung geöffnet."))
             return False
         if path is None:
             f, _ = QtWidgets.QFileDialog.getSaveFileName(
@@ -979,7 +990,7 @@ class MainWindow(QtWidgets.QMainWindow):
                  + (f"<h3>Charakterisierung</h3><p>{html.escape(para)}</p>" if para else "")
                  + "<h3>Gesamtprüfung</h3><p>" + "<br>".join(html.escape(x) for x in check if x) + "</p>")
         ui.write_report(path, f"Probenbericht – {self.sample_name()}", intro, sections)
-        self.statusBar().showMessage(f"Probenbericht gespeichert: {path}", 5000)
+        self.statusBar().showMessage(tr(f"Probenbericht gespeichert: {path}"), 5000)
         return True
 
     def crosscheck_text(self) -> str:
@@ -1041,7 +1052,7 @@ class MainWindow(QtWidgets.QMainWindow):
                                                                            s.get("rot_solvent", ""), s.get("rot_temp", "20")))
 
     def characterisation_text(self) -> str:
-        nmr, ir, ms, uv, ch, th, xrd, pl, cv, dec, epr, ram, cd, _cif, dls = self.views
+        nmr, ir, ms, uv, ch, th, xrd, pl, cv, dec, epr, ram, cd, _cif, dls, *_ = self.views
         line = lambda v: v.exp_line() if self.belongs(v) else ""  # noqa: E731  nur Messungen der Probe
         own_ms = self.belongs(ms)
         return characterisation.paragraph([self.sample_head()] + characterisation.nmr_lines(self.nmr_sets(), nmr.ds),
@@ -1066,7 +1077,7 @@ class MainWindow(QtWidgets.QMainWindow):
         s = self.sample
         mass = QtWidgets.QDoubleSpinBox(decimals=1, maximum=1e6, value=s.get("mass", 0.0), suffix=" mg")
         theo = QtWidgets.QDoubleSpinBox(decimals=3, maximum=1e5, value=s.get("theo", 0.0), suffix=" mmol")
-        theo.setToolTip("Theoretische Stoffmenge (Unterschusskomponente) für die Ausbeute in %")
+        theo.setToolTip(tr("Theoretische Stoffmenge (Unterschusskomponente) für die Ausbeute in %"))
         texts = {k: QtWidgets.QLineEdit(s.get(k, ""), placeholderText=ph) for k, ph in (
             ("appearance", "z. B. colourless solid"), ("mp", "z. B. 75-77"), ("rf", "z. B. 0.30"),
             ("eluent", "z. B. PE/EtOAc 4:1"), ("alpha", "α gemessen, z. B. +0.123"), ("conc", "c in g/100 mL"),
@@ -1087,8 +1098,8 @@ class MainWindow(QtWidgets.QMainWindow):
                                        QtWidgets.QLabel("bei (°C)"), texts["rot_temp"]))
         form.addRow("Evans", ui_row(texts["evans_dd"], QtWidgets.QLabel("ppm   c (mmol/L)"), texts["evans_c"],
                                     QtWidgets.QLabel("in"), texts["evans_solvent"], QtWidgets.QLabel("T (K)"), texts["evans_t"]))
-        texts["evans_dd"].setToolTip("Verschiebung des Lösungsmittel-Referenzsignals (Koaxialröhrchen) durch die "
-                                     "paramagnetische Probe; diamagnetische Korrektur aus der Molmasse")
+        texts["evans_dd"].setToolTip(tr("Verschiebung des Lösungsmittel-Referenzsignals (Koaxialröhrchen) durch die "
+                                     "paramagnetische Probe; diamagnetische Korrektur aus der Molmasse"))
 
         def update() -> None:
             self.sample = {**self.sample, "mass": mass.value(), "theo": theo.value(), **{k: w.text() for k, w in texts.items()}}
@@ -1123,8 +1134,8 @@ class MainWindow(QtWidgets.QMainWindow):
         v = self.tabs.currentWidget()
         method = display.method_of(v)
         if method not in display.NAMES:
-            QtWidgets.QMessageBox.information(self, "Anzeige", "Für diese Seite gibt es keine Anzeigeeinstellungen. "
-                                              "Das Kristallbild hat eigene Schalter in der Seitenleiste.")
+            QtWidgets.QMessageBox.information(self, tr("Anzeige"), tr("Für diese Seite gibt es keine Anzeigeeinstellungen. "
+                                              "Das Kristallbild hat eigene Schalter in der Seitenleiste."))
             return
         dialog = display.DisplayDialog(method, self)
         if dialog.exec():
@@ -1140,14 +1151,37 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def _set_language(self, on: bool) -> None:
         settings().setValue("language", "en" if on else "de")
-        QtWidgets.QMessageBox.information(self, "Language / Sprache", "Gilt nach dem Neustart. / Takes effect after restart.")
+        QtWidgets.QMessageBox.information(self, tr("Language / Sprache"), tr("Gilt nach dem Neustart. / Takes effect after restart."))
+
+    def _calculator(self) -> None:
+        from .calcdialog import CalcDialog
+
+        self._calc_dialog = CalcDialog(self)
+        self._calc_dialog.show()
 
     def _tool(self, name: str) -> None:
         from . import tabledialog
 
-        self._tool_dialog = getattr(tabledialog, name)(self)  # Verweis halten, der Dialog ist nicht modal
-        i18n.translate_tree(self._tool_dialog)
-        self._tool_dialog.show()
+        dialog = self._tool_dialogs.get(name)
+        if dialog is None:
+            dialog = getattr(tabledialog, name)(self)
+            dialog.restore(self.tool_states.get(name, {}))
+            self._tool_dialogs[name] = dialog
+            dialog.finished.connect(lambda _, n=name, d=dialog: self.tool_states.update({n: d.state()}))
+            i18n.translate_tree(dialog)
+        self._tool_dialog = dialog
+        dialog.show()
+        dialog.raise_()
+
+    def table_tool_state(self) -> dict:
+        return self.tool_states | {name: dialog.state() for name, dialog in self._tool_dialogs.items()}
+
+    def restore_table_tools(self, state: dict) -> None:
+        for dialog in self._tool_dialogs.values():
+            dialog.close()
+            dialog.deleteLater()
+        self._tool_dialogs.clear()
+        self.tool_states = dict(state)
 
     def _lookup(self, kind: str) -> None:
         from .lookup_view import LookupDialog
@@ -1165,7 +1199,7 @@ class MainWindow(QtWidgets.QMainWindow):
         return self._series
 
     def crosscheck(self) -> None:
-        QtWidgets.QMessageBox.information(self, "Probe gesamt prüfen", self.crosscheck_text())
+        QtWidgets.QMessageBox.information(self, tr("Probe gesamt prüfen"), tr(self.crosscheck_text()))
 
     def batch(self, folder: Path | None = None, out: Path | None = None) -> int:
         """Alle 1D-Experimente eines Datenordners auswerten und als CSV speichern; gibt die Zeilenzahl zurück."""
@@ -1186,7 +1220,7 @@ class MainWindow(QtWidgets.QMainWindow):
         rows = list(batch.evaluate(Path(folder), step))
         bar.close()
         if not rows:
-            QtWidgets.QMessageBox.information(self, "Stapelauswertung", f"In {folder} wurde kein 1D-Experiment gefunden.")
+            QtWidgets.QMessageBox.information(self, tr("Stapelauswertung"), tr(f"In {folder} wurde kein 1D-Experiment gefunden."))
             return 0
         while True:  # Datei in Excel offen = gesperrt: die minutenlang berechneten Zeilen nicht wegwerfen
             if out is None:
@@ -1200,17 +1234,17 @@ class MainWindow(QtWidgets.QMainWindow):
                 batch.write_csv(rows, out)
                 break
             except OSError as e:
-                QtWidgets.QMessageBox.warning(self, "Stapelauswertung", f"{out} lässt sich nicht schreiben ({e}).\n"
-                                              "Ist die Datei noch in Excel offen? Schließen oder anderen Namen wählen.")
+                QtWidgets.QMessageBox.warning(self, tr("Stapelauswertung"), tr(f"{out} lässt sich nicht schreiben ({e}).\n"
+                                              "Ist die Datei noch in Excel offen? Schließen oder anderen Namen wählen."))
                 out = None
-        self.statusBar().showMessage(f"{len(rows)} Experimente ausgewertet: {out}", 8000)
+        self.statusBar().showMessage(tr(f"{len(rows)} Experimente ausgewertet: {out}"), 8000)
         return len(rows)
 
     def export_jcamp(self) -> None:
         v = self.tabs.currentWidget()
         ds = v.ds if isinstance(v, NmrView) else None
         if ds is None:
-            QtWidgets.QMessageBox.information(self, "JCAMP-DX", "Zuerst ein 1D-NMR-Spektrum auswählen.")
+            QtWidgets.QMessageBox.information(self, tr("JCAMP-DX"), tr("Zuerst ein 1D-NMR-Spektrum auswählen."))
             return
         f, _ = QtWidgets.QFileDialog.getSaveFileName(self, "JCAMP-DX exportieren", settings().value("last_dir", ""),
                                                      "JCAMP-DX (*.jdx *.dx)")
@@ -1218,7 +1252,7 @@ class MainWindow(QtWidgets.QMainWindow):
             return
         f = f if f.lower().endswith((".jdx", ".dx")) else f + ".jdx"
         core.write_jcamp(ds.spec, Path(f))
-        self.statusBar().showMessage(f"Exportiert: {f}", 5000)
+        self.statusBar().showMessage(tr(f"Exportiert: {f}"), 5000)
 
     # Methode → (Datentyp, x-Einheit, y-Einheit) für JCAMP-DX
     _XY_EXPORT = {"IrView": ("INFRARED SPECTRUM", "1/CM", "ARBITRARY UNITS"),
@@ -1264,8 +1298,8 @@ class MainWindow(QtWidgets.QMainWindow):
         v = self.tabs.currentWidget()
         src = self._export_source(v)
         if src is None:
-            QtWidgets.QMessageBox.information(self, "Exportieren", "Für diese Ansicht gibt es keinen Austauschformat-Export "
-                                              "oder es ist noch nichts geladen.")
+            QtWidgets.QMessageBox.information(self, tr("Exportieren"), tr("Für diese Ansicht gibt es keinen Austauschformat-Export "
+                                              "oder es ist noch nichts geladen."))
             return
         path, formats = src
         start = settings().value("export_dir", "") or QtCore.QStandardPaths.writableLocation(
@@ -1281,15 +1315,15 @@ class MainWindow(QtWidgets.QMainWindow):
         src_dir = Path(path).resolve()
         src_dir = src_dir if src_dir.is_dir() else src_dir.parent
         if out.resolve().parent == src_dir or src_dir in out.resolve().parents:
-            QtWidgets.QMessageBox.warning(self, "Exportieren", "Nicht in den Messdatenordner schreiben – bitte anderen Ordner wählen.")
+            QtWidgets.QMessageBox.warning(self, tr("Exportieren"), tr("Nicht in den Messdatenordner schreiben – bitte anderen Ordner wählen."))
             return
         try:
             fmt[2](out)
         except (OSError, ValueError) as e:
-            QtWidgets.QMessageBox.warning(self, "Exportieren", f"{out.name}: {e}")
+            QtWidgets.QMessageBox.warning(self, tr("Exportieren"), tr(f"{out.name}: {e}"))
             return
         settings().setValue("export_dir", str(out.parent))
-        self.statusBar().showMessage(f"Exportiert: {out}", 5000)
+        self.statusBar().showMessage(tr(f"Exportiert: {out}"), 5000)
 
     def eventFilter(self, obj, e):  # noqa: N802
         """Dateien und Ordner überall im Fenster annehmen – auch über dem Spektrum, das Ablagen sonst abfängt.
@@ -1311,7 +1345,7 @@ class MainWindow(QtWidgets.QMainWindow):
     def open_paths(self, paths: list[Path]) -> None:
         for p in paths:
             self.open_path(p)
-        self.statusBar().showMessage(f"Geöffnet: {', '.join(p.name for p in paths)}", 5000)
+        self.statusBar().showMessage(tr(f"Geöffnet: {', '.join(p.name for p in paths)}"), 5000)
 
     def show_help(self) -> None:
         """Kurzhilfe der aktiven Methode (F1)."""
@@ -1319,7 +1353,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         v = self.tabs.currentWidget()
         text = hilfe_text(v) if v is not None else ""
-        QtWidgets.QMessageBox.information(self, "Kurzhilfe", text or "Für diese Ansicht gibt es noch keine Kurzhilfe.")
+        QtWidgets.QMessageBox.information(self, tr("Kurzhilfe"), tr(text or "Für diese Ansicht gibt es noch keine Kurzhilfe."))
 
     def open_error_log(self) -> None:
         path = error_log_path()
@@ -1351,8 +1385,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self.statusBar().addPermanentWidget(label)
 
     def _help(self) -> None:
-        QtWidgets.QMessageBox.information(self, "Bedienung", (
-            "Spektrum:\n"
+        QtWidgets.QMessageBox.information(self, tr("Bedienung"), (
+            tr("Spektrum:\n"
             "• Zoom: Bereich mit der linken Maustaste ziehen (nur waagrecht, die Höhe passt sich an)\n"
             "• Doppelklick: ganzes Spektrum\n"
             "• Mausrad: Intensität (die Basislinie bleibt stehen), Strg + Mausrad: Zoom in x\n"
@@ -1362,7 +1396,7 @@ class MainWindow(QtWidgets.QMainWindow):
             "• Referenz: auf Peak klicken, Sollwert eingeben\n"
             "• Literatur: Daten einfügen und abgleichen\n"
             "• Befehlszeile unter dem Spektrum wie in TopSpin (lb, si, efp, apk, pp …, help)\n\n"
-            "Plot exportieren: Rechtsklick ins Spektrum → Export."))
+            "Plot exportieren: Rechtsklick ins Spektrum → Export.")))
 
 
 def _smoke_deep(w: MainWindow) -> bool:
@@ -1379,7 +1413,7 @@ def _smoke_deep(w: MainWindow) -> bool:
 
         if len(cif.symops(cif.loops("data_test\n_cell_length_a 10\n_space_group_IT_number 14\n"))) != 4:
             return False
-        ir.smiles.setText("CC(C)=O")
+        ir.smiles.setText(tr("CC(C)=O"))
         ir.analyse()
         w.crosscheck_text()
         from .candidate_view import CandidateDialog

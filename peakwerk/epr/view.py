@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from ..i18n import tr
+
 from pathlib import Path
 
 import numpy as np
@@ -28,7 +30,7 @@ class EprView(QtWidgets.QWidget):
         self.plot, self.vb = make_plot("B / mT")
         self.vb.invertX(False)
         self.plot.getPlotItem().showAxis("left")
-        self.plot.setLabel("left", "dχ''/dB")
+        self.plot.setLabel("left", tr("dχ''/dB"))
         self.curve = self.plot.plot([], [], pen=pg.mkPen(BLUE, width=1.4))
         self.cursor = pg.TextItem("", color="#5b6577", anchor=(0, 1))
         self.plot.addItem(self.cursor, ignoreBounds=True)
@@ -38,13 +40,13 @@ class EprView(QtWidgets.QWidget):
         self.name.setObjectName("infoCard")
         self.name.setWordWrap(True)
         self.nu = QtWidgets.QDoubleSpinBox(decimals=4, minimum=0.1, maximum=500, value=9.4, suffix=" GHz")
-        self.nu.setToolTip("Mikrowellenfrequenz aus dem Messprotokoll (g hängt direkt davon ab)")
+        self.nu.setToolTip(tr("Mikrowellenfrequenz aus dem Messprotokoll (g hängt direkt davon ab)"))
         self.conditions = QtWidgets.QLineEdit(placeholderText="z. B. CH2Cl2, 298 K")
         self.rel = QtWidgets.QDoubleSpinBox(decimals=2, minimum=0.01, maximum=0.9, singleStep=0.01, value=0.1)
-        self.rel.setToolTip("Mindesthöhe einer Linie (Anteil des Signalbereichs)")
+        self.rel.setToolTip(tr("Mindesthöhe einer Linie (Anteil des Signalbereichs)"))
         self.multiplet = QtWidgets.QCheckBox("Linien als Hyperfein-Multiplett")
         self.multiplet.setChecked(True)
-        self.multiplet.setToolTip("Mehrere äquidistante Linien: giso aus der Mitte, A aus dem Abstand, I = (n−1)/2")
+        self.multiplet.setToolTip(tr("Mehrere äquidistante Linien: giso aus der Mitte, A aus dem Abstand, I = (n−1)/2"))
         for w in (self.nu, self.rel):
             w.valueChanged.connect(lambda _: self.analyse())
         self.multiplet.toggled.connect(lambda _: self.analyse())
@@ -88,12 +90,12 @@ class EprView(QtWidgets.QWidget):
         try:
             self.b, self.y, info = core.read(path)
         except (OSError, ValueError) as e:
-            QtWidgets.QMessageBox.warning(self, "EPR", str(e))
+            QtWidgets.QMessageBox.warning(self, tr("EPR"), tr(str(e)))
             return
         if info.get("nu_ghz"):  # Mikrowellenfrequenz aus dem Dateikopf (Bruker)
             self.nu.setValue(info["nu_ghz"])
         self.path = path
-        self.name.setText(f"<b>{ui.breakable(path.name)}</b><br>{self.b.min():.1f}–{self.b.max():.1f} mT, {len(self.b)} Punkte")
+        self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.b.min():.1f}–{self.b.max():.1f} mT, {len(self.b)} Punkte"))
         self.curve.setData(self.b, self.y)
         self.analyse()
         self.vb.autoRange(padding=0.08)
@@ -103,7 +105,7 @@ class EprView(QtWidgets.QWidget):
             return
         p = self.vb.mapSceneToView(pos)
         if p.x() > 0:
-            self.cursor.setText(f"B = {p.x():.2f} mT, g = {core.g_value(p.x(), self.nu.value()):.4f}")
+            self.cursor.setText(tr(f"B = {p.x():.2f} mT, g = {core.g_value(p.x(), self.nu.value()):.4f}"))
             self.cursor.setPos(p.x(), p.y())
 
     def analyse(self) -> None:
@@ -131,7 +133,7 @@ class EprView(QtWidgets.QWidget):
         info = ["g unter dem Mauszeiger für anisotrope Spektren (g∥, g⊥)"]
         if self.hf and not self.hf.even:
             info.insert(0, "Linienabstände ungleich: mehrere Kerne oder anisotrop")
-        self.info.setText(" · ".join(info))
+        self.info.setText(" · ".join(tr(h) for h in info))
         self.line_edit.setText(self.exp_line())
 
     def exp_line(self) -> str:

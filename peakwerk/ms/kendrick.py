@@ -7,13 +7,16 @@ CH2 = 14.01565  # exakte Masse von CH₂ in u
 
 def kendrick_mass(mz: float, base: float = CH2, nominal: int = 14) -> float:
     """Kendrick-Masse = m/z·nominal/base. mz ≤ 0, base ≤ 0 oder nominal ≤ 0: ``ValueError``."""
-    raise NotImplementedError
+    if mz <= 0 or base <= 0 or nominal <= 0:
+        raise ValueError("m/z, Basis und Nominalmasse müssen positiv sein")
+    return mz * nominal / base
 
 
 def kendrick_defect(mz: float, base: float = CH2, nominal: int = 14) -> float:
     """Kendrick-Massendefekt KMD = round(Kendrick-Masse) − Kendrick-Masse (``round`` wie Python, auf die nächste ganze Zahl).
     Dieselben Fehlerfälle wie ``kendrick_mass``."""
-    raise NotImplementedError
+    km = kendrick_mass(mz, base, nominal)
+    return round(km) - km
 
 
 def homologous_series(mz_values: list[float], base: float = CH2, nominal: int = 14, tol: float = 0.005,
@@ -23,4 +26,25 @@ def homologous_series(mz_values: list[float], base: float = CH2, nominal: int = 
     Peaks bleiben. Innerhalb jeder Gruppe nach m/z aufsteigend sortieren; die Gruppen nach ihrem kleinsten m/z aufsteigend.
     # shortcut: KMD-Werte nahe 0 und 1 werden nicht zusammengelegt (kein Umbruch), bei Bedarf nachrüsten.
     Ungültige Werte (m/z ≤ 0, tol < 0, min_size < 2): ``ValueError``."""
-    raise NotImplementedError
+    if tol < 0:
+        raise ValueError("Toleranz darf nicht negativ sein")
+    if min_size < 2:
+        raise ValueError("Gruppengröße muss mindestens 2 sein")
+    if base <= 0 or nominal <= 0:
+        raise ValueError("Basis und Nominalmasse müssen positiv sein")
+    if any(m <= 0 for m in mz_values):
+        raise ValueError("m/z-Werte müssen positiv sein")
+
+    defekte = [kendrick_defect(m, base, nominal) for m in mz_values]
+    nach_kmd = sorted(range(len(mz_values)), key=lambda i: defekte[i])
+    gruppen: list[list[int]] = []
+    for i in nach_kmd:
+        # Kettengruppierung: Abstand zum Vorgänger entscheidet
+        if gruppen and defekte[i] - defekte[gruppen[-1][-1]] <= tol:
+            gruppen[-1].append(i)
+        else:
+            gruppen.append([i])
+
+    ergebnis = [sorted(g, key=lambda i: mz_values[i]) for g in gruppen if len(g) >= min_size]
+    ergebnis.sort(key=lambda g: mz_values[g[0]])
+    return ergebnis

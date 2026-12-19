@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from ..i18n import tr, KeyComboBox, translated_items
+
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -9,6 +11,8 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
 from .. import ui
+from ..undo import UndoStack
+import copy
 from ..plot import SpectrumViewBox
 from . import core2d
 
@@ -60,6 +64,7 @@ class Nmr2DPanel:
 
     def __init__(self) -> None:
         self.ds: Dataset2D | None = None
+        self.undo_stack = UndoStack()
         self.proj: tuple[tuple[np.ndarray, np.ndarray] | None, tuple[np.ndarray, np.ndarray] | None] = (None, None)
 
         g = pg.GraphicsLayoutWidget()
@@ -125,16 +130,16 @@ class Nmr2DPanel:
         v.addWidget(self.cursor)
         f = QtWidgets.QFormLayout()
         self.level = QtWidgets.QDoubleSpinBox(decimals=1, minimum=0.1, maximum=1e6, singleStep=1, suffix=" × Rauschen")
-        self.level.setToolTip("Unterste Konturlinie. Mausrad im Spektrum: Schwelle ändern, Strg+Mausrad: Zoom")
+        self.level.setToolTip(tr("Unterste Konturlinie. Mausrad im Spektrum: Schwelle ändern, Strg+Mausrad: Zoom"))
         self.level.valueChanged.connect(self._level_changed)
         f.addRow("Konturschwelle", self.level)
         self.neg = QtWidgets.QCheckBox("Negative Signale zeigen (rot)")
         self.neg.setChecked(True)
         self.neg.toggled.connect(self.redraw)
         f.addRow(self.neg)
-        self.proj_mode = QtWidgets.QComboBox()
+        self.proj_mode = KeyComboBox()
         self.proj_mode.addItems(core2d.PROJECTIONS)
-        self.proj_mode.setToolTip("Was oben und links gezeigt wird; ohne 1D-Spektrum der Probe: Betrag-Maximum")
+        self.proj_mode.setToolTip(tr("Was oben und links gezeigt wird; ohne 1D-Spektrum der Probe: Betrag-Maximum"))
         self.proj_mode.currentIndexChanged.connect(lambda _: self.ds and self._projections())
         f.addRow("Projektionen", self.proj_mode)
         v.addLayout(f)
@@ -142,7 +147,7 @@ class Nmr2DPanel:
         reser.clicked.connect(self._reprocess)
         v.addWidget(reser)
         self.sym = QtWidgets.QPushButton("Symmetrisieren (sym)")
-        self.sym.setToolTip("Wie TopSpin sym: entfernt t1-Rauschen und einseitige Artefakte (nur homonuklear)")
+        self.sym.setToolTip(tr("Wie TopSpin sym: entfernt t1-Rauschen und einseitige Artefakte (nur homonuklear)"))
         self.sym.clicked.connect(self._symmetrize)
         v.addWidget(self.sym)
         pick = QtWidgets.QPushButton("Kreuzpeaks im sichtbaren Bereich picken")
@@ -164,10 +169,10 @@ class Nmr2DPanel:
         v.addLayout(row)
         rrow = QtWidgets.QHBoxLayout()
         integ = QtWidgets.QPushButton("Sichtbaren Bereich integrieren")
-        integ.setToolTip("Rechteck aufziehen (Zoom), dann integrieren: Summe aller Punkte, wie TopSpin int2d")
+        integ.setToolTip(tr("Rechteck aufziehen (Zoom), dann integrieren: Summe aller Punkte, wie TopSpin int2d"))
         integ.clicked.connect(self._integrate_view)
         rclear = QtWidgets.QPushButton("Bereiche löschen")
-        rclear.clicked.connect(lambda: self.ds and (setattr(self.ds, "regions", []), self.redraw()))
+        rclear.clicked.connect(lambda: self._set_edit("regions", []))
         rrow.addWidget(integ)
         rrow.addWidget(rclear)
         v.addLayout(rrow)
@@ -175,7 +180,7 @@ class Nmr2DPanel:
         self.reg_table.verticalHeader().hide()
         self.reg_table.horizontalHeader().setStretchLastSection(True)
         self.reg_table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.reg_table.setHorizontalHeaderLabels(["F2 (ppm)", "F1 (ppm)", "Integral (rel. zu 1)"])
+        self.reg_table.setHorizontalHeaderLabels(translated_items(["F2 (ppm)", "F1 (ppm)", "Integral (rel. zu 1)"]))
         self.reg_table.setMaximumHeight(120)
         v.addWidget(self.reg_table)
         self._reg_items: list = []
@@ -193,15 +198,15 @@ class Nmr2DPanel:
         self.proj = (top, left)
         s = ds.spec
         self.sym.setEnabled(s.nuc1 == s.nuc2 and not s.sym)
-        self.info.setText(f"<b>{ui.breakable(s.path.parent.name + " / " + s.path.name)}</b> – {s.kind}<br>"
+        self.info.setText(tr(f"<b>{ui.breakable(s.path.parent.name + " / " + s.path.name)}</b> – {s.kind}<br>"
                           f"F2 {s.nuc2}, F1 {s.nuc1}, {s.mhz2:.0f} MHz, {s.solvent or '?'}, {s.pulprog}<br>"
                           f"Quelle: {'aus SER (Betrag)' if s.from_ser else 'pdata/1 (TopSpin)'}"
-                          f"{'' if top is None else '<br>Projektionen: 1D-Spektren der Probe'}")
+                          f"{'' if top is None else '<br>Projektionen: 1D-Spektren der Probe'}"))
         self.neg.setEnabled(s.signed)
         self.level.blockSignals(True)
         self.level.setValue(ds.level / s.noise())
         self.level.blockSignals(False)
-        self.table.setHorizontalHeaderLabels([f"δ F2 ({s.nuc2})", f"δ F1 ({s.nuc1})", "Vorzeichen", "Volumen (rel.)"])
+        self.table.setHorizontalHeaderLabels(translated_items([f"δ F2 ({s.nuc2})", f"δ F1 ({s.nuc1})", "Vorzeichen", "Volumen (rel.)"]))
         self.redraw()  # erst das Bild setzen: setRect rechnet mit dessen Pixelzahl
         f2a, f1a = np.sort(s.f2[[0, -1]]), np.sort(s.f1[[0, -1]])
         self.image.setRect(QtCore.QRectF(f2a[0], f1a[0], f2a[1] - f2a[0], f1a[1] - f1a[0]))
@@ -267,7 +272,7 @@ class Nmr2DPanel:
         p = self.vb.mapSceneToView(pos)
         self.vline.setPos(p.x())
         self.hline.setPos(p.y())
-        self.cursor.setText(f"Cursor: F2 {p.x():.3f} ppm · F1 {p.y():.{2 if self.ds.spec.nuc1 != '1H' else 3}f} ppm")
+        self.cursor.setText(tr(f"Cursor: F2 {p.x():.3f} ppm · F1 {p.y():.{2 if self.ds.spec.nuc1 != '1H' else 3}f} ppm"))
 
     def _pick(self) -> None:
         if not self.ds:
@@ -281,13 +286,26 @@ class Nmr2DPanel:
         if not self.ds:
             return
         (x0, x1), (y0, y1) = self.vb.viewRange()
-        self.ds.regions.append([x0, x1, y0, y1, core2d.box_integral(self.ds.spec, x0, x1, y0, y1)])
-        self.redraw()
+        region = [x0, x1, y0, y1, core2d.box_integral(self.ds.spec, x0, x1, y0, y1)]
+        self._set_edit("regions", self.ds.regions + [region])
 
     def _set_peaks(self, peaks: list) -> None:
-        if self.ds:
-            self.ds.peaks = peaks
-            self.redraw()
+        self._set_edit("peaks", peaks)
+
+    def _set_edit(self, field, values):
+        ds = self.ds
+        if ds is None:
+            return
+        before = copy.deepcopy(getattr(ds, field))
+        after = copy.deepcopy(values)
+
+        def restore(snapshot):
+            setattr(ds, field, copy.deepcopy(snapshot))
+            if self.ds is ds:
+                self.redraw()
+
+        restore(after)
+        self.undo_stack.push(lambda: restore(after), lambda: restore(before), field)
 
     def _goto(self, row: int, _col: int) -> None:
         p = self.ds.peaks[row]
@@ -306,7 +324,7 @@ class Nmr2DPanel:
         try:
             new = Dataset2D(core2d.symmetrize(self.ds.spec), level=self.ds.level)
         except ValueError as e:
-            QtWidgets.QMessageBox.warning(self.side, "Symmetrisieren", str(e))
+            QtWidgets.QMessageBox.warning(self.side, tr("Symmetrisieren"), tr(str(e)))
             return
         self.reprocessed(new)
 
@@ -317,7 +335,7 @@ class Nmr2DPanel:
         try:
             new = Dataset2D(core2d.load(self.ds.spec.path, from_ser=True))
         except Exception as e:
-            QtWidgets.QMessageBox.warning(self.side, "SER", str(e))
+            QtWidgets.QMessageBox.warning(self.side, tr("SER"), tr(str(e)))
             return
         finally:
             QtWidgets.QApplication.restoreOverrideCursor()

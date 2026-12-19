@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from .i18n import tr
+
 from PySide6 import QtCore, QtGui, QtWidgets
 
 
@@ -146,7 +148,7 @@ def button(text: str, fn, tip: str = "", primary: bool = False) -> QtWidgets.QPu
     b = QtWidgets.QPushButton(text)
     b.clicked.connect(lambda _=False: fn())
     if tip:
-        b.setToolTip(tip)
+        b.setToolTip(tr(tip))
     if primary:
         b.setProperty("primary", True)
     return b
@@ -321,9 +323,9 @@ class Metrics(QtWidgets.QWidget):
             v = QtWidgets.QVBoxLayout(tile)
             v.setContentsMargins(12, 8, 12, 8)
             v.setSpacing(1)
-            cap = QtWidgets.QLabel(item[0])
+            cap = QtWidgets.QLabel(tr(item[0]))
             cap.setObjectName("metricLabel")
-            val = QtWidgets.QLabel(item[1])
+            val = QtWidgets.QLabel(tr(item[1]))
             val.setObjectName("metricValue")
             v.addWidget(cap)
             if len(item) > 2:

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from ..i18n import tr, KeyComboBox
+
 from pathlib import Path
 
 import numpy as np
@@ -28,7 +30,7 @@ class CvView(QtWidgets.QWidget):
         self.plot, self.vb = make_plot("E / V")
         self.vb.invertX(False)
         self.plot.getPlotItem().showAxis("left")
-        self.plot.setLabel("left", "I")
+        self.plot.setLabel("left", tr("I"))
         self.curve = self.plot.plot([], [], pen=pg.mkPen("#b8c4d6", width=1))  # alle Zyklen blass
         self.cycle_curve = self.plot.plot([], [], pen=pg.mkPen(BLUE, width=1.5))
 
@@ -38,16 +40,16 @@ class CvView(QtWidgets.QWidget):
         self.conditions = QtWidgets.QLineEdit(placeholderText="z. B. 0.1 M nBu4NPF6, CH2Cl2")
         self.rate = QtWidgets.QDoubleSpinBox(decimals=0, minimum=1, maximum=100000, value=100, suffix=" mV/s")
         self.cycle = QtWidgets.QSpinBox(minimum=1, maximum=100, value=1)
-        self.cycle.setToolTip("Ausgewerteter Zyklus (Hin- und Rücklauf)")
+        self.cycle.setToolTip(tr("Ausgewerteter Zyklus (Hin- und Rücklauf)"))
         self.rel = QtWidgets.QDoubleSpinBox(decimals=2, minimum=0.01, maximum=0.9, singleStep=0.01, value=0.1)
-        self.rel.setToolTip("Mindesthöhe eines Peaks (Anteil des gesamten Strombereichs)")
+        self.rel.setToolTip(tr("Mindesthöhe eines Peaks (Anteil des gesamten Strombereichs)"))
         self.ref = QtWidgets.QDoubleSpinBox(decimals=3, minimum=-5, maximum=5, singleStep=0.01, value=0.0, suffix=" V")
-        self.ref.setToolTip("E1/2 von Ferrocen im selben Aufbau; 0 = Potentiale wie gemessen")
-        self.ref_name = QtWidgets.QComboBox(editable=True)
+        self.ref.setToolTip(tr("E1/2 von Ferrocen im selben Aufbau; 0 = Potentiale wie gemessen"))
+        self.ref_name = KeyComboBox(editable=True)
         self.ref_name.addItems(["Fc/Fc⁺", "Ag/AgCl", "SCE", "Ag/Ag⁺", "NHE"])
         self.offset = QtWidgets.QDoubleSpinBox(decimals=2, minimum=4.0, maximum=5.5, singleStep=0.1, value=4.8,
                                                suffix=" eV")
-        self.offset.setToolTip("Energieniveau von Fc/Fc⁺ gegen Vakuum (4,8 eV üblich, auch 5,1 eV)")
+        self.offset.setToolTip(tr("Energieniveau von Fc/Fc⁺ gegen Vakuum (4,8 eV üblich, auch 5,1 eV)"))
         for w in (self.rate, self.rel, self.ref, self.offset):
             w.valueChanged.connect(lambda _: self.analyse())
         self.cycle.valueChanged.connect(lambda _: self.analyse())
@@ -99,11 +101,11 @@ class CvView(QtWidgets.QWidget):
         try:
             self.e, self.i = core.load(path)
         except (OSError, ValueError) as e:
-            QtWidgets.QMessageBox.warning(self, "CV", str(e))
+            QtWidgets.QMessageBox.warning(self, tr("CV"), tr(str(e)))
             return
         self.path = path
         n = max(1, len(core.sweeps(self.e)) // 2)
-        self.name.setText(f"<b>{ui.breakable(path.name)}</b><br>{self.e.min():.2f} bis {self.e.max():.2f} V, {n} Zyklus/Zyklen")
+        self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.e.min():.2f} bis {self.e.max():.2f} V, {n} Zyklus/Zyklen"))
         self.cycle.setMaximum(n)
         self.curve.setData(self.e, self.i)
         self.analyse()
@@ -115,7 +117,7 @@ class CvView(QtWidgets.QWidget):
             self.ref_name.setCurrentText("Fc/Fc⁺")
             self.ref.setValue(self.cs[r].e_half)
         else:
-            QtWidgets.QMessageBox.information(self, "CV", "Zuerst ein reversibles Paar in der Tabelle markieren.")
+            QtWidgets.QMessageBox.information(self, tr("CV"), tr("Zuerst ein reversibles Paar in der Tabelle markieren."))
 
     def analyse(self) -> None:
         for it in self._items:

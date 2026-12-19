@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from ..i18n import tr, KeyComboBox, translated_items
+
 import contextlib
 import copy
 import re
@@ -57,7 +59,7 @@ SI_K = [8, 16, 32, 64, 128, 256]  # wählbare SI in k-Punkten (Obergrenze wie in
 
 def _table(headers: list[str]) -> QtWidgets.QTableWidget:
     t = QtWidgets.QTableWidget(0, len(headers))
-    t.setHorizontalHeaderLabels(headers)
+    t.setHorizontalHeaderLabels(translated_items(headers))
     # Der Windows-11-Stil malt Zellen mit Innenrand, den die Breitenmessung nicht kennt → Zahlen wurden zu „0....“;
     # mit Rand im Stylesheet misst Qt ihn mit
     t.setStyleSheet("QTableView::item { padding: 0px 6px; }")
@@ -73,7 +75,7 @@ def _fill(t: QtWidgets.QTableWidget, rows: list[list[str]], editable: set[int] =
     t.setRowCount(len(rows))
     for r, row in enumerate(rows):
         for c, v in enumerate(row):
-            it = QtWidgets.QTableWidgetItem(v)
+            it = QtWidgets.QTableWidgetItem(v if c in editable else tr(v))
             if c not in editable:
                 it.setFlags(it.flags() & ~QtCore.Qt.ItemFlag.ItemIsEditable)
             t.setItem(r, c, it)
@@ -106,7 +108,7 @@ class NmrView(QtWidgets.QWidget):
         self.list.itemSelectionChanged.connect(lambda: self.ds and self.redraw(keep=True))
         self.list.setTextElideMode(QtCore.Qt.TextElideMode.ElideMiddle)
         self.list.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.list.setToolTip("Strg/Umschalt-Klick: mehrere 1D-Spektren gleichen Kerns übereinander zeigen")
+        self.list.setToolTip(tr("Strg/Umschalt-Klick: mehrere 1D-Spektren gleichen Kerns übereinander zeigen"))
         self.list_stack = QtWidgets.QStackedWidget()
         self.list_stack.addWidget(ui.drop_hint("NMR-Ordner hierher ziehen", self.open_dialog))
         self.list_stack.addWidget(self.list)
@@ -145,7 +147,7 @@ class NmrView(QtWidgets.QWidget):
         ]:
             a = bar.addAction(text)
             a.setCheckable(True)
-            a.setToolTip(tip)
+            a.setToolTip(tr(tip))
             a.setData(key)
             a.setChecked(key == "zoom")
             self.modes.addAction(a)
@@ -160,18 +162,18 @@ class NmrView(QtWidgets.QWidget):
         bar.addAction("Ganzes Spektrum", self.vb.autoRange)
         self.stack = QtWidgets.QCheckBox("Gestapelt")  # Schalter, kein Werkzeug: sieht anders aus als die Modi
         self.stack.setChecked(True)
-        self.stack.setToolTip("Mehrere ausgewählte Spektren versetzt (an) oder direkt übereinander (aus)")
+        self.stack.setToolTip(tr("Mehrere ausgewählte Spektren versetzt (an) oder direkt übereinander (aus)"))
         self.stack.toggled.connect(lambda: self.redraw(keep=True))
         bar.addWidget(self.stack)
         diff = bar.addAction("Differenz", self._difference)
-        diff.setToolTip("Aktuelles Spektrum minus das zweite ausgewählte (Strg-Klick), automatisch skaliert – "
-                        "z. B. Produkt − Edukt")
+        diff.setToolTip(tr("Aktuelles Spektrum minus das zweite ausgewählte (Strg-Klick), automatisch skaliert – "
+                        "z. B. Produkt − Edukt"))
         # Befehlszeile wie in TopSpin, rechts neben den Tabellenreitern: keine eigene Zeile, mehr Platz für Tabellen;
         # die Antwort steht in der Statuszeile und im Tooltip
         self.cmd = QtWidgets.QLineEdit()
-        self.cmd.setPlaceholderText("Befehl, z. B. lb 1")
+        self.cmd.setPlaceholderText(tr("Befehl, z. B. lb 1"))
         self.cmd.setFixedWidth(150)
-        self.cmd.setToolTip("TopSpin-Befehle wie lb 1, efp, si 64k; help listet alle")
+        self.cmd.setToolTip(tr("TopSpin-Befehle wie lb 1, efp, si 64k; help listet alle"))
         self.cmd.returnPressed.connect(lambda: self._cmd_done(self.run_command(self.cmd.text())))
         page1d = ui.column(bar, self.plot)
         page1d.layout().setSpacing(4)
@@ -196,7 +198,7 @@ class NmrView(QtWidgets.QWidget):
         for t, col, editable in ((self.peak_table, 0, ()), (self.int_table, None, (2,)), (self.mult_table, 0, (3,)),
                                  (self.lit_table, 1, ()), (self.assign_table, 0, ())):
             t.cellDoubleClicked.connect(lambda r, c, t=t, col=col, ed=editable: c not in ed and self._zoom_row(t, r, col))
-            t.setToolTip("Doppelklick: zum Signal springen")
+            t.setToolTip(tr("Doppelklick: zum Signal springen"))
 
         vsplit = self.vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
         vsplit.addWidget(page1d)
@@ -280,10 +282,10 @@ class NmrView(QtWidgets.QWidget):
 
     def _cmd_done(self, text: str) -> None:
         """Antwort im Tooltip der Befehlszeile und in der Statuszeile."""
-        self.cmd.setToolTip(text)
+        self.cmd.setToolTip(tr(text))
         w = self.window()
         if isinstance(w, QtWidgets.QMainWindow) and text:
-            w.statusBar().showMessage(text.splitlines()[0], 8000)
+            w.statusBar().showMessage(tr(text.splitlines()[0]), 8000)
         self.cmd.clear()
 
     def _set_mode(self, mode: str) -> None:
@@ -299,10 +301,10 @@ class NmrView(QtWidgets.QWidget):
     def _signal_page(self) -> QtWidgets.QWidget:
         """Hauptansicht: je Signal Lage, Aufspaltung, H und alle Zuordnungen (Fragment, Struktur, Literatur, Gruppe)."""
         self.smiles = QtWidgets.QLineEdit()
-        self.smiles.setPlaceholderText("Struktur als SMILES, z. B. CC(C)Cc1ccc(cc1)C(C)C(=O)O")
+        self.smiles.setPlaceholderText(tr("Struktur als SMILES, z. B. CC(C)Cc1ccc(cc1)C(C)C(=O)O"))
         self.smiles.editingFinished.connect(self._struct_changed)
         self.total_h = QtWidgets.QSpinBox(minimum=0, maximum=500, specialValueText="H aus Integralen")
-        self.total_h.setToolTip("Gesamtzahl H laut Summenformel (0: aus den Integralen bestimmen)")
+        self.total_h.setToolTip(tr("Gesamtzahl H laut Summenformel (0: aus den Integralen bestimmen)"))
         self.struct_sum = ui.muted("")
         self.mult_table = self.sig_table = _table(
             ["δ (ppm)", "Typ", "J (Hz)", "H", "Fragment", "Strukturumgebung", "Literatur", "typische Gruppe"])
@@ -310,11 +312,11 @@ class NmrView(QtWidgets.QWidget):
         self.sig_table.itemSelectionChanged.connect(self._signal_selected)
         self.sig_table.setAlternatingRowColors(True)
         self.sim = QtWidgets.QCheckBox("Simulation 1. Ordnung einblenden")
-        self.sim.setToolTip("Spektrum aus δ, J und H der Tabelle (Lorentzlinien) violett überlagern")
+        self.sim.setToolTip(tr("Spektrum aus δ, J und H der Tabelle (Lorentzlinien) violett überlagern"))
         self.sim.toggled.connect(lambda: self.redraw())
         self.sim_struct = QtWidgets.QCheckBox("Simulation aus Struktur")
-        self.sim_struct.setToolTip("1H-Spektrum aus dem SMILES berechnen (1. Ordnung, δ aus den Bereichen, typische J) "
-                                   "und orange über das gemessene Spektrum legen; Maus über einem Multiplett zeigt Umgebung")
+        self.sim_struct.setToolTip(tr("1H-Spektrum aus dem SMILES berechnen (1. Ordnung, δ aus den Bereichen, typische J) "
+                                   "und orange über das gemessene Spektrum legen; Maus über einem Multiplett zeigt Umgebung"))
         self.sim_struct.setEnabled(False)
         self.sim_struct.toggled.connect(lambda: self.redraw(keep=True))
         self._sim_cache = None
@@ -339,10 +341,10 @@ class NmrView(QtWidgets.QWidget):
 
     def _peak_page(self) -> QtWidgets.QWidget:
         self.peak_min = QtWidgets.QDoubleSpinBox(decimals=1, minimum=0.1, maximum=100, value=2.0, suffix=" %")
-        self.peak_min.setToolTip("Mindesthöhe relativ zum größten Peak im sichtbaren Bereich")
-        self.psign = QtWidgets.QComboBox()
+        self.peak_min.setToolTip(tr("Mindesthöhe relativ zum größten Peak im sichtbaren Bereich"))
+        self.psign = KeyComboBox()
         self.psign.addItems(core.PEAK_SIGNS)
-        self.psign.setToolTip("Vorzeichen wie TopSpin PSIGN (DEPT/APT: beide)")
+        self.psign.setToolTip(tr("Vorzeichen wie TopSpin PSIGN (DEPT/APT: beide)"))
         self.no_solvent = QtWidgets.QCheckBox("Lösungsmittel, Wasser, TMS auslassen")
         self.no_solvent.setChecked(True)
         self.peak_table = _table(["δ (ppm)", "Hz", "rel. Höhe", "Breite ½ (Hz)"])
@@ -375,7 +377,7 @@ class NmrView(QtWidgets.QWidget):
 
     def _lit_page(self) -> QtWidgets.QWidget:
         self.lit_text = QtWidgets.QPlainTextEdit()
-        self.lit_text.setPlaceholderText("Literaturdaten einfügen, z. B.\nδ 7.21 (d, J = 8.1 Hz, 2H), 3.70 (q, J = 7.2 Hz, 1H), …")
+        self.lit_text.setPlaceholderText(tr("Literaturdaten einfügen, z. B.\nδ 7.21 (d, J = 8.1 Hz, 2H), 3.70 (q, J = 7.2 Hz, 1H), …"))
         self.lit_tol = QtWidgets.QDoubleSpinBox(decimals=2, minimum=0.01, maximum=5, value=0.03, suffix=" ppm")
         self.verdict = QtWidgets.QLabel()
         self.verdict.setWordWrap(True)
@@ -412,7 +414,7 @@ class NmrView(QtWidgets.QWidget):
 
     def _param_page(self) -> QtWidgets.QWidget:
         self.param_filter = QtWidgets.QLineEdit()
-        self.param_filter.setPlaceholderText("Filter, z. B. NS, SW, P oder procs")
+        self.param_filter.setPlaceholderText(tr("Filter, z. B. NS, SW, P oder procs"))
         self.param_filter.setClearButtonEnabled(True)
         self.param_filter.textChanged.connect(self._param_show)
         self.param_table = _table(["Datei", "Name", "Wert"])
@@ -433,13 +435,13 @@ class NmrView(QtWidgets.QWidget):
         f.setLabelAlignment(QtCore.Qt.AlignmentFlag.AlignLeft)
         self.lb = QtWidgets.QDoubleSpinBox(decimals=2, minimum=0, maximum=50, singleStep=0.1, value=0.3)
         self.lb.setMinimum(-50)  # GM braucht LB < 0
-        self.wdw = QtWidgets.QComboBox()
+        self.wdw = KeyComboBox()
         self.wdw.addItems(core.WINDOWS)
         self.gb = QtWidgets.QDoubleSpinBox(decimals=3, minimum=0, maximum=1, singleStep=0.05)
         self.ssb = QtWidgets.QDoubleSpinBox(decimals=1, minimum=0, maximum=64, singleStep=1)
-        self.si = QtWidgets.QComboBox()  # Zero-Filling wie TopSpins SI; 0 = doppelte FID-Länge
+        self.si = KeyComboBox()  # Zero-Filling wie TopSpins SI; 0 = doppelte FID-Länge
         self.si.addItems(["automatisch"] + [f"{k}k" for k in SI_K])
-        self.si.setToolTip("Spektrumgröße SI (Zero-Filling); automatisch = 2 × Zahl der FID-Punkte")
+        self.si.setToolTip(tr("Spektrumgröße SI (Zero-Filling); automatisch = 2 × Zahl der FID-Punkte"))
         f.addRow("Fenster (WDW)", self.wdw)
         f.addRow("LB (Hz)", self.lb)
         f.addRow("GB", self.gb)
@@ -452,7 +454,7 @@ class NmrView(QtWidgets.QWidget):
         self.ph0_slider.valueChanged.connect(lambda v: self.ph0.setValue(v / 10))
         for sb in (self.ph0, self.ph1):
             sb.valueChanged.connect(self._phase_changed)
-        self.ph1.setToolTip("Pivot für die 1. Ordnung: größter Peak des Spektrums")
+        self.ph1.setToolTip(tr("Pivot für die 1. Ordnung: größter Peak des Spektrums"))
         f.addRow("Phase 0 (°)", self.ph0)
         f.addRow(self.ph0_slider)
         f.addRow("Phase 1 (°)", self.ph1)
@@ -471,10 +473,10 @@ class NmrView(QtWidgets.QWidget):
         """Fertige Zeilen für den Experimentalteil: 1H aus den Multipletts, 13C/19F/31P aus der Peakliste."""
         v = QtWidgets.QVBoxLayout()
         self.report = QtWidgets.QPlainTextEdit(readOnly=True)
-        self.report.setPlaceholderText("1H: erst auswerten")
+        self.report.setPlaceholderText(tr("1H: erst auswerten"))
         self.report.setMaximumHeight(120)
         self.peak_report = QtWidgets.QPlainTextEdit(readOnly=True)
-        self.peak_report.setPlaceholderText("13C, 19F, 31P: erst Peaks picken")
+        self.peak_report.setPlaceholderText(tr("13C, 19F, 31P: erst Peaks picken"))
         self.peak_report.setMaximumHeight(70)
         # je Kern nur das passende Feld (umgeschaltet in _select)
         self._rep_h = ui.column(self.report, ui.button("Kopieren", lambda: QtWidgets.QApplication.clipboard().setText(
@@ -541,7 +543,7 @@ class NmrView(QtWidgets.QWidget):
         ints = self.ds.integrals if self.ds else []
         q = {k: sb.value() for k, sb in self.q.items()}
         if not (1 <= q["nra"] <= len(ints) and 1 <= q["nrs"] <= len(ints)) or q["nra"] == q["nrs"]:
-            self.q_result.setText("Zwei verschiedene Integrale aus der Tabelle wählen (Nr. = Zeile).")
+            self.q_result.setText(tr("Zwei verschiedene Integrale aus der Tabelle wählen (Nr. = Zeile)."))
             return
         from .qnmr import qnmr_uncertainty
         NAMES = {"i_a": "Integral Analyt", "i_s": "Integral Standard", "w_a": "Einwaage Analyt", "w_s": "Einwaage Standard",
@@ -556,11 +558,11 @@ class NmrView(QtWidgets.QWidget):
             self.q_result.setText(str(e))
             return
         if r.u == 0:
-            self.q_result.setText(f"<b>Gehalt Analyt: {r.content:.1f} %</b>")
+            self.q_result.setText(tr(f"<b>Gehalt Analyt: {r.content:.1f} %</b>"))
             return
         top = max(r.shares, key=r.shares.get)
-        self.q_result.setText(f"<b>Gehalt Analyt: {r.content:.1f} ± {r.expanded:.1f} %</b> (k = {r.k:g}); "
-                              f"größter Beitrag: {NAMES[top]} ({r.shares[top]:.0%})")
+        self.q_result.setText(tr(f"<b>Gehalt Analyt: {r.content:.1f} ± {r.expanded:.1f} %</b> (k = {r.k:g}); "
+                              f"größter Beitrag: {NAMES[top]} ({r.shares[top]:.0%})"))
 
     def _param_show(self, *_) -> None:
         """Parameter des gewählten Experiments (nur lesen); lädt neu, wenn ein anderes Experiment gewählt ist."""
@@ -595,14 +597,14 @@ class NmrView(QtWidgets.QWidget):
             try:
                 self.add(Dataset(core.read_jcamp(path) if core.is_nmr_jcamp(path) else core.load(path)))
             except Exception as e:
-                QtWidgets.QMessageBox.warning(self, "NMR-Datei", f"{path.name}: {e}")
+                QtWidgets.QMessageBox.warning(self, tr("NMR-Datei"), tr(f"{path.name}: {e}"))
                 return
             self.list.setCurrentRow(len(self.sets) - 1)
             return
         exps = core.experiments(path)
         if not exps:
-            QtWidgets.QMessageBox.warning(self, "Nichts gefunden",
-                                          f"In {path} wurde kein Bruker-Experiment gefunden (acqus fehlt).")
+            QtWidgets.QMessageBox.warning(self, tr("Nichts gefunden"),
+                                          tr(f"In {path} wurde kein Bruker-Experiment gefunden (acqus fehlt)."))
             return
         errors = []
         for p in exps:
@@ -616,12 +618,13 @@ class NmrView(QtWidgets.QWidget):
                 continue
             self.add(ds)
         if errors:
-            QtWidgets.QMessageBox.warning(self, "Nicht alle Experimente geladen", "\n".join(errors))
+            QtWidgets.QMessageBox.warning(self, tr("Nicht alle Experimente geladen"), tr("\n".join(errors)))
         if self.sets:
             self.list.setCurrentRow(len(self.sets) - len(exps) + len(errors))
 
     def add(self, ds: Dataset | Dataset2D) -> None:
         self.undo_stack.clear()  # Schnappschüsse gehören zu den bisherigen Daten
+        self.panel2d.undo_stack.clear()
         self.sets.append(ds)
         self.list.addItem(ds.name)
         self.list_stack.setCurrentIndex(1)
@@ -690,13 +693,13 @@ class NmrView(QtWidgets.QWidget):
         others = [self.sets[i.row()] for i in self.list.selectedIndexes()]
         others = [d for d in others if isinstance(d, Dataset) and d is not self.ds]
         if not self.ds or len(others) != 1:
-            QtWidgets.QMessageBox.information(self, "Differenz", "Genau zwei 1D-Spektren auswählen (Strg-Klick): "
-                                              "das aktuelle minus das andere.")
+            QtWidgets.QMessageBox.information(self, tr("Differenz"), tr("Genau zwei 1D-Spektren auswählen (Strg-Klick): "
+                                              "das aktuelle minus das andere."))
             return
         try:
             spec, k = core.difference(self.ds.spec, others[0].spec)
         except ValueError as e:
-            QtWidgets.QMessageBox.warning(self, "Differenz", str(e))
+            QtWidgets.QMessageBox.warning(self, tr("Differenz"), tr(str(e)))
             return
         self.add(Dataset(spec, diff=(self.ds, others[0], k)))
         self.list.setCurrentRow(len(self.sets) - 1)
@@ -1038,7 +1041,7 @@ class NmrView(QtWidgets.QWidget):
             return
         regs_given = regs is not None
         if regs is not None and not regs:
-            QtWidgets.QMessageBox.information(self, "Integrale", "Keine TopSpin-Integralbereiche (pdata/1/intrng).")
+            QtWidgets.QMessageBox.information(self, tr("Integrale"), tr("Keine TopSpin-Integralbereiche (pdata/1/intrng)."))
             return
         ms = [m for m in self.ds.mults if m.nh]
         # gleiche Bereiche und gleiche H-Einheit wie die Multipletts, damit Tabelle und Spektrum übereinstimmen
@@ -1085,8 +1088,8 @@ class NmrView(QtWidgets.QWidget):
         if raw is None:
             r = self.sig_table.currentRow()
             if not (ds.mults and 0 <= r < len(ds.mults)):
-                QtWidgets.QMessageBox.information(self, "Integral kalibrieren", "Zuerst ein Signal in der Tabelle "
-                                                  "wählen oder im Modus „Integral“ auf ein Integral klicken.")
+                QtWidgets.QMessageBox.information(self, tr("Integral kalibrieren"), tr("Zuerst ein Signal in der Tabelle "
+                                                  "wählen oder im Modus „Integral“ auf ein Integral klicken."))
                 return
             raw, where = ds.mults[r].integral, f"{ds.mults[r].center:.2f} ppm"
         now = raw / ds.int_ref if ds.int_ref else 1.0
@@ -1117,7 +1120,7 @@ class NmrView(QtWidgets.QWidget):
         if ds.match:
             r = ds.match
             color = GREEN if r.verdict.startswith("Verbindung") else ("#b9770e" if r.verdict.startswith("Wahr") else RED)
-            self.verdict.setText(f"<b style='color:{color};font-size:14px'>{r.verdict}</b><br>{r.detail}")
+            self.verdict.setText(tr(f"<b style='color:{color};font-size:14px'>{r.verdict}</b><br>{r.detail}"))
             _fill(self.lit_table, [[sg.label(), f"{sg.found_ppm:.3f}" if sg.found_ppm is not None else "—",
                                     f"{sg.n:g}" if sg.n else "", f"{sg.measured_n:.2f}" if sg.measured_n else ""]
                                    for sg in r.signals])
@@ -1174,22 +1177,22 @@ class NmrView(QtWidgets.QWidget):
                 it = self.sig_table.item(k, 3)
                 it.setBackground(QtGui.QColor("#e8eefa"))
                 it.setForeground(QtGui.QColor("#1b2a4a"))
-                it.setToolTip(f"Überlagert: {narrow:.2f} H (nur Signalbereich) · {usual:.2f} H (übliche Grenzen) · "
+                it.setToolTip(tr(f"Überlagert: {narrow:.2f} H (nur Signalbereich) · {usual:.2f} H (übliche Grenzen) · "
                               f"{wide:.2f} H (volle Flanke, in den Nachbarn hinein). Grenzen prüfen und das "
-                              "Multiplett bei Bedarf von Hand setzen; es bleibt beim Neuauswerten erhalten.")
+                              "Multiplett bei Bedarf von Hand setzen; es bleibt beim Neuauswerten erhalten."))
         for k, m in enumerate(ds.mults):
             if m.manual:
                 it = self.sig_table.item(k, 1)  # Spalte 0 bleibt eine reine ppm-Angabe (Zoom liest sie)
                 it.setText(it.text() + " ✎")
-                it.setToolTip("Grenzen von Hand gesetzt; bleiben beim erneuten Auswerten erhalten.")
+                it.setToolTip(tr("Grenzen von Hand gesetzt; bleiben beim erneuten Auswerten erhalten."))
         for k, m in enumerate(ds.mults if water is not None else []):
             if abs(m.center - water) <= core.WATER_WINDOW:  # Integral wahrscheinlich zu klein
                 it = self.sig_table.item(k, 3)
                 it.setBackground(QtGui.QColor("#fdebd0"))
                 it.setForeground(QtGui.QColor("#5a3a00"))  # dunkle Schrift: sonst weiß auf Hellorange (dunkles Design)
-                it.setToolTip(f"Nahe am unterdrückten Wasser ({water:.2f} ppm, Pulsprogramm {s.pulprog}): das Signal "
+                it.setToolTip(tr(f"Nahe am unterdrückten Wasser ({water:.2f} ppm, Pulsprogramm {s.pulprog}): das Signal "
                               "wird mit gesättigt, das Integral ist oft zu klein. Mit einem Signal weiter weg "
-                              "kalibrieren.")
+                              "kalibrieren."))
         self.sig_table.blockSignals(False)
         for k, (ce, cl, cf, loose) in enumerate(colors):
             for col, c in ((5, ce), (6, cl), (4, cf)):
@@ -1199,8 +1202,8 @@ class NmrView(QtWidgets.QWidget):
                 it = self.sig_table.item(k, 0)
                 it.setBackground(QtGui.QColor("#fbf3db"))
                 it.setForeground(QtGui.QColor("#4a3b00"))
-                it.setToolTip("Signal ist keinem Fragment, keiner Strukturumgebung und keiner Literaturangabe "
-                              "zugeordnet – Verunreinigung oder fehlt in der Struktur?")
+                it.setToolTip(tr("Signal ist keinem Fragment, keiner Strukturumgebung und keiner Literaturangabe "
+                              "zugeordnet – Verunreinigung oder fehlt in der Struktur?"))
 
     def _signal_selected(self) -> None:
         """Gewählte Zeilen der Signaltabelle im Spektrum farbig hinterlegen."""
@@ -1230,9 +1233,9 @@ class NmrView(QtWidgets.QWidget):
         n = chem.visible_h(mol, solv in ("d2o", "cd3od")) if mol else 0
         self._auto_h = n
         self.total_h.setValue(n)
-        self.total_h.setToolTip("Gesamtzahl H laut Summenformel (0: aus den Integralen bestimmen)"
+        self.total_h.setToolTip(tr("Gesamtzahl H laut Summenformel (0: aus den Integralen bestimmen)"
                                 + (f"; aus dem SMILES: {n} H" + (" ohne OH/NH/SH (austauschend)" if solv in ("d2o", "cd3od") else "")
-                                   if mol else ""))
+                                   if mol else "")))
 
     def evaluate(self) -> None:
         """Ein Klick für das gewählte Spektrum: 1H → Multipletts, Integrale, Fragmente; sonst Peaks.
@@ -1256,7 +1259,7 @@ class NmrView(QtWidgets.QWidget):
             data, notes = spectra(self)
             dialog = AssignmentDialog(self, self.smiles.text().strip(), data, "\n".join(notes))
         except ValueError as exc:
-            QtWidgets.QMessageBox.warning(self, "Struktur prüfen", f"Bitte ein gültiges SMILES eingeben.\n{exc}")
+            QtWidgets.QMessageBox.warning(self, tr("Struktur prüfen"), tr(f"Bitte ein gültiges SMILES eingeben.\n{exc}"))
             return
         dialog.exec()
         dialog.deleteLater()
@@ -1352,17 +1355,23 @@ class NmrView(QtWidgets.QWidget):
         self.undo_stack.push(lambda: restore(after), lambda: restore(before), text)
 
     def _undo(self) -> None:
+        if self.center.currentIndex() == 1:
+            self.panel2d.undo_stack.undo()
+            return
         if self.undo_stack.can_undo:
             self._say(f"Rückgängig: {self.undo_stack.undo()}")
 
     def _redo(self) -> None:
+        if self.center.currentIndex() == 1:
+            self.panel2d.undo_stack.redo()
+            return
         if self.undo_stack.can_redo:
             self._say(f"Wiederholt: {self.undo_stack.redo()}")
 
     def _say(self, msg: str) -> None:
         w = self.window()
         if isinstance(w, QtWidgets.QMainWindow):
-            w.statusBar().showMessage(msg, 4000)
+            w.statusBar().showMessage(tr(msg), 4000)
 
     # ------------------------------------------------------------ Aktionen
 
@@ -1439,7 +1448,7 @@ class NmrView(QtWidgets.QWidget):
                 ds.match, ds.assigned = None, []
                 n += 1
         self.window().statusBar().showMessage(
-            f"Referenz um {d:+.4f} ppm verschoben ({n} Spektren der Probe mit {nuc})", 6000) \
+            tr(f"Referenz um {d:+.4f} ppm verschoben ({n} Spektren der Probe mit {nuc})"), 6000) \
             if isinstance(self.window(), QtWidgets.QMainWindow) else None
         self.redraw()
 
@@ -1451,7 +1460,7 @@ class NmrView(QtWidgets.QWidget):
         d = core.reference_to_solvent(s)
         s.ppm = old
         if d is None:
-            QtWidgets.QMessageBox.information(self, "Referenz", "Lösungsmittel unbekannt oder kein Signal gefunden.")
+            QtWidgets.QMessageBox.information(self, tr("Referenz"), tr("Lösungsmittel unbekannt oder kein Signal gefunden."))
             return
         self._shift(d)
 
@@ -1498,7 +1507,7 @@ class NmrView(QtWidgets.QWidget):
                     "SI": 1024 * SI_K[self.si.currentIndex() - 1] if self.si.currentIndex() else 0}
             new = core.load(ds.spec.path, from_fid=True, lb=self.lb.value(), proc=proc)
         except Exception as e:
-            QtWidgets.QMessageBox.warning(self, "FID", str(e))
+            QtWidgets.QMessageBox.warning(self, tr("FID"), tr(str(e)))
             return
         self._replace(Dataset(new))
 
@@ -1667,13 +1676,13 @@ class NmrView(QtWidgets.QWidget):
         return purity.report(res) + tail
 
     def _residuals(self) -> None:
-        QtWidgets.QMessageBox.information(self, "Restlösungsmittel", self.residuals_text())
+        QtWidgets.QMessageBox.information(self, tr("Restlösungsmittel"), tr(self.residuals_text()))
 
     def _t1(self) -> None:
         s = self.ds.spec if self.ds else None
         if s is None or s.series is None or not self.ds.integrals:
-            QtWidgets.QMessageBox.information(self, "T1/T2", "Eine T1- oder T2-Messung (Pseudo-2D mit vdlist bzw. vclist) öffnen und "
-                                              "Integralbereiche setzen (z. B. „Automatisch“).")
+            QtWidgets.QMessageBox.information(self, tr("T1/T2"), tr("Eine T1- oder T2-Messung (Pseudo-2D mit vdlist bzw. vclist) öffnen und "
+                                              "Integralbereiche setzen (z. B. „Automatisch“)."))
             return
         fits = relax.t1_regions(s, [(lo, hi) for lo, hi, _ in self.ds.integrals])
         kind = relax.kind(s.path)
@@ -1686,8 +1695,8 @@ class NmrView(QtWidgets.QWidget):
         t.setMinimumHeight(160)
         lay.addWidget(t)
         plot = pg.PlotWidget()
-        plot.setLabel("bottom", "Wartezeit t / s" if kind == "T1" else "Echozeit t / s")
-        plot.setLabel("left", "I / I0")
+        plot.setLabel("bottom", tr("Wartezeit t / s" if kind == "T1" else "Echozeit t / s"))
+        plot.setLabel("left", tr("I / I0"))
         plot.addLegend()
         tt = np.linspace(0, float(s.delays.max()), 300)
         for k, f in enumerate(fits):
@@ -1705,7 +1714,7 @@ class NmrView(QtWidgets.QWidget):
 
     def _series(self) -> None:
         if not self.ds or not self.ds.integrals:
-            QtWidgets.QMessageBox.information(self, "Serie", "Zuerst im aktuellen Spektrum Integralbereiche setzen.")
+            QtWidgets.QMessageBox.information(self, tr("Serie"), tr("Zuerst im aktuellen Spektrum Integralbereiche setzen."))
             return
         nuc = self.ds.spec.nucleus
         sets = [d for d in self.sets if isinstance(d, Dataset) and d.spec.nucleus == nuc]
@@ -1731,14 +1740,14 @@ class NmrView(QtWidgets.QWidget):
             return
         lo, hi = self._visible()
         snr, nl, nh = core.sino(self.ds.spec, lo, hi)
-        self.snr.setText(f"<b>S/N = {snr:.1f}</b> (Signal {hi:.2f} – {lo:.2f} ppm, Rauschen {nh:.2f} – {nl:.2f} ppm)")
+        self.snr.setText(tr(f"<b>S/N = {snr:.1f}</b> (Signal {hi:.2f} – {lo:.2f} ppm, Rauschen {nh:.2f} – {nl:.2f} ppm)"))
 
     def _deconvolve(self) -> None:
         if not self.ds:
             return
         lines, _ = core.deconvolve(self.ds.spec, *self._visible())
         if not lines:
-            QtWidgets.QMessageBox.information(self, "Linienzerlegung", "Im sichtbaren Bereich keine Signale gefunden.")
+            QtWidgets.QMessageBox.information(self, tr("Linienzerlegung"), tr("Im sichtbaren Bereich keine Signale gefunden."))
             return
         self._set(decon=lines)
 
@@ -1747,13 +1756,13 @@ class NmrView(QtWidgets.QWidget):
             return
         peaks = core.read_peaklist(self.ds.spec.path)
         if not peaks:
-            QtWidgets.QMessageBox.information(self, "Peaks", "Keine TopSpin-Peakliste (pdata/1/peaklist.xml).")
+            QtWidgets.QMessageBox.information(self, tr("Peaks"), tr("Keine TopSpin-Peakliste (pdata/1/peaklist.xml)."))
             return
         self._set(peaks=peaks)
 
     def _save_peaklist(self) -> None:
         if not self.ds or not self.ds.peaks:
-            QtWidgets.QMessageBox.information(self, "Peaks", "Zuerst Peaks picken.")
+            QtWidgets.QMessageBox.information(self, tr("Peaks"), tr("Zuerst Peaks picken."))
             return
         start = ui.settings().value("last_dir", "")
         f, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Peakliste speichern", str(Path(start) / "peaklist.xml"),
@@ -1763,7 +1772,7 @@ class NmrView(QtWidgets.QWidget):
 
     def _save_intrng(self) -> None:
         if not self.ds or not self.ds.integrals:
-            QtWidgets.QMessageBox.information(self, "Integrale", "Zuerst Integralbereiche setzen.")
+            QtWidgets.QMessageBox.information(self, tr("Integrale"), tr("Zuerst Integralbereiche setzen."))
             return
         start = ui.settings().value("last_dir", "")
         f, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Integralbereiche speichern", str(Path(start) / "intrng"),
@@ -1834,7 +1843,7 @@ class NmrView(QtWidgets.QWidget):
                 and not d.spec.pulprog.lower().startswith(("dept", "apt", "jmod")) and d.spec.series is None]
         todo = sorted({d.spec.nucleus: d for d in reversed(todo)}.values(), key=lambda d: d.spec.nucleus)  # je Kern das erste, 1H vor 13C
         if not todo:
-            QtWidgets.QMessageBox.information(self, "Alles automatisch", "Zuerst ein 1H- oder 13C-Spektrum öffnen.")
+            QtWidgets.QMessageBox.information(self, tr("Alles automatisch"), tr("Zuerst ein 1H- oder 13C-Spektrum öffnen."))
             return ""
         back = self.list.currentRow()
         out = []
@@ -1875,7 +1884,7 @@ class NmrView(QtWidgets.QWidget):
         self.list.setCurrentRow(back)
         self.auto_text = "\n\n".join(out)
         dlg = QtWidgets.QDialog(self)
-        dlg.setWindowTitle("Alles automatisch – Übersicht")
+        dlg.setWindowTitle(tr("Alles automatisch – Übersicht"))
         dlg.resize(700, 400)
         box = QtWidgets.QPlainTextEdit(self.auto_text, readOnly=True)
         QtWidgets.QVBoxLayout(dlg).addWidget(box)
@@ -1917,7 +1926,7 @@ class NmrView(QtWidgets.QWidget):
     def assign_sample(self) -> None:
         name, sets = self._sample_sets()
         if not sets:
-            QtWidgets.QMessageBox.information(self, "Zuordnung", "Zuerst eine Probe öffnen.")
+            QtWidgets.QMessageBox.information(self, tr("Zuordnung"), tr("Zuerst eine Probe öffnen."))
             return
         one = {}
         for d in sets:
@@ -1947,13 +1956,13 @@ class NmrView(QtWidgets.QWidget):
         sigs = lit.parse(self.ds.lit_text)
         self._set(match=lit.match(self.ds.spec, sigs, self.lit_tol.value()) if sigs else None)
         if not sigs:
-            self.verdict.setText("Keine Verschiebungen im Text gefunden.")
+            self.verdict.setText(tr("Keine Verschiebungen im Text gefunden."))
 
     def add_to_library(self, name: str | None = None) -> None:
         """Signale des aktuellen Spektrums (Multipletts bzw. Peakliste) mit Lösungsmittel und SMILES ablegen."""
         text = self.report.toPlainText() or self.peak_report.toPlainText()
         if not self.ds or not text:
-            QtWidgets.QMessageBox.information(self, "Eigene Bibliothek", "Erst Multipletts bzw. Peaks bestimmen.")
+            QtWidgets.QMessageBox.information(self, tr("Eigene Bibliothek"), tr("Erst Multipletts bzw. Peaks bestimmen."))
             return
         if name is None:
             name, ok = QtWidgets.QInputDialog.getText(self, "Eigene Bibliothek", "Name:", text=self.ds.spec.path.parent.name)
@@ -1961,7 +1970,7 @@ class NmrView(QtWidgets.QWidget):
                 return
         s = self.ds.spec
         library.add_entry(self.lib_path, name.strip(), text, s.nucleus, s.solvent or "", self.smiles.text().strip())
-        self.verdict.setText(f"„{name.strip()}“ in der eigenen Bibliothek gespeichert ({self.lib_path}).")
+        self.verdict.setText(tr(f"„{name.strip()}“ in der eigenen Bibliothek gespeichert ({self.lib_path})."))
 
     def library_search(self) -> list[dict]:
         """Aktuelles Spektrum gegen alle Einträge desselben Kerns; Doppelklick lädt den Eintrag als Literaturtext."""
@@ -1969,10 +1978,10 @@ class NmrView(QtWidgets.QWidget):
             return []
         hits = library.search(self.lib_path, self.ds.spec)
         if not hits:
-            QtWidgets.QMessageBox.information(self, "Eigene Bibliothek", f"Keine {self.ds.spec.nucleus}-Einträge vorhanden.")
+            QtWidgets.QMessageBox.information(self, tr("Eigene Bibliothek"), tr(f"Keine {self.ds.spec.nucleus}-Einträge vorhanden."))
             return []
         d = QtWidgets.QDialog(self)
-        d.setWindowTitle("Eigene Bibliothek")
+        d.setWindowTitle(tr("Eigene Bibliothek"))
         d.resize(650, 350)
         lay = QtWidgets.QVBoxLayout(d)
         t = _table(["Name", "Bewertung", "Signale", "SMILES"])
@@ -1994,7 +2003,7 @@ class NmrView(QtWidgets.QWidget):
         if not f:
             return
         n = library.import_text(self.lib_path, Path(f).read_text(encoding="utf-8"))
-        self.verdict.setText(f"{n} Einträge in die eigene Bibliothek übernommen.")
+        self.verdict.setText(tr(f"{n} Einträge in die eigene Bibliothek übernommen."))
 
     def _assign(self) -> None:
         if not self.ds:

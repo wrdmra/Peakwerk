@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from ..i18n import tr, KeyComboBox, translated_items
+
 from pathlib import Path
 
 import numpy as np
@@ -33,27 +35,27 @@ class ThermalView(QtWidgets.QWidget):
         self.name = QtWidgets.QLabel("Keine Messung geladen.")
         self.name.setObjectName("infoCard")
         self.name.setWordWrap(True)
-        self.kind = QtWidgets.QComboBox()
+        self.kind = KeyComboBox()
         self.kind.addItems(["TGA", "DSC"])
-        self.atmosphere = QtWidgets.QComboBox(editable=True)
+        self.atmosphere = KeyComboBox(editable=True)
         self.atmosphere.addItems(["N2", "Ar", "Luft", "O2"])
         self.rate = QtWidgets.QDoubleSpinBox(decimals=1, minimum=0.1, maximum=200, value=10, suffix=" K/min")
         self.mass = QtWidgets.QDoubleSpinBox(decimals=3, minimum=0, maximum=1000, value=0, suffix=" mg")
-        self.mass.setToolTip("DSC: Einwaage, wenn das Signal in mW vorliegt (0 = Signal schon in W/g)")
+        self.mass.setToolTip(tr("DSC: Einwaage, wenn das Signal in mW vorliegt (0 = Signal schon in W/g)"))
         self.endo_up = QtWidgets.QCheckBox("endotherm nach oben")
         self.min_loss = QtWidgets.QDoubleSpinBox(decimals=1, minimum=0.1, maximum=50, value=0.5, suffix=" %")
-        self.min_loss.setToolTip("TGA: kleinere Stufen werden nicht gezählt")
+        self.min_loss.setToolTip(tr("TGA: kleinere Stufen werden nicht gezählt"))
         self.rel = QtWidgets.QDoubleSpinBox(decimals=2, minimum=0.01, maximum=0.9, singleStep=0.01, value=0.1)
-        self.rel.setToolTip("DSC: Mindesthöhe eines Peaks (Anteil des größten)")
+        self.rel.setToolTip(tr("DSC: Mindesthöhe eines Peaks (Anteil des größten)"))
         for w in (self.rate, self.mass, self.min_loss, self.rel):
             w.valueChanged.connect(lambda _: self.analyse())
         self.kind.currentTextChanged.connect(lambda _: self.analyse())
         self.endo_up.toggled.connect(lambda _: self.analyse())
         self.atmosphere.currentTextChanged.connect(lambda _: self._line())
         f = QtWidgets.QFormLayout()
-        self.segment = QtWidgets.QComboBox()
-        self.segment.setToolTip("Temperaturprogramm mit mehreren Segmenten: welches Segment ausgewertet wird "
-                                "(DSC heat/cool/heat: meist das zweite Aufheizen)")
+        self.segment = KeyComboBox()
+        self.segment.setToolTip(tr("Temperaturprogramm mit mehreren Segmenten: welches Segment ausgewertet wird "
+                                "(DSC heat/cool/heat: meist das zweite Aufheizen)"))
         self.segment.currentIndexChanged.connect(self._pick)
         self.segs: list[core.Segment] = []
         self._raw = np.zeros((0, 2))
@@ -106,7 +108,7 @@ class ThermalView(QtWidgets.QWidget):
             if len(self.t) < 10:
                 raise ValueError(f"Segment zu kurz in {path}")
         except (OSError, ValueError) as e:
-            QtWidgets.QMessageBox.warning(self, "TGA/DSC", str(e))
+            QtWidgets.QMessageBox.warning(self, tr("TGA/DSC"), tr(str(e)))
             return
         self.path, self._raw, self.segs = path, raw, segs
         self.segment.blockSignals(True)
@@ -124,8 +126,8 @@ class ThermalView(QtWidgets.QWidget):
 
     def _name(self) -> None:
         seg = f", Segment {self.segment.currentIndex() + 1}/{len(self.segs)}" if len(self.segs) > 1 else ""
-        self.name.setText(f"<b>{ui.breakable(self.path.name)}</b><br>{self.t.min():.0f}–{self.t.max():.0f} °C, "
-                          f"{len(self.t)} Punkte{seg}")
+        self.name.setText(tr(f"<b>{ui.breakable(self.path.name)}</b><br>{self.t.min():.0f}–{self.t.max():.0f} °C, "
+                          f"{len(self.t)} Punkte{seg}"))
 
     def _pick(self, i: int) -> None:
         if i < 0 or i >= len(self.segs):
@@ -169,9 +171,9 @@ class ThermalView(QtWidgets.QWidget):
         if tga:
             self.shown = 100 * self.y / self.y[: max(1, len(self.y) // 200)].mean()
             self.result = r = core.tga(self.t, self.y, self.min_loss.value())
-            self.plot.setLabel("left", "Masse / %")
+            self.plot.setLabel("left", tr("Masse / %"))
             self.table.setColumnCount(5)
-            self.table.setHorizontalHeaderLabels(["Stufe °C", "Onset °C", "DTG-Max °C", "Verlust %", "Rest danach %"])
+            self.table.setHorizontalHeaderLabels(translated_items(["Stufe °C", "Onset °C", "DTG-Max °C", "Verlust %", "Rest danach %"]))
             rest, rows = 100.0, []
             for s in r.steps:
                 rest -= s.loss
@@ -186,10 +188,10 @@ class ThermalView(QtWidgets.QWidget):
             self.shown = self.y
             self.result = ev = core.dsc(self.t, self.y, self.rate.value(), self.mass.value(), self.endo_up.isChecked(),
                                         self.rel.value())
-            self.plot.setLabel("left", "Wärmestrom / " + ("mW" if self.mass.value() else "W/g")
-                               + (" (endo ↑)" if self.endo_up.isChecked() else " (endo ↓)"))
+            self.plot.setLabel("left", tr("Wärmestrom / " + ("mW" if self.mass.value() else "W/g")
+                               + (" (endo ↑)" if self.endo_up.isChecked() else " (endo ↓)")))
             self.table.setColumnCount(5)
-            self.table.setHorizontalHeaderLabels(["Art", "Onset °C", "Peak °C", "Ende °C", "ΔH J/g"])
+            self.table.setHorizontalHeaderLabels(translated_items(["Art", "Onset °C", "Peak °C", "Ende °C", "ΔH J/g"]))
             _fill(self.table, [["endotherm" if e.kind == "endo" else "exotherm", f"{e.onset:.1f}", f"{e.peak:.1f}",
                                 f"{e.end:.1f}", "–" if e.enthalpy is None else f"{e.enthalpy:.1f}"] for e in ev])
             self.metrics.set([("Endotherm", ", ".join(f"{e.peak:.0f}" for e in ev if e.kind == "endo") + " °C"

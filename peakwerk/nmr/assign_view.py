@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from ..i18n import tr, translated_items
+
 from PySide6 import QtGui, QtWidgets
 
 from .assign2d import SampleAssignment
@@ -13,7 +15,7 @@ class AssignDialog(QtWidgets.QDialog):
     def __init__(self, parent: QtWidgets.QWidget, sample: str, r: SampleAssignment) -> None:
         super().__init__(parent)
         self.r = r
-        self.setWindowTitle(f"Zuordnung – {sample}")
+        self.setWindowTitle(tr(f"Zuordnung – {sample}"))
         self.resize(1100, 700)
         v = QtWidgets.QVBoxLayout(self)
         head = QtWidgets.QLabel(f"<b>{sample}</b> · verwendet: {', '.join(r.used)}<br>{r.formula_hint()}"
@@ -63,7 +65,7 @@ class AssignDialog(QtWidgets.QDialog):
     @staticmethod
     def _table(headers: list[str]) -> QtWidgets.QTableWidget:
         t = QtWidgets.QTableWidget(0, len(headers))
-        t.setHorizontalHeaderLabels(headers)
+        t.setHorizontalHeaderLabels(translated_items(headers))
         t.horizontalHeader().setStretchLastSection(True)
         t.verticalHeader().hide()
         t.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)

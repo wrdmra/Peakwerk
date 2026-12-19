@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from ..i18n import tr, KeyComboBox, translated_items
+
 from pathlib import Path
 from typing import Callable
 
@@ -30,7 +32,7 @@ class DecayView(QtWidgets.QWidget):
         self.plot = pg.PlotWidget()
         self.plot.setBackground(None)
         self.plot.setLogMode(y=True)
-        self.plot.setLabel("left", "Counts")
+        self.plot.setLabel("left", tr("Counts"))
         self.curve = self.plot.plot([], [], pen=None, symbol="o", symbolSize=3, symbolBrush=BLUE, symbolPen=None)
         self.irf_curve = self.plot.plot([], [], pen=pg.mkPen("#9aa5b5", width=1))
         self.fit_curve = self.plot.plot([], [], pen=pg.mkPen(PEAK_C, width=2))
@@ -39,7 +41,7 @@ class DecayView(QtWidgets.QWidget):
         self.plot.addItem(self.region)
         self.res_plot = pg.PlotWidget()
         self.res_plot.setBackground(None)
-        self.res_plot.setLabel("left", "Residuen")
+        self.res_plot.setLabel("left", tr("Residuen"))
         self.res_plot.setXLink(self.plot)
         self.res_plot.addLine(y=0, pen=pg.mkPen("#9aa5b5"))
         self.res_curve = self.res_plot.plot([], [], pen=pg.mkPen(BLUE, width=1))
@@ -47,21 +49,21 @@ class DecayView(QtWidgets.QWidget):
         self.name = QtWidgets.QLabel("Keine Abklingkurve geladen.")
         self.name.setObjectName("infoCard")
         self.name.setWordWrap(True)
-        self.unit = QtWidgets.QComboBox()
+        self.unit = KeyComboBox()
         self.unit.addItems(list(core.UNITS))
         self.unit.setCurrentText("ns")
-        self.unit.setToolTip("Zeiteinheit der Datei (Sekunden werden beim Laden in ns umgerechnet)")
+        self.unit.setToolTip(tr("Zeiteinheit der Datei (Sekunden werden beim Laden in ns umgerechnet)"))
         self.n = QtWidgets.QSpinBox(minimum=1, maximum=3, value=1)
-        self.n.setToolTip("Zahl der Exponentialterme")
+        self.n.setToolTip(tr("Zahl der Exponentialterme"))
         self.lo = QtWidgets.QDoubleSpinBox(decimals=3, minimum=-1e6, maximum=1e9)
         self.hi = QtWidgets.QDoubleSpinBox(decimals=3, minimum=-1e6, maximum=1e9)
         for w in (self.lo, self.hi):
-            w.setToolTip("Fitbereich; auch durch Ziehen des orangen Bereichs")
+            w.setToolTip(tr("Fitbereich; auch durch Ziehen des orangen Bereichs"))
         self.solvent = QtWidgets.QLineEdit(placeholderText="z. B. CH2Cl2, entgast")
         self.lam_ex = QtWidgets.QDoubleSpinBox(decimals=0, maximum=1500, suffix=" nm")
         self.lam_em = QtWidgets.QDoubleSpinBox(decimals=0, maximum=2500, suffix=" nm")
         self.phi = QtWidgets.QDoubleSpinBox(decimals=3, maximum=1, singleStep=0.01)
-        self.phi.setToolTip("Quantenausbeute Φ für kr = Φ/τ und knr = (1−Φ)/τ (0 = ohne Raten)")
+        self.phi.setToolTip(tr("Quantenausbeute Φ für kr = Φ/τ und knr = (1−Φ)/τ (0 = ohne Raten)"))
         for w in (self.n, self.lo, self.hi, self.lam_ex, self.lam_em, self.phi):
             w.valueChanged.connect(lambda _: self.analyse())
         self.unit.currentTextChanged.connect(lambda _: self.analyse())
@@ -126,11 +128,11 @@ class DecayView(QtWidgets.QWidget):
         try:
             self.t, self.y = core.load(path)
         except (OSError, ValueError) as e:
-            QtWidgets.QMessageBox.warning(self, "Lebensdauer", str(e))
+            QtWidgets.QMessageBox.warning(self, tr("Lebensdauer"), tr(str(e)))
             return
         self.path = path
-        self.name.setText(f"<b>{ui.breakable(path.name)}</b><br>{len(self.t)} Kanäle, {self.t[0]:g}–{self.t[-1]:g}, "
-                          f"max. {self.y.max():.0f} Counts")
+        self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{len(self.t)} Kanäle, {self.t[0]:g}–{self.t[-1]:g}, "
+                          f"max. {self.y.max():.0f} Counts"))
         self.curve.setData(self.t, np.maximum(self.y, 1))
         k = int(np.argmax(self.y))
         for w, x in ((self.lo, self.t[k]), (self.hi, self.t[-1])):
@@ -149,7 +151,7 @@ class DecayView(QtWidgets.QWidget):
             try:
                 ti, yi = core.load(path)
             except (OSError, ValueError) as e:
-                QtWidgets.QMessageBox.warning(self, "IRF", str(e))
+                QtWidgets.QMessageBox.warning(self, tr("IRF"), tr(str(e)))
                 return
             self.irf_path = path
             if len(self.t):
@@ -192,7 +194,7 @@ class DecayView(QtWidgets.QWidget):
             self.fit_curve.setData([], [])
             self.res_curve.setData([], [])
             _fill(self.table, [])
-            self.info.setText("Zu wenige Punkte im Fitbereich.")
+            self.info.setText(tr("Zu wenige Punkte im Fitbereich."))
             self.metrics.set([])
             self.line_edit.setText("")
             return
@@ -232,17 +234,17 @@ class DecayView(QtWidgets.QWidget):
     def stern_volmer_dialog(self) -> None:
         d = QtWidgets.QDialog(self, windowTitle="Stern-Volmer-Auftragung")
         d.resize(760, 460)
-        kind = QtWidgets.QComboBox()
+        kind = KeyComboBox()
         kind.addItems(["Lebensdauer τ (dynamisch, τ0/τ)", "Intensität I (I0/I)"])
         kind.setCurrentIndex(0 if self.sv_data["dynamic"] else 1)
         t = QtWidgets.QTableWidget(10, 2)
-        t.setHorizontalHeaderLabels(["[Q] / mmol/L", "τ oder I"])
+        t.setHorizontalHeaderLabels(translated_items(["[Q] / mmol/L", "τ oder I"]))
         for r, (q, v) in enumerate(zip(self.sv_data["q"], self.sv_data["v"])):
             t.setItem(r, 0, QtWidgets.QTableWidgetItem(f"{q:g}"))
             t.setItem(r, 1, QtWidgets.QTableWidgetItem(f"{v:g}"))
         plot = pg.PlotWidget()
         plot.setBackground(None)
-        plot.setLabel("bottom", "[Q] / mol L⁻¹")
+        plot.setLabel("bottom", tr("[Q] / mol L⁻¹"))
         pts = plot.plot([], [], pen=None, symbol="o", symbolSize=7, symbolBrush=BLUE, symbolPen=None)
         fit = plot.plot([], [], pen=pg.mkPen(PEAK_C, width=1.5))
         res = ui.muted("Erste Zeile: Probe ohne Löscher ([Q] = 0). Dezimalkomma geht.")
@@ -257,11 +259,11 @@ class DecayView(QtWidgets.QWidget):
                     continue
             self.sv_data = {"q": [a for a, _ in rows], "v": [b for _, b in rows], "dynamic": kind.currentIndex() == 0}
             sv = self._sv()
-            plot.setLabel("left", "τ0/τ" if self.sv_data["dynamic"] else "I0/I")
+            plot.setLabel("left", tr("τ0/τ" if self.sv_data["dynamic"] else "I0/I"))
             if sv is None:
                 pts.setData([], [])
                 fit.setData([], [])
-                res.setText("Mindestens drei Messungen mit [Q] und Wert eintragen.")
+                res.setText(tr("Mindestens drei Messungen mit [Q] und Wert eintragen."))
             else:
                 pts.setData(sv.q, sv.ratio)
                 xs = np.array([0, sv.q.max()])

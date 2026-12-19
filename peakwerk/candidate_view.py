@@ -1,4 +1,6 @@
 """Gemeinsamer Strukturvergleich für die aktuell ausgewählte Probe."""
+
+from .i18n import tr, translated_items
 from dataclasses import replace
 import sqlite3
 
@@ -76,8 +78,8 @@ class CandidateDialog(W.QDialog):
         self.use_cif = W.QCheckBox(f"Kristall  {self.cif.path.name if self.cif and self.cif.path else 'keine Struktur'}"
                                    + (note(self.cif, own_cif) if self.cif and self.cif.d else ""), checked=own_cif)
         self.use_cif.setEnabled(own_cif)
-        self.use_cif.setToolTip("Schweratomformel, Konnektivität und H-Zahl des Moleküls im Kristall; Salz oder Solvat "
-                                "werden genannt. Zählt nicht für die Reihenfolge.")
+        self.use_cif.setToolTip(tr("Schweratomformel, Konnektivität und H-Zahl des Moleküls im Kristall; Salz oder Solvat "
+                                "werden genannt. Zählt nicht für die Reihenfolge."))
         bar.addWidget(self.use_cif)
         layout.addLayout(bar)
         layout.addWidget(W.QLabel("Nur Messungen derselben Probe kombinieren. Eigene Kandidaten je Zeile als SMILES, optional mit Namen."))
@@ -89,10 +91,10 @@ class CandidateDialog(W.QDialog):
         self.examples = W.QCheckBox(f"Startauswahl ({len(candidates.EXAMPLES)})", checked=True)
         self.library = W.QCheckBox("Eigene Bibliotheken", checked=True)
         self.generate = W.QCheckBox("Isomere bis C6", checked=True)
-        self.generate.setToolTip("Aus Summenformel oder m/z. Offenkettige gesättigte Alkohole, Ether, Aldehyde, Ketone, Säuren und Ester.")
+        self.generate.setToolTip(tr("Aus Summenformel oder m/z. Offenkettige gesättigte Alkohole, Ether, Aldehyde, Ketone, Säuren und Ester."))
         self.use_2d = W.QCheckBox("2D bewerten", checked=bool(window.candidate_choice.get("use_2d")))
-        self.use_2d.setToolTip("Markierte COSY-, HSQC- und HMBC-Kreuzpeaks als weiteres Kriterium. Die Spalte "
-                               "„ohne 2D“ zeigt den Platz in der bisherigen Reihenfolge.")
+        self.use_2d.setToolTip(tr("Markierte COSY-, HSQC- und HMBC-Kreuzpeaks als weiteres Kriterium. Die Spalte "
+                               "„ohne 2D“ zeigt den Platz in der bisherigen Reihenfolge."))
         actions.addWidget(self.examples)
         actions.addWidget(self.library)
         actions.addWidget(self.generate)
@@ -105,8 +107,8 @@ class CandidateDialog(W.QDialog):
         self.summary = W.QLabel(wordWrap=True, textFormat=QtCore.Qt.TextFormat.PlainText)
         layout.addWidget(self.summary)
         self.table = W.QTableWidget(0, 10)
-        self.table.setHorizontalHeaderLabels(["Kandidat", "Formel", "¹H", "¹³C", "2D", "IR", "HRMS", "Kristall",
-                                              "Abweichung", "ohne 2D"])
+        self.table.setHorizontalHeaderLabels(translated_items(["Kandidat", "Formel", "¹H", "¹³C", "2D", "IR", "HRMS", "Kristall",
+                                              "Abweichung", "ohne 2D"]))
         self.table.setEditTriggers(W.QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(W.QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(W.QAbstractItemView.SelectionMode.SingleSelection)
@@ -116,7 +118,7 @@ class CandidateDialog(W.QDialog):
         layout.addWidget(self.table, 3)
         self.details = W.QPlainTextEdit(readOnly=True)
         self.findings = W.QTableWidget(0, 3)
-        self.findings.setHorizontalHeaderLabels(["Befund", "Methode", "Beschreibung"])
+        self.findings.setHorizontalHeaderLabels(translated_items(["Befund", "Methode", "Beschreibung"]))
         self.findings.setEditTriggers(W.QAbstractItemView.EditTrigger.NoEditTriggers)
         self.findings.setSelectionBehavior(W.QAbstractItemView.SelectionBehavior.SelectRows)
         self.findings.horizontalHeader().setSectionResizeMode(W.QHeaderView.ResizeMode.ResizeToContents)
@@ -129,7 +131,7 @@ class CandidateDialog(W.QDialog):
         tabs.addTab(self.details, "Einzelheiten")
         self.cross_label = W.QLabel(textFormat=QtCore.Qt.TextFormat.PlainText)
         self.cross_table = W.QTableWidget(0, 5)
-        self.cross_table.setHorizontalHeaderLabels(["Status", "Typ", "δ2 (ppm)", "δ1 (ppm)", "Beschreibung"])
+        self.cross_table.setHorizontalHeaderLabels(translated_items(["Status", "Typ", "δ2 (ppm)", "δ1 (ppm)", "Beschreibung"]))
         self.cross_table.setEditTriggers(W.QAbstractItemView.EditTrigger.NoEditTriggers)
         self.cross_table.horizontalHeader().setSectionResizeMode(W.QHeaderView.ResizeMode.ResizeToContents)
         self.cross_table.horizontalHeader().setStretchLastSection(True)
@@ -142,7 +144,7 @@ class CandidateDialog(W.QDialog):
         layout.addWidget(tabs, 2)
         layout.addWidget(self.decision)
         footer = W.QDialogButtonBox(W.QDialogButtonBox.StandardButton.Close)
-        footer.button(W.QDialogButtonBox.StandardButton.Close).setText("Schließen")
+        footer.button(W.QDialogButtonBox.StandardButton.Close).setText(tr("Schließen"))
         footer.rejected.connect(self.reject)
         self.visual = footer.addButton("Molekül und Signale …", W.QDialogButtonBox.ButtonRole.ActionRole)
         self.visual.clicked.connect(self.open_assignment)
@@ -167,7 +169,7 @@ class CandidateDialog(W.QDialog):
         self.decision.setEnabled(False)
         self.copy.setEnabled(False)
         self.visual.setEnabled(False)
-        self.summary.setText("Eingaben geändert. Bitte erneut vergleichen.")
+        self.summary.setText(tr("Eingaben geändert. Bitte erneut vergleichen."))
         self.details.clear()
 
     def entries(self, notes):
@@ -249,10 +251,10 @@ class CandidateDialog(W.QDialog):
                       ", ".join(r.conflicts) or "–", str(r.position)]
             for j, text in enumerate(values):
                 item = W.QTableWidgetItem(text)
-                item.setToolTip(r.smiles)
+                item.setToolTip(tr(r.smiles))
                 self.table.setItem(i, j, item)
         if not self.results:
-            self.summary.setText("Keine auswertbaren Kandidaten. SMILES eingeben oder eine andere Quelle aktivieren.")
+            self.summary.setText(tr("Keine auswertbaren Kandidaten. SMILES eingeben oder eine andere Quelle aktivieren."))
             self.details.setPlainText(self.notes)
             return
         best = self.results[0]
@@ -293,7 +295,7 @@ class CandidateDialog(W.QDialog):
                 if j == 0:
                     item.setForeground(QtGui.QColor(colors[f["status"]]))
                 if f["target"]:
-                    item.setToolTip("Doppelklick: im NMR-Reiter anzeigen")
+                    item.setToolTip(tr("Doppelklick: im NMR-Reiter anzeigen"))
                 self.findings.setItem(i, j, item)
         self.show_cross(r)
         self.decision.setEnabled(True)

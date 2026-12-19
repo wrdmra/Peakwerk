@@ -69,9 +69,7 @@ def to_dict(window, base: Path) -> dict:
             "candidate_choice": window.candidate_choice,
             "series": window.series,
             "publication": window.publication,
-            "ir": {"path": str(ir.path) if ir.path else None, "formula": ir.formula.text(), "smiles": ir.smiles.text(), "atr": ir.atr.isChecked(),
-                   "baseline": ir.base.isChecked(), "trans": ir.trans.isChecked(), "prom": ir.prom.value(),
-                   "analysed": ir.res is not None},
+            "ir": ir.state(), "table_tools": window.table_tool_state(),
             "ms": window.views[2].state(), "uv": window.views[3].state(), "chrom": window.views[4].state(),
             "thermal": window.views[5].state(),
             "xrd": window.views[6].state(),
@@ -82,7 +80,7 @@ def to_dict(window, base: Path) -> dict:
             "raman": window.views[11].state(),
             "cd": window.views[12].state(),
             "cif": window.views[13].state(),
-            "dls": window.views[14].state(),
+            "dls": window.views[14].state(), "dc": window.views[15].state(),
             "roles": {k: r for i, k in KEYS.items() if (r := window.decided(window.views[i]))},
             "sample": window.sample, "tab": window.tabs.currentIndex(), "base": str(base)}
 
@@ -104,8 +102,9 @@ def _sources(data):
     """Alle Messpfade als (Behälter, Schlüssel); gemeinsam für Kopie, Pfadauflösung und Wiederherstellung."""
     for experiment in data["nmr"]:
         yield experiment, "path"
-    if (data.get("ir") or {}).get("path"):
-        yield data["ir"], "path"
+    for key in ("path", "ref"):
+        if (data.get("ir") or {}).get(key):
+            yield data["ir"], key
     for _, method, extras in METHODS:
         for key in ("path", *extras):
             if (data.get(method) or {}).get(key):
@@ -332,12 +331,6 @@ def _restore(window, data: dict, path: Path) -> list[str]:
     v._struct()
     ir = data.get("ir") or {}
     iv = window.views[1]
-    iv.formula.setText(ir.get("formula", ""))
-    iv.smiles.setText(ir.get("smiles", ""))
-    iv.atr.setChecked(ir.get("atr", False))
-    iv.base.setChecked(ir.get("baseline", False))
-    iv.trans.setChecked(ir.get("trans", True))
-    iv.prom.setValue(ir.get("prom", 0.05))
     def found(state: dict, key: str = "path") -> Path | None:
         """Gespeicherten Pfad wiederfinden (auch nach Verschieben); fehlt er, Fehlermeldung statt Abbruch."""
         if not state.get(key):
@@ -348,20 +341,22 @@ def _restore(window, data: dict, path: Path) -> list[str]:
         errors.append(f"{q}: nicht gefunden")
         return None
 
-    if p := found(ir):
-        iv.open_path(p)
-        if not iv.path:
-            errors.append(f"{p}: IR-Spektrum nicht lesbar")
-        elif ir.get("analysed"):
-            iv.analyse()
-            if iv.res is None:
-                errors.append(f"{p}: IR-Auswertung fehlgeschlagen")
+    p, ref = found(ir), found(ir, "ref")
+    iv.restore(ir, p, ref)
+    if p and not iv.path:
+        errors.append(f"{p}: IR-Spektrum nicht lesbar")
+    elif p and ir.get("analysed") and iv.res is None:
+        errors.append(f"{p}: IR-Auswertung fehlgeschlagen")
+    if ref and not iv.ref:
+        errors.append(f"{ref}: IR-Referenz nicht lesbar")
     for i, key, extra in METHODS:
         st = data.get(key) or {}
         p = found(st)
         window.views[i].restore(st, p, *(found(st, k) for k in extra))
         if p and not window.views[i].path:
             errors.append(f"{p}: Messung nicht lesbar")
+    window.views[15].restore(data.get("dc", {}))
+    window.restore_table_tools(data.get("table_tools") or {})
     roles = data.get("roles") if isinstance(data.get("roles"), dict) else {}  # fehlt in alten Sitzungen
     for i, k in KEYS.items():
         if roles.get(k) in ROLES:
