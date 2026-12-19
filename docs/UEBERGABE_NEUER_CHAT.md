@@ -22,7 +22,7 @@ Du arbeitest an Peakwerk (`D:\claude\aprogram`, PySide6, Python 3.14 in `.venv`,
 - Datenentscheidung offen: ¹³C-Vorhersage (welche Verschiebungstabelle, AILSA oder nmrshiftdb2).
 
 ## Vorschlag für die nächsten Schritte
-1. Diff der ChatGPT-Dateien (`dc/`, `calcdialog.py`, `i18n*.py`, `session.py`) in Ruhe lesen; `build_windows.ps1` um `dc/data` ergänzen.
+1. Diff der ChatGPT-Dateien (`dc/`, `calcdialog.py`, `i18n*.py`, `session.py`) in Ruhe lesen.
 2. README/Roadmap aktualisieren (neue Reiter/Werkzeuge, 3.14–3.17 erledigt).
 3. Pushen, Windows-Build von Hand, installieren, Rauchtest, Programm kurz ansehen (Reiter DC, Rechner, Englisch).
 4. Danach 3.15 und 3.18; Release nur auf Wunsch.
