@@ -333,6 +333,7 @@ querschneidend; „Daten“ = zuerst eine Entscheidung des Nutzers.
 | Nr. | Punkt | Wer | Zustand |
 |---|---|---|---|
 | 3.14.0 | **Einheiten-Umrechner**: nm ↔ cm⁻¹ ↔ eV, ppm ↔ Hz, 2θ ↔ q (`units.py`), danach kleiner Dialog im Menü | DeepSeek (Kern, Test `test_units.py`), Claude (Dialog) | Gerüst und Aufgabe liegen bereit |
+| 3.14.1 | **Karplus-Rechner** (`nmr/karplus.py`, ³J ↔ Diederwinkel, danach Anbindung an die Torsionen in CIF) und **ESI-Addukte** (`ms/adducts.py`, m/z und neutrale Masse, danach Anbindung an HRMS) | DeepSeek (Kerne, Tests `test_nmr_karplus.py`, `test_ms_adducts.py`), Claude (Oberfläche) | Gerüste und Aufgaben liegen bereit; `units.py` von DeepSeek geprüft (17 Tests grün) |
 | 3.15.0 | **Werkzeuge an Messdaten anbinden**: DOSY aus Bruker-Gradientenliste (`difflist`, pseudo-2D), UV-Kalibrierung mit Absorbanz bei λ aus der UV-Ansicht, Arrhenius aus Messreihe (Temperatur je Probe) | Claude | Dialoge nehmen bisher nur Tabellenwerte |
 | 3.16.0 | **Sitzung vollständig**: „Referenz abziehen“ samt Faktor, Williamson–Hall-Auswahl, Dialogwerte und Sprache in `.aprog` speichern; Rückgängig für 2D-NMR und IR | Claude | Lücken sind im README genannt |
 | 3.17.0 | **Englisch vollständig**: zur Laufzeit gesetzte Texte (Ergebnisse, Hinweise), Auswahllisten und Kurzhilfe übersetzen (`tr` an den Stellen, wo Texte entstehen); Test, der deutsche Reste in der englischen Oberfläche meldet | Claude (Stellen), Copilot (Übersetzungen) | Menüs, Knöpfe, Beschriftungen fertig |
