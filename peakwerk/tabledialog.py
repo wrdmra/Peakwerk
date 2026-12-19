@@ -143,7 +143,7 @@ class TableFitDialog(QtWidgets.QDialog):
         try:
             text, pl = self.compute(self.values(), p)
         except ValueError as e:
-            self.result.setText(tr(f"<i>{e}</i>"))
+            self.result.setText(f"<i>{tr(str(e))}</i>")
             return
         self.result.setText(text)
         self.plot.clear()

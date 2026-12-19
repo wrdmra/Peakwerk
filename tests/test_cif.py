@@ -371,7 +371,9 @@ def test_packung_und_torsionen_in_der_ansicht():
     w = MainWindow()
     w.open_path(SUCROSE)
     v = w.views[13]
-    assert v.tors_table.rowCount() == len(core.torsions(v.struct)) > 0
+    # Schweratom-Torsionen (ohne ³J) plus ergänzte H–C–C–H-Zeilen (mit ³J)
+    heavy = sum(1 for r in range(v.tors_table.rowCount()) if not v.tors_table.item(r, 5).text())
+    assert heavy == len(core.torsions(v.struct)) > 0
     v.packing.setChecked(True)
     assert len(v.plot.s.labels) == 90 and len(v.struct.labels) == 45 and v.bond_table.rowCount() > 0
     assert v.state()["packing"]

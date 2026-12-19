@@ -14,6 +14,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from .. import ui
 from ..ms import core as ms
 from ..nmr.view import _fill, _table
+from ..nmr import karplus
 from . import checks, contacts, core, rings
 from .compare_view import CompareView
 from .map_view import MapView
@@ -163,7 +164,9 @@ class CifView(QtWidgets.QWidget):
         self.table = _table(["Größe", "Wert"])
         self.bond_table = _table(["Atom 1", "Atom 2", "d / Å"])
         self.angle_table = _table(["Atom 1", "Atom 2", "Atom 3", "Winkel / °"])
-        self.tors_table = _table(["Atom 1", "Atom 2", "Atom 3", "Atom 4", "Torsion / °"])
+        self.tors_table = _table(["Atom 1", "Atom 2", "Atom 3", "Atom 4", "Torsion / °", "³J (Karplus) / Hz"])
+        self.tors_table.horizontalHeaderItem(5).setToolTip(
+            f"³J = A·cos²φ + B·cosφ + C; A = {karplus.A:.2f} Hz, B = {karplus.B:.2f} Hz, C = {karplus.C:.2f} Hz")
         self.hb_table = _table(["D–H···A", "d(D–H) / Å", "d(H···A) / Å", "d(D···A) / Å", "∠DHA / °", "Symmetrie A"])
         self.hb: list[core.HBond] = []
         self.measure_table = _table(["Messung"])
@@ -382,8 +385,7 @@ class CifView(QtWidgets.QWidget):
                                 for i, (ids, p) in enumerate(self.ring_list, 1)])
         _fill(self.contact_table, [[f"R{c.first+1} · R{c.second+1}", f"{c.distance:.3f}", f"{c.height:.3f}",
                                     f"{c.offset:.3f}", f"{c.tilt:.2f}", c.symmetry] for c in self.contacts])
-        _fill(self.tors_table, [[a, b, c, e, f"{x:.1f}"] for a, b, c, e, x in
-                                (core.torsions(self.struct) if self.struct else [])])
+        _fill(self.tors_table, self._torsion_rows())
         _fill(self.hb_table, [[f"{b.d}–{b.h}···{b.a}", f"{b.d_dh:.2f}", f"{b.d_ha:.2f}", f"{b.d_da:.3f}",
                                f"{b.angle:.0f}", b.sym or "x,y,z"] for b in self.hb])
         bonds, angles = core.geometry(self.struct) if self.struct else ([], [])
@@ -392,6 +394,30 @@ class CifView(QtWidgets.QWidget):
         brows, arows = core.geometry_text(self.struct, self.d, self.lps, self.plot.esd) if self.struct else ([], [])
         _fill(self.bond_table, [list(r) for r in brows])
         _fill(self.angle_table, [list(r) for r in arows])
+
+    def _torsion_rows(self):
+        s = self.struct
+        if s is None:
+            return []
+        rows = [[a,b,c,d,f"{x:.1f}",""] for a,b,c,d,x in core.torsions(s)]
+        # core.torsions enthält nur Schweratome. H–C–C–H separat aus dem Bindungsgerüst ergänzen.
+        hydrogens = {i: [] for i,e in enumerate(s.elements) if e=="C"}
+        for a,b in s.bonds:
+            if a in hydrogens and s.elements[b]=="H":
+                hydrogens[a].append(b)
+            if b in hydrogens and s.elements[a]=="H":
+                hydrogens[b].append(a)
+        for b,c in s.bonds:
+            if b not in hydrogens or c not in hydrogens or not (s.asym[b] or s.asym[c]):
+                continue
+            for a in hydrogens[b]:
+                for d in hydrogens[c]:
+                    if a==d or len({s.part[i] for i in (a,b,c,d) if s.part[i]})>1:
+                        continue
+                    angle = core.torsion(*s.xyz[[a,b,c,d]])
+                    if np.isfinite(angle):
+                        rows.append([*(s.labels[i] for i in (a,b,c,d)),f"{angle:.1f}",f"{karplus.karplus(angle):.2f}"])
+        return rows
 
     def _neighbors(self, s):
         self.neighbors, groups = contacts.analyze(s) if s else ([], [])
