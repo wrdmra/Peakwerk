@@ -244,6 +244,17 @@ Simulation), ¹³C (Schalentabelle), MS-Isotopenmuster für [M]⁺, [M+H]⁺, [M
 **Mit Messung vergleichen** legt das im NMR-Reiter geöffnete ¹H- oder ¹³C-Spektrum darüber und nennt je Signal den
 nächsten Messpeak und die Abweichung.
 
+**Referenzen:** gemessene ¹H- und ¹³C-Signale aus NMRShiftDB2 (lokal, über den InChIKey), auf Klick IR- und
+Massenspektrum sowie Siede- und Schmelzpunkt aus dem NIST Chemistry WebBook (über die CAS-Nummer, nur Einzelabruf, Daten
+urheberrechtlich geschützt) und MS/MS-Spektren aus MassBank (Lizenz je Spektrum angezeigt). **Im Reiter öffnen** legt IR
+als Referenzkurve über die eigene Messung, MS und NMR als gespiegelte Striche darunter. Abrufe werden gespeichert und gehen
+dann auch ohne Netz.
+
+**Probenmolekül:** Das angezeigte Molekül gilt für das ganze Projekt. Es steht in der Statuszeile, füllt leere
+SMILES-Felder (NMR, IR), die MS-Summenformel und die Kandidatenliste (Eingaben bleiben unangetastet), wird mit Kennungen
+und bekannten Werten in der Substanzbibliothek gespeichert und erscheint in Probenbericht und Publikationsexport (Strukturbild,
+Kennungen, Tabelle bekannter und vorhergesagter Werte mit Quelle).
+
 ## NMR
 
 - **Öffnen:** Probenordner (mit den Experimentnummern 1, 2, …) oder einzelnes Experiment wählen bzw. ins Fenster ziehen.

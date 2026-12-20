@@ -1038,3 +1038,33 @@ EN.update({
     "Schalentabelle": "Shell table", "Bereichsmitte": "Range midpoint",
 })
 
+# Molekül-Reiter: Referenzen (M6), Probenmolekül (M7)
+EN.update({
+    'Referenzen': 'References',
+    'Referenz gezeigt: {0}': 'Reference shown: {0}',
+    'NIST laden': 'Load NIST',
+    'MassBank suchen': 'Search MassBank',
+    'Im Reiter öffnen': 'Open in tab',
+    'Titel': 'Title',
+    'Lizenz': 'License',
+    'Einzelheiten': 'Details',
+    'Abruf': 'Retrieved',
+    'Keine Referenz gewählt': 'No reference selected',
+    'Gemessene NMR-Signale aus NMRShiftDB2 (lokal).': 'Measured NMR signals from NMRShiftDB2 (local).',
+    'Keine NMR-Referenz in NMRShiftDB2 (lokal).': 'No NMR reference in NMRShiftDB2 (local).',
+    'Ohne CAS-Nummer nicht möglich (Molekül über CAS laden).': 'Not possible without a CAS number (load the molecule via CAS).',
+    'Kein Netz und kein gespeicherter Stand:': 'No network and no stored copy:',
+    'NIST WebBook wird abgefragt …': 'Querying NIST WebBook …',
+    'MassBank wird durchsucht …': 'Searching MassBank …',
+    'Quelle: NIST WebBook': 'Source: NIST WebBook',
+    'NIST WebBook geladen (Einzelabruf, nicht weitergeben).': 'NIST WebBook loaded (single retrieval, do not redistribute).',
+    'Kein MassBank-Spektrum zu diesem InChIKey.': 'No MassBank spectrum for this InChIKey.',
+    'MassBank:': 'MassBank:',
+    'Treffer': 'hits',
+    'geladen': 'loaded',
+    'Die Lizenz gilt je Spektrum.': 'The licence applies per spectrum.',
+    'Molekül: {0}': 'Molecule: {0}',
+    'bekannt': 'known',
+    'Bekannte und vorhergesagte Werte': 'Known and predicted values',
+    'Joback und Reid, Stein und Brown (berechnet)': 'Joback and Reid, Stein and Brown (calculated)',
+})

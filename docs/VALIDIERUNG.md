@@ -253,3 +253,32 @@ Acetat-Anion, Ammonium, Acetylen, Naphthalin aus zwei Benzol-Vorlagen, Chlorbenz
 RDKit-Kanonisierung, keine Valenzfehler. Maus- und Tastenbedienung offscreen getestet. **Offen:** Molfile aus dem echten
 ChemDraw am Nutzer-PC (Formatname der Zwischenablage), Bedienung im echten Fenster.
 
+## M6 Bekannte Spektren (20. Dezember 2026)
+
+Live-Abruf für 10 Stoffe (`tools/m6_abnahme.py`, NIST mit 1 s Abstand; Tb/Tm in K):
+
+| Stoff | ¹H | ¹³C | NIST IR | NIST MS | Tb | Tm | MassBank |
+|---|---|---|---|---|---|---|---|
+| Aceton | ja | ja | ja | ja | 329,3 ± 0,3 | 178,7 ± 0,9 | 4 |
+| Ethanol | ja | ja | ja | ja | 351,5 ± 0,2 | 159 ± 2 | 1 |
+| Coffein | ja | ja | ja | ja | – (sublimiert) | 508,65 | 122 |
+| Toluol | ja | ja | ja | ja | 383,8 ± 0,2 | 178,1 ± 0,6 | 5 |
+| Benzoesäure | ja | ja | ja | ja | 522,69 | 395,2 ± 0,7 | 43 |
+| Acetylsalicylsäure | ja | ja | nur Scan | ja | – | 405 ± 10 | 28 |
+| Paracetamol | ja | ja | ja | ja | – | 441,1 | 102 |
+| Cyclohexanon | ja | ja | ja | ja | 428 ± 2 | 243 ± 10 | 6 |
+| Ethylacetat | ja | ja | ja | ja | 350,2 ± 0,2 | 190 ± 1 | 4 |
+| Menthol | ja | ja | gesperrt | ja | 489,6 ± 0,1 | 314,575 | 4 |
+
+Stichprobe gegen die NIST-Seite: Ethanol Tb/Tm, Toluol Tb (= Literatur 110,6 °C), Benzoesäure Tm gleich. Fehlende
+Spektren (Aspirin nur gescanntes Bild, Menthol 404) und Offline ohne gespeicherten Stand geben eine Meldung im Klartext.
+Testdaten: NIST-IR/MS-Dateien in `tests/data/mol` sind synthetisch (Urheberrecht), MassBank-Datensätze echt (Lizenz je
+Datei). Aceton ¹H aus NMRShiftDB2: 2,15 ppm (Literatur 2,17).
+
+## M7 Molekül als Mittelpunkt (20. Dezember 2026)
+
+`tests/test_mol_probe.py`: Projekt mit Molekül und drei Messungen (NMR, IR, MS) exportiert, in einen anderen Ordner
+kopiert, Original gelöscht, in neuem Fenster geladen: Molekül, NMR-SMILES, MS-Formel, Statuszeile, Probenbericht und
+Publikationsexport zeigen dasselbe Molekül. Eingaben des Nutzers werden nicht überschrieben; alte Substanzdateien laden.
+Offen: Prüfung auf einem echten zweiten PC.
+

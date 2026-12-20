@@ -29,11 +29,19 @@ class Record:
     solvent_h: str = ""
     solvent_c: str = ""
     source: str = "Datenbank"
+    # Molekül (M7), alles optional; alte Dateien ohne diese Felder laden unverändert
+    inchikey: str = ""
+    cas: str = ""
+    cid: int | None = None
+    mol_name: str = ""
+    known: dict = field(default_factory=dict)  # bekannte Werte: {"melting_point": {"value": "135.0 °C", "source": …}}
 
     def __post_init__(self):
-        if not all(isinstance(s, str) for s in (self.name, self.batch, self.smiles, self.note,
-                                               self.solvent_h, self.solvent_c, self.source)):
+        if not all(isinstance(s, str) for s in (self.name, self.batch, self.smiles, self.note, self.solvent_h,
+                                               self.solvent_c, self.source, self.inchikey, self.cas, self.mol_name)):
             raise ValueError("Fehlerhafte Textfelder.")
+        if not isinstance(self.known, dict) or not (self.cid is None or type(self.cid) is int):
+            raise ValueError("Fehlerhafte Moleküldaten.")
         if not all(isinstance(v, list) for v in (self.h, self.c, self.grid)) or not (
                 all(math.isfinite(x) for x in self.h + self.c) and
                 all(x is None or math.isfinite(x) for x in self.grid)):

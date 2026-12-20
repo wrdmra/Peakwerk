@@ -8,7 +8,7 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore as C, QtGui as G
 
-from . import characterisation
+from . import characterisation, probe
 from .ms import core as msc
 from .nmr import core
 from .nmr.view2d import contour_image
@@ -24,6 +24,7 @@ class Section:
     text: str
     plot: object = None
     warning: str = ""
+    block: str = ""  # eigener Textabschnitt vor der Charakterisierung (Molekül)
 
 
 @dataclass
@@ -87,6 +88,10 @@ def collect(window):
                 plot = Trace(view.x, view.y, "λ / nm", "−lg R" if view.km.isChecked() else "A")
             text = view.exp_line()
             sections.append(Section(label, view.path.name, text, plot, "" if text else "Ergebniszeile fehlt"))
+    mol, props = window.probe_molecule()
+    if mol:
+        view = window.views[16]
+        sections.append(Section("Molekül", probe.label(mol), "", view.image_of(840, 640), block=probe.text(mol, props, view.prediction)))
     return sections
 
 
@@ -128,6 +133,7 @@ def contents(sections, title, procedure, language, profile):
     if procedure.strip():
         front.append(("Durchführung" if de else "Experimental procedure", procedure.strip()))
     lines = [format_line(s.text, language, profile) for s in sections if s.text]
+    front += [("Molekül" if de else "Molecule", s.block) for s in sections if s.block]
     if lines:
         if profile == "ACS":
             body = "\n".join(x.rstrip(".") + "." for x in lines)
@@ -153,6 +159,8 @@ def contents(sections, title, procedure, language, profile):
 
 def image(plot):
     """1D und 2D aus den Daten statt aus dem gerade sichtbaren NMR-Reiter zeichnen."""
+    if isinstance(plot, G.QImage):  # fertiges Bild (Strukturbild)
+        return plot
     trace = isinstance(plot, Trace)
     if not trace and not hasattr(plot, "spec"):
         from pyqtgraph.exporters import ImageExporter
