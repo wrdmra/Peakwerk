@@ -9,7 +9,8 @@ from PySide6 import QtCore, QtGui, QtSvg, QtSvgWidgets, QtWidgets
 
 from .. import ui
 from ..i18n import tr
-from . import core, predict, pubchem
+from . import core, editor, predict, pubchem
+from .spectra_view import SpectraPanel
 
 NET_HINT = ("SMILES, InChI und Molfile werden lokal gelesen. Nur CAS-Nummer, Name, CID oder InChIKey werden an "
             "pubchem.ncbi.nlm.nih.gov gesendet, sonst nichts.")
@@ -122,8 +123,16 @@ class MolView(QtWidgets.QWidget):
         line = QtWidgets.QHBoxLayout()
         line.addWidget(self.query, 1)
         line.addWidget(self.go)
-        body = ui.column(line, self.status, self.list, self.image)
-        body.layout().setStretchFactor(self.image, 1)
+        self.editor = editor.StructureEditor()
+        self.editor.changed.connect(self._edited)
+        self._editing = False
+        self.spectra = SpectraPanel()
+        self.tabs = QtWidgets.QTabWidget()
+        self.tabs.addTab(self.image, tr("Struktur"))
+        self.tabs.addTab(self.editor, tr("Zeichnen"))
+        self.tabs.addTab(ui.column(ui.button("Mit Messung vergleichen", self.compare), self.spectra), tr("Spektren"))
+        body = ui.column(line, self.status, self.list, self.tabs)
+        body.layout().setStretchFactor(self.tabs, 1)
         split = QtWidgets.QSplitter()
         split.setChildrenCollapsible(False)
         split.addWidget(body)
@@ -215,7 +224,37 @@ class MolView(QtWidgets.QWidget):
         if cid:
             self.data_note.setText(tr("Lade Stoffdaten von PubChem …"))
             ui.background(self, lambda: pubchem.fetch_props(cid, self.fetch, cache_dir()), lambda r: self._props_done(cid, r))
+        self.spectra.set_molecule(m)
+        if not self._editing and m is not None:
+            self.editor.set_molecule(m)
         self._draw()
+
+    def _edited(self, m) -> None:
+        """Zeichnung geändert (verzögert): Kennungen, Stoffdaten und Vorhersagen nachziehen, Zeichnung behalten."""
+        if m is None:
+            self.status.setText(tr("Ungültige Struktur"))
+            return
+        self._editing = True
+        try:
+            self.hits = [m]
+            self.list.hide()
+            self.query.setText(m.smiles)
+            self.status.setText(tr("Gezeichnet."))
+            self._show(m)
+        finally:
+            self._editing = False
+
+    def compare(self) -> None:
+        """Vorhersage über das im NMR-Reiter geöffnete 1H- oder 13C-Spektrum legen."""
+        views = getattr(self.window(), "views", None)
+        spec = getattr(views[0], "spec", None) if views else None
+        if self.molecule is None:
+            self.status.setText(tr("Zuerst ein Molekül anzeigen."))
+        elif spec is None or spec.nucleus not in ("1H", "13C"):
+            self.status.setText(tr("Im NMR-Reiter ist kein 1H- oder 13C-Spektrum geöffnet."))
+        else:
+            self.spectra.overlay(spec.ppm, spec.real, spec.nucleus)
+            self.status.setText(tr("Messung überlagert: {0}").replace("{0}", spec.nucleus))
 
     def _props_done(self, cid: int, result) -> None:
         if self.molecule is None or self.molecule.cid != cid:

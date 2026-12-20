@@ -1,6 +1,7 @@
 import json
 import os
 import threading
+from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -194,3 +195,38 @@ def test_zersetzung_und_sublimation_gekennzeichnet():
     v._fill()
     row = [r for r in v.data.text().split("<tr>") if "Siedepunkt" in r][0]
     assert "Sublimation" in row or "Zersetzung" in row or row.endswith("–</td></tr></table>"), row
+
+
+def test_zeichnen_aktualisiert_kennungen_und_spektren():
+    """Gezeichnete Änderung (verzögertes Signal) zieht Formel und Vorhersagen nach, ohne die Zeichnung neu zu laden."""
+    app()
+    v = view.MolView(lambda url: (_ for _ in ()).throw(AssertionError("kein Netz erwartet")))
+    v.query.setText("CCO")
+    v.search()
+    assert len(v.editor.model.atoms) == 3
+    a = v.editor.model.atoms
+    ids = list(a)
+    o = next(i for i in ids if a[i].element == "O")
+    v.editor.model.set_element(o, "N")  # wie ein Nutzerklick
+    v.editor._touch()
+    assert wait_for(lambda: v.molecule.formula == "C2H7N")  # Ethylamin
+    assert v.query.text() == v.molecule.smiles and v.spectra.molecule is v.molecule
+    assert set(v.editor.model.atoms) == set(ids)  # Zeichnung nicht neu aufgebaut
+
+
+def test_mit_messung_vergleichen(monkeypatch):
+    """Echtes 1H-Spektrum (Ibuprofen) aus dem NMR-Reiter wird über die Vorhersage gelegt."""
+    from peakwerk.nmr import core as nmr
+
+    app()
+    spec = nmr.load(Path(__file__).parent / "data" / "ibuprofen_1h")
+    v = view.MolView(lambda url: "")
+    v.compare()
+    assert "Zuerst" in v.status.text()
+    v.query.setText("CC(C)Cc1ccc(cc1)C(C)C(=O)O")
+    v.search()
+    v.compare()
+    assert "kein 1H" in v.status.text()
+    monkeypatch.setattr(v, "window", lambda: type("W", (), {"views": [type("N", (), {"spec": spec})()]})())
+    v.compare()
+    assert "überlagert" in v.status.text() and v.spectra.compared.get("1H")

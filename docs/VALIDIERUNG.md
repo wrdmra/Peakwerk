@@ -223,3 +223,33 @@ Schwefelkohlenstoff (keine Joback-Gruppe).
   Exponentenschreibweise („2.00E+01 mm Hg“) wurde nicht als verminderter Druck erkannt.
 - Datenqualität PubChem: einzelne Angaben ohne Druck verfälschen kleine Mediane (Laurinsäure: 91,4 °C neben 298,9 °C,
   Median 195 °C). Die Anzeige nennt deshalb Anzahl und Spannweite.
+
+## M4 Spektren-Vorhersage (20. Dezember 2026)
+
+- **¹H-Schalentabelle** (`tools/build_hose1h.py`, NMRShiftDB2, nur gemessene Spektren, 17 256 Moleküle, 274 kB).
+  Holdout gegen die bisherige Bereichstabelle `bereiche.json` auf denselben Atomen:
+
+  | Aufteilung | Moleküle | Atome | Schalentabelle | bereiche.json |
+  |---|---|---|---|---|
+  | zufällig 10 % (wie ¹³C) | 1 725 | 11 380 | MAE 0,241 ppm (Median 0,11) | 0,348 ppm (Median 0,18) |
+  | Teststrukturen von bereiche.json (20 %) | 3 405 | 22 828 | 0,247 ppm | 0,346 ppm |
+
+  Besser in jeder Atomart (sp³ 0,22/0,33, ArCH 0,26/0,37, sp²/andere 0,38/0,46) → `nmr/simulate.py` nimmt sie zuerst,
+  ohne Treffer weiter `bereiche.json`. Lösungsmittel nicht getrennt: 80 % der Spektren ohne Angabe, CDCl₃ allein kaum
+  besser (0,21 ppm).
+- **Literaturvergleich** (CDCl₃, SDBS; vorhergesagt/Literatur): Ethylacetat ¹H und ¹³C alle innerhalb 0,1 bzw. 0,9 ppm;
+  Acetophenon ¹H ortho 7,78/7,96, sonst ≤ 0,08 ppm, ¹³C para 130,4/133,0; Toluol ¹³C ortho 121,9/129,0 (nur 4 Belege in
+  der ¹³C-Tabelle); Cyclohexanon H4 1,33/1,71 und C4 31,3/25,0. Die Ausreißer liegen an der Datenlage der ¹³C-Tabelle.
+- **Überlagerung mit echter Messung** (`tests/data/ibuprofen_1h`): 8 Signale, alle mit Messpeak, größte Abweichung
+  0,12 ppm. Die zwei ArCH-Klassen fallen bei 7,12 ppm zusammen (Messung 7,10/7,24), weil die Datenbank sie gleich führt.
+- MS: Chlorbenzol M+2/M = 0,320 (Isotopenverhältnis ³⁷Cl/³⁵Cl ≈ 0,32). IR: Aceton C=O 1705–1725 cm⁻¹.
+- Lizenz NMRShiftDB2: Daten unter „open content license“ (Projektseite); genauer Lizenzname nicht auffindbar, vor einem
+  Release klären (`peakwerk/nmr/data/QUELLEN.md`).
+
+## M5 Struktureditor (20. Dezember 2026)
+
+10 Strukturen über die Editor-Bedienung gezeichnet (Ethanol, Benzol-Vorlage, Pyridin, Cyclohexanon, Essigsäure,
+Acetat-Anion, Ammonium, Acetylen, Naphthalin aus zwei Benzol-Vorlagen, Chlorbenzol): SMILES jeweils gleich der
+RDKit-Kanonisierung, keine Valenzfehler. Maus- und Tastenbedienung offscreen getestet. **Offen:** Molfile aus dem echten
+ChemDraw am Nutzer-PC (Formatname der Zwischenablage), Bedienung im echten Fenster.
+
