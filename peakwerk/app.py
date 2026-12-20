@@ -1344,7 +1344,7 @@ class MainWindow(QtWidgets.QMainWindow):
         try:
             fmt[2](out)
         except (OSError, ValueError) as e:
-            QtWidgets.QMessageBox.warning(self, tr("Exportieren"), tr(f"{out.name}: {e}"))
+            QtWidgets.QMessageBox.warning(self, tr("Exportieren"), f"{out.name}: {tr(str(e))}")
             return
         settings().setValue("export_dir", str(out.parent))
         self.statusBar().showMessage(tr(f"Exportiert: {out}"), 5000)
@@ -1503,6 +1503,17 @@ def show_error(kind, exc, tb) -> None:
     box.exec()
 
 
+def install_qt_translation(app: QtWidgets.QApplication) -> QtCore.QTranslator | None:
+    """Qts eigene Texte (OK, Abbrechen, Schließen, Ja/Nein, Kontextmenüs) deutsch, außer bei englischer Oberfläche."""
+    if settings().value("language", "de") == "en":
+        return None
+    translator = QtCore.QTranslator(app)
+    if not translator.load("qtbase_de", QtCore.QLibraryInfo.path(QtCore.QLibraryInfo.LibraryPath.TranslationsPath)):
+        return None
+    app.installTranslator(translator)
+    return translator
+
+
 def main() -> None:
     # fester Name: sonst hängt der Benutzerdatenordner (Bibliotheken, eingefügte IR-Daten) am Programmnamen
     QtCore.QCoreApplication.setOrganizationName("peakwerk")
@@ -1519,6 +1530,7 @@ def main() -> None:
     else:
         migrate_from_aprogram()
     style.apply(app)
+    install_qt_translation(app)
     sys.excepthook = logging_hook(show_error)
     w = MainWindow()
     style.sheet(app, w)

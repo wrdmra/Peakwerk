@@ -314,6 +314,7 @@ EN: dict[str, str] = {
     "Standard": "Standard",
     "Start": "Start",
     "Startwerte aus der Peakliste; „Anpassen“ rechnet über den sichtbaren Bereich.": "Initial values from the peak list; “Fit” uses the visible range.",
+    "Bandenzahl nach dem Kriterium; „Anpassen“ rechnet im eingestellten Bereich.": "Number of bands by the criterion; “Fit” uses the range set above.",
     "Stern-Volmer …": "Stern–Volmer …",
     "Strahlung": "Radiation",
     "Streuwinkel θ": "Scattering angle θ",
@@ -894,3 +895,67 @@ EN.update({
     "Quelle: NMRShiftDB2 (gemessen, meist CDCl3); Schale 4 = zuverlässigste Umgebung.":
         "Source: NMRShiftDB2 (measured, mostly CDCl3); sphere 4 = most reliable environment.",
 })
+
+# Vorlagen für tr(f"…")-Texte (Platzhalter werden einzeln übersetzt); geprüft von test_i18n.test_f_strings_haben_vorlagen.
+EN.update({
+    "<b>Gehalt Analyt: {0} %</b>": "<b>Analyte content: {0} %</b>",
+    "<b>Gehalt Analyt: {0} ± {1} %</b> (k = {2}); größter Beitrag: {3} ({4})":
+        "<b>Analyte content: {0} ± {1} %</b> (k = {2}); largest contribution: {3} ({4})",
+    "<b>S/N = {0}</b> (Signal {1} – {2} ppm, Rauschen {3} – {4} ppm)": "<b>S/N = {0}</b> (signal {1} – {2} ppm, noise {3} – {4} ppm)",
+    "<b>{0}</b> – {1}<br>F2 {2}, F1 {3}, {4} MHz, {5}, {6}<br>Quelle: {7}{8}": "<b>{0}</b> – {1}<br>F2 {2}, F1 {3}, {4} MHz, {5}, {6}<br>Source: {7}{8}",
+    "<i>Differenz nicht möglich: {0}</i>": "<i>Difference not possible: {0}</i>",
+    "A = {0}. Jetzt Ebene B auswählen.": "A = {0}. Now select plane B.",
+    "Abfrage nicht möglich: {0}": "Query not possible: {0}",
+    "Abruf nicht möglich: {0}": "Download not possible: {0}",
+    "Anpassung fehlgeschlagen: {0}": "Fit failed: {0}",
+    "Anpassung nicht erfolgreich: {0}": "Fit not successful: {0}",
+    "Bitte ein gültiges SMILES eingeben.\n{0}": "Please enter a valid SMILES.\n{0}",
+    "Die Auswertung wurde geändert. {0}": "The analysis was changed. {0}",
+    "Ebenenwinkel {0}°": "Plane angle {0}°",
+    "Einstellung {0} für {1} Proben. „Reihe auswerten“ wertet die geänderten Methoden neu aus.":
+        "Setting {0} for {1} samples. “Analyse series” re-analyses the changed methods.",
+    "Ergebnistabelle ({0} Proben) gespeichert: {1}": "Result table ({0} samples) saved: {1}",
+    "In {0} wurde kein 1D-Experiment gefunden.": "No 1D experiment found in {0}.",
+    "In {0} wurde kein Bruker-Experiment gefunden (acqus fehlt).": "No Bruker experiment found in {0} (acqus missing).",
+    "Keine Karte berechnet. {0}": "No map calculated. {0}",
+    "Keine {0}-Einträge vorhanden.": "No {0} entries available.",
+    "Lauf B ist fehlgeschlagen und wird nicht verglichen. {0}": "Run B failed and is not compared. {0}",
+    "Lauf B konnte nicht verglichen werden. {0}": "Run B could not be compared. {0}",
+    "Nahe am unterdrückten Wasser ({0} ppm, Pulsprogramm {1}): das Signal wird mit gesättigt, das Integral ist oft zu klein. Mit einem Signal weiter weg kalibrieren.":
+        "Close to the suppressed water ({0} ppm, pulse program {1}): the signal is partly saturated, the integral is often too small. Calibrate with a signal further away.",
+    "Nicht gespeichert: {0}": "Not saved: {0}",
+    "Peakwerk {0} – {1}": "Peakwerk {0} – {1}",
+    "Referenz um {0} ppm verschoben ({1} Spektren der Probe mit {2})": "Reference shifted by {0} ppm ({1} spectra of the sample with {2})",
+    "SMILES {0} übernommen.": "SMILES {0} taken over.",
+    "Strg+{0}": "Ctrl+{0}",
+    "Ungespeicherte Auswertung vom {0} wiederherstellen?\nVerwerfen löscht diese Sicherung. Abbrechen behält sie für den nächsten Start.":
+        "Restore unsaved analysis from {0}?\nDiscard deletes this backup. Cancel keeps it for the next start.",
+    "Vergleich nicht möglich: {0}": "Comparison not possible: {0}",
+    "Zuordnung – {0}": "Assignment – {0}",
+    "{0} Dateien in {1}: Probenberichte, vergleich.csv, messdateien.csv.": "{0} files in {1}: sample reports, vergleich.csv, messdateien.csv.",
+    "{0} Eine Zelle angezeigt.": "{0} One cell shown.",
+    "{0} Einträge in die eigene Bibliothek übernommen.": "{0} entries added to the own library.",
+    "{0} Experimente ausgewertet: {1}": "{0} experiments analysed: {1}",
+    "{0} Zellen · {1} Atome": "{0} cells · {1} atoms",
+    "{0} ersetzen?": "Replace {0}?",
+    "{0} geladen.": "{0} loaded.",
+    "{0} geänderte oder mehrdeutige Atomnamen · Zuordnung nach Namen, einschließlich Nebenlagen":
+        "{0} changed or ambiguous atom names · matched by name, including minor sites",
+    "{0} konnte nicht ausgewertet werden. {1}": "{0} could not be analysed. {1}",
+    "{0} konnte nicht geschrieben werden.": "{0} could not be written.",
+    "{0} lässt sich nicht schreiben ({1}).\nIst die Datei noch in Excel offen? Schließen oder anderen Namen wählen.":
+        "{0} cannot be written ({1}).\nIs the file still open in Excel? Close it or choose another name.",
+    "{0} passt nicht zu Probe {1}: als „unklar“ markiert, geht nicht in Berichte ein. Zuordnung über Datei → Probe und Zuordnung …":
+        "{0} does not match sample {1}: marked as “unclear”, not included in reports. Assign via File → Sample and assignment …",
+    "{0} · {1} unabhängige Reflexe · {2}\nMinimum {3} · Maximum {4} · σ = {5} e/Å³ · Rot negativ · Weiß null · Blau positiv":
+        "{0} · {1} unique reflections · {2}\nMinimum {3} · maximum {4} · σ = {5} e/Å³ · red negative · white zero · blue positive",
+    "{0}{1} hat keine {2}-Umgebung.": "{0}{1} has no {2} environment.",
+    "Überlagert: {0} H (nur Signalbereich) · {1} H (übliche Grenzen) · {2} H (volle Flanke, in den Nachbarn hinein). Grenzen prüfen und das Multiplett bei Bedarf von Hand setzen; es bleibt beim Neuauswerten erhalten.":
+        "Overlapped: {0} H (signal range only) · {1} H (usual limits) · {2} H (full flank, into the neighbours). Check the limits and set the multiplet by hand if needed; it is kept when re-analysing.",
+    "„{0}“ in der eigenen Bibliothek gespeichert ({1}).": "“{0}” saved in the own library ({1}).",
+})
+
+# Neutrale Hüllen: ohne Vorlage bliebe der eingesetzte deutsche Text im Englischen stehen.
+EN.update({k: k for k in ("<span style='color:#c0392b'>{0}</span>", "<b style='color:{0};font-size:14px'>{1}</b><br>{2}",
+                          "<b>{0}</b><br>{1}", "{0}{1} · {2} H · {3}")})
+EN.update({f"Wärmestrom / {u} (endo {a})": f"Heat flow / {u} (endo {a})" for u in ("mW", "W/g") for a in "↑↓"})
