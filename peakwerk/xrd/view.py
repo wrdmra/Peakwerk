@@ -31,7 +31,10 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
         self.refl: list[core.Reflex] = []
         self.wh_selection = None  # None: automatische Auswahl, sonst 2θ-Werte
         self.cell = None
+        self.spacegroup = None
         self.ref_cell = None
+        self.ref_spacegroup = None
+        self._autoindex_dialog = None
         self.ref: list[core.Reflex] = []
         self.matches: list[core.Match] = []
         self.extra: list[core.Reflex] = []
@@ -71,6 +74,7 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
         f.addRow(self.baseline_buttons())
         f.addRow(ui.button(tr('Entfalten …'), self.open_deconvolution))
         f.addRow(ui.button("Elementarzelle …", self.cell_dialog))
+        f.addRow(ui.button("Zelle bestimmen …", self.autoindex_dialog))
         self.ref_name = ui.muted("Keine Referenz.")
         self.ref_name.setWordWrap(True)
         g = QtWidgets.QFormLayout()
@@ -151,6 +155,7 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
     def set_reference(self, path: Path | None) -> None:
         self.ref_path, self.ref = path, []
         self.ref_cell = None
+        self.ref_spacegroup = None
         note = ""
         lam = core.ANODES[self.anode.currentText()]
         if path and path.suffix.lower() in (".cif", ".res", ".ins"):
@@ -158,6 +163,7 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
 
             try:
                 data, lps = cif.read(path)
+                self.ref_spacegroup = cif.get(data,["_space_group_name_h-m_alt","_symmetry_space_group_name_h-m"]) or None
                 reference_cell = cif.cell(data)
                 try:
                     indexing.assign_hkl([], reference_cell, lam)
@@ -187,12 +193,13 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
                               + (f"\n{note}" if note else "") if self.ref_path else "Keine Referenz.")
         self.analyse()
 
-    def set_cell(self, cell: tuple[float, ...] | None) -> None:
+    def set_cell(self, cell: tuple[float, ...] | None, spacegroup: str | None = None) -> None:
         """Elementarzelle für die hkl-Zuordnung setzen oder die Spalte entfernen."""
         if cell is not None:
             cell = tuple(cell)
-            indexing.assign_hkl([], cell, core.ANODES[self.anode.currentText()])
+            indexing.assign_hkl([], cell, core.ANODES[self.anode.currentText()],spacegroup=spacegroup)
         self.cell = cell
+        self.spacegroup = (str(spacegroup).strip() or None) if cell is not None and spacegroup else None
         self._refresh_hkl()
 
     def cell_dialog(self) -> None:
@@ -206,14 +213,19 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
                                              maximum=100000 if i < 3 else 179.99999, value=value)
             form.addRow(label, field)
             fields.append(field)
-        form.addRow(QtWidgets.QLabel(tr("Zuordnung nach 2θ-Lage; systematische Auslöschungen werden nicht berücksichtigt.")))
+        spacegroup = QtWidgets.QLineEdit(self.spacegroup or self.ref_spacegroup or "")
+        spacegroup.setPlaceholderText("F m -3 m / 225")
+        form.addRow(tr("Raumgruppe (optional)"),spacegroup)
+        note = QtWidgets.QLabel(tr("Zuordnung nach 2θ-Lage; bei Raumgruppenangabe mit systematischen Auslöschungen."))
+        note.setWordWrap(True)
+        form.addRow(note)
         buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.StandardButton.Ok |
                                                QtWidgets.QDialogButtonBox.StandardButton.Cancel)
         remove = buttons.addButton(tr("Zelle entfernen"), QtWidgets.QDialogButtonBox.ButtonRole.ResetRole)
 
         def accept():
             try:
-                self.set_cell(tuple(field.value() for field in fields))
+                self.set_cell(tuple(field.value() for field in fields),spacegroup.text().strip() or None)
             except ValueError as error:
                 QtWidgets.QMessageBox.warning(dialog, tr("Elementarzelle"), tr(str(error)))
             else:
@@ -229,6 +241,14 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
         form.addRow(buttons)
         dialog.exec()
 
+    def autoindex_dialog(self):
+        from .autoindex_view import AutoIndexDialog
+        if self._autoindex_dialog is None:
+            self._autoindex_dialog = AutoIndexDialog(self)
+        self._autoindex_dialog.show()
+        self._autoindex_dialog.raise_()
+        return self._autoindex_dialog
+
     def _refresh_hkl(self) -> None:
         with QtCore.QSignalBlocker(self.table):
             self.table.setColumnCount(7 if self.cell is None else 8)
@@ -236,7 +256,7 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
                 return
             self.table.setHorizontalHeaderItem(7, QtWidgets.QTableWidgetItem("hkl"))
             matches = indexing.assign_hkl([r.two_theta for r in self.refl], self.cell,
-                                          core.ANODES[self.anode.currentText()])
+                                          core.ANODES[self.anode.currentText()],spacegroup=self.spacegroup)
             for row, match in enumerate(matches):
                 text = "(" + "".join(str(i) for i in match.hkl) + ")" if match else ""
                 item = QtWidgets.QTableWidgetItem(text)
@@ -357,7 +377,7 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
         return {"baseline_config": self.baseline_config, "deconvolution": self.deconvolution_config, "path": str(self.path) if self.path else None, "ref": str(self.ref_path) if self.ref_path else None,
                 "anode": self.anode.currentText(), "min_rel": self.min_rel.value(), "instr": self.instr.value(),
                 "k": self.k.value(), "tol": self.tol.value(), "wh_selection": self.wh_selection,
-                "cell": list(self.cell) if self.cell is not None else None}
+                "cell": list(self.cell) if self.cell is not None else None, "spacegroup": self.spacegroup}
 
     def restore(self, s: dict, path: Path | None, ref: Path | None = None) -> None:
         for w, key, default in ((self.min_rel, "min_rel", 2.0), (self.instr, "instr", 0.0), (self.k, "k", 0.9),
@@ -372,7 +392,7 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
             self.open_path(path)
         self.restore_baseline(s)
         self.wh_selection = s.get("wh_selection")
-        self.set_cell(s.get("cell"))
+        self.set_cell(s.get("cell"),s.get("spacegroup"))
         if path:
             self.analyse()
         if ref:

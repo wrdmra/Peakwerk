@@ -17,14 +17,15 @@ class HklMatch:
 
 
 def assign_hkl(two_thetas: list[float], cell: tuple[float, float, float, float, float, float], wavelength: float,
-               tol_deg: float = 0.15, max_index: int = 6) -> list[HklMatch | None]:
+               tol_deg: float = 0.15, max_index: int = 6, spacegroup: str | None = None) -> list[HklMatch | None]:
     """Je gemessenem 2θ (Grad) der beste Index (h, k, l) der Zelle (a, b, c in Å, α, β, γ in Grad) bei λ in Å, oder ``None``.
     Es gelten alle (h, k, l) mit |h|, |k|, |l| ≤ ``max_index``, nicht (0, 0, 0), und deren erste von 0 verschiedene Zahl positiv ist
     (Friedel-Paare nur einmal). Die Lage kommt aus ``peakwerk.xrd.lattice.two_theta`` (``None`` = nicht erreichbar, überspringen).
     Gewählt wird der kleinste |berechnet − gemessen|, höchstens ``tol_deg``; bei Gleichstand (Abstand um weniger als 1e-9)
     die kleinere Summe h²+k²+l², dann das lexikographisch größte Tupel (z. B. (2, 2, 0) vor (2, 0, 2) vor (0, 2, 2)).
     Ergebnis: Liste gleicher Länge wie ``two_thetas``, ``None`` wo nichts passt.
-    # shortcut: Auslöschungsregeln des Gitters (F, I, C …) werden nicht angewendet, bei Bedarf nachrüsten.
+    Bei ``spacegroup`` werden systematische Auslöschungen in der Aufstellung der angegebenen Raumgruppe berücksichtigt.
+    Achsenvarianten (z. B. monoklin b- oder c-unique) müssen zur eingegebenen Zelle passen.
     ``cell`` ohne genau sechs Werte, ``wavelength`` ≤ 0, ``tol_deg`` < 0 oder ``max_index`` < 1: ``ValueError``."""
     if len(cell) != 6 or not all(isfinite(x) for x in cell):
         raise ValueError("Sechs endliche Zellparameter erforderlich.")
@@ -35,12 +36,25 @@ def assign_hkl(two_thetas: list[float], cell: tuple[float, float, float, float, 
         raise ValueError("Wellenlänge muss positiv und Toleranz nicht negativ sein.")
     if not isinstance(max_index, int) or max_index < 1:
         raise ValueError("Maximaler Index muss eine positive ganze Zahl sein.")
-    if not two_thetas:
+    ops = None
+    if spacegroup is not None and str(spacegroup).strip():
+        import gemmi
+        name = str(spacegroup).strip()
+        if name.isdecimal():
+            sg = gemmi.find_spacegroup_by_number(int(name)) if 1 <= int(name) <= 230 else None
+        else:
+            sg = gemmi.find_spacegroup_by_name(name)
+        if sg is None:
+            raise ValueError(f"Unbekannte Raumgruppe: {name}")
+        ops = sg.operations()
+    if len(two_thetas) == 0:
         return []
 
     candidates = []
     for hkl in product(range(-max_index, max_index + 1), repeat=3):
         if next((i for i in hkl if i), 0) <= 0:
+            continue
+        if ops is not None and ops.is_systematically_absent(hkl):
             continue
         angle = two_theta(*hkl, *cell[:3], wavelength, *cell[3:])
         if angle is not None:
