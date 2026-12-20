@@ -63,3 +63,8 @@ def test_fetch_cod_cif():
             lk.fetch_cod_cif(bad, lambda u: "data_x")
     with pytest.raises(ValueError):
         lk.fetch_cod_cif("2242624", lambda u: "<html>Fehler</html>")
+
+
+def test_fetch_cod_cif_mit_kommentarkopf():
+    # echte COD-Dateien beginnen mit Kommentarzeilen vor data_ (am 20.12.2026 gegen den Live-Dienst gefunden)
+    assert lk.fetch_cod_cif("2012349", lambda u: "#----\n#$Date: x $\n#----\ndata_2012349\n_cell_length_a 1\n")

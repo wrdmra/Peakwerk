@@ -127,11 +127,11 @@ def search_cod(text: str, fetch: Callable[[str], str] = fetch_text) -> list[CodE
 
 
 def fetch_cod_cif(code: str, fetch: Callable[[str], str] = fetch_text) -> str:
-    """CIF-Text zu einer COD-Nummer (genau 7 Ziffern, sonst ``ValueError``). Ergebnis ohne ``data_`` am Anfang
-    (nach Entfernen von Leerraum): ``ValueError``."""
+    """CIF-Text zu einer COD-Nummer (genau 7 Ziffern, sonst ``ValueError``). Ergebnis ohne Zeile mit ``data_``: ``ValueError``."""
     if not isinstance(code, str) or len(code) != 7 or not code.isdigit():
         raise ValueError("COD-Nummer muss aus sieben Ziffern bestehen")
     text = fetch(COD_CIF.format(code=code))
-    if not isinstance(text, str) or not text.lstrip().startswith("data_"):
+    # echte COD-Dateien beginnen mit Kommentarzeilen (#…) vor „data_“
+    if not isinstance(text, str) or not any(l.startswith("data_") for l in text.splitlines()):
         raise ValueError("Ungültiger CIF-Inhalt")
     return text

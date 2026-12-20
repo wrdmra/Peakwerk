@@ -13,7 +13,7 @@ from .chrom import metrics
 from .cv import randles
 from .i18n import tr
 from .ms import adducts, core as ms, kendrick
-from .nmr import karplus, ab_system
+from .nmr import karplus, ab_system, hose
 from .thermal import kinetics
 from .xrd import lattice
 
@@ -134,6 +134,17 @@ def kendrick_calc(v):
             line("Kendrick-Defekt", round(kendrick.kendrick_defect(m, base, nominal), 12) or 0.0) for m in masses]
 
 
+def c13_calc(v):
+    from . import chem
+    mol = chem.parse_smiles(v[0])
+    rows = hose.predict(mol)
+    if not hose.table():
+        raise ValueError(tr("Vorhersagetabelle fehlt."))
+    return [f"C{r['atom'] + 1} ({mol.atoms[r['atom']].h} H): " + (
+        f"{r['shift']:.1f} ± {max(r['sd'], 0.1):.1f} ppm (n = {r['n']}, Schale {r['sphere']})" if r["shift"] is not None
+        else tr("keine Vorhersage")) for r in rows] + [tr("Quelle: NMRShiftDB2 (gemessen, meist CDCl3); Schale 4 = zuverlässigste Umgebung.")]
+
+
 @dataclass(frozen=True)
 class Calculator:
     name: str
@@ -163,6 +174,7 @@ CALCULATORS = [
               ("Mitte J Δν / vier Linien (Hz, Leerzeichen)", "100 10 20")), ab_calc),
     Calculator("Kendrick-Defekt", (("m/z (Leerzeichen)", "14.01565"), ("Basismasse (u)", "14.01565"),
               ("Nominalmasse", "14")), kendrick_calc),
+    Calculator("¹³C-Vorhersage", (("SMILES", "CC(=O)OCC"),), c13_calc),
 ]
 
 
