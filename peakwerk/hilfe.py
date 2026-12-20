@@ -84,7 +84,9 @@ Alle Berechnungen sind Abschätzungen nach Snyder. Rf-Werte lassen sich nicht vo
 Eingabe: SMILES, InChI oder Molfile werden lokal gelesen; CAS-Nummer, Name, PubChem-CID oder InChIKey fragt Peakwerk bei PubChem ab.
 Gesendet wird nur die Eingabe. Ergebnisse bleiben im Benutzerdatenordner gespeichert und stehen danach auch offline bereit.
 Bei mehreren Treffern wählt die Liste über dem Bild. CAS-Nummern werden an der Prüfziffer kontrolliert.
-SMILES, InChI, Molfile und Bild lassen sich kopieren; Molfile/SDF öffnen (erstes Molekül) und als Molfile speichern.
+Ein Klick auf einen Wert oder das Bild kopiert ihn; Molfile/SDF öffnen (erstes Molekül) und als Molfile speichern.
+Stoffdaten: gemessene Werte aus PubChem (Median, Quellen im Tooltip), sonst Vorhersage nach Joback (±2 mittlere Fehler).
+Liegt 25 °C im Unsicherheitsband, steht beim Zustand „unsicher“. Vorhersage zusätzlich: logP, TPSA, kritische Daten.
 Was als SMILES lesbar ist, gilt als SMILES: „CO“ ist Methanol, nicht Kohlenmonoxid.""",
     "DlsView": """Die DLS-Auswertung analysiert Partikelgrößenverteilungen und Korrelationsdaten aus dynamischer Lichtstreuung.
 Öffne CSV/TXT-Exporte mit Größenklassen, Intensitäts-, Volumen- oder Anzahlverteilung und optionalen Korrelogrammdaten.
@@ -181,7 +183,9 @@ All calculations are Snyder estimates. Rf values cannot be predicted; test sugge
 Input: SMILES, InChI or molfile are read locally; for a CAS number, name, PubChem CID or InChIKey Peakwerk asks PubChem.
 Only the input is sent. Results are kept in the user data folder and are then available offline.
 With several hits, the list above the image selects one. CAS numbers are checked against their check digit.
-SMILES, InChI, molfile and image can be copied; open molfile/SDF (first molecule) and save as molfile.
+A click on a value or the image copies it; open molfile/SDF (first molecule) and save as molfile.
+Substance data: measured values from PubChem (median, sources in the tooltip), otherwise a Joback prediction (±2 mean errors).
+If 25 °C lies inside the uncertainty band, the state reads “uncertain”. Prediction also: logP, TPSA, critical data.
 Anything readable as SMILES counts as SMILES: “CO” is methanol, not carbon monoxide.""",
     "DlsView": """DLS analysis evaluates particle size distributions and correlation data from dynamic light scattering.
 Open CSV/TXT exports with size bins, intensity, volume or number distributions and optional correlogram data.

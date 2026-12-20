@@ -115,3 +115,82 @@ def test_molfile_oeffnen_und_einfuegen(tmp_path):
     assert v.molecule.smiles == m.smiles
     v.open_path(tmp_path / "fehlt.mol")
     assert "fehlt.mol" in v.status.text()
+
+
+def test_stoffdaten_und_vorhersage(tmp_path, monkeypatch):
+    """Ethanol per Name: gemessene Werte aus PUG View (gekürzte Echtdaten), Zustand flüssig, Vorhersage daneben."""
+    from test_mol_pubchem import fake
+
+    app()
+    monkeypatch.setattr(view, "cache_dir", lambda: tmp_path)
+    pug = fake()
+    one = {"PropertyTable": {"Properties": [{"CID": 702, "SMILES": "CCO", "Title": "Ethanol"}]}}
+
+    def fetch(url):
+        if "pug_view" in url:
+            return pug(url)
+        if "/synonyms/" in url:
+            return json.dumps({"InformationList": {"Information": [{"CID": 702, "Synonym": ["64-17-5"]}]}})
+        return json.dumps(one)
+
+    v = view.MolView(fetch)
+    v.query.setText("Ethanol")
+    v.search()
+    assert wait_for(lambda: v.props is not None), v.data_note.text()
+    text = v.data.text()
+    assert "gemessen" in text and "flüssig" in text and "PubChem" in v.data_note.text()
+    tm = v.props.summary("melting_point").median
+    assert -120 < tm < -110 and 76 < v.props.summary("boiling_point").median < 80
+    assert v.prediction.ok and "logP" in v.pred.text() and "Kritische Temperatur" in v.pred.text()
+
+
+def test_vorhersage_ohne_pubchem():
+    app()
+    v = view.MolView(lambda url: (_ for _ in ()).throw(AssertionError("kein Netz erwartet")))
+    v.query.setText("CCCCCCCCCCCCCCCCCC")  # Octadecan
+    v.search()
+    assert "vorhergesagt" in v.data.text() and "nur zu PubChem-Treffern" in v.data_note.text()
+    v.query.setText("[Na+].CC(=O)[O-]")
+    v.search()
+    assert "außerhalb des Gültigkeitsbereichs" in v.pred.text() and "TPSA" in v.pred.text()
+
+
+def test_cas_als_erste_eingabe_haengt_nicht():
+    """Frischer Prozess, erste Eingabe eine CAS-Nummer: RDKit darf nicht erst im Hintergrund-Thread geladen werden."""
+    import subprocess
+    import sys
+
+    code = (
+        "import json, os\n"
+        "os.environ['QT_QPA_PLATFORM'] = 'offscreen'\n"
+        "from PySide6 import QtTest, QtWidgets\n"
+        "app = QtWidgets.QApplication([])\n"
+        "from peakwerk.mol import view\n"
+        "def fetch(url):\n"
+        "    if 'pug_view' in url: raise LookupError('x')\n"
+        "    if '/synonyms/' in url: return json.dumps({'InformationList': {'Information': []}})\n"
+        "    return json.dumps({'PropertyTable': {'Properties': [{'CID': 702, 'SMILES': 'CCO', 'Title': 'Ethanol'}]}})\n"
+        "v = view.MolView(fetch)\n"
+        "view.cache_dir = lambda: None\n"
+        "v.query.setText('64-17-5'); v.search()\n"
+        "for _ in range(200):\n"
+        "    QtTest.QTest.qWait(50)\n"
+        "    if v.molecule is not None: break\n"
+        "print(v.molecule.formula if v.molecule else 'haengt')\n")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
+    assert out.stdout.strip().endswith("C2H6O"), out.stdout + out.stderr
+
+
+def test_zersetzung_und_sublimation_gekennzeichnet():
+    """Coffein (gekürzte Echtdaten): sublimiert, kein Normalsiedepunkt – das steht dabei statt einer Vorhersage."""
+    from peakwerk.mol import pubchem
+    from test_mol_pubchem import fake
+
+    app()
+    v = view.MolView(lambda url: "")
+    v.query.setText("CN1C=NC2=C1C(=O)N(C)C(=O)N2C")
+    v.search()
+    v.props = pubchem.fetch_props(2519, fake())
+    v._fill()
+    row = [r for r in v.data.text().split("<tr>") if "Siedepunkt" in r][0]
+    assert "Sublimation" in row or "Zersetzung" in row or row.endswith("–</td></tr></table>"), row

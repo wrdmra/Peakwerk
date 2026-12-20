@@ -983,3 +983,30 @@ EN.update({
     "Molfile nicht lesbar.": "Molfile not readable.", "InChI nicht lesbar.": "InChI not readable.",
     "SMILES nicht lesbar.": "SMILES not readable.", "Ungültige PubChem-Antwort.": "Invalid PubChem response.",
 })
+
+# Molekül-Reiter: Stoffdaten (M2) und Vorhersage (M3)
+EN.update({
+    "Stoffdaten": "Substance data", "Vorhersage": "Prediction", "Zustand bei 25 °C": "State at 25 °C",
+    "Schmelzpunkt": "Melting point", "Siedepunkt": "Boiling point", "Dichte": "Density", "Flammpunkt": "Flash point",
+    "gemessen": "measured", "Zersetzung": "decomposition", "Sublimation": "sublimation", "teils": "partly", "vorhergesagt": "predicted", "verminderter Druck": "reduced pressure",
+    "fest": "solid", "flüssig": "liquid", "gasförmig": "gaseous", "unsicher": "uncertain",
+    "Lade Stoffdaten von PubChem …": "Loading substance data from PubChem …",
+    "Stoffdaten nicht abrufbar: {0}": "Substance data unavailable: {0}", "Abgerufen am {0}.": "Retrieved on {0}.",
+    "(gespeicherter Stand)": "(stored copy)",
+    "Gemessene Werte gibt es nur zu PubChem-Treffern (CAS, Name, CID, InChIKey).":
+        "Measured values are only available for PubChem hits (CAS, name, CID, InChIKey).",
+    "Daten: PubChem (NCBI/NLM). Quelle und Lizenz gelten je Einzelwert (siehe Quellenangabe); es gelten die "
+    "PubChem-Nutzungsbedingungen (https://pubchem.ncbi.nlm.nih.gov/docs/programmatic-access).":
+        "Data: PubChem (NCBI/NLM). Source and license apply per value (see source); the PubChem terms of use apply "
+        "(https://pubchem.ncbi.nlm.nih.gov/docs/programmatic-access).",
+    "Kritische Temperatur": "Critical temperature", "Kritischer Druck": "Critical pressure",
+    "Kritisches Volumen": "Critical volume", "Verdampfungsenthalpie": "Enthalpy of vaporization",
+    "Gruppenbeiträge": "Group contributions", "außerhalb des Gültigkeitsbereichs": "outside the valid range",
+    "Molrefraktion": "Molar refractivity", "H-Brücken-Donoren/-Akzeptoren": "H-bond donors/acceptors",
+    "Joback und Reid (1987); Fehler im Mittel etwa 13 K (Siedepunkt) und 23 K (Schmelzpunkt).":
+        "Joback and Reid (1987); mean error about 13 K (boiling point) and 23 K (melting point).",
+    "Salz oder mehrere Fragmente": "Salt or several fragments", "Polymer oder Platzhalter (Sternatom)":
+        "Polymer or placeholder (star atom)", "Metall: {0}": "Metal: {0}",
+    "Atome ohne Gruppenbeitrag: {0}": "Atoms without group contribution: {0}",
+})
+
