@@ -597,7 +597,7 @@ class NmrView(QtWidgets.QWidget):
             try:
                 self.add(Dataset(core.read_jcamp(path) if core.is_nmr_jcamp(path) else core.load(path)))
             except Exception as e:
-                QtWidgets.QMessageBox.warning(self, tr("NMR-Datei"), tr(f"{path.name}: {e}"))
+                QtWidgets.QMessageBox.warning(self, tr("NMR-Datei"), f"{path.name}: {tr(str(e))}")
                 return
             self.list.setCurrentRow(len(self.sets) - 1)
             return
