@@ -256,9 +256,10 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
 
     def open_deconvolution(self):
         from ..deconvolution_view import open_deconvolution
-        if not self.path:
+        data = self._load() if self.path else None
+        if data is None:  # _load meldet unlesbare Dateien selbst
             return open_deconvolution(self,[],[])
-        x,y,_=self._load()
+        x,y,_=data
         return open_deconvolution(self,x,y,lambda a:100*(1-a) if self.trans.isChecked() else a)
 
     def _load(self):
@@ -277,7 +278,7 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
             self.compare.clear()
             self.name.setText(translate("Kein Spektrum geladen."))
             self._clear_analysis()
-            QtWidgets.QMessageBox.warning(self, translate("Datei nicht lesbar"), translate(f"{name}: {e}"))
+            QtWidgets.QMessageBox.warning(self, translate("Datei nicht lesbar"), f"{name}: {translate(str(e))}")
             return None
 
     def redraw(self, autorange: bool = False) -> None:

@@ -17,6 +17,7 @@ class DeconvolutionDialog(PeakFitDialog):
         self.owner=owner
         super().__init__(owner.plot,x,y,[],to_plot,parent=owner)
         self.setWindowTitle(tr("Bandenentfaltung"))
+        self.info.setText(tr("Bandenzahl nach dem Kriterium; „Anpassen“ rechnet im eingestellten Bereich."))
         self.table.setColumnCount(len(HEAD))
         self.table.setHorizontalHeaderLabels([tr(k) for k in HEAD])
         self.nmin=W.QSpinBox(minimum=1,maximum=12,value=1)
