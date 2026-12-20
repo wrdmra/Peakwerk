@@ -37,13 +37,13 @@ def test_multiple_scan_rates(tmp_path):
     d.calculate(); assert d.diffusion is not None
 
 
-@pytest.mark.parametrize("unit,scale", [("A", 1.0), ("µA", 1e6), ("nA", 1e9), ("mA", 1e3)])
-def test_stromeinheit_der_csv(tmp_path, unit, scale):
-    """Peakströme aus der CSV werden in A umgerechnet, auch bei nA."""
+@pytest.mark.parametrize("unit,scale,enc", [("A", 1.0, "utf-8"), ("µA", 1e6, "utf-8"), ("µA", 1e6, "cp1252"), ("μA", 1e6, "utf-8"), ("nA", 1e9, "utf-8"), ("mA", 1e3, "utf-8")])
+def test_stromeinheit_der_csv(tmp_path, unit, scale, enc):
+    """Peakströme aus der CSV werden in A umgerechnet, auch bei nA und cp1252-kodiertem µ."""
     app=QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     t=np.linspace(-.2,.8,201); e=np.r_[t,t[::-1]]
     i=np.r_[np.exp(-((t-.35)/.05)**2),-np.exp(-((t[::-1]-.29)/.05)**2)]*1e-5
-    path=tmp_path/'cv.csv'; np.savetxt(path,np.c_[e,i*scale],delimiter=',',header=f'Potential/V,Current/{unit}',comments='')
+    path=tmp_path/'cv.csv'; np.savetxt(path,np.c_[e,i*scale],delimiter=',',header=f'Potential/V,Current/{unit}',comments='',encoding=enc)
     v=CvView(); v.open_path(path)
     rows,_,_=v._diffusion_rows()
     assert rows[0][1]==pytest.approx(1e-5,rel=.05)

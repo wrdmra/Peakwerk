@@ -1,7 +1,7 @@
 # Fehlersuche Dezember 2026 (nach v2.10.0)
 
 Schwerpunkt: Code seit v2.10.0 (ChatGPT/DeepSeek-Blöcke), danach Stichproben im Rest.
-Ausgangslage: 869 Tests grün, 2 übersprungen. Ende: 878 grün, 2 übersprungen (9 neue Tests).
+Ausgangslage: 869 Tests grün, 2 übersprungen. Ende: 880 grün, 2 übersprungen (11 neue Tests).
 
 ## Behoben
 
@@ -13,7 +13,7 @@ Ausgangslage: 869 Tests grün, 2 übersprungen. Ende: 878 grün, 2 übersprungen
 | `peakwerk/ir/view.py:259` | „Entfalten“ bei unlesbarer Datei: TypeError (None entpackt) | leerer Dialog wie ohne Datei | `test_deconvolution_view.py::test_ir_entfalten_mit_unlesbarer_datei` |
 | `peakwerk/ir/view.py:281`, `peakwerk/app.py:1347`, `peakwerk/nmr/view.py:600` | `tr(f"{name}: {e}")` – nie übersetzbar | nur die Fehlermeldung übersetzen | `test_i18n.py::test_f_strings_haben_vorlagen` |
 | `peakwerk/deconvolution_view.py:20` | Entfalten-Dialog zeigte den geerbten Peakfit-Hinweis | eigener Hinweis | (Text, EN in `i18n_en.py`) |
-| `peakwerk/cv/view.py:183` | Strom in nA/pA wurde als A gelesen → D aus Randles–Ševčík um 10¹⁸/10²⁴ falsch | Einheit aus der Spaltenüberschrift (µA, nA, pA, mA) | `test_anbindung_cv.py::test_stromeinheit_der_csv` |
+| `peakwerk/cv/view.py:183` | Strom in nA/pA wurde als A gelesen → D aus Randles–Ševčík um 10¹⁸/10²⁴ falsch | Einheit aus der Spaltenüberschrift (µA, nA, pA, mA), Kopf auch in cp1252 (fiel erst auf CI unter Python 3.12 auf) | `test_anbindung_cv.py::test_stromeinheit_der_csv` |
 | `peakwerk/ms/kendrick.py:24–45` | Homologe Reihen fassten Massen mit gleichem KMD, aber verschiedenem Rest z* zusammen (z. B. ganzzahlige Folgemassen) | Gruppierung nach (z*, KMD) | `test_ms_kendrick.py::test_ganzzahlige_folgemassen_sind_keine_reihe` |
 | `peakwerk/app.py:1506` | Qt-Standardknöpfe (Close, Cancel, Yes/No, Kontextmenüs) englisch, z. B. im Autoindex-Dialog | `qtbase_de` laden, außer bei englischer Oberfläche | `test_i18n.py::test_qt_eigene_knoepfe_deutsch` |
 | `peakwerk/i18n_en.py:898` | ~50 `tr(f"…")`-Texte ohne Vorlage, u. a. Wärmestrom-Achse (`thermal/view.py:194`) | Vorlagen ergänzt | `test_i18n.py::test_f_strings_haben_vorlagen` (prüft künftig alle) |
