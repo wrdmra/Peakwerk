@@ -21,8 +21,10 @@ def kendrick_defect(mz: float, base: float = CH2, nominal: int = 14) -> float:
 
 def homologous_series(mz_values: list[float], base: float = CH2, nominal: int = 14, tol: float = 0.005,
                       min_size: int = 3) -> list[list[int]]:
-    """Gruppiert Peaks (Indizes in ``mz_values``) mit gleichem Kendrick-Massendefekt: nach KMD sortieren und eine neue Gruppe
-    beginnen, sobald der Abstand zum Vorgänger größer als ``tol`` ist (Kettengruppierung). Nur Gruppen mit mindestens ``min_size``
+    """Gruppiert Peaks (Indizes in ``mz_values``) mit gleichem Kendrick-Massendefekt und gleichem Rest der nominalen
+    Kendrick-Masse modulo ``nominal`` (z*): Glieder einer Reihe liegen um Vielfache der Wiederholeinheit auseinander, nicht
+    um 1 u (sonst bilden bei ganzzahligen EI-Massen aufeinanderfolgende Massen Scheinreihen). Je z*-Klasse nach KMD sortieren
+    und eine neue Gruppe beginnen, sobald der Abstand zum Vorgänger größer als ``tol`` ist (Kettengruppierung). Nur Gruppen mit mindestens ``min_size``
     Peaks bleiben. Innerhalb jeder Gruppe nach m/z aufsteigend sortieren; die Gruppen nach ihrem kleinsten m/z aufsteigend.
     # shortcut: KMD-Werte nahe 0 und 1 werden nicht zusammengelegt (kein Umbruch), bei Bedarf nachrüsten.
     Ungültige Werte (m/z ≤ 0, tol < 0, min_size < 2): ``ValueError``."""
@@ -36,11 +38,12 @@ def homologous_series(mz_values: list[float], base: float = CH2, nominal: int = 
         raise ValueError("m/z-Werte müssen positiv sein")
 
     defekte = [kendrick_defect(m, base, nominal) for m in mz_values]
-    nach_kmd = sorted(range(len(mz_values)), key=lambda i: defekte[i])
+    z = [round(kendrick_mass(m, base, nominal)) % nominal for m in mz_values]
+    nach_kmd = sorted(range(len(mz_values)), key=lambda i: (z[i], defekte[i]))
     gruppen: list[list[int]] = []
     for i in nach_kmd:
-        # Kettengruppierung: Abstand zum Vorgänger entscheidet
-        if gruppen and defekte[i] - defekte[gruppen[-1][-1]] <= tol:
+        # Kettengruppierung innerhalb derselben z*-Klasse: Abstand zum Vorgänger entscheidet
+        if gruppen and z[i] == z[gruppen[-1][-1]] and defekte[i] - defekte[gruppen[-1][-1]] <= tol:
             gruppen[-1].append(i)
         else:
             gruppen.append([i])

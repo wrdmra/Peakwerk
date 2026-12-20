@@ -43,3 +43,11 @@ def test_sortierung_der_gruppe():
 def test_ungueltige_eingaben(call):
     with pytest.raises(ValueError):
         call()
+
+
+def test_ganzzahlige_folgemassen_sind_keine_reihe():
+    """EI-Spektren mit Nominalmassen: 50, 51, 52, 53 haben fast gleichen KMD, sind aber keine CH₂-Reihe."""
+    assert kd.homologous_series([50.0, 51.0, 52.0, 53.0]) == []
+    reihe = [57.0704 + n * kd.CH2 for n in range(4)]  # C4H9⁺, C5H11⁺ …
+    mixed = reihe + [58.0782, 59.0861]
+    assert kd.homologous_series(mixed) == [[0, 1, 2, 3]]
