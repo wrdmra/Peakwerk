@@ -178,3 +178,21 @@ Konzentration sind nicht berücksichtigt; austauschbare H (OH, NH) nutzen weiter
   Schreiber getestet, IR, UV, XRD, MS und NMR-Wege ungeprüft.
 - **Peakanpassung** (`peakwerk/peakfit.py`): synthetische Spektren mit festem Rauschen, Parameter innerhalb von 4σ, Fläche
   analytisch. Dialog nur gegen einen Stub getestet, nicht mit echten Messspektren; Laufzeit nicht gemessen.
+
+## M2 PubChem-Stoffdaten (20. Dezember 2026)
+
+- **Rechenteil** `peakwerk/mol/pubchem.py`, Test `tests/test_mol_pubchem.py` (ohne Netz, gekürzte echte PUG-View-Antworten für
+  Coffein, Ethanol, Benzoesäure, Glycerin, Phenol unter `tests/data/mol/`). Getestet: °F, K, Bereiche (auch
+  Dezimalkomma), „decomposes“, „sublimes“, vermindeter Druck (mmHg, kPa, Torr, „/12 mm Hg“, „@ 15 [mm Hg]“),
+  fehlendes Heading (404), Zwischenspeicher frisch/offline/abgelaufen, Drossel.
+- **Abnahme live** (`tools/m2_abnahme.py`, 30 Stoffe, Median bei Normaldruck): bei allen 30 gibt es Schmelz- und
+  Siedepunkt, alle liegen innerhalb ±5 °C der Tabellenwerte (größte Abweichungen: Phenol Tm +0,9 °C, Anthracen
+  Tm +0,9 °C, Chloroform Tb +0,7 °C).
+- **Stichprobe gegen den PUG-View-Rohtext** (Phenol, Glycerin, Wasser, Benzoesäure, Aspirin): „109 °F“ → 42,78 °C,
+  „554 °F (decomposes)“ → 290 °C ohne Median, „BP: 263 °C at 400 mm Hg …“ → als vermindert ausgeschlossen,
+  „212 °F at 760 mmHg“ → 100 °C, „138-140“ ohne Einheit → 139 °C (Einheit aus dem Abschnitt angenommen). Dabei
+  gefunden und behoben: Dezimalkomma „121,5 - 123,5 °C“ wurde als 5 gelesen.
+- **Grenzen:** Mehrere Druckangaben in einem Text (z. B. „17,5 °C at 200 mm Hg; 2,5 °C at 100 mm Hg“) ergeben nur den
+  ersten Wert, als vermindert gekennzeichnet. Dichte nur mit Einheit g/cm³-Schreibweisen, sonst Text. Zahlen ohne
+  Einheit bei Temperaturen gelten als °C. Der Median mischt Quellen ohne Gewichtung. Die 30 Stoffe sind einfache,
+  gut belegte Fälle; Stoffe mit wenigen oder widersprüchlichen Quellen sind nicht geprüft.

@@ -1,0 +1,1020 @@
+{
+"Melting Point": {
+"RecordType": "CID",
+"RecordNumber": 996,
+"Section": [
+{
+"TOCHeading": "Chemical and Physical Properties",
+"Section": [
+{
+"TOCHeading": "Experimental Properties",
+"Section": [
+{
+"TOCHeading": "Melting Point",
+"Information": [
+{
+"ReferenceNumber": 50,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "109 °F (NTP, 1992)"
+}
+]
+}
+},
+{
+"ReferenceNumber": 51,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "109 °F (NIOSH, 2024)"
+}
+]
+}
+},
+{
+"ReferenceNumber": 52,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "109 °F (EPA, 1998)"
+}
+]
+}
+},
+{
+"ReferenceNumber": 71,
+"Value": {
+"Number": [
+40.9
+],
+"Unit": "°C"
+}
+},
+{
+"ReferenceNumber": 103,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "40.91 °C"
+}
+]
+}
+},
+{
+"ReferenceNumber": 104,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "40.9 °C"
+}
+]
+}
+},
+{
+"ReferenceNumber": 121,
+"Name": "",
+"Value": {
+"StringWithMarkup": [
+{
+"String": "41 °C"
+}
+]
+}
+},
+{
+"ReferenceNumber": 171,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "109 °F"
+}
+]
+}
+},
+{
+"ReferenceNumber": 173,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "40.89 °C"
+}
+]
+}
+},
+{
+"ReferenceNumber": 193,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "109 °F"
+}
+]
+}
+}
+]
+}
+]
+}
+]
+}
+],
+"Reference": [
+{
+"ReferenceNumber": 50,
+"SourceName": "CAMEO Chemicals"
+},
+{
+"ReferenceNumber": 51,
+"SourceName": "CAMEO Chemicals"
+},
+{
+"ReferenceNumber": 52,
+"SourceName": "CAMEO Chemicals"
+},
+{
+"ReferenceNumber": 71,
+"SourceName": "DrugBank"
+},
+{
+"ReferenceNumber": 103,
+"SourceName": "Hazardous Substances Data Bank (HSDB)"
+},
+{
+"ReferenceNumber": 104,
+"SourceName": "Human Metabolome Database (HMDB)"
+},
+{
+"ReferenceNumber": 121,
+"SourceName": "ILO-WHO International Chemical Safety Cards (ICSCs)"
+},
+{
+"ReferenceNumber": 171,
+"SourceName": "Occupational Safety and Health Administration (OSHA)"
+},
+{
+"ReferenceNumber": 173,
+"SourceName": "PAC Chemical Database, U.S. Department of Energy"
+},
+{
+"ReferenceNumber": 193,
+"SourceName": "The National Institute for Occupational Safety and Health (NIOSH)"
+}
+]
+},
+"Boiling Point": {
+"RecordType": "CID",
+"RecordNumber": 996,
+"Section": [
+{
+"TOCHeading": "Chemical and Physical Properties",
+"Section": [
+{
+"TOCHeading": "Experimental Properties",
+"Section": [
+{
+"TOCHeading": "Boiling Point",
+"Information": [
+{
+"ReferenceNumber": 50,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "360 °F at 760 mmHg (NTP, 1992)"
+}
+]
+}
+},
+{
+"ReferenceNumber": 51,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "359 °F at 760 mmHg (NIOSH, 2024)"
+}
+]
+}
+},
+{
+"ReferenceNumber": 52,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "359.1 °F at 760 mmHg (EPA, 1998)"
+}
+]
+}
+},
+{
+"ReferenceNumber": 71,
+"Value": {
+"Number": [
+181.8
+],
+"Unit": "°C"
+}
+},
+{
+"ReferenceNumber": 103,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "181.75 °C @ 101.3 kPa"
+}
+]
+}
+},
+{
+"ReferenceNumber": 121,
+"Name": "",
+"Value": {
+"StringWithMarkup": [
+{
+"String": "182 °C"
+}
+]
+}
+},
+{
+"ReferenceNumber": 128,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "182 °C"
+}
+]
+}
+},
+{
+"ReferenceNumber": 171,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "359 °F"
+}
+]
+}
+},
+{
+"ReferenceNumber": 173,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "181.87 °C @760 [mm Hg]"
+}
+]
+}
+},
+{
+"ReferenceNumber": 193,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "359 °F"
+}
+]
+}
+}
+]
+}
+]
+}
+]
+}
+],
+"Reference": [
+{
+"ReferenceNumber": 50,
+"SourceName": "CAMEO Chemicals"
+},
+{
+"ReferenceNumber": 51,
+"SourceName": "CAMEO Chemicals"
+},
+{
+"ReferenceNumber": 52,
+"SourceName": "CAMEO Chemicals"
+},
+{
+"ReferenceNumber": 71,
+"SourceName": "DrugBank"
+},
+{
+"ReferenceNumber": 103,
+"SourceName": "Hazardous Substances Data Bank (HSDB)"
+},
+{
+"ReferenceNumber": 121,
+"SourceName": "ILO-WHO International Chemical Safety Cards (ICSCs)"
+},
+{
+"ReferenceNumber": 128,
+"SourceName": "Joint FAO/WHO Expert Committee on Food Additives (JECFA)"
+},
+{
+"ReferenceNumber": 171,
+"SourceName": "Occupational Safety and Health Administration (OSHA)"
+},
+{
+"ReferenceNumber": 173,
+"SourceName": "PAC Chemical Database, U.S. Department of Energy"
+},
+{
+"ReferenceNumber": 193,
+"SourceName": "The National Institute for Occupational Safety and Health (NIOSH)"
+}
+]
+},
+"Density": {
+"RecordType": "CID",
+"RecordNumber": 996,
+"Section": [
+{
+"TOCHeading": "Chemical and Physical Properties",
+"Section": [
+{
+"TOCHeading": "Experimental Properties",
+"Section": [
+{
+"TOCHeading": "Density",
+"Information": [
+{
+"ReferenceNumber": 50,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "1.04 at 105.8 °F (USCG, 1999) - Denser than water; will sink",
+"Markup": [
+{
+"Start": 44,
+"Length": 5,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/compound/water",
+"Type": "PubChem Internal Link",
+"Extra": "CID-962"
+}
+]
+}
+]
+}
+},
+{
+"ReferenceNumber": 51,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "1.06 (NIOSH, 2024) - Denser than water; will sink",
+"Markup": [
+{
+"Start": 33,
+"Length": 5,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/compound/water",
+"Type": "PubChem Internal Link",
+"Extra": "CID-962"
+}
+]
+}
+]
+}
+}
+]
+}
+]
+}
+]
+}
+],
+"Reference": [
+{
+"ReferenceNumber": 50,
+"SourceName": "CAMEO Chemicals"
+},
+{
+"ReferenceNumber": 51,
+"SourceName": "CAMEO Chemicals"
+}
+]
+},
+"Vapor Pressure": {
+"RecordType": "CID",
+"RecordNumber": 996,
+"Section": [
+{
+"TOCHeading": "Chemical and Physical Properties",
+"Section": [
+{
+"TOCHeading": "Experimental Properties",
+"Section": [
+{
+"TOCHeading": "Vapor Pressure",
+"Information": [
+{
+"ReferenceNumber": 50,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "0.2 mmHg at 68 °F ; 0.35 mmHg at 77 °F (NTP, 1992)"
+}
+]
+}
+},
+{
+"ReferenceNumber": 51,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "0.4 mmHg (NIOSH, 2024)"
+}
+]
+}
+}
+]
+}
+]
+}
+]
+}
+],
+"Reference": [
+{
+"ReferenceNumber": 50,
+"SourceName": "CAMEO Chemicals"
+},
+{
+"ReferenceNumber": 51,
+"SourceName": "CAMEO Chemicals"
+}
+]
+},
+"Solubility": {
+"RecordType": "CID",
+"RecordNumber": 996,
+"Section": [
+{
+"TOCHeading": "Chemical and Physical Properties",
+"Section": [
+{
+"TOCHeading": "Experimental Properties",
+"Section": [
+{
+"TOCHeading": "Solubility",
+"Information": [
+{
+"ReferenceNumber": 50,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "50 to 100 mg/mL at 66 °F (NTP, 1992)"
+}
+]
+}
+},
+{
+"ReferenceNumber": 51,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "9 % at 77 °F (NIOSH, 2024)"
+}
+]
+}
+}
+]
+}
+]
+}
+]
+}
+],
+"Reference": [
+{
+"ReferenceNumber": 50,
+"SourceName": "CAMEO Chemicals"
+},
+{
+"ReferenceNumber": 51,
+"SourceName": "CAMEO Chemicals"
+}
+]
+},
+"Flash Point": {
+"RecordType": "CID",
+"RecordNumber": 996,
+"Section": [
+{
+"TOCHeading": "Chemical and Physical Properties",
+"Section": [
+{
+"TOCHeading": "Experimental Properties",
+"Section": [
+{
+"TOCHeading": "Flash Point",
+"Information": [
+{
+"ReferenceNumber": 50,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "175 °F (NTP, 1992)"
+}
+]
+}
+},
+{
+"ReferenceNumber": 51,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "175 °F (NIOSH, 2024)"
+}
+]
+}
+}
+]
+}
+]
+}
+]
+}
+],
+"Reference": [
+{
+"ReferenceNumber": 50,
+"SourceName": "CAMEO Chemicals"
+},
+{
+"ReferenceNumber": 51,
+"SourceName": "CAMEO Chemicals"
+}
+]
+},
+"Physical Description": {
+"RecordType": "CID",
+"RecordNumber": 996,
+"Section": [
+{
+"TOCHeading": "Chemical and Physical Properties",
+"Section": [
+{
+"TOCHeading": "Experimental Properties",
+"Section": [
+{
+"TOCHeading": "Physical Description",
+"Information": [
+{
+"ReferenceNumber": 49,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "Phenol solution, [aqueous] is a white crystalline mass dissolved in an aqueous solution. Solution may be colorless to slightly pink in color with a distinctive phenol odor; sharp burning taste. Aqueou",
+"Markup": [
+{
+"Start": 0,
+"Length": 6,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/compound/Phenol",
+"Type": "PubChem Internal Link",
+"Extra": "CID-996"
+},
+{
+"Start": 160,
+"Length": 6,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/compound/phenol",
+"Type": "PubChem Internal Link",
+"Extra": "CID-996"
+}
+]
+}
+]
+}
+},
+{
+"ReferenceNumber": 50,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "Phenol, liquid appears as a colorless liquid when pure, otherwise pink or red. Combustible. Flash point 175 °F. Must be heated before ignition may occur easily. Vapors are heavier than air. Corrosive ",
+"Markup": [
+{
+"Start": 0,
+"Length": 6,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/compound/Phenol",
+"Type": "PubChem Internal Link",
+"Extra": "CID-996"
+},
+{
+"Start": 360,
+"Length": 5,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/compound/water",
+"Type": "PubChem Internal Link",
+"Extra": "CID-962"
+},
+{
+"Start": 462,
+"Length": 8,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/element/Aluminum",
+"Type": "PubChem Internal Link",
+"Extra": "Element-Aluminum"
+}
+]
+}
+]
+}
+}
+]
+}
+]
+}
+]
+}
+],
+"Reference": [
+{
+"ReferenceNumber": 49,
+"SourceName": "CAMEO Chemicals"
+},
+{
+"ReferenceNumber": 50,
+"SourceName": "CAMEO Chemicals"
+}
+]
+},
+"GHS Classification": {
+"RecordType": "CID",
+"RecordNumber": 996,
+"Section": [
+{
+"TOCHeading": "Safety and Hazards",
+"Section": [
+{
+"TOCHeading": "Hazards Identification",
+"Section": [
+{
+"TOCHeading": "GHS Classification",
+"Information": [
+{
+"ReferenceNumber": 178,
+"Name": "Pictogram(s)",
+"Value": {
+"StringWithMarkup": [
+{
+"String": "          ",
+"Markup": [
+{
+"Start": 0,
+"Length": 1,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS05.svg",
+"Type": "Icon",
+"Extra": "Corrosive"
+},
+{
+"Start": 1,
+"Length": 1,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS06.svg",
+"Type": "Icon",
+"Extra": "Acute Toxic"
+},
+{
+"Start": 2,
+"Length": 1,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS08.svg",
+"Type": "Icon",
+"Extra": "Health Hazard"
+}
+]
+}
+]
+}
+},
+{
+"ReferenceNumber": 178,
+"Name": "Signal",
+"Value": {
+"StringWithMarkup": [
+{
+"String": "Danger",
+"Markup": [
+{
+"Start": 0,
+"Length": 6,
+"Type": "Color",
+"Extra": "GHSDanger"
+}
+]
+}
+]
+}
+},
+{
+"ReferenceNumber": 178,
+"Name": "GHS Hazard Statements",
+"Value": {
+"StringWithMarkup": [
+{
+"String": "H301: Toxic if swallowed [Danger Acute toxicity, oral]",
+"Markup": [
+{
+"Start": 0,
+"Length": 4,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H301"
+},
+{
+"Start": 26,
+"Length": 6,
+"Type": "Color",
+"Extra": "GHSDanger"
+}
+]
+},
+{
+"String": "H311: Toxic in contact with skin [Danger Acute toxicity, dermal]",
+"Markup": [
+{
+"Start": 0,
+"Length": 4,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H311"
+},
+{
+"Start": 34,
+"Length": 6,
+"Type": "Color",
+"Extra": "GHSDanger"
+}
+]
+},
+{
+"String": "H314: Causes severe skin burns and eye damage [Danger Skin corrosion/irritation]",
+"Markup": [
+{
+"Start": 0,
+"Length": 4,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H314"
+},
+{
+"Start": 47,
+"Length": 6,
+"Type": "Color",
+"Extra": "GHSDanger"
+}
+]
+},
+{
+"String": "H331: Toxic if inhaled [Danger Acute toxicity, inhalation]",
+"Markup": [
+{
+"Start": 0,
+"Length": 4,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H331"
+},
+{
+"Start": 24,
+"Length": 6,
+"Type": "Color",
+"Extra": "GHSDanger"
+}
+]
+},
+{
+"String": "H341: Suspected of causing genetic defects [Warning Germ cell mutagenicity]",
+"Markup": [
+{
+"Start": 0,
+"Length": 4,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H341"
+},
+{
+"Start": 44,
+"Length": 7,
+"Type": "Color",
+"Extra": "GHSWarning"
+}
+]
+},
+{
+"String": "H373 **: May causes damage to organs through prolonged or repeated exposure [Warning Specific target organ toxicity, repeated exposure]",
+"Markup": [
+{
+"Start": 0,
+"Length": 7,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H373"
+},
+{
+"Start": 77,
+"Length": 7,
+"Type": "Color",
+"Extra": "GHSWarning"
+}
+]
+}
+]
+}
+},
+{
+"ReferenceNumber": 178,
+"Name": "Precautionary Statement Codes",
+"Value": {
+"StringWithMarkup": [
+{
+"String": "P203, P260, P261, P262, P264, P270, P271, P280, P301+P316, P301+P330+P331, P302+P352, P302+P361+P354, P304+P340, P305+P354+P338, P316, P318, P319, P321, P330, P361+P364, P363, P403+P233, P405, and P501 (click each P-code to see the statement)",
+"Markup": [
+{
+"Start": 0,
+"Length": 4,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P203"
+},
+{
+"Start": 6,
+"Length": 4,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P260"
+},
+{
+"Start": 12,
+"Length": 4,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P261"
+},
+{
+"Start": 18,
+"Length": 4,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P262"
+},
+{
+"Start": 24,
+"Length": 4,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P264"
+},
+{
+"Start": 30,
+"Length": 4,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P270"
+},
+{
+"Start": 36,
+"Length": 4,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P271"
+},
+{
+"Start": 42,
+"Length": 4,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P280"
+},
+{
+"Start": 48,
+"Length": 9,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P301+P316"
+},
+{
+"Start": 59,
+"Length": 14,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P301+P330+P331"
+},
+{
+"Start": 75,
+"Length": 9,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P302+P352"
+},
+{
+"Start": 86,
+"Length": 14,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P302+P361+P354"
+},
+{
+"Start": 102,
+"Length": 9,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P304+P340"
+},
+{
+"Start": 113,
+"Length": 14,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P305+P354+P338"
+},
+{
+"Start": 129,
+"Length": 4,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P316"
+},
+{
+"Start": 135,
+"Length": 4,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P318"
+},
+{
+"Start": 141,
+"Length": 4,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P319"
+},
+{
+"Start": 147,
+"Length": 4,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P321"
+},
+{
+"Start": 153,
+"Length": 4,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P330"
+},
+{
+"Start": 159,
+"Length": 9,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P361+P364"
+},
+{
+"Start": 170,
+"Length": 4,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P363"
+},
+{
+"Start": 176,
+"Length": 9,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P403+P233"
+},
+{
+"Start": 187,
+"Length": 4,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P405"
+},
+{
+"Start": 197,
+"Length": 4,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P501"
+}
+]
+}
+]
+}
+},
+{
+"ReferenceNumber": 92,
+"Name": "Note",
+"Value": {
+"StringWithMarkup": [
+{
+"String": "This chemical does not meet GHS hazard criteria for < 0.1% (1  of 4205) of reports.",
+"Markup": [
+{
+"Start": 0,
+"Length": 86,
+"Type": "Italics"
+}
+]
+}
+]
+}
+},
+{
+"ReferenceNumber": 92,
+"Name": "Pictogram(s)",
+"Value": {
+"StringWithMarkup": [
+{
+"String": "          ",
+"Markup": [
+{
+"Start": 0,
+"Length": 1,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS05.svg",
+"Type": "Icon",
+"Extra": "Corrosive"
+},
+{
+"Start": 1,
+"Length": 1,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS06.svg",
+"Type": "Icon",
+"Extra": "Acute Toxic"
+},
+{
+"Start": 2,
+"Length": 1,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS08.svg",
+"Type": "Icon",
+"Extra": "Health Hazard"
+},
+{
+"Start": 3,
+"Length": 1,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS09.svg",
+"Type": "Icon",
+"Extra": "Environmental Hazard"
+}
+]
+}
+]
+}
+}
+]
+}
+]
+}
+]
+}
+],
+"Reference": [
+{
+"ReferenceNumber": 178,
+"SourceName": "Regulation (EC) No 1272/2008 of the European Parliament and of the Council"
+},
+{
+"ReferenceNumber": 92,
+"SourceName": "European Chemicals Agency (ECHA)"
+}
+]
+}
+}
