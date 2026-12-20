@@ -220,8 +220,17 @@ die Zwischenablage. SMILES, InChI und Molfile liest Peakwerk lokal (RDKit). CAS-
 Name, CID und InChIKey fragt es bei PubChem ab. Gesendet wird nur die Eingabe, die Abfrage läuft im Hintergrund. Die
 Treffer bleiben im Benutzerdatenordner (`pubchem/`) gespeichert und stehen danach offline bereit. Angezeigt werden
 2D-Strukturbild (wahlweise mit Atomnummern), Summenformel, molare und monoisotopische Masse, kanonischer SMILES, InChI,
-InChIKey, CID mit Link und CAS-Nummer. SMILES, InChI, Molfile und Bild lassen sich kopieren, das Molekül als Molfile
-speichern. Was als SMILES lesbar ist, gilt als SMILES („CO“ ist Methanol). Aus einer SDF wird nur das erste Molekül gelesen.
+InChIKey, CID mit Link und CAS-Nummer. Ein Klick auf einen Wert kopiert ihn (lange Werte sind in der Mitte gekürzt, voll im
+Tooltip), ein Klick auf das Bild kopiert das Bild; das Molekül lässt sich als Molfile speichern. Was als SMILES lesbar ist,
+gilt als SMILES („CO“ ist Methanol). Aus einer SDF wird nur das erste Molekül gelesen.
+
+**Stoffdaten** (bei PubChem-Treffern, im Hintergrund, 30 Tage gespeichert): Schmelz- und Siedepunkt als Median über die
+Angaben bei Normaldruck mit Anzahl und Spannweite; Angaben mit Zersetzung, Sublimation oder vermindertem Druck zählen nicht
+mit und werden genannt. Dazu Dichte, Flammpunkt und GHS-Einstufung; alle Originaltexte mit Quelle im Tooltip.
+**Vorhersage:** Siede- und Schmelzpunkt, kritische Daten und Verdampfungsenthalpie nach Joback und Reid (1987), logP und
+Molrefraktion (Crippen), TPSA, H-Brücken-Donoren/-Akzeptoren (RDKit). Salze, Metalle, Polymere und Atome ohne
+Gruppenbeitrag gelten als außerhalb des Gültigkeitsbereichs. **Zustand bei 25 °C:** gemessene Werte vor vorhergesagten;
+vorhergesagte mit Band ±2 mittlere Fehler, liegt 25 °C darin, steht „unsicher“. Validierung: `docs/VALIDIERUNG.md`.
 
 ## NMR
 

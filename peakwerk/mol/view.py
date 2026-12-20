@@ -1,4 +1,5 @@
-"""Molekül-Reiter: Eingabe (SMILES, InChI, Molfile, CAS, Name, CID, InChIKey), Strukturbild und Kennungen."""
+"""Molekül-Reiter: Eingabe (SMILES, InChI, Molfile, CAS, Name, CID, InChIKey), Strukturbild, Kennungen, bekannte
+Stoffdaten (PubChem) und Vorhersage (Joback, RDKit)."""
 from __future__ import annotations
 
 import re
@@ -8,7 +9,7 @@ from PySide6 import QtCore, QtGui, QtSvg, QtSvgWidgets, QtWidgets
 
 from .. import ui
 from ..i18n import tr
-from . import core
+from . import core, predict, pubchem
 
 NET_HINT = ("SMILES, InChI und Molfile werden lokal gelesen. Nur CAS-Nummer, Name, CID oder InChIKey werden an "
             "pubchem.ncbi.nlm.nih.gov gesendet, sonst nichts.")
@@ -20,6 +21,14 @@ FIELDS = [("name", "Name"), ("formula", "Summenformel"), ("mass", "Molare Masse"
 def cache_dir() -> Path:
     base = QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.StandardLocation.AppLocalDataLocation)
     return Path(base) / "pubchem"
+
+
+def _num(v, unit: str, digits: int) -> str:
+    return "–" if v is None else f"{v:.{digits}f} {unit}".strip()
+
+
+def _table(rows) -> str:
+    return "<table>" + "".join(f"<tr><td style='padding-right:8px'>{a}</td><td>{b}</td></tr>" for a, b in rows) + "</table>"
 
 
 def formula_html(f: str) -> str:
@@ -94,11 +103,21 @@ class MolView(QtWidgets.QWidget):
         self.image.setCursor(QtCore.Qt.CursorShape.PointingHandCursor)
         self.image.setToolTip(tr("Klicken kopiert das Strukturbild."))
         self.image.mousePressEvent = lambda e: self.copy_image()
+        self.props: pubchem.Props | None = None
+        self.prediction: predict.Prediction | None = None
+        self.data, self.pred = QtWidgets.QLabel(), QtWidgets.QLabel()
+        for lab in (self.data, self.pred):
+            lab.setWordWrap(True)
+            lab.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.data_note = ui.muted("")
+        self.data_note.setWordWrap(True)
         side = ui.inspector(
             ui.column(ui.button("Aus Zwischenablage einfügen", self.paste),
                       ui.button("Molfile/SDF öffnen …", self.open_dialog),
                       ui.button("Als Molfile speichern …", self.save_dialog)),
             ui.Section("Kennungen", ui.column(ui.muted(tr("Klick auf einen Wert kopiert ihn.")), form)),
+            ui.Section("Stoffdaten", ui.column(self.data, self.data_note)),
+            ui.Section("Vorhersage", ui.column(self.pred)),
             ui.Section("Darstellung", ui.column(self.numbers)), width=340)
         line = QtWidgets.QHBoxLayout()
         line.addWidget(self.query, 1)
@@ -120,6 +139,7 @@ class MolView(QtWidgets.QWidget):
             return
         try:
             how = core.kind(text)
+            core._rdkit()  # im Hauptthread laden: CAS/CID/InChIKey erkennt kind() ohne RDKit, der Import hing im Thread
         except ImportError:
             self.status.setText(tr("RDKit fehlt; Strukturen können nicht gelesen werden."))
             return
@@ -186,7 +206,85 @@ class MolView(QtWidgets.QWidget):
                 label.set_value(str(v))
         cid = m.cid if m else None
         self.link.setText(f'<a href="https://pubchem.ncbi.nlm.nih.gov/compound/{cid}">{tr("Auf PubChem öffnen")}</a>' if cid else "")
+        self.props = None
+        self.prediction = self._safe(lambda: predict.predict(m)) if m else None
+        if isinstance(self.prediction, Exception):
+            self.prediction = None
+        self.data_note.setText(tr("Gemessene Werte gibt es nur zu PubChem-Treffern (CAS, Name, CID, InChIKey).") if m and not cid else "")
+        self._fill()
+        if cid:
+            self.data_note.setText(tr("Lade Stoffdaten von PubChem …"))
+            ui.background(self, lambda: pubchem.fetch_props(cid, self.fetch, cache_dir()), lambda r: self._props_done(cid, r))
         self._draw()
+
+    def _props_done(self, cid: int, result) -> None:
+        if self.molecule is None or self.molecule.cid != cid:
+            return  # inzwischen anderes Molekül
+        if isinstance(result, Exception):
+            self.data_note.setText(tr("Stoffdaten nicht abrufbar: {0}").replace("{0}", str(result)))
+            return
+        self.props = result
+        note = tr(pubchem.LICENSE) + " " + tr("Abgerufen am {0}.").replace("{0}", result.fetched)
+        self.data_note.setText(note + (" " + tr("(gespeicherter Stand)") if result.from_cache else ""))
+        self._fill()
+
+    def _fill(self) -> None:
+        """Stoffdaten (gemessen vor vorhergesagt) und Vorhersage als Tabellen."""
+        p, d = self.prediction, self.props
+        rows, tips = [], []
+
+        def temp(key, pred_c, mae):
+            s = d.summary(key) if d else None
+            es = d.entries.get(key, []) if d else []
+            flags = [tr(t) for t, hit in (("Zersetzung", any(e.decomposes for e in es)),
+                                          ("Sublimation", any(e.sublimes for e in es)),
+                                          ("verminderter Druck", any(e.reduced for e in es))) if hit]
+            if s:
+                extra = f", {s.low:.0f}…{s.high:.0f}" if s.spread else ""
+                extra += "; " + tr("teils") + " " + ", ".join(flags) if flags else ""
+                return s.median, None, f"{s.median:.1f} °C <span style='color:gray'>({tr('gemessen')}, n={s.n}{extra})</span>"
+            first = next((e for e in es if e.value is not None), None)
+            if first:  # nur Angaben mit Zersetzung, Sublimation oder vermindertem Druck: kein Normalwert
+                return None, None, f"{first.value:.0f} °C <span style='color:gray'>({', '.join(flags)})</span>"
+            if pred_c is not None:
+                b = predict.band(mae)
+                return pred_c, b, f"≈ {pred_c:.0f} ± {b:.0f} °C <span style='color:gray'>({tr('vorhergesagt')})</span>"
+            return None, None, "–"
+
+        tm, tm_b, tm_t = temp("melting_point", p.tm_c if p else None, predict.MAE_TM)
+        tb, tb_b, tb_t = temp("boiling_point", p.tb_c if p else None, predict.MAE_TB)
+        if self.molecule is not None:
+            rows.append((tr("Zustand bei 25 °C"), tr(predict.state(tm, tb, tm_b, tb_b))))
+        rows += [(tr("Schmelzpunkt"), tm_t), (tr("Siedepunkt"), tb_t)]
+        if d:
+            for key, label in (("density", "Dichte"), ("flash_point", "Flammpunkt")):
+                es = d.entries.get(key) or []
+                if es:
+                    s = d.summary(key) if key == "flash_point" else None
+                    rows.append((tr(label), f"{s.median:.0f} °C" if s else es[0].text))
+            for key, es in d.entries.items():
+                for e in es:
+                    flag = " [" + tr("verminderter Druck") + "]" if e.reduced else ""
+                    tips.append(f"{tr(pubchem.HEADINGS[key])}: {e.text}{flag} – {e.source}")
+            if d.ghs.statements or d.ghs.signal:
+                rows.append(("GHS", " ".join(filter(None, [d.ghs.signal, ", ".join(sorted(d.ghs.statements))]))))
+                tips += [f"{k}: {v}" for k, v in sorted(d.ghs.statements.items())]
+        self.data.setText(_table(rows) if self.molecule is not None else "–")
+        self.data.setToolTip("\n".join(tips[:40]))
+        if p is None:
+            self.pred.setText("–")
+            return
+        rows = []
+        if p.ok:
+            rows += [(tr("Siedepunkt"), f"{p.tb_c:.0f} °C" if p.tb_c is not None else "–"),
+                     (tr("Schmelzpunkt"), f"{p.tm_c:.0f} °C" if p.tm_c is not None else "–"),
+                     (tr("Kritische Temperatur"), _num(p.tc, "K", 0)), (tr("Kritischer Druck"), _num(p.pc, "bar", 1)),
+                     (tr("Kritisches Volumen"), _num(p.vc, "cm³/mol", 0)), (tr("Verdampfungsenthalpie"), _num(p.hvap, "kJ/mol", 1))]
+        else:
+            rows.append((tr("Gruppenbeiträge"), tr("außerhalb des Gültigkeitsbereichs") + ": " + "; ".join(tr(r) for r in p.reasons)))
+        rows += [("logP (Crippen)", _num(p.logp, "", 2)), (tr("Molrefraktion"), _num(p.mr, "cm³/mol", 1)),
+                 ("TPSA", _num(p.tpsa, "Å²", 1)), (tr("H-Brücken-Donoren/-Akzeptoren"), f"{p.hbd} / {p.hba}")]
+        self.pred.setText(_table(rows) + f"<p style='color:gray'>{tr('Joback und Reid (1987); Fehler im Mittel etwa 13 K (Siedepunkt) und 23 K (Schmelzpunkt).')}</p>")
 
     def _draw(self, *_) -> None:
         if self.molecule is None:
