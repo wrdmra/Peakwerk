@@ -149,7 +149,10 @@ gehen mit in die Projektkopie.
 **Rechner … (Strg+Umschalt+R):** Einheiten, Karplus, ESI-Addukte, Chromatographie-Kennzahlen,
 Randles–Ševčík und Gitterparameter in einem Dialog. Zusätzlich stehen DSC-Kinetik,
 Kristallinität, AB-System und Kendrick-Defekt zur Verfügung. Zahlen akzeptieren Komma oder Punkt;
-die Ergebnisse lassen sich als Text kopieren.
+die Ergebnisse lassen sich als Text kopieren. **¹³C-Vorhersage:** SMILES eingeben, je Kohlenstoff kommt Verschiebung ± Streuung,
+Zahl der Vergleichswerte und die Schale (0–4, höher = genauere Umgebung). Grundlage ist eine Tabelle aus gemessenen NMRShiftDB2-Werten
+(Prüfung an zurückgehaltenen Molekülen: mittlerer Fehler 3,1 ppm, Median 1,3 ppm; Schale 4 etwa 1,5 ppm). Ohne Stereochemie,
+Lösungsmittel meist CDCl3; für Ladungen, Metalle und seltene Umgebungen unsicher.
 
 - **Diffusion (DOSY) auswerten …:** Gradient (in % von g_max oder absolut) und Signalintensität eintragen oder aus der Zwischenablage
   einfügen; mit δ, Δ, Temperatur und Viskosität ergibt sich D (± Fehler) und der Radius nach Stokes-Einstein, dazu das Diagramm ln I gegen b.

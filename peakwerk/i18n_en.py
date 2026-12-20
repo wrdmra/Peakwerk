@@ -869,3 +869,28 @@ EN.update({
     "Koordinaten beider Strukturen oder keine Koordinaten angeben.": "Provide coordinates for both structures or neither.",
     "Zeitlimit muss endlich und nicht negativ sein.": "The time limit must be finite and nonnegative.",
 })
+
+EN.update({
+    "Unbekannte Raumgruppe: {0}": "Unknown space group: {0}", "Raumgruppe (optional)": "Space group (optional)",
+    "Zuordnung nach 2θ-Lage; bei Raumgruppenangabe mit systematischen Auslöschungen.": "Assignment by 2θ position; systematic absences applied when a space group is specified.",
+    "Zelle bestimmen …": "Determine cell …", "kubisch": "cubic", "tetragonal": "tetragonal", "hexagonal": "hexagonal", "orthorhombisch": "orthorhombic",
+    "Bis zu 20 Reflexe; keine monoklinen oder triklinen Zellen. Raumgruppen werden nicht bestimmt, kubische Zentrierungen nur vorgeschlagen.": "Up to 20 reflections; monoclinic and triclinic cells are excluded. Space groups are not determined; cubic centering is suggested only.",
+    "Indiziert": "Indexed", "Nicht indiziert": "Unindexed", "Mindestens ein Kristallsystem auswählen.": "Select at least one crystal system.",
+    "Mindestens sechs Reflexe erforderlich.": "At least six reflections are required.", "Zellsuche läuft …": "Searching for cells …",
+    "Keine passende Zelle gefunden.": "No matching cell found.", "Volumenvielfaches/-teiler der besten Zelle": "Volume multiple/divisor of the best cell",
+    "Mehrere Zellen können dasselbe Linienmuster erklären.": "Several cells may explain the same line pattern.",
+    "Messdaten oder Wellenlänge geändert. Bitte neu berechnen.": "Measurement data or wavelength changed. Please recalculate.",
+    "Nicht belastbar (M20 < 10).": "Unreliable (M20 < 10).", "Orthorhombische Suche abgebrochen (Zeitlimit).": "Orthorhombic search stopped (time limit).",
+    "2θ-Werte müssen endlich und zwischen 0 und 180 Grad liegen.": "2θ values must be finite and between 0 and 180 degrees.",
+    "Wellenlänge und Toleranz müssen positiv sein.": "Wavelength and tolerance must be positive.", "Ungültiger Zelllängenbereich.": "Invalid cell length range.",
+    "Ungültige Suchparameter.": "Invalid search parameters.", "Nicht unterstütztes Kristallsystem.": "Unsupported crystal system.",
+})
+
+EN.update({"System": "System", "Warnung": "Warning"})
+
+EN.update({
+    "¹³C-Vorhersage": "¹³C prediction", "Vorhersagetabelle fehlt.": "Prediction table missing.",
+    "keine Vorhersage": "no prediction",
+    "Quelle: NMRShiftDB2 (gemessen, meist CDCl3); Schale 4 = zuverlässigste Umgebung.":
+        "Source: NMRShiftDB2 (measured, mostly CDCl3); sphere 4 = most reliable environment.",
+})

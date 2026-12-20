@@ -1,0 +1,78 @@
+"""¹³C-Verschiebungsvorhersage aus Umgebungscodes (HOSE-artig, ohne RDKit).
+
+Je Kohlenstoff entsteht ein Schlüssel aus dem Atom selbst und den Schalen 1…4 (Graphabstand). Jedes Atom erscheint als
+Element + Zustand (``3`` = nur Einfachbindungen, ``2`` = Doppel-/aromatische Bindung, ``1`` = Dreifachbindung); beim
+Zentrum und in Schale 1 kommt die H-Zahl dazu. Die Tabelle ``data/hose13c.json.gz`` (gemessene Werte aus NMRShiftDB2,
+gebaut mit ``tools/build_hose.py``) bildet jeden Schlüssel auf Median, Streuung und Zahl der Beobachtungen ab.
+Vorhersage: größte Schale mit mindestens ``MIN_N`` Beobachtungen.
+"""
+
+from __future__ import annotations
+
+import gzip
+import json
+from functools import lru_cache
+from pathlib import Path
+
+from ..chem import Mol
+
+DATA = Path(__file__).parent / "data" / "hose13c.json.gz"
+MAX_SPHERE = 4
+MIN_N = 2
+
+# shortcut: Schlüssel ohne Stereochemie, Ladung und Ringgröße; Lösungsmittel/Temperatur der Messwerte gemischt (meist CDCl3), bei Bedarf nachrüsten
+
+
+def _state(mol: Mol, i: int) -> str:
+    orders = [o for _, o in mol.atoms[i].nbrs]
+    if mol.atoms[i].arom or any(o in (1.5, 2) for o in orders):
+        return "2"
+    return "1" if any(o == 3 for o in orders) else "3"
+
+
+def _token(mol: Mol, i: int, with_h: bool) -> str:
+    a = mol.atoms[i]
+    return f"{a.el}{_state(mol, i)}" + (f"H{a.h + a.d}" if with_h else "")
+
+
+def keys(mol: Mol, i: int, max_sphere: int = MAX_SPHERE) -> list[str]:
+    """Schlüssel für Schale 0…``max_sphere`` (je Eintrag die Schalen bis dahin, ``|``-getrennt)."""
+    seen = {i}
+    shell = [i]
+    parts = [_token(mol, i, True)]
+    out = [parts[0]]
+    for k in range(1, max_sphere + 1):
+        nxt = sorted({j for a in shell for j, _ in mol.atoms[a].nbrs} - seen)
+        seen.update(nxt)
+        parts.append(",".join(sorted(_token(mol, j, k == 1) for j in nxt)))
+        out.append("|".join(parts))
+        shell = nxt
+    return out
+
+
+@lru_cache(maxsize=1)
+def table() -> dict[str, list]:
+    """Schlüssel → [Median, Streuung, n]; leer, wenn die Datei fehlt."""
+    try:
+        with gzip.open(DATA, "rt", encoding="utf-8") as f:
+            return json.load(f)["table"]
+    except OSError:
+        return {}
+
+
+def predict(mol: Mol) -> list[dict]:
+    """Je Kohlenstoff ``{"atom", "shift", "sd", "n", "sphere"}``; ``shift`` ist ``None`` ohne Treffer."""
+    tab = table()
+    res = []
+    for i, a in enumerate(mol.atoms):
+        if a.el != "C":
+            continue
+        hit = None
+        for sphere, key in reversed(list(enumerate(keys(mol, i)))):
+            row = tab.get(key)
+            if row and row[2] >= MIN_N:
+                hit = (row, sphere)
+                break
+        res.append({"atom": i, "shift": hit[0][0] if hit else None, "sd": hit[0][1] if hit else None,
+                    "n": hit[0][2] if hit else 0, "sphere": hit[1] if hit else -1})
+    return res
