@@ -149,3 +149,9 @@ def test_roundtrip_dict():
     p = pc.fetch_props(702, fake())
     q = pc.Props.from_dict(json.loads(json.dumps(p.to_dict())))
     assert q == p
+
+
+def test_druck_in_exponentenschreibweise():
+    """Echter PubChem-Text (Salicylsäure): „2.00E+01 mm Hg“ = 20 mmHg, also verminderter Druck."""
+    e = pc.parse_temperature("211 °C at 2.00E+01 mm Hg")
+    assert e.value == 211 and e.reduced and e.pressure_mmhg == 20

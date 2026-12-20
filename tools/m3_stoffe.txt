@@ -1,0 +1,235 @@
+methanol
+ethanol
+1-propanol
+2-propanol
+1-butanol
+2-butanol
+tert-butanol
+isobutanol
+1-pentanol
+1-hexanol
+1-heptanol
+1-octanol
+1-decanol
+cyclohexanol
+benzyl alcohol
+phenol
+o-cresol
+m-cresol
+p-cresol
+ethylene glycol
+propylene glycol
+glycerol
+2-methoxyethanol
+allyl alcohol
+furfuryl alcohol
+pentane
+hexane
+heptane
+octane
+nonane
+decane
+dodecane
+hexadecane
+octadecane
+eicosane
+isopentane
+neopentane
+2-methylpentane
+3-methylpentane
+isooctane
+cyclopentane
+cyclohexane
+methylcyclohexane
+cycloheptane
+cyclooctane
+decalin
+1-hexene
+1-octene
+cyclohexene
+isoprene
+styrene
+benzene
+toluene
+ethylbenzene
+o-xylene
+m-xylene
+p-xylene
+cumene
+mesitylene
+tert-butylbenzene
+naphthalene
+biphenyl
+anthracene
+phenanthrene
+indene
+tetralin
+diphenylmethane
+acetone
+2-butanone
+2-pentanone
+3-pentanone
+cyclopentanone
+cyclohexanone
+acetophenone
+benzophenone
+methyl isobutyl ketone
+acetaldehyde
+propanal
+butanal
+benzaldehyde
+furfural
+formic acid
+acetic acid
+propionic acid
+butyric acid
+valeric acid
+hexanoic acid
+octanoic acid
+lauric acid
+palmitic acid
+stearic acid
+benzoic acid
+salicylic acid
+phenylacetic acid
+acrylic acid
+methacrylic acid
+oxalic acid
+malonic acid
+succinic acid
+adipic acid
+methyl acetate
+ethyl acetate
+propyl acetate
+butyl acetate
+isoamyl acetate
+methyl formate
+ethyl formate
+methyl propionate
+ethyl butyrate
+methyl benzoate
+ethyl benzoate
+dimethyl phthalate
+diethyl ether
+dipropyl ether
+dibutyl ether
+diisopropyl ether
+methyl tert-butyl ether
+anisole
+phenetole
+diphenyl ether
+tetrahydrofuran
+tetrahydropyran
+furan
+dimethoxymethane
+chloromethane
+dichloromethane
+chloroform
+carbon tetrachloride
+chloroethane
+trichloroethylene
+tetrachloroethylene
+1-chlorobutane
+chlorobenzene
+o-dichlorobenzene
+p-dichlorobenzene
+bromobenzene
+iodobenzene
+fluorobenzene
+bromoethane
+1-bromobutane
+iodomethane
+benzyl chloride
+bromoform
+methylamine
+ethylamine
+propylamine
+butylamine
+diethylamine
+triethylamine
+dipropylamine
+aniline
+N-methylaniline
+o-toluidine
+p-toluidine
+benzylamine
+cyclohexylamine
+ethylenediamine
+pyridine
+2-methylpyridine
+3-methylpyridine
+4-methylpyridine
+quinoline
+pyrrole
+acetonitrile
+propionitrile
+butyronitrile
+benzonitrile
+acrylonitrile
+nitromethane
+nitroethane
+nitrobenzene
+o-nitrotoluene
+p-nitrotoluene
+acetamide
+benzamide
+urea
+formamide
+dimethyl sulfide
+diethyl sulfide
+ethanethiol
+1-butanethiol
+thiophenol
+thiophene
+carbon disulfide
+hydroquinone
+resorcinol
+catechol
+vanillin
+2-naphthol
+1-naphthol
+acetanilide
+4-aminophenol
+4-nitrophenol
+2-nitrophenol
+menthol
+camphor
+thymol
+eugenol
+cinnamaldehyde
+coumarin
+acetylacetone
+ethyl acetoacetate
+diethyl malonate
+gamma-butyrolactone
+propylene carbonate
+ethylene oxide
+propylene oxide
+epichlorohydrin
+hexanal
+octanal
+decanal
+2-ethylhexanol
+cyclopentanol
+diethylene glycol
+triethylene glycol
+dibenzyl ether
+benzyl benzoate
+dibutyl phthalate
+triphenylmethane
+fluorene
+pyrene
+trans-stilbene
+azobenzene
+water
+ammonia
+2,2-dimethylbutane
+1,3-butadiene
+1,4-dioxane
+1,2-dimethoxyethane
+1,2-dichloroethane
+1,1,1-trichloroethane
+N,N-dimethylaniline
+N,N-dimethylformamide
+N,N-dimethylacetamide
+1,4-butanediol
