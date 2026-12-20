@@ -28,6 +28,7 @@ class Comparison:
     unmatched_a: int = 0
     unmatched_b: int = 0
     ambiguous: bool = False
+    warning: str = ""
 
 
 def kabsch(P: np.ndarray, Q: np.ndarray, weights: np.ndarray | None = None,
@@ -145,41 +146,29 @@ def _neighbors(elements, xyz):
     return graph
 
 
+def _graph_result(ea, eb, xa, xb, skip_h, allow_inversion=False):
+    from . import graphmatch
+    return graphmatch.match(ea, _neighbors(ea, xa), eb, _neighbors(eb, xb), xa, xb,
+                            skip_h=skip_h, allow_inversion=allow_inversion)
+
+
 def _graph_match(ea, eb, xa, xb, skip_h):
-    # shortcut: lokale Nachbarschaften und greedy Zuordnung, keine kanonische Isomorphie für symmetrische Ringe.
-    ga, gb = _neighbors(ea, xa), _neighbors(eb, xb)
-    def signature(elements, graph, i):
-        return tuple(sorted(elements[j].casefold() for j in graph[i]))
-    sa = [signature(ea, ga, i) for i in range(len(ea))]
-    sb = [signature(eb, gb, j) for j in range(len(eb))]
-    excluded = {"H", "D"} if skip_h else set()
-    eligible = [i for i, e in enumerate(ea) if e.upper() not in excluded]
-    available = {j for j, e in enumerate(eb) if e.upper() not in excluded}
-    order = sorted(eligible, key=lambda i: (sum(ea[i].casefold() == eb[j].casefold() and sa[i] == sb[j] for j in available), -len(ga[i]), i))
-    mapping = {}
-    ambiguous = False
-    for i in order:
-        candidates = [j for j in available if ea[i].casefold() == eb[j].casefold()]
-        if not candidates:
-            continue
-        def score(j):
-            consistency = sum((k in ga[i]) != (m in gb[j]) for k, m in mapping.items())
-            return consistency, sa[i] != sb[j], abs(len(ga[i])-len(gb[j]))
-        best = min(score(j) for j in candidates)
-        tied = [j for j in candidates if score(j) == best]
-        ambiguous |= len(tied) > 1
-        j = min(tied)
-        mapping[i] = j
-        available.remove(j)
-    return sorted(mapping.items()), ambiguous
+    result = _graph_result(ea, eb, xa, xb, skip_h)
+    return result.pairs, result.ambiguous
 
 
 def compare(a, b, by: str = "label", skip_h: bool = True, allow_inversion: bool = True, pairs=None) -> Comparison:
     """Atompaare zuordnen oder explizit vorgeben, RMSD und Transformation bestimmen."""
     ambiguous = False
+    warning = ""
     if pairs is None:
         if by == "graph":
-            pairs, ambiguous = _graph_match(a.elements, b.elements, a.xyz, b.xyz, skip_h)
+            graph = _graph_result(a.elements, b.elements, a.xyz, b.xyz, skip_h, allow_inversion)
+            pairs, ambiguous = graph.pairs, graph.ambiguous
+            if not graph.exact:
+                warning = f"Nur Teilgerüst {len(pairs)} von {len(pairs)+max(graph.n_unmatched_a, graph.n_unmatched_b)} Atomen"
+            if graph.timed_out:
+                warning = (warning + " · " if warning else "") + "Zeitlimit erreicht"
         else:
             pairs = match_atoms(a.labels, a.elements, b.labels, b.elements, by=by, skip_h=skip_h)
             def keys(structure):
@@ -198,7 +187,7 @@ def compare(a, b, by: str = "label", skip_h: bool = True, allow_inversion: bool 
                     or (skip_h and a.elements[i].upper() in {"H", "D"})):
                 raise ValueError("Atompaare müssen gültig sein und dasselbe Element enthalten.")
     if len(pairs) < 3:
-        raise ValueError("Weniger als drei Atompaare")
+        raise ValueError("Weniger als drei Atompaare" + (" · " + warning if warning else ""))
     indices_a, indices_b = zip(*pairs)
     xyz_a = np.asarray(a.xyz, dtype=float)[list(indices_a)]
     xyz_b = np.asarray(b.xyz, dtype=float)[list(indices_b)]
@@ -208,7 +197,7 @@ def compare(a, b, by: str = "label", skip_h: bool = True, allow_inversion: bool 
     excluded = {"H", "D"} if skip_h else set()
     return Comparison(result.rmsd, pairs, deviations, result.inverted, result.rotation, result.translation,
                       sum(e.upper() not in excluded for e in a.elements)-len(pairs),
-                      sum(e.upper() not in excluded for e in b.elements)-len(pairs), ambiguous)
+                      sum(e.upper() not in excluded for e in b.elements)-len(pairs), ambiguous, warning)
 
 
 def refinement_differences(a, b, esd_a, esd_b, pairs, limit=10):
