@@ -1,0 +1,11 @@
+name,cid,smiles,tm_c,tb_c
+Ethanol,702,CCO,-114.1,78.3
+Toluol,1140,Cc1ccccc1,-95.0,110.6
+Aceton,180,CC(C)=O,-94.9,56.1
+Essigsäure,176,CC(=O)O,16.6,117.9
+Pyridin,1049,c1ccncc1,-41.6,115.2
+Chlorbenzol,7964,Clc1ccccc1,-45.2,131.7
+Naphthalin,931,c1ccc2ccccc2c1,80.2,217.9
+Phenol,996,Oc1ccccc1,40.9,181.7
+Essigsäureethylester,8857,CC(=O)OCC,-83.6,77.1
+Cyclohexan,8078,C1CCCCC1,6.5,80.7
