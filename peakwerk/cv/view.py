@@ -180,7 +180,8 @@ class CvView(QtWidgets.QWidget):
                 cols = [c.strip().lower() for c in line.split(sep)]
                 current = next((c for c in cols if re.search(r"current|^i\b",c)), "")
                 if current:
-                    factor = 1e-6 if "µa" in current or "ua" in current else 1e-3 if "ma" in current else 1.0
+                    unit = re.search(r"[(/\[]\s*(µa|ua|na|pa|ma)\b", current)
+                    factor = {"µa": 1e-6, "ua": 1e-6, "na": 1e-9, "pa": 1e-12, "ma": 1e-3}[unit[1]] if unit else 1.0
                     j = next((j for j,c in enumerate(cols) if re.search(r"scan.?rate|vorschub|^v\s*[/ (]",c)), None)
                     if j is not None:
                         try:
