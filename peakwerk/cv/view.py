@@ -174,14 +174,18 @@ class CvView(QtWidgets.QWidget):
         factor = 1.0
         if self.path and self.path.suffix.lower() in (".csv", ".txt", ".asc", ".dat"):
             import re
-            lines = self.path.read_text(encoding="utf-8-sig", errors="replace").splitlines()
+            raw = self.path.read_bytes()
+            try:
+                lines = raw.decode("utf-8-sig").splitlines()
+            except UnicodeDecodeError:  # Geräte-CSVs unter Windows oft cp1252 (µ = 0xB5)
+                lines = raw.decode("cp1252", errors="replace").splitlines()
             for k, line in enumerate(lines):
                 sep = ";" if ";" in line else "\t" if "\t" in line else ","
                 cols = [c.strip().lower() for c in line.split(sep)]
                 current = next((c for c in cols if re.search(r"current|^i\b",c)), "")
                 if current:
-                    unit = re.search(r"[(/\[]\s*(µa|ua|na|pa|ma)\b", current)
-                    factor = {"µa": 1e-6, "ua": 1e-6, "na": 1e-9, "pa": 1e-12, "ma": 1e-3}[unit[1]] if unit else 1.0
+                    unit = re.search(r"[(/\[]\s*(µa|μa|ua|na|pa|ma)\b", current)
+                    factor = {"µa": 1e-6, "μa": 1e-6, "ua": 1e-6, "na": 1e-9, "pa": 1e-12, "ma": 1e-3}[unit[1]] if unit else 1.0
                     j = next((j for j,c in enumerate(cols) if re.search(r"scan.?rate|vorschub|^v\s*[/ (]",c)), None)
                     if j is not None:
                         try:
