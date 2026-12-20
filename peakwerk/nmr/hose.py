@@ -17,6 +17,7 @@ from pathlib import Path
 from ..chem import Mol
 
 DATA = Path(__file__).parent / "data" / "hose13c.json.gz"
+DATA_H = Path(__file__).parent / "data" / "hose1h.json.gz"
 MAX_SPHERE = 4
 MIN_N = 2
 
@@ -50,22 +51,30 @@ def keys(mol: Mol, i: int, max_sphere: int = MAX_SPHERE) -> list[str]:
     return out
 
 
-@lru_cache(maxsize=1)
-def table() -> dict[str, list]:
-    """Schlüssel → [Median, Streuung, n]; leer, wenn die Datei fehlt."""
+def _load(path: Path) -> dict[str, list]:
     try:
-        with gzip.open(DATA, "rt", encoding="utf-8") as f:
+        with gzip.open(path, "rt", encoding="utf-8") as f:
             return json.load(f)["table"]
     except OSError:
         return {}
 
 
-def predict(mol: Mol) -> list[dict]:
-    """Je Kohlenstoff ``{"atom", "shift", "sd", "n", "sphere"}``; ``shift`` ist ``None`` ohne Treffer."""
-    tab = table()
+@lru_cache(maxsize=1)
+def table() -> dict[str, list]:
+    """Schlüssel → [Median, Streuung, n]; leer, wenn die Datei fehlt."""
+    return _load(DATA)
+
+
+@lru_cache(maxsize=1)
+def table_h() -> dict[str, list]:
+    """Wie ``table`` für ¹H: Verschiebung der H am Kohlenstoff (``data/hose1h.json.gz``, ``tools/build_hose1h.py``)."""
+    return _load(DATA_H)
+
+
+def _predict(mol: Mol, tab: dict[str, list], only_h: bool) -> list[dict]:
     res = []
     for i, a in enumerate(mol.atoms):
-        if a.el != "C":
+        if a.el != "C" or (only_h and not a.h + a.d):
             continue
         hit = None
         for sphere, key in reversed(list(enumerate(keys(mol, i)))):
@@ -76,3 +85,13 @@ def predict(mol: Mol) -> list[dict]:
         res.append({"atom": i, "shift": hit[0][0] if hit else None, "sd": hit[0][1] if hit else None,
                     "n": hit[0][2] if hit else 0, "sphere": hit[1] if hit else -1})
     return res
+
+
+def predict(mol: Mol) -> list[dict]:
+    """Je Kohlenstoff ``{"atom", "shift", "sd", "n", "sphere"}``; ``shift`` ist ``None`` ohne Treffer."""
+    return _predict(mol, table(), False)
+
+
+def predict_h(mol: Mol) -> list[dict]:
+    """Wie ``predict`` für die H-Verschiebung je Kohlenstoff mit H (ein Wert je Kohlenstoff, Mittel seiner H)."""
+    return _predict(mol, table_h(), True)
