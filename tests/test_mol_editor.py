@@ -289,3 +289,11 @@ def test_copy_smiles(ed):
 def test_dialog():
     d = editor.EditorDialog(molecule=core.parse_local("c1ccccc1O", "smiles"))
     assert d.molecule().smiles == canon("Oc1ccccc1")
+
+
+def test_keilbindung_wird_im_modell_gespeichert():
+    s = Structure()
+    s.add_atom("C", 0, 0)
+    s.add_bonded_atom(0, "N", BOND, 0)
+    assert s.set_bond_dir(0, 1, "wedge")
+    assert s.bond_dirs[(0, 1)] == "wedge"
