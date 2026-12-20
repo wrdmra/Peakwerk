@@ -99,3 +99,20 @@ def test_sniff(tmp_path):
     p = tmp_path / "e.mol"
     p.write_text(core.molblock(m))
     assert core.sniff(p) and not core.sniff(tmp_path / "x.mol")
+
+
+def test_atomnummern_ab_eins():
+    """RDKit zeichnet Text als Pfade: mit Notiz „1“ selbst gezeichnet muss dasselbe Bild ergeben."""
+    from rdkit import Chem
+    from rdkit.Chem import rdDepictor
+    from rdkit.Chem.Draw import rdMolDraw2D
+
+    [m] = core.resolve("C")
+    rd = Chem.MolFromSmiles("C")
+    rdDepictor.Compute2DCoords(rd)
+    rd.GetAtomWithIdx(0).SetProp("atomNote", "1")
+    d = rdMolDraw2D.MolDraw2DSVG(420, 320)
+    d.drawOptions().clearBackground = False
+    rdMolDraw2D.PrepareAndDrawMolecule(d, rd)
+    d.FinishDrawing()
+    assert core.svg(m, numbers=True) == d.GetDrawingText() != core.svg(m)

@@ -26,6 +26,40 @@ def formula_html(f: str) -> str:
     return re.sub(r"(?<=[A-Za-z\)])(\d+)", r"<sub>\1</sub>", f)
 
 
+class CopyLabel(QtWidgets.QLabel):
+    """Wert in den Kennungen: passt sich der Breite an (Mitte gekürzt, voller Wert im Tooltip), Klick kopiert ihn."""
+
+    def __init__(self, copied) -> None:
+        super().__init__("–")
+        self.full, self.shown, self.copied = "", "", copied
+        self.setSizePolicy(QtWidgets.QSizePolicy.Policy.Ignored, QtWidgets.QSizePolicy.Policy.Preferred)
+        self.setMinimumWidth(40)
+
+    def set_value(self, full: str, shown: str = "") -> None:
+        self.full, self.shown = full, shown
+        self.setCursor(QtCore.Qt.CursorShape.PointingHandCursor if full else QtCore.Qt.CursorShape.ArrowCursor)
+        self.setToolTip(f"{full}\n{tr('Klicken kopiert')}" if full else "")
+        self._fit()
+
+    def _fit(self) -> None:
+        if not self.full:
+            super().setText("–")
+        elif "<" in self.shown:  # Formel mit Tiefstellung: kurz, nicht kürzen
+            super().setText(self.shown)
+        else:
+            text = self.shown or self.full
+            super().setText(self.fontMetrics().elidedText(text, QtCore.Qt.TextElideMode.ElideMiddle, max(self.width(), 40)))
+
+    def resizeEvent(self, e) -> None:
+        super().resizeEvent(e)
+        self._fit()
+
+    def mousePressEvent(self, e) -> None:
+        if self.full:
+            QtWidgets.QApplication.clipboard().setText(self.full)
+            self.copied(self.full)
+
+
 class MolView(QtWidgets.QWidget):
     title = "Molekül"
 
@@ -49,26 +83,23 @@ class MolView(QtWidgets.QWidget):
         self.image.setMinimumSize(320, 260)
         self.numbers = QtWidgets.QCheckBox(tr("Atomnummern"))
         self.numbers.toggled.connect(self._draw)
-        self.values: dict[str, QtWidgets.QLabel] = {}
+        self.values: dict[str, CopyLabel] = {}
         form = QtWidgets.QFormLayout()
+        form.setFieldGrowthPolicy(QtWidgets.QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         for key, label in FIELDS:
-            v = QtWidgets.QLabel("–")
-            v.setWordWrap(True)
-            v.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
-            if key == "cid":
-                v.setOpenExternalLinks(True)
-                v.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextBrowserInteraction)
-            self.values[key] = v
-            form.addRow(tr(label), v)
-        copy = ui.column(*(ui.button(text, fn) for text, fn in (
-            ("SMILES kopieren", lambda: self._copy("smiles")), ("InChI kopieren", lambda: self._copy("inchi")),
-            ("Molfile kopieren", lambda: self._copy("molfile")), ("Bild kopieren", self.copy_image),
-            ("Als Molfile speichern …", self.save_dialog))))
+            self.values[key] = CopyLabel(lambda text, lab=label: self.status.setText(tr("{0} kopiert.").replace("{0}", tr(lab))))
+            form.addRow(tr(label), self.values[key])
+        self.link = QtWidgets.QLabel(openExternalLinks=True)
+        form.addRow("", self.link)
+        self.image.setCursor(QtCore.Qt.CursorShape.PointingHandCursor)
+        self.image.setToolTip(tr("Klicken kopiert das Strukturbild."))
+        self.image.mousePressEvent = lambda e: self.copy_image()
         side = ui.inspector(
             ui.column(ui.button("Aus Zwischenablage einfügen", self.paste),
-                      ui.button("Molfile/SDF öffnen …", self.open_dialog)),
-            ui.Section("Kennungen", form), ui.Section("Darstellung", ui.column(self.numbers)),
-            ui.Section("Kopieren", copy), width=340)
+                      ui.button("Molfile/SDF öffnen …", self.open_dialog),
+                      ui.button("Als Molfile speichern …", self.save_dialog)),
+            ui.Section("Kennungen", ui.column(ui.muted(tr("Klick auf einen Wert kopiert ihn.")), form)),
+            ui.Section("Darstellung", ui.column(self.numbers)), width=340)
         line = QtWidgets.QHBoxLayout()
         line.addWidget(self.query, 1)
         line.addWidget(self.go)
@@ -146,15 +177,15 @@ class MolView(QtWidgets.QWidget):
         for key, label in self.values.items():
             v = getattr(m, key, None) if m else None
             if v in (None, ""):
-                label.setText("–")
+                label.set_value("")
             elif key == "formula":
-                label.setText(formula_html(v))
+                label.set_value(v, formula_html(v))
             elif key in ("mass", "exact"):
-                label.setText(f"{v:.4f} g/mol" if key == "mass" else f"{v:.6f} u")
-            elif key == "cid":
-                label.setText(f'<a href="https://pubchem.ncbi.nlm.nih.gov/compound/{v}">{v}</a>')
+                label.set_value(f"{v:.4f}" if key == "mass" else f"{v:.6f}", f"{v:.4f} g/mol" if key == "mass" else f"{v:.6f} u")
             else:
-                label.setText(ui.breakable(str(v)) if key in ("smiles", "inchi") else str(v))
+                label.set_value(str(v))
+        cid = m.cid if m else None
+        self.link.setText(f'<a href="https://pubchem.ncbi.nlm.nih.gov/compound/{cid}">{tr("Auf PubChem öffnen")}</a>' if cid else "")
         self._draw()
 
     def _draw(self, *_) -> None:
@@ -165,13 +196,6 @@ class MolView(QtWidgets.QWidget):
         self.image.renderer().setAspectRatioMode(QtCore.Qt.AspectRatioMode.KeepAspectRatio)
 
     # Ausgabe
-    def _copy(self, what: str) -> None:
-        if self.molecule is None:
-            return
-        text = core.molblock(self.molecule) if what == "molfile" else getattr(self.molecule, what)
-        QtWidgets.QApplication.clipboard().setText(text)
-        self.status.setText(tr("In die Zwischenablage kopiert."))
-
     def image_of(self, width: int = 840, height: int = 640) -> QtGui.QImage:
         img = QtGui.QImage(width, height, QtGui.QImage.Format.Format_ARGB32)
         img.fill(QtGui.QColor("white"))
