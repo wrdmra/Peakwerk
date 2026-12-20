@@ -284,7 +284,7 @@ class MolView(QtWidgets.QWidget):
             rows.append((tr("Gruppenbeiträge"), tr("außerhalb des Gültigkeitsbereichs") + ": " + "; ".join(tr(r) for r in p.reasons)))
         rows += [("logP (Crippen)", _num(p.logp, "", 2)), (tr("Molrefraktion"), _num(p.mr, "cm³/mol", 1)),
                  ("TPSA", _num(p.tpsa, "Å²", 1)), (tr("H-Brücken-Donoren/-Akzeptoren"), f"{p.hbd} / {p.hba}")]
-        self.pred.setText(_table(rows) + f"<p style='color:gray'>{tr('Joback und Reid (1987); Fehler im Mittel etwa 13 K (Siedepunkt) und 23 K (Schmelzpunkt).')}</p>")
+        self.pred.setText(_table(rows) + f"<p style='color:gray'>{tr('Joback und Reid (1987), Siedepunkt mit Korrektur nach Stein und Brown (1994); eigene Prüfung an 226 Stoffen: Fehler im Mittel 17 K (Siedepunkt) und 30 K (Schmelzpunkt).')}</p>")
 
     def _draw(self, *_) -> None:
         if self.molecule is None:

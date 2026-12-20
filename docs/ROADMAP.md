@@ -168,4 +168,8 @@ Hooks in `pyinstaller-hooks-contrib`). Ein eigenes Layout wäre ein großes Proj
   2 SMILES, CID, InChIKey) – Formel und exakte Masse gleich PubChem; molare Masse gleich bis auf PubChems Rundung
   (Cholesterin 386,7 statt 386,66). Gefunden dabei: erster numpy-Import hing im Hintergrund-Thread → RDKit-Teile werden im
   Hauptthread geladen.
-- [ ] M2 · [ ] M3 · [ ] M4 · [ ] M5 · [ ] M6 · [ ] M7
+- [x] M2 (20. Dezember 2026): `peakwerk/mol/pubchem.py`, Stoffdaten im Reiter (gemessen vor vorhergesagt, Quellen im
+  Tooltip, 30 Tage gespeichert). Abnahme 30 Stoffe live: alle mit Tm/Tb, alle innerhalb ±5 °C der Tabellenwerte.
+- [x] M3 (20. Dezember 2026): `peakwerk/mol/predict.py`; Stein-Brown übernommen (MAE Tb 16,8 K, Tm 29,8 K an 226
+  Stoffen). Aggregatzustand: 98 % der festen Aussagen richtig, aber 45 % „unsicher“ (Details `docs/VALIDIERUNG.md`).
+- [ ] M4 · [ ] M5 · [ ] M6 · [ ] M7

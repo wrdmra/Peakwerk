@@ -196,3 +196,30 @@ Konzentration sind nicht berücksichtigt; austauschbare H (OH, NH) nutzen weiter
   ersten Wert, als vermindert gekennzeichnet. Dichte nur mit Einheit g/cm³-Schreibweisen, sonst Text. Zahlen ohne
   Einheit bei Temperaturen gelten als °C. Der Median mischt Quellen ohne Gewichtung. Die 30 Stoffe sind einfache,
   gut belegte Fälle; Stoffe mit wenigen oder widersprüchlichen Quellen sind nicht geprüft.
+
+## M3 Vorhersage von Siede- und Schmelzpunkt (20. Dezember 2026)
+
+Daten: 235 gängige Stoffe (`tools/m3_stoffe.txt`), Messwerte aus PubChem über `tools/fetch_props.py` (Median bei
+Normaldruck, M2). Auswertung `tools/m3_validierung.py`. 226 Stoffe im Gültigkeitsbereich; außerhalb: Wasser, Ammoniak,
+Schwefelkohlenstoff (keine Joback-Gruppe).
+
+| Größe | n | MAE | Median \|Fehler\| | mittl. Fehler | \|Fehler\| < 25 K | > 100 K |
+|---|---|---|---|---|---|---|
+| Tb Joback | 226 | 17,7 K | 9,7 K | −0,9 K | 81 % | 8 |
+| Tb Stein-Brown | 226 | 16,8 K | 10,3 K | −4,5 K | 81 % | 5 |
+| Tm Joback | 230 | 29,8 K | 20,7 K | −5,8 K | 56 % | 13 |
+
+- Übernommen: **Stein-Brown** für den Siedepunkt (kleinerer MAE, weniger grobe Fehler); der Vorsprung ist klein.
+- Bänder des Aggregatzustands aus diesen Fehlern: ±2·17 K (Tb) und ±2·30 K (Tm) statt der Literaturwerte 13/23 K.
+- **Aggregatzustand** (229 Stoffe mit eindeutigem Messzustand bei 25 °C): 122 richtig (53 %), 3 falsch (tert-Butanol,
+  Eugenol, Dibutylphthalat), 104 „unsicher“. Von den Fällen mit fester Aussage sind 122 von 125 richtig (98 %).
+  Das Roadmap-Ziel „90 % der eindeutigen Fälle“ ist damit nur erfüllt, wenn „eindeutig“ die Vorhersage meint; gemessen an
+  allen Stoffen bleibt fast die Hälfte „unsicher“ – das ist die ehrliche Grenze der Gruppenbeiträge, vor allem beim
+  Schmelzpunkt.
+- Typische grobe Fehler der Methode: Amide und Lactone (Formamid, Acetamid, γ-Butyrolacton: Tb 100–145 K zu niedrig),
+  Schmelzpunkt symmetrischer oder starrer Moleküle (Benzol, Cyclohexan, Anthracen, Campher: 90–140 K zu niedrig),
+  lange Fettsäuren und Phthalate (Tb/Tm zu hoch).
+- Gefunden und behoben: aromatischer Ring-Sauerstoff (Furan, Furfural) hatte keine Gruppe; Druck in
+  Exponentenschreibweise („2.00E+01 mm Hg“) wurde nicht als verminderter Druck erkannt.
+- Datenqualität PubChem: einzelne Angaben ohne Druck verfälschen kleine Mediane (Laurinsäure: 91,4 °C neben 298,9 °C,
+  Median 195 °C). Die Anzeige nennt deshalb Anzahl und Spannweite.

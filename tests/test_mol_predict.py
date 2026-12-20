@@ -129,7 +129,7 @@ def test_state_bekannte_werte():
 
 def test_state_mit_band():
     b_tm, b_tb = predict.band(predict.MAE_TM), predict.band(predict.MAE_TB)
-    assert (b_tm, b_tb) == (46.0, 26.0)
+    assert (b_tm, b_tb) == (60.0, 34.0)
     assert predict.state(100.0, 300.0, b_tm, b_tb) == "fest"  # 100 − 46 > 25
     assert predict.state(60.0, 300.0, b_tm, b_tb) == "unsicher"  # 25 °C liegt im Tm-Band (14 … 106)
     assert predict.state(-100.0, 100.0, b_tm, b_tb) == "flüssig"
@@ -150,3 +150,13 @@ def test_predict_zustand_pyridin_und_ethanol():
     assert _p("CCO").zustand == "flüssig"
     assert _p("c1ccncc1").zustand == "flüssig"
     assert _p("CC(C)=O").zustand == "unsicher"  # Tm_vorhergesagt 173 K, Band reicht nicht für Tb 49 ± 26 °C
+
+
+def test_furan_sauerstoff_als_ring_ether():
+    """Aromatischer Ring-Sauerstoff (Furan) zählt als -O- (Ring); Joback-Tb = 198,2 + 4·26,73 + 31,22."""
+    from peakwerk.mol import core
+
+    [m] = core.resolve("c1ccoc1")
+    p = predict.predict(m)
+    assert p.ok and p.groups.get("-O- (Ring)") == 1
+    assert p.tb_joback == pytest.approx(198.2 + 2 * 26.73 + 2 * 26.73 + 31.22, abs=0.01)

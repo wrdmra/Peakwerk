@@ -11,10 +11,11 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 
 # Siedepunkt-Verfahren, das als „tb“ übernommen wird: "joback" oder "stein_brown" (Entscheidung nach der Validierung)
-BOILING_METHOD = "joback"
-# mittlerer absoluter Fehler laut Joback & Reid (K); Band des Aggregatzustands = BAND_FACTOR · MAE
-MAE_TB = 13.0
-MAE_TM = 23.0
+# Validierung 20.12.2026 (226 Stoffe, PubChem-Messwerte): Stein-Brown MAE 16,8 K, Joback 17,7 K (docs/VALIDIERUNG.md)
+BOILING_METHOD = "stein_brown"
+# mittlerer absoluter Fehler aus derselben Validierung (K); Band des Aggregatzustands = BAND_FACTOR · MAE
+MAE_TB = 17.0
+MAE_TM = 30.0
 BAND_FACTOR = 2.0
 T_ROOM_C = 25.0
 
@@ -85,7 +86,7 @@ _PATTERNS: list[tuple[str, str]] = [
     ("=O (sonstige)", "[OX1+0;$(O=*)]"),
     ("-OH (Phenol)", "[OX2H1+0;$(O[c])]"),
     ("-OH (Alkohol)", "[OX2H1+0;$(O[#6]);!$(O[c])]"),
-    ("-O- (Ring)", "[OX2H0+0;R;$(O([#6])[#6])]"),
+    ("-O- (Ring)", "[#8X2H0+0;R;$([#8]([#6])[#6])]"),
     ("-O- (Kette)", "[OX2H0+0;!R;$(O([#6])[#6])]"),
     ("-F", "[F;X1+0;$(F[#6])]"),
     ("-Cl", "[Cl;X1+0;$(Cl[#6])]"),

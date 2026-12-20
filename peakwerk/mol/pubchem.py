@@ -112,7 +112,7 @@ def _unit(n: str) -> str:
 
 _TEMP = re.compile(rf"(?<![\w.])(?P<a>{_NUM})(?:{_unit('1')})?(?:\s*(?:to|-|or)\s*(?P<b>{_NUM})(?:{_unit('2')})?)?",
                    re.I)
-_PRESS = re.compile(r"(?:\bat|@|under|/|\()\s*(?P<p>\d+(?:\.\d+)?)(?:\s*(?:-|to)\s*\d+(?:\.\d+)?)?\s*\[?\s*"
+_PRESS = re.compile(r"(?:\bat|@|under|/|\()\s*(?P<p>\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(?:\s*(?:-|to)\s*\d+(?:\.\d+)?)?\s*\[?\s*"
                     r"(?P<u>mm\s*Hg|mmHg|torr|kPa|hPa|mbar|Pa|bar|atm|mm)(?![a-z])", re.I)
 _TO_MMHG = {"mmhg": 1.0, "mm": 1.0, "torr": 1.0, "kpa": 7.50062, "hpa": 0.750062, "mbar": 0.750062,
             "pa": 0.00750062, "bar": 750.062, "atm": 760.0}

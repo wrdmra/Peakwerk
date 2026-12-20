@@ -1003,8 +1003,8 @@ EN.update({
     "Kritisches Volumen": "Critical volume", "Verdampfungsenthalpie": "Enthalpy of vaporization",
     "Gruppenbeiträge": "Group contributions", "außerhalb des Gültigkeitsbereichs": "outside the valid range",
     "Molrefraktion": "Molar refractivity", "H-Brücken-Donoren/-Akzeptoren": "H-bond donors/acceptors",
-    "Joback und Reid (1987); Fehler im Mittel etwa 13 K (Siedepunkt) und 23 K (Schmelzpunkt).":
-        "Joback and Reid (1987); mean error about 13 K (boiling point) and 23 K (melting point).",
+    "Joback und Reid (1987), Siedepunkt mit Korrektur nach Stein und Brown (1994); eigene Prüfung an 226 Stoffen: Fehler im Mittel 17 K (Siedepunkt) und 30 K (Schmelzpunkt).":
+        "Joback and Reid (1987), boiling point corrected after Stein and Brown (1994); own check on 226 substances: mean error 17 K (boiling point) and 30 K (melting point).",
     "Salz oder mehrere Fragmente": "Salt or several fragments", "Polymer oder Platzhalter (Sternatom)":
         "Polymer or placeholder (star atom)", "Metall: {0}": "Metal: {0}",
     "Atome ohne Gruppenbeitrag: {0}": "Atoms without group contribution: {0}",
