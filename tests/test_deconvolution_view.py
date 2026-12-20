@@ -28,3 +28,17 @@ def test_dialog_fit_selection_and_state(tmp_path):
     assert other.table.rowCount()==d.table.rowCount()
     d.close()
     other.close()
+
+
+def test_ir_entfalten_mit_unlesbarer_datei(tmp_path, monkeypatch):
+    """Unlesbare IR-Datei: Meldung statt TypeError beim Entpacken."""
+    from peakwerk.ir.view import IrView
+    app=QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    shown=[]
+    monkeypatch.setattr(QtWidgets.QMessageBox,"warning",lambda *a,**k:shown.append(a[2]))
+    monkeypatch.setattr(QtWidgets.QMessageBox,"information",lambda *a,**k:shown.append(a[2]))
+    bad=tmp_path/"kaputt.jdx"; bad.write_text("##TITLE=x\n##END=\n")
+    v=IrView()
+    v.path=bad
+    assert v.open_deconvolution() is None
+    assert v.path is None and shown
