@@ -1,0 +1,678 @@
+{
+"Melting Point": {
+"RecordType": "CID",
+"RecordNumber": 753,
+"Section": [
+{
+"TOCHeading": "Chemical and Physical Properties",
+"Section": [
+{
+"TOCHeading": "Experimental Properties",
+"Section": [
+{
+"TOCHeading": "Melting Point",
+"Information": [
+{
+"ReferenceNumber": 13,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "64 °F (NTP, 1992)"
+}
+]
+}
+},
+{
+"ReferenceNumber": 71,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "18.1 °C"
+}
+]
+}
+},
+{
+"ReferenceNumber": 72,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "20 °C"
+}
+]
+}
+},
+{
+"ReferenceNumber": 89,
+"Name": "",
+"Value": {
+"StringWithMarkup": [
+{
+"String": "18 °C"
+}
+]
+}
+},
+{
+"ReferenceNumber": 156,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "64 °F"
+}
+]
+}
+},
+{
+"ReferenceNumber": 158,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "18.1 °C"
+}
+]
+}
+},
+{
+"ReferenceNumber": 176,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "64 °F"
+}
+]
+}
+}
+]
+}
+]
+}
+]
+}
+],
+"Reference": [
+{
+"ReferenceNumber": 13,
+"SourceName": "CAMEO Chemicals"
+},
+{
+"ReferenceNumber": 71,
+"SourceName": "Hazardous Substances Data Bank (HSDB)"
+},
+{
+"ReferenceNumber": 72,
+"SourceName": "Human Metabolome Database (HMDB)"
+},
+{
+"ReferenceNumber": 89,
+"SourceName": "ILO-WHO International Chemical Safety Cards (ICSCs)"
+},
+{
+"ReferenceNumber": 156,
+"SourceName": "Occupational Safety and Health Administration (OSHA)"
+},
+{
+"ReferenceNumber": 158,
+"SourceName": "PAC Chemical Database, U.S. Department of Energy"
+},
+{
+"ReferenceNumber": 176,
+"SourceName": "The National Institute for Occupational Safety and Health (NIOSH)"
+}
+]
+},
+"Boiling Point": {
+"RecordType": "CID",
+"RecordNumber": 753,
+"Section": [
+{
+"TOCHeading": "Chemical and Physical Properties",
+"Section": [
+{
+"TOCHeading": "Experimental Properties",
+"Section": [
+{
+"TOCHeading": "Boiling Point",
+"Information": [
+{
+"ReferenceNumber": 13,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "554 °F at 760 mmHg (decomposes) (NTP, 1992)"
+}
+]
+}
+},
+{
+"ReferenceNumber": 71,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "290 °C (decomposes)"
+}
+]
+}
+},
+{
+"ReferenceNumber": 71,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "BP: 263 °C at 400 mm Hg; 240.0 °C at 200 mm Hg; 220.1 °C at 100 mm Hg; 208.0 °C at 60 mm Hg; 182.2 °C at 20 mm Hg; 167.2 °C at 10 mm Hg; 153.8 °C at 5 mm Hg; 125.5 °C at 1.0 mm Hg"
+}
+]
+}
+},
+{
+"ReferenceNumber": 89,
+"Name": "",
+"Value": {
+"StringWithMarkup": [
+{
+"String": "290 °C"
+}
+]
+}
+},
+{
+"ReferenceNumber": 156,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "554 °F (decomposes)"
+}
+]
+}
+},
+{
+"ReferenceNumber": 158,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "290 °C @760 [mm Hg]"
+}
+]
+}
+},
+{
+"ReferenceNumber": 176,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "554 °F (Decomposes)"
+}
+]
+}
+}
+]
+}
+]
+}
+]
+}
+],
+"Reference": [
+{
+"ReferenceNumber": 13,
+"SourceName": "CAMEO Chemicals"
+},
+{
+"ReferenceNumber": 71,
+"SourceName": "Hazardous Substances Data Bank (HSDB)"
+},
+{
+"ReferenceNumber": 89,
+"SourceName": "ILO-WHO International Chemical Safety Cards (ICSCs)"
+},
+{
+"ReferenceNumber": 156,
+"SourceName": "Occupational Safety and Health Administration (OSHA)"
+},
+{
+"ReferenceNumber": 158,
+"SourceName": "PAC Chemical Database, U.S. Department of Energy"
+},
+{
+"ReferenceNumber": 176,
+"SourceName": "The National Institute for Occupational Safety and Health (NIOSH)"
+}
+]
+},
+"Density": {
+"RecordType": "CID",
+"RecordNumber": 753,
+"Section": [
+{
+"TOCHeading": "Chemical and Physical Properties",
+"Section": [
+{
+"TOCHeading": "Experimental Properties",
+"Section": [
+{
+"TOCHeading": "Density",
+"Information": [
+{
+"ReferenceNumber": 13,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "1.261 at 68 °F (USCG, 1999) - Denser than water; will sink",
+"Markup": [
+{
+"Start": 42,
+"Length": 5,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/compound/water",
+"Type": "PubChem Internal Link",
+"Extra": "CID-962"
+}
+]
+}
+]
+}
+},
+{
+"ReferenceNumber": 71,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "1.2613 g/cu cm at 20 °C"
+}
+]
+}
+}
+]
+}
+]
+}
+]
+}
+],
+"Reference": [
+{
+"ReferenceNumber": 13,
+"SourceName": "CAMEO Chemicals"
+},
+{
+"ReferenceNumber": 71,
+"SourceName": "Hazardous Substances Data Bank (HSDB)"
+}
+]
+},
+"Vapor Pressure": {
+"RecordType": "CID",
+"RecordNumber": 753,
+"Section": [
+{
+"TOCHeading": "Chemical and Physical Properties",
+"Section": [
+{
+"TOCHeading": "Experimental Properties",
+"Section": [
+{
+"TOCHeading": "Vapor Pressure",
+"Information": [
+{
+"ReferenceNumber": 13,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "0.0025 mmHg at 122 °F ; 40 mmHg at 388 °F (NTP, 1992)"
+}
+]
+}
+},
+{
+"ReferenceNumber": 70,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "0.000168 [mmHg]"
+}
+]
+}
+}
+]
+}
+]
+}
+]
+}
+],
+"Reference": [
+{
+"ReferenceNumber": 13,
+"SourceName": "CAMEO Chemicals"
+},
+{
+"ReferenceNumber": 70,
+"SourceName": "Haz-Map, Information on Hazardous Chemicals and Occupational Diseases"
+}
+]
+},
+"Solubility": {
+"RecordType": "CID",
+"RecordNumber": 753,
+"Section": [
+{
+"TOCHeading": "Chemical and Physical Properties",
+"Section": [
+{
+"TOCHeading": "Experimental Properties",
+"Section": [
+{
+"TOCHeading": "Solubility",
+"Information": [
+{
+"ReferenceNumber": 13,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "greater than or equal to 100 mg/mL at 64 °F (NTP, 1992)"
+}
+]
+}
+},
+{
+"ReferenceNumber": 71,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "Miscible with ethanol; slightly soluble in ethyl ether; insoluble in benzene, carbon tetrachloride, chloroform, carbon disulfide, petroleum ether",
+"Markup": [
+{
+"Start": 14,
+"Length": 7,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/compound/ethanol",
+"Type": "PubChem Internal Link",
+"Extra": "CID-702"
+},
+{
+"Start": 43,
+"Length": 11,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/compound/ethyl%20ether",
+"Type": "PubChem Internal Link",
+"Extra": "CID-3283"
+},
+{
+"Start": 69,
+"Length": 7,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/compound/benzene",
+"Type": "PubChem Internal Link",
+"Extra": "CID-241"
+},
+{
+"Start": 78,
+"Length": 20,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/compound/carbon%20tetrachloride",
+"Type": "PubChem Internal Link",
+"Extra": "CID-5943"
+},
+{
+"Start": 100,
+"Length": 10,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/compound/chloroform",
+"Type": "PubChem Internal Link",
+"Extra": "CID-6212"
+},
+{
+"Start": 112,
+"Length": 16,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/compound/carbon%20disulfide",
+"Type": "PubChem Internal Link",
+"Extra": "CID-6348"
+}
+]
+}
+]
+}
+}
+]
+}
+]
+}
+]
+}
+],
+"Reference": [
+{
+"ReferenceNumber": 13,
+"SourceName": "CAMEO Chemicals"
+},
+{
+"ReferenceNumber": 71,
+"SourceName": "Hazardous Substances Data Bank (HSDB)"
+}
+]
+},
+"Flash Point": {
+"RecordType": "CID",
+"RecordNumber": 753,
+"Section": [
+{
+"TOCHeading": "Chemical and Physical Properties",
+"Section": [
+{
+"TOCHeading": "Experimental Properties",
+"Section": [
+{
+"TOCHeading": "Flash Point",
+"Information": [
+{
+"ReferenceNumber": 13,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "320 °F (NTP, 1992)"
+}
+]
+}
+},
+{
+"ReferenceNumber": 70,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "177 °C"
+}
+]
+}
+}
+]
+}
+]
+}
+]
+}
+],
+"Reference": [
+{
+"ReferenceNumber": 13,
+"SourceName": "CAMEO Chemicals"
+},
+{
+"ReferenceNumber": 70,
+"SourceName": "Haz-Map, Information on Hazardous Chemicals and Occupational Diseases"
+}
+]
+},
+"Physical Description": {
+"RecordType": "CID",
+"RecordNumber": 753,
+"Section": [
+{
+"TOCHeading": "Chemical and Physical Properties",
+"Section": [
+{
+"TOCHeading": "Experimental Properties",
+"Section": [
+{
+"TOCHeading": "Physical Description",
+"Information": [
+{
+"ReferenceNumber": 13,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "Glycerine appears as a colorless to brown colored liquid. Combustible but may require some effort to ignite.",
+"Markup": [
+{
+"Start": 0,
+"Length": 9,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/compound/Glycerine",
+"Type": "PubChem Internal Link",
+"Extra": "CID-753"
+}
+]
+}
+]
+}
+},
+{
+"ReferenceNumber": 44,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "Dry Powder; Large Crystals; Gas Vapor; Liquid; Wet Solid; Other Solid; Liquid; Other Solid; Dry Powder; Liquid; Other Solid; Large Crystals; Wet Solid; Large Crystals; Liquid; Liquid; Other Solid; CBI"
+}
+]
+}
+}
+]
+}
+]
+}
+]
+}
+],
+"Reference": [
+{
+"ReferenceNumber": 13,
+"SourceName": "CAMEO Chemicals"
+},
+{
+"ReferenceNumber": 44,
+"SourceName": "EPA Chemical Data Reporting (CDR)"
+}
+]
+},
+"GHS Classification": {
+"RecordType": "CID",
+"RecordNumber": 753,
+"Section": [
+{
+"TOCHeading": "Safety and Hazards",
+"Section": [
+{
+"TOCHeading": "Hazards Identification",
+"Section": [
+{
+"TOCHeading": "GHS Classification",
+"Information": [
+{
+"ReferenceNumber": 51,
+"Name": "Note",
+"Value": {
+"StringWithMarkup": [
+{
+"String": "This chemical does not meet GHS hazard criteria for 98.3% (5522 of 5617) of all reports.",
+"Markup": [
+{
+"Start": 0,
+"Length": 88,
+"Type": "Italics"
+}
+]
+}
+]
+}
+},
+{
+"ReferenceNumber": 51,
+"Name": "GHS Hazard Statements",
+"Value": {
+"StringWithMarkup": [
+{
+"String": "Not Classified"
+},
+{
+"String": "Reported as not meeting GHS hazard criteria by 5522 of 5617 companies (only 1.7% companies provided GHS information). For more detailed information, please visit  ECHA C&L website.",
+"Markup": [
+{
+"Start": 163,
+"Length": 20,
+"URL": "https://chem.echa.europa.eu/substance-search?searchText=200-289-5"
+}
+]
+}
+]
+}
+},
+{
+"ReferenceNumber": 51,
+"Name": "ECHA C&L Notifications Summary",
+"Value": {
+"StringWithMarkup": [
+{
+"String": "Aggregated GHS information provided per 5617 reports by companies from 16 notifications to the ECHA C&L Inventory.",
+"Markup": [
+{
+"Start": 0,
+"Length": 118,
+"Type": "Italics"
+}
+]
+},
+{
+"String": "Reported as not meeting GHS hazard criteria per 5522 of 5617 reports by companies.",
+"Markup": [
+{
+"Start": 0,
+"Length": 82,
+"Type": "Italics"
+}
+]
+},
+{
+"String": "There are 13 notifications provided by 95 of 5617 reports by companies with hazard statement code(s).",
+"Markup": [
+{
+"Start": 0,
+"Length": 101,
+"Type": "Italics"
+}
+]
+},
+{
+"String": "Information may vary between notifications depending on impurities, additives, and other factors. The percentage value in parenthesis indicates the notified classification ratio from companies that provide hazard codes. Only hazard codes with percentage values above 10% are shown. For more detailed information, please visit  ECHA C&L website.",
+"Markup": [
+{
+"Start": 327,
+"Length": 20,
+"URL": "https://chem.echa.europa.eu/substance-search?searchText=200-289-5"
+},
+{
+"Start": 0,
+"Length": 348,
+"Type": "Italics"
+}
+]
+}
+]
+}
+}
+]
+}
+]
+}
+]
+}
+],
+"Reference": [
+{
+"ReferenceNumber": 51,
+"SourceName": "European Chemicals Agency (ECHA)"
+}
+]
+}
+}

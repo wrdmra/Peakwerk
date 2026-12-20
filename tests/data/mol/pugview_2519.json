@@ -1,0 +1,588 @@
+{
+"Melting Point": {
+"RecordType": "CID",
+"RecordNumber": 2519,
+"Section": [
+{
+"TOCHeading": "Chemical and Physical Properties",
+"Section": [
+{
+"TOCHeading": "Experimental Properties",
+"Section": [
+{
+"TOCHeading": "Melting Point",
+"Information": [
+{
+"ReferenceNumber": 10,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "460 °F (NTP, 1992)"
+}
+]
+}
+},
+{
+"ReferenceNumber": 35,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "235-237"
+}
+]
+}
+},
+{
+"ReferenceNumber": 67,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "236.2 °C"
+}
+]
+}
+},
+{
+"ReferenceNumber": 68,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "238 °C"
+}
+]
+}
+},
+{
+"ReferenceNumber": 87,
+"Name": "",
+"Value": {
+"StringWithMarkup": [
+{
+"String": "235 °C"
+}
+]
+}
+}
+]
+}
+]
+}
+]
+}
+],
+"Reference": [
+{
+"ReferenceNumber": 10,
+"SourceName": "CAMEO Chemicals"
+},
+{
+"ReferenceNumber": 35,
+"SourceName": "DrugBank"
+},
+{
+"ReferenceNumber": 67,
+"SourceName": "Hazardous Substances Data Bank (HSDB)"
+},
+{
+"ReferenceNumber": 68,
+"SourceName": "Human Metabolome Database (HMDB)"
+},
+{
+"ReferenceNumber": 87,
+"SourceName": "ILO-WHO International Chemical Safety Cards (ICSCs)"
+}
+]
+},
+"Boiling Point": {
+"RecordType": "CID",
+"RecordNumber": 2519,
+"Section": [
+{
+"TOCHeading": "Chemical and Physical Properties",
+"Section": [
+{
+"TOCHeading": "Experimental Properties",
+"Section": [
+{
+"TOCHeading": "Boiling Point",
+"Information": [
+{
+"ReferenceNumber": 10,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "352 °F at 760 mmHg (sublimes) (NTP, 1992)"
+}
+]
+}
+},
+{
+"ReferenceNumber": 35,
+"Value": {
+"Number": [
+178
+]
+}
+},
+{
+"ReferenceNumber": 67,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "178 °C (sublimes)"
+}
+]
+}
+},
+{
+"ReferenceNumber": 87,
+"Name": "",
+"Value": {
+"StringWithMarkup": [
+{
+"String": "178 °C (sublimes)"
+}
+]
+}
+}
+]
+}
+]
+}
+]
+}
+],
+"Reference": [
+{
+"ReferenceNumber": 10,
+"SourceName": "CAMEO Chemicals"
+},
+{
+"ReferenceNumber": 35,
+"SourceName": "DrugBank"
+},
+{
+"ReferenceNumber": 67,
+"SourceName": "Hazardous Substances Data Bank (HSDB)"
+},
+{
+"ReferenceNumber": 87,
+"SourceName": "ILO-WHO International Chemical Safety Cards (ICSCs)"
+}
+]
+},
+"Density": {
+"RecordType": "CID",
+"RecordNumber": 2519,
+"Section": [
+{
+"TOCHeading": "Chemical and Physical Properties",
+"Section": [
+{
+"TOCHeading": "Experimental Properties",
+"Section": [
+{
+"TOCHeading": "Density",
+"Information": [
+{
+"ReferenceNumber": 10,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "1.23 at 64 °F (NTP, 1992) - Denser than water; will sink",
+"Markup": [
+{
+"Start": 40,
+"Length": 5,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/compound/water",
+"Type": "PubChem Internal Link",
+"Extra": "CID-962"
+}
+]
+}
+]
+}
+},
+{
+"ReferenceNumber": 67,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "1.23 at 18 °C/4 °C"
+}
+]
+}
+}
+]
+}
+]
+}
+]
+}
+],
+"Reference": [
+{
+"ReferenceNumber": 10,
+"SourceName": "CAMEO Chemicals"
+},
+{
+"ReferenceNumber": 67,
+"SourceName": "Hazardous Substances Data Bank (HSDB)"
+}
+]
+},
+"Vapor Pressure": {
+"RecordType": "CID",
+"RecordNumber": 2519,
+"Section": [
+{
+"TOCHeading": "Chemical and Physical Properties",
+"Section": [
+{
+"TOCHeading": "Experimental Properties",
+"Section": [
+{
+"TOCHeading": "Vapor Pressure",
+"Information": [
+{
+"ReferenceNumber": 65,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "0.00000001 [mmHg]"
+}
+]
+}
+},
+{
+"ReferenceNumber": 67,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "9.0X10-7 mm Hg at 25 °C /Extrapolated/"
+}
+]
+}
+}
+]
+}
+]
+}
+]
+}
+],
+"Reference": [
+{
+"ReferenceNumber": 65,
+"SourceName": "Haz-Map, Information on Hazardous Chemicals and Occupational Diseases"
+},
+{
+"ReferenceNumber": 67,
+"SourceName": "Hazardous Substances Data Bank (HSDB)"
+}
+]
+},
+"Solubility": {
+"RecordType": "CID",
+"RecordNumber": 2519,
+"Section": [
+{
+"TOCHeading": "Chemical and Physical Properties",
+"Section": [
+{
+"TOCHeading": "Experimental Properties",
+"Section": [
+{
+"TOCHeading": "Solubility",
+"Information": [
+{
+"ReferenceNumber": 10,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "10 to 50 mg/mL at 73 °F (NTP, 1992)"
+}
+]
+}
+},
+{
+"ReferenceNumber": 35,
+"Value": {
+"Number": [
+2.17
+],
+"Unit": "g/100mL"
+}
+}
+]
+}
+]
+}
+]
+}
+],
+"Reference": [
+{
+"ReferenceNumber": 10,
+"SourceName": "CAMEO Chemicals"
+},
+{
+"ReferenceNumber": 35,
+"SourceName": "DrugBank"
+}
+]
+},
+"Physical Description": {
+"RecordType": "CID",
+"RecordNumber": 2519,
+"Section": [
+{
+"TOCHeading": "Chemical and Physical Properties",
+"Section": [
+{
+"TOCHeading": "Experimental Properties",
+"Section": [
+{
+"TOCHeading": "Physical Description",
+"Information": [
+{
+"ReferenceNumber": 10,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "Caffeine appears as odorless white powder or white glistening needles, usually melted together. Bitter taste. Solutions in water are neutral to litmus. Odorless. (NTP, 1992)",
+"Markup": [
+{
+"Start": 0,
+"Length": 8,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/compound/Caffeine",
+"Type": "PubChem Internal Link",
+"Extra": "CID-2519"
+},
+{
+"Start": 123,
+"Length": 5,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/compound/water",
+"Type": "PubChem Internal Link",
+"Extra": "CID-962"
+}
+]
+}
+]
+}
+},
+{
+"ReferenceNumber": 65,
+"Value": {
+"StringWithMarkup": [
+{
+"String": "Odorless solid; Slightly soluble in water (1 g/ 46 mL); [Merck Index] White solid; Slightly soluble in water; [MSDSonline]",
+"Markup": [
+{
+"Start": 36,
+"Length": 5,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/compound/water",
+"Type": "PubChem Internal Link",
+"Extra": "CID-962"
+},
+{
+"Start": 103,
+"Length": 5,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/compound/water",
+"Type": "PubChem Internal Link",
+"Extra": "CID-962"
+}
+]
+}
+]
+}
+}
+]
+}
+]
+}
+]
+}
+],
+"Reference": [
+{
+"ReferenceNumber": 10,
+"SourceName": "CAMEO Chemicals"
+},
+{
+"ReferenceNumber": 65,
+"SourceName": "Haz-Map, Information on Hazardous Chemicals and Occupational Diseases"
+}
+]
+},
+"GHS Classification": {
+"RecordType": "CID",
+"RecordNumber": 2519,
+"Section": [
+{
+"TOCHeading": "Safety and Hazards",
+"Section": [
+{
+"TOCHeading": "Hazards Identification",
+"Section": [
+{
+"TOCHeading": "GHS Classification",
+"Information": [
+{
+"ReferenceNumber": 274,
+"Name": "Pictogram(s)",
+"Value": {
+"StringWithMarkup": [
+{
+"String": "          ",
+"Markup": [
+{
+"Start": 0,
+"Length": 1,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS07.svg",
+"Type": "Icon",
+"Extra": "Irritant"
+}
+]
+}
+]
+}
+},
+{
+"ReferenceNumber": 274,
+"Name": "Signal",
+"Value": {
+"StringWithMarkup": [
+{
+"String": "Warning",
+"Markup": [
+{
+"Start": 0,
+"Length": 7,
+"Type": "Color",
+"Extra": "GHSWarning"
+}
+]
+}
+]
+}
+},
+{
+"ReferenceNumber": 274,
+"Name": "GHS Hazard Statements",
+"Value": {
+"StringWithMarkup": [
+{
+"String": "H302: Harmful if swallowed [Warning Acute toxicity, oral]",
+"Markup": [
+{
+"Start": 0,
+"Length": 4,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#H302"
+},
+{
+"Start": 28,
+"Length": 7,
+"Type": "Color",
+"Extra": "GHSWarning"
+}
+]
+}
+]
+}
+},
+{
+"ReferenceNumber": 274,
+"Name": "Precautionary Statement Codes",
+"Value": {
+"StringWithMarkup": [
+{
+"String": "P264, P270, P301+P317, P330, and P501 (click each P-code to see the statement)",
+"Markup": [
+{
+"Start": 0,
+"Length": 4,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P264"
+},
+{
+"Start": 6,
+"Length": 4,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P270"
+},
+{
+"Start": 12,
+"Length": 9,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P301+P317"
+},
+{
+"Start": 23,
+"Length": 4,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P330"
+},
+{
+"Start": 33,
+"Length": 4,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/ghs/#P501"
+}
+]
+}
+]
+}
+},
+{
+"ReferenceNumber": 52,
+"Name": "Note",
+"Value": {
+"StringWithMarkup": [
+{
+"String": "This chemical does not meet GHS hazard criteria for 0.6% (13  of 2217) of reports.",
+"Markup": [
+{
+"Start": 0,
+"Length": 82,
+"Type": "Italics"
+}
+]
+}
+]
+}
+},
+{
+"ReferenceNumber": 52,
+"Name": "Pictogram(s)",
+"Value": {
+"StringWithMarkup": [
+{
+"String": "          ",
+"Markup": [
+{
+"Start": 0,
+"Length": 1,
+"URL": "https://pubchem.ncbi.nlm.nih.gov/images/ghs/GHS07.svg",
+"Type": "Icon",
+"Extra": "Irritant"
+}
+]
+}
+]
+}
+}
+]
+}
+]
+}
+]
+}
+],
+"Reference": [
+{
+"ReferenceNumber": 274,
+"SourceName": "Regulation (EC) No 1272/2008 of the European Parliament and of the Council"
+},
+{
+"ReferenceNumber": 52,
+"SourceName": "European Chemicals Agency (ECHA)"
+}
+]
+}
+}
