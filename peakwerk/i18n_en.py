@@ -959,3 +959,26 @@ EN.update({
 EN.update({k: k for k in ("<span style='color:#c0392b'>{0}</span>", "<b style='color:{0};font-size:14px'>{1}</b><br>{2}",
                           "<b>{0}</b><br>{1}", "{0}{1} · {2} H · {3}")})
 EN.update({f"Wärmestrom / {u} (endo {a})": f"Heat flow / {u} (endo {a})" for u in ("mW", "W/g") for a in "↑↓"})
+# Molekül-Reiter (M1)
+EN.update({
+    "SMILES, InChI und Molfile werden lokal gelesen. Nur CAS-Nummer, Name, CID oder InChIKey werden an pubchem.ncbi.nlm.nih.gov gesendet, sonst nichts.":
+        "SMILES, InChI and molfile are read locally. Only a CAS number, name, CID or InChIKey is sent to pubchem.ncbi.nlm.nih.gov, nothing else.",
+    "SMILES, CAS-Nummer, Name, PubChem-CID, InChI oder InChIKey": "SMILES, CAS number, name, PubChem CID, InChI or InChIKey",
+    "Struktur aus SMILES, CAS, Name oder PubChem-CID": "Structure from SMILES, CAS, name or PubChem CID",
+    "Anzeigen": "Show", "Molare Masse": "Molar mass", "Monoisotopische Masse": "Monoisotopic mass",
+    "PubChem-CID": "PubChem CID", "CAS-Nummer": "CAS number", "Quelle": "Source", "Kennungen": "Identifiers",
+    "Darstellung": "Display", "Atomnummern": "Atom numbers", "SMILES kopieren": "Copy SMILES",
+    "InChI kopieren": "Copy InChI", "Molfile kopieren": "Copy molfile", "Bild kopieren": "Copy image",
+    "Als Molfile speichern …": "Save as molfile …", "Als Molfile speichern": "Save as molfile",
+    "Aus Zwischenablage einfügen": "Paste from clipboard", "Molfile/SDF öffnen …": "Open molfile/SDF …",
+    "Molfile öffnen": "Open molfile", "Frage PubChem …": "Asking PubChem …",
+    "PubChem nicht erreichbar: {0}": "PubChem not reachable: {0}", "Nichts gefunden: {0}": "Nothing found: {0}",
+    "{0} Treffer bei PubChem": "{0} hits at PubChem", "Lokal gelesen ({0}).": "Read locally ({0}).",
+    "Zwischenablage": "Clipboard", "Suche …": "Searching …", "Zwischenablage enthält keinen Text.": "Clipboard contains no text.",
+    "(Molfile aus der Zwischenablage)": "(molfile from clipboard)", "In die Zwischenablage kopiert.": "Copied to clipboard.",
+    "Speichern fehlgeschlagen: {0}": "Saving failed: {0}",
+    "RDKit fehlt; Strukturen können nicht gelesen werden.": "RDKit is missing; structures cannot be read.",
+    "Eingabe ist leer.": "Input is empty.", "CAS-Nummer ungültig (Prüfziffer).": "Invalid CAS number (check digit).",
+    "Molfile nicht lesbar.": "Molfile not readable.", "InChI nicht lesbar.": "InChI not readable.",
+    "SMILES nicht lesbar.": "SMILES not readable.", "Ungültige PubChem-Antwort.": "Invalid PubChem response.",
+})

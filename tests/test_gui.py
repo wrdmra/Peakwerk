@@ -15,11 +15,11 @@ DATA = Path(__file__).parent / "data"
 
 
 def test_start_ohne_scipy():
-    """scipy und nmrglue erst bei der ersten Auswertung laden: beim Start kosten sie ~1 s."""
+    """scipy, nmrglue und RDKit erst bei der ersten Auswertung laden: beim Start kosten sie ~1 s."""
     import subprocess
     import sys
     code = ("import sys, peakwerk.app; "
-            "print([m for m in sys.modules if m.split('.')[0] in ('scipy', 'nmrglue')])")
+            "print([m for m in sys.modules if m.split('.')[0] in ('scipy', 'nmrglue', 'rdkit')])")
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout
     assert out.strip() == "[]"
 

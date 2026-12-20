@@ -40,16 +40,19 @@ class LookupDialog(QtWidgets.QDialog):
         q = self.query.text().strip()
         if not q:
             return
-        QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.CursorShape.WaitCursor)  # shortcut: blockiert bis zu 10 s, bei Bedarf in Thread
-        try:
-            self.rows = (lookup.lookup_name(q, self.fetch) if self.kind == "pubchem" else lookup.search_cod(q, self.fetch))
-        except (ConnectionError, ValueError) as e:
+        self.query.setEnabled(False)
+        self.status.setText(tr("Suche …"))
+        ui.background(self, lambda: lookup.lookup_name(q, self.fetch) if self.kind == "pubchem" else lookup.search_cod(q, self.fetch),
+                      self._found)
+
+    def _found(self, result) -> None:
+        self.query.setEnabled(True)
+        if isinstance(result, Exception):
             self.rows = []
-            self.status.setText(tr(f"Abfrage nicht möglich: {e}"))
+            self.status.setText(tr("Abfrage nicht möglich: {0}").replace("{0}", tr(str(result))))
             _fill(self.table, [])
             return
-        finally:
-            QtWidgets.QApplication.restoreOverrideCursor()
+        self.rows = result
         self.status.setText(f"{len(self.rows)} Treffer" if self.rows else "Nichts gefunden.")
         _fill(self.table, [[c.name or "–", c.formula, f"{c.mass:.2f}", c.smiles] if self.kind == "pubchem"
                            else [c.code, c.formula, c.title] for c in self.rows])
