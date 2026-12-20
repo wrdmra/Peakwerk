@@ -26,7 +26,7 @@ OUT = Path(__file__).resolve().parents[1] / "peakwerk" / "nmr" / "data" / "hose1
 
 
 def to_mol(rd) -> tuple[chem.Mol, dict[int, int]]:
-    """RDKit → chem.Mol (nur Schweratome, H als Zahl); zweiter Wert: SDF-Atomindex → Index im Mol."""
+    """RDKit → chem.Mol (nur Schweratome, H als Zahl, auch explizit gezeichnete H-Atome); zweiter Wert: SDF-Atomindex → Index im Mol."""
     idx = {a.GetIdx(): n for n, a in enumerate(x for x in rd.GetAtoms() if x.GetAtomicNum() > 1)}
     atoms = []
     for a in rd.GetAtoms():
@@ -35,7 +35,7 @@ def to_mol(rd) -> tuple[chem.Mol, dict[int, int]]:
         nb = [(idx[b.GetOtherAtomIdx(a.GetIdx())],
                1.5 if b.GetIsAromatic() else float(b.GetBondTypeAsDouble()))
               for b in a.GetBonds() if b.GetOtherAtom(a).GetAtomicNum() > 1]
-        atoms.append(chem.Atom(a.GetSymbol(), a.GetIsAromatic(), a.GetTotalNumHs(), nbrs=nb, charge=a.GetFormalCharge()))
+        atoms.append(chem.Atom(a.GetSymbol(), a.GetIsAromatic(), a.GetTotalNumHs(includeNeighbors=True), nbrs=nb, charge=a.GetFormalCharge()))
     return chem.Mol(atoms), idx
 
 
