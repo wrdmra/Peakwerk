@@ -1439,6 +1439,11 @@ def _smoke_deep(w: MainWindow) -> bool:
 
         if len(cif.symops(cif.loops("data_test\n_cell_length_a 10\n_space_group_IT_number 14\n"))) != 4:
             return False
+        mol = w.views[16]  # RDKit im Build: lesen, Kennungen, Strukturbild
+        mol.query.setText("CC(=O)Oc1ccccc1C(=O)O")
+        mol.search()
+        if mol.molecule is None or mol.molecule.inchikey != "BSYNRYMUTXBXSQ-UHFFFAOYSA-N" or mol.image_of(200, 150).isNull():
+            return False
         ir.smiles.setText(tr("CC(C)=O"))
         ir.analyse()
         w.crosscheck_text()
