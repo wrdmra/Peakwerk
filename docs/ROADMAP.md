@@ -163,4 +163,9 @@ Hooks in `pyinstaller-hooks-contrib`). Ein eigenes Layout wäre ein großes Proj
 
 ## Stand
 
-- [ ] M1 · [ ] M2 · [ ] M3 · [ ] M4 · [ ] M5 · [ ] M6 · [ ] M7
+- [x] M1 (20. Dezember 2026): Reiter `peakwerk/mol/`, RDKit lazy (Starttest), PubChem-Abfrage im Hintergrund, Speicher
+  `pubchem/` im Benutzerdatenordner, PubChem/COD-Dialog blockiert nicht mehr. Abnahme live: 20 Eingaben (10 CAS, 6 Namen,
+  2 SMILES, CID, InChIKey) – Formel und exakte Masse gleich PubChem; molare Masse gleich bis auf PubChems Rundung
+  (Cholesterin 386,7 statt 386,66). Gefunden dabei: erster numpy-Import hing im Hintergrund-Thread → RDKit-Teile werden im
+  Hauptthread geladen.
+- [ ] M2 · [ ] M3 · [ ] M4 · [ ] M5 · [ ] M6 · [ ] M7

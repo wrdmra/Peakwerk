@@ -213,6 +213,16 @@ Farbe und Breite der Messkurve, Gitterlinien und ob Werte und Beschriftungen im 
 zusätzlich einzeln: Peakwerte, Multipletts, Gruppennamen im ganzen Spektrum, Integralklammern mit Werten,
 Integralkurven sowie die Farben von Peakwerten und Integralen. „Standardwerte“ stellt die Vorgaben wieder her, „Übernehmen“ speichert.
 
+## Molekül
+
+Ein Eingabefeld für SMILES, InChI, CAS-Nummer, Name, PubChem-CID oder InChIKey; Molfile/SDF über Öffnen, Ziehen oder
+die Zwischenablage. SMILES, InChI und Molfile liest Peakwerk lokal (RDKit). CAS-Nummer (mit Prüfziffer kontrolliert),
+Name, CID und InChIKey fragt es bei PubChem ab. Gesendet wird nur die Eingabe, die Abfrage läuft im Hintergrund. Die
+Treffer bleiben im Benutzerdatenordner (`pubchem/`) gespeichert und stehen danach offline bereit. Angezeigt werden
+2D-Strukturbild (wahlweise mit Atomnummern), Summenformel, molare und monoisotopische Masse, kanonischer SMILES, InChI,
+InChIKey, CID mit Link und CAS-Nummer. SMILES, InChI, Molfile und Bild lassen sich kopieren, das Molekül als Molfile
+speichern. Was als SMILES lesbar ist, gilt als SMILES („CO“ ist Methanol). Aus einer SDF wird nur das erste Molekül gelesen.
+
 ## NMR
 
 - **Öffnen:** Probenordner (mit den Experimentnummern 1, 2, …) oder einzelnes Experiment wählen bzw. ins Fenster ziehen.

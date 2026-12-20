@@ -13,6 +13,32 @@ def settings() -> QtCore.QSettings:
     return QtCore.QSettings(QtCore.QSettings.defaultFormat(), QtCore.QSettings.Scope.UserScope, "peakwerk", "peakwerk")
 
 
+class _Relay(QtCore.QObject):
+    done = QtCore.Signal(object)
+
+
+def background(owner: QtCore.QObject, work, done) -> None:
+    """``work()`` in einem Thread, ``done(Ergebnis oder Ausnahme)`` danach im Oberflächen-Thread. Ist ``owner``
+    inzwischen geschlossen und gelöscht, verfällt das Ergebnis still (nichts wird mehr geschrieben)."""
+    import threading
+
+    relay = _Relay(owner)
+    relay.done.connect(done)
+    relay.done.connect(relay.deleteLater)
+
+    def run() -> None:
+        try:
+            result = work()
+        except Exception as e:  # noqa: BLE001 – geht als Ergebnis an done
+            result = e
+        try:
+            relay.done.emit(result)
+        except RuntimeError:
+            pass  # owner samt Relais schon gelöscht
+
+    threading.Thread(target=run, daemon=True).start()
+
+
 class Section(QtWidgets.QWidget):
     """Abschnitt im Inspektor: Überschrift zum Auf- und Zuklappen, darunter der Inhalt."""
 

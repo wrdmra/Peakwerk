@@ -32,14 +32,16 @@ from .cd.view import CdView
 from .cif.view import CifView
 from .dls.view import DlsView
 from .dc.view import DcView
+from .mol.view import MolView
 from .nmr import core
 from .nmr.view import NmrView
 from .plot import SpectrumPlot
 
-MODULES = [NmrView, IrView, MsView, UvView, ChromView, ThermalView, XrdView, PlView, CvView, DecayView, EprView, RamanView, CdView, CifView, DlsView, DcView]
+MODULES = [NmrView, IrView, MsView, UvView, ChromView, ThermalView, XrdView, PlView, CvView, DecayView, EprView, RamanView, CdView, CifView, DlsView, DcView, MolView]
 # Seitenleiste: Gruppe, Pastellfarbe (Hintergrund, Schrift), je Methode Kürzel und Kurzbeschreibung
 NAV = [
-    ("Struktur", ("#e1f3fe", "#1f6c9f"), [(NmrView, "NMR", "Bruker-Daten und JCAMP, 1D und 2D, Zuordnung"),
+    ("Struktur", ("#e1f3fe", "#1f6c9f"), [(MolView, "MOL", "Struktur aus SMILES, CAS, Name oder PubChem-CID"),
+                                          (NmrView, "NMR", "Bruker-Daten und JCAMP, 1D und 2D, Zuordnung"),
                                           (IrView, "IR", "Banden, funktionelle Gruppen, Bibliothekssuche"),
                                           (MsView, "MS", "Summenformel, Isotopenmuster, HRMS"),
                                           (RamanView, "RA", "Banden, Kohlenstoffmaterialien, IR-Vergleich")]),

@@ -80,6 +80,12 @@ Wähle Lösungsmittel, Volumenanteile und optional das Gesamtvolumen; die Anteil
 Bis zu 20 mischbare Alternativen werden nach Ähnlichkeit sortiert; Ausschlüsse und ein Chlorfilter sind einstellbar.
 Doppelklick übernimmt eine Alternative, CSV lädt Rezepte oder speichert die Ergebnistabelle.
 Alle Berechnungen sind Abschätzungen nach Snyder. Rf-Werte lassen sich nicht vorhersagen; Vorschläge experimentell prüfen.""",
+    "MolView": """Der Molekül-Reiter zeigt eine Struktur mit Summenformel, molarer und monoisotopischer Masse, InChI und InChIKey.
+Eingabe: SMILES, InChI oder Molfile werden lokal gelesen; CAS-Nummer, Name, PubChem-CID oder InChIKey fragt Peakwerk bei PubChem ab.
+Gesendet wird nur die Eingabe. Ergebnisse bleiben im Benutzerdatenordner gespeichert und stehen danach auch offline bereit.
+Bei mehreren Treffern wählt die Liste über dem Bild. CAS-Nummern werden an der Prüfziffer kontrolliert.
+SMILES, InChI, Molfile und Bild lassen sich kopieren; Molfile/SDF öffnen (erstes Molekül) und als Molfile speichern.
+Was als SMILES lesbar ist, gilt als SMILES: „CO“ ist Methanol, nicht Kohlenmonoxid.""",
     "DlsView": """Die DLS-Auswertung analysiert Partikelgrößenverteilungen und Korrelationsdaten aus dynamischer Lichtstreuung.
 Öffne CSV/TXT-Exporte mit Größenklassen, Intensitäts-, Volumen- oder Anzahlverteilung und optionalen Korrelogrammdaten.
 Das Histogramm zeigt die Größenverteilung auf logarithmischer Achse; D10, D50, D90, gewichteter Mittelwert, Modus und Span werden berechnet.
@@ -171,6 +177,12 @@ Choose solvents, volume ratios and optional total volume; ratios are normalised.
 Up to 20 miscible alternatives are sorted by similarity; exclusions and a chlorinated-solvent filter can be configured.
 Double-click an alternative to adopt it; CSV loads recipes or saves the results table.
 All calculations are Snyder estimates. Rf values cannot be predicted; test suggestions experimentally.""",
+    "MolView": """The molecule tab shows a structure with molecular formula, molar and monoisotopic mass, InChI and InChIKey.
+Input: SMILES, InChI or molfile are read locally; for a CAS number, name, PubChem CID or InChIKey Peakwerk asks PubChem.
+Only the input is sent. Results are kept in the user data folder and are then available offline.
+With several hits, the list above the image selects one. CAS numbers are checked against their check digit.
+SMILES, InChI, molfile and image can be copied; open molfile/SDF (first molecule) and save as molfile.
+Anything readable as SMILES counts as SMILES: “CO” is methanol, not carbon monoxide.""",
     "DlsView": """DLS analysis evaluates particle size distributions and correlation data from dynamic light scattering.
 Open CSV/TXT exports with size bins, intensity, volume or number distributions and optional correlogram data.
 The histogram shows size distribution on a logarithmic axis; D10, D50, D90, weighted mean, mode and span are calculated.

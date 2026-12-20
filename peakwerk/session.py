@@ -80,7 +80,7 @@ def to_dict(window, base: Path) -> dict:
             "raman": window.views[11].state(),
             "cd": window.views[12].state(),
             "cif": window.views[13].state(),
-            "dls": window.views[14].state(), "dc": window.views[15].state(),
+            "dls": window.views[14].state(), "dc": window.views[15].state(), "mol": window.views[16].state(),
             "roles": {k: r for i, k in KEYS.items() if (r := window.decided(window.views[i]))},
             "sample": window.sample, "tab": window.tabs.currentIndex(), "base": str(base)}
 
@@ -358,6 +358,7 @@ def _restore(window, data: dict, path: Path) -> list[str]:
         if p and not window.views[i].path:
             errors.append(f"{p}: Messung nicht lesbar")
     window.views[15].restore(data.get("dc", {}))
+    window.views[16].restore(data.get("mol") or {})  # fehlt bis 2.10
     window.restore_table_tools(data.get("table_tools") or {})
     roles = data.get("roles") if isinstance(data.get("roles"), dict) else {}  # fehlt in alten Sitzungen
     for i, k in KEYS.items():

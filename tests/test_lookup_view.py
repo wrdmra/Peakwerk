@@ -3,13 +3,22 @@ import json
 import os
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from PySide6 import QtWidgets
+from PySide6 import QtCore, QtTest, QtWidgets
 
 from peakwerk import i18n
 from peakwerk.lookup_view import LookupDialog
 
 PUB = json.dumps({"PropertyTable": {"Properties": [{"CID": 702, "MolecularFormula": "C2H6O", "MolecularWeight": "46.07", "SMILES": "CCO"}]}})
 COD = json.dumps([{"file": "2242624", "formula": "- C12 H22 O11 -", "commonname": "sucrose"}])
+
+
+def _search(d):
+    """Die Suche läuft im Hintergrund; warten, bis das Eingabefeld wieder frei ist."""
+    d.search()
+    timer = QtCore.QElapsedTimer()
+    timer.start()
+    while not d.query.isEnabled() and timer.elapsed() < 5000:
+        QtTest.QTest.qWait(20)
 
 
 def _win():
@@ -23,7 +32,7 @@ def test_pubchem_uebernimmt_smiles():
     w = _win()
     d = LookupDialog(w, "pubchem", lambda u: PUB)
     d.query.setText("ethanol")
-    d.search()
+    _search(d)
     assert d.table.rowCount() == 1 and "1 Treffer" in d.status.text()
     d.apply()
     assert w.views[0].smiles.text() == "CCO"
@@ -35,7 +44,7 @@ def test_cod_laedt_und_oeffnet(monkeypatch, tmp_path):
     monkeypatch.setattr(w, "open_path", lambda p: opened.append(p))
     d = LookupDialog(w, "cod", lambda u: COD if "result" in u else "data_2242624\n_cell_length_a 1\n")
     d.query.setText("sucrose")
-    d.search()
+    _search(d)
     d.apply()
     assert opened and opened[0].name == "2242624.cif" and opened[0].read_text(encoding="utf-8").startswith("data_")
 
@@ -48,7 +57,7 @@ def test_netzfehler_wird_gemeldet():
 
     d = LookupDialog(w, "pubchem", fail)
     d.query.setText("x")
-    d.search()
+    _search(d)
     assert "nicht möglich" in d.status.text()
 
 
