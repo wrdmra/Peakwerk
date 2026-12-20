@@ -49,6 +49,18 @@ def test_dosy_synthetisch(tmp_path):
     with pytest.raises(ValueError):
         dosy.parameters(tmp_path)
 
+def test_dosy_topspin_difflist_ohne_einheit_und_bipolar(tmp_path):
+    """TopSpin: difflist ohne Einheit in G/cm; bei ledbpgp2s ist P30 = δ/2."""
+    p = synthetic_dosy(tmp_path)
+    acq = (p / "acqus").read_text(errors="replace").replace("##$GRADUNIT= <G/cm>\n", "")
+    acq = re.sub(r"##\$PULPROG= <[^>]*>", "##$PULPROG= <ledbpgp2s>", acq)
+    (p / "acqus").write_text(acq)
+    g, delta, big = dosy.parameters(p)
+    assert g == pytest.approx(np.linspace(.05, .5, 6))
+    assert (delta, big) == pytest.approx((.004, .1))
+    assert dosy.fit_diffusion([np.nan, *g], [1.0, *np.exp(-1e-9 * dosy.b_value(g, delta, big))], delta, big).d == pytest.approx(1e-9)
+
+
 def test_uv_points():
     from peakwerk.uv.view import UvView
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])

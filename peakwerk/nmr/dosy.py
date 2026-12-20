@@ -39,7 +39,7 @@ def fit_diffusion(g, intensity, delta: float, big_delta: float, gamma: float = G
     if delta <= 0 or big_delta <= 0 or gamma <= 0:
         raise ValueError("Gradientenparameter müssen größer als 0 sein")
 
-    positive = intensity > 0
+    positive = (intensity > 0) & np.isfinite(intensity) & np.isfinite(g)
     g = g[positive]
     intensity = intensity[positive]
     if len(g) < 3:
@@ -91,7 +91,8 @@ def parameters(path):
     if not is_dosy(p):
         raise ValueError("Kein DOSY-Experiment mit difflist geladen.")
     acq = ng.bruker.read_acqus_file(str(p))["acqus"]
-    unit = next((str(acq[k]) for k in ("DIFLISTUNIT", "GRADUNIT", "GUNIT", "DIFFUNIT") if k in acq), "")
+    # TopSpin schreibt die difflist ohne Einheit in G/cm (DOSY-AU-Programm); eine angegebene Einheit hat Vorrang.
+    unit = next((str(acq[k]) for k in ("DIFLISTUNIT", "GRADUNIT", "GUNIT", "DIFFUNIT") if k in acq), "G/cm")
     values = []
     for line in (p / "difflist").read_text(encoding="utf-8", errors="replace").splitlines():
         line = line.split("#", 1)[0].strip()
@@ -107,7 +108,10 @@ def parameters(path):
     d, pulses = acq.get("D", []), acq.get("P", [])
     big = float(d[20]) if len(d) > 20 else 0
     delta = float(pulses[30]) * 1e-6 if len(pulses) > 30 else 0
-    # shortcut: einfache rechteckige Gradienten; für bipolare oder geformte Pulse effektives b nachrüsten.
+    # Bipolare Bruker-Programme (ledbpgp2s, dstebpgp3s …): P30 ist die halbe Gradientendauer, δ = 2·P30.
+    if "bp" in str(acq.get("PULPROG", "")).strip("<> ").lower():
+        delta *= 2
+    # shortcut: rechteckige Gradienten ohne Formfaktor; für geformte Pulse (SMSQ, Sinus) effektives b nachrüsten.
     # D16 ist bei vielen Programmen Erholzeit; nur mit ausdrücklich dokumentierter Verwendung als δ übernehmen.
     if not delta and len(d) > 16 and str(acq.get("DOSYDELTA", "")).upper().strip("<>") == "D16":
         delta = float(d[16])
