@@ -1010,3 +1010,31 @@ EN.update({
     "Atome ohne Gruppenbeitrag: {0}": "Atoms without group contribution: {0}",
 })
 
+# Molekül-Reiter: Spektren (M4) und Struktureditor (M5)
+EN.update({
+    "Struktur": "Structure", "Zeichnen": "Draw", "Spektren": "Spectra", "Mit Messung vergleichen": "Compare with measurement",
+    "Gezeichnet.": "Drawn.", "Zuerst ein Molekül anzeigen.": "Show a molecule first.",
+    "Im NMR-Reiter ist kein 1H- oder 13C-Spektrum geöffnet.": "No 1H or 13C spectrum is open in the NMR tab.",
+    "Messung überlagert: {0}": "Measurement overlaid: {0}",
+    "Radierer": "Eraser", "Rückgängig": "Undo", "Wiederholen": "Redo", "Aufräumen": "Clean up", "Leeren": "Clear",
+    "Einfügen": "Paste", "Molfile…": "Molfile…", "SMILES…": "SMILES…", "Struktureditor": "Structure editor",
+    "Molfile speichern": "Save molfile", "SMILES speichern": "Save SMILES", "SVG speichern": "Save SVG",
+    "Keine gültige Struktur zum Exportieren.": "No valid structure to export.",
+    "Zwischenablage enthält weder SMILES noch Molfile.": "The clipboard contains neither SMILES nor a molfile.",
+    "Ungültige Struktur (Valenz)": "Invalid structure (valence)", "Ungültige Struktur": "Invalid structure",
+    "Atome setzen, Bindungen ziehen, Klick auf Bindung schaltet 1-2-3": "Place atoms, drag bonds, click a bond to cycle 1-2-3",
+    "Atom oder Bindung löschen": "Delete atom or bond", "{n}-Ring anlegen": "Add {n}-membered ring",
+    "Benzol anlegen": "Add benzene", "Element wählen (Taste: {k})": "Choose element (key: {k})",
+    "Ladung erhöhen (Maus über Atom, Taste +)": "Increase charge (mouse over atom, key +)",
+    "Ladung senken (Maus über Atom, Taste -)": "Decrease charge (mouse over atom, key -)",
+    "Strg+Z": "Ctrl+Z", "Strg+Y": "Ctrl+Y", "Strg+C": "Ctrl+C",
+    "2D-Koordinaten neu berechnen (RDKit)": "Recompute 2D coordinates (RDKit)", "Zeichnung verwerfen": "Discard drawing",
+    "SMILES oder Molfile aus der Zwischenablage (Strg+V)": "SMILES or molfile from the clipboard (Ctrl+V)",
+    "Als SMILES-Datei speichern": "Save as SMILES file", "Als SVG speichern": "Save as SVG",
+    "δ (ppm)": "δ (ppm)", "Multiplizität": "Multiplicity", "Umgebung": "Environment",
+    "Messpeak (ppm)": "Measured peak (ppm)", "Abweichung": "Deviation", "Ion": "Ion", "rel. Intensität": "Rel. intensity",
+    "Gruppe": "Group", "Art": "Type", "Bereich (cm⁻¹)": "Range (cm⁻¹)", "Wellenzahl (cm⁻¹)": "Wavenumber (cm⁻¹)",
+    "Kein Molekül": "No molecule", "Vorhersage nicht möglich": "Prediction not possible",
+    "Schalentabelle": "Shell table", "Bereichsmitte": "Range midpoint",
+})
+

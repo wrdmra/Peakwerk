@@ -172,4 +172,9 @@ Hooks in `pyinstaller-hooks-contrib`). Ein eigenes Layout wäre ein großes Proj
   Tooltip, 30 Tage gespeichert). Abnahme 30 Stoffe live: alle mit Tm/Tb, alle innerhalb ±5 °C der Tabellenwerte.
 - [x] M3 (20. Dezember 2026): `peakwerk/mol/predict.py`; Stein-Brown übernommen (MAE Tb 16,8 K, Tm 29,8 K an 226
   Stoffen). Aggregatzustand: 98 % der festen Aussagen richtig, aber 45 % „unsicher“ (Details `docs/VALIDIERUNG.md`).
-- [ ] M4 · [ ] M5 · [ ] M6 · [ ] M7
+- [x] M4 (20. Dezember 2026): `peakwerk/mol/spectra.py`, Reiter „Spektren“ mit Vergleich. ¹H-Schalentabelle
+  Holdout-MAE 0,24 ppm gegen 0,35 ppm (bereiche.json) → in `nmr/simulate.py` übernommen. Schwach: einzelne ¹³C-Werte
+  (Toluol ortho, Cyclohexanon C4); NMRShiftDB2-Lizenzname vor Release klären.
+- [x] M5 (20. Dezember 2026): `peakwerk/mol/editor.py`, Reiter „Zeichnen“; 10 Strukturen = RDKit-SMILES. Offen: Molfile
+  aus echtem ChemDraw am Nutzer-PC prüfen.
+- [ ] M6 · [ ] M7

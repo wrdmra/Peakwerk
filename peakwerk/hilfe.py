@@ -87,6 +87,8 @@ Bei mehreren Treffern wählt die Liste über dem Bild. CAS-Nummern werden an der
 Ein Klick auf einen Wert oder das Bild kopiert ihn; Molfile/SDF öffnen (erstes Molekül) und als Molfile speichern.
 Stoffdaten: gemessene Werte aus PubChem (Median, Quellen im Tooltip), sonst Vorhersage nach Joback (±2 mittlere Fehler).
 Liegt 25 °C im Unsicherheitsband, steht beim Zustand „unsicher“. Vorhersage zusätzlich: logP, TPSA, kritische Daten.
+Zeichnen: Klick setzt C, Ziehen eine Bindung, Klick auf Bindung schaltet 1-2-3, Tasten wählen das Element.
+Spektren: ¹H, ¹³C, MS, IR vorhergesagt; „Mit Messung vergleichen“ legt das Spektrum aus dem NMR-Reiter darüber.
 Was als SMILES lesbar ist, gilt als SMILES: „CO“ ist Methanol, nicht Kohlenmonoxid.""",
     "DlsView": """Die DLS-Auswertung analysiert Partikelgrößenverteilungen und Korrelationsdaten aus dynamischer Lichtstreuung.
 Öffne CSV/TXT-Exporte mit Größenklassen, Intensitäts-, Volumen- oder Anzahlverteilung und optionalen Korrelogrammdaten.
@@ -186,6 +188,8 @@ With several hits, the list above the image selects one. CAS numbers are checked
 A click on a value or the image copies it; open molfile/SDF (first molecule) and save as molfile.
 Substance data: measured values from PubChem (median, sources in the tooltip), otherwise a Joback prediction (±2 mean errors).
 If 25 °C lies inside the uncertainty band, the state reads “uncertain”. Prediction also: logP, TPSA, critical data.
+Draw: a click places C, dragging draws a bond, clicking a bond cycles 1-2-3, keys choose the element.
+Spectra: predicted ¹H, ¹³C, MS, IR; “Compare with measurement” overlays the spectrum from the NMR tab.
 Anything readable as SMILES counts as SMILES: “CO” is methanol, not carbon monoxide.""",
     "DlsView": """DLS analysis evaluates particle size distributions and correlation data from dynamic light scattering.
 Open CSV/TXT exports with size bins, intensity, volume or number distributions and optional correlogram data.
