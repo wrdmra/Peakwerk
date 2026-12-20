@@ -221,7 +221,7 @@ Name, CID und InChIKey fragt es bei PubChem ab. Gesendet wird nur die Eingabe, d
 Treffer bleiben im Benutzerdatenordner (`pubchem/`) gespeichert und stehen danach offline bereit. Angezeigt werden
 2D-Strukturbild (wahlweise mit Atomnummern), Summenformel, molare und monoisotopische Masse, kanonischer SMILES, InChI,
 InChIKey, CID mit Link und CAS-Nummer. Ein Klick auf einen Wert kopiert ihn (lange Werte sind in der Mitte gekürzt, voll im
-Tooltip), ein Klick auf das Bild kopiert das Bild; das Molekül lässt sich als Molfile speichern. Was als SMILES lesbar ist,
+Tooltip); das Molekül lässt sich als Molfile speichern. Was als SMILES lesbar ist,
 gilt als SMILES („CO“ ist Methanol). Aus einer SDF wird nur das erste Molekül gelesen.
 
 **Stoffdaten** (bei PubChem-Treffern, im Hintergrund, 30 Tage gespeichert): Schmelz- und Siedepunkt als Median über die

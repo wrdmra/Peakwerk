@@ -105,9 +105,6 @@ class MolView(QtWidgets.QWidget):
             form.addRow(tr(label), self.values[key])
         self.link = QtWidgets.QLabel(openExternalLinks=True)
         form.addRow("", self.link)
-        self.image.setCursor(QtCore.Qt.CursorShape.PointingHandCursor)
-        self.image.setToolTip(tr("Klicken kopiert das Strukturbild."))
-        self.image.mousePressEvent = lambda e: self.copy_image()
         self.props: pubchem.Props | None = None
         self.prediction: predict.Prediction | None = None
         self.data, self.pred = QtWidgets.QLabel(), QtWidgets.QLabel()

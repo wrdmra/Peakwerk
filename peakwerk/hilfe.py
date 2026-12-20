@@ -83,7 +83,7 @@ Alle Berechnungen sind Abschätzungen nach Snyder. Rf-Werte lassen sich nicht vo
     "MolView": """Der Molekül-Reiter zeigt eine Struktur mit Summenformel, molarer und monoisotopischer Masse, InChI und InChIKey.
 Eingabe: SMILES, InChI oder Molfile werden lokal gelesen; CAS-Nummer, Name, PubChem-CID oder InChIKey fragt Peakwerk bei PubChem ab.
 Gesendet wird nur die Eingabe; Ergebnisse bleiben gespeichert (offline nutzbar).
-Ein Klick auf einen Wert oder das Bild kopiert ihn; Molfile/SDF öffnen (erstes Molekül) und als Molfile speichern.
+Ein Klick auf einen Wert kopiert ihn; Molfile/SDF öffnen (erstes Molekül) und als Molfile speichern.
 Stoffdaten: gemessene Werte aus PubChem (Median, Quellen im Tooltip), sonst Vorhersage nach Joback (±2 mittlere Fehler).
 Zeichnen: Klick setzt C, Ziehen eine Bindung, Klick auf Bindung schaltet 1-2-3, Tasten wählen das Element.
 Spektren: ¹H, ¹³C, MS, IR vorhergesagt; „Mit Messung vergleichen“ legt das Spektrum aus dem NMR-Reiter darüber.
@@ -183,7 +183,7 @@ All calculations are Snyder estimates. Rf values cannot be predicted; test sugge
     "MolView": """The molecule tab shows a structure with molecular formula, molar and monoisotopic mass, InChI and InChIKey.
 Input: SMILES, InChI or molfile are read locally; for a CAS number, name, PubChem CID or InChIKey Peakwerk asks PubChem.
 Only the input is sent; results are stored (usable offline).
-A click on a value or the image copies it; open molfile/SDF (first molecule) and save as molfile.
+A click on a value copies it; open molfile/SDF (first molecule) and save as molfile.
 Substance data: measured values from PubChem (median, sources in the tooltip), otherwise a Joback prediction (±2 mean errors).
 Draw: a click places C, dragging draws a bond, clicking a bond cycles 1-2-3, keys choose the element.
 Spectra: predicted ¹H, ¹³C, MS, IR; “Compare with measurement” overlays the spectrum from the NMR tab.

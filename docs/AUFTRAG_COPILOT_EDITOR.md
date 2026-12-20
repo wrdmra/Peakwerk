@@ -1,5 +1,22 @@
 # Auftrag für Copilot: Struktureditor überarbeiten (Bedienung wie ChemDraw)
 
+## Kurzrecherche zur ChemDraw-Bedienung
+
+- Die Werkzeugpalette ist vertikal und bietet Auswahl, Radierer, Bindungsarten, Atom-/Textwerkzeuge und Ringvorlagen.
+- Bindungswerkzeuge verwenden einheitliche Standardlängen und zeigen beim Ziehen eine Vorschau bis zum nächsten Atom.
+- Das Ziehen mit einer Bindung wird in Winkelschritten gerastert; 30° ist das üblichste Raster für organische Gerüste.
+- Ein Klick auf eine bestehende Bindung erhöht die Bindungsordnung in der Reihenfolge Einfach → Doppel → Dreifach.
+- Ringwerkzeuge legen Polygone als Cyclopropan bis Cyclooctan an; Benzol wird als ringförmige Struktur mit eingezeichneten Doppelbindungen dargestellt.
+- Ein Ring auf einem Atom wird mit diesem geteilt (spiro); ein Ring auf einer Bindung verschmilzt mit ihr (anelliert) und wird außen gelegt.
+- Über einem Atom ändern C, N, O, S, P, F, H das Element; l/b/i stehen für Chlor, Brom und Iod.
+- Über einem Atom setzen +/− die Ladung; Entfernen löscht das markierte Atom oder die markierte Bindung.
+- Ziffern 1/2/3 auf einer hervorgehobenen Bindung setzen die Bindungsordnung direkt.
+- Atome und Bindungen werden beim Überfahren hervorgehoben; Auswahl erfolgt mit Rechteck/Lasso und Verschieben per Ziehen.
+- Atomlabels werden für Heteroatome und Ladungen angezeigt; Kohlenstoff-Label und implizite Endkohlenstoffe werden weggelassen.
+- Leertaste oder mittlere Maustaste ermöglicht das Verschieben der Zeichenfläche; das Mausrad vergrößert oder verkleinert.
+- „Clean up Structure“ berechnet die 2D-Geometrie neu und richtet das Molekül optisch aus.
+- Quellen: [ChemDraw User Guide (PDF)](http://chemistry.beloit.edu/classes/programs/ChemDraw_25_manual.pdf) und [Revvity: ChemDraw Tips and Tricks](https://revvitysignals.com/sites/default/files/2024-02/rs-e-book-chemdraw-tips-and-tricks-eBook-02132024.pdf).
+
 Projekt: Peakwerk, PySide6-Desktopprogramm, Python 3.14 in `.venv`, Windows. Lies zuerst `CLAUDE.md` im Projektordner
 (Regeln: Kommentare, Oberfläche und Commit-Texte auf Deutsch, Tests vor jedem Commit, keine neuen Abhängigkeiten ohne
 PyInstaller-Prüfung, RDKit nur lazy laden).
