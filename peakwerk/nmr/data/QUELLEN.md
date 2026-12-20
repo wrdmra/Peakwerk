@@ -34,3 +34,12 @@ is published under an open content license.“ Den Namen der Lizenz (z. B. CC-Va
 (sourceforge.net und nmrshiftdb2.sourceforge.io liefern 403 bzw. keine Angabe). Die Dateien enthalten nur abgeleitete Statistik. Vor der
 Weitergabe im Installer den Lizenztext beim Projekt (nmrshiftdb2-admin@uni-koeln.de) oder im Datensatz nachlesen; Quelle angeben
 (Steinbeck, Kuhn: NMRShiftDB, Phytochemistry 2004; Kuhn, Schlörer: Magn. Reson. Chem. 2015).
+
+# Gemessene Referenz-Signallisten nmrshiftdb_ref.json.gz
+
+Gemessene ¹H- und ¹³C-Signallisten je InChIKey (Feld „INChI key“ der SDF) aus derselben nmrshiftdb2-Datei: Verschiebung (ppm),
+bei ¹³C die Multiplizität (S/D/T/Q), Lösungsmittel, Feldstärke und nmrshiftdb2-ID; je Kern höchstens 3 Spektren je Verbindung;
+Spektren mit „Program“/„NMRProgram“ (berechnet) sind ausgeschlossen. 43 400 Verbindungen (17 501 mit ¹H, 32 773 mit ¹³C), 2,0 MB.
+Bau: `tools/build_nmrshiftdb_index.py` (kein RDKit nötig). Anders als die Tabellen oben enthält diese Datei **einzelne Spektren**
+(Signallisten, keine Strukturen); Nutzung: `peakwerk/mol/references.py` (Anzeige als Referenz, ohne Netz). Lizenz wie oben: Name
+nicht geprüft („open content license“); vor Weitergabe im Installer klären. Quelle im Programm: „NMRShiftDB2 <ID>“.
