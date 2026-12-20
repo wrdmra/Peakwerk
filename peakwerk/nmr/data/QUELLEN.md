@@ -15,3 +15,22 @@ aus derselben nmrshiftdb2-Datei (Feld „Spectrum 13C 0“, nur eindeutig zugeor
 Bau: `tools/build_hose.py` (braucht RDKit, nur dort). Keine Strukturen oder einzelnen Spektren in der Datei, 946 kB.
 Prüfung (10 % der Moleküle zurückgehalten, `--holdout 0.1`): 36 247 Vorhersagen, alle mit Treffer, mittlerer Fehler 3,05 ppm,
 Median 1,32 ppm; Schale 4: 1,50 ppm (17 313), Schale 3: 2,96 ppm, Schale 2: 4,70 ppm. Lizenz wie oben: vor Weitergabe prüfen.
+
+# ¹H-Vorhersagetabelle hose1h.json.gz
+
+Median, Streuung und Zahl der gemessenen ¹H-Verschiebungen je Umgebungsschlüssel (Kohlenstoff mit H, Schalen 0–4 wie bei ¹³C, siehe
+`peakwerk/nmr/hose.py`), aus derselben nmrshiftdb2-Datei (Felder „Spectrum 1H n“; ein Wert je Kohlenstoff = Median seiner zugeordneten
+Signale, diastereotope H zusammengefasst; Spektren mit „Program“/„NMRProgram“ = berechnet sind ausgeschlossen; Schlüssel mit mindestens
+2 Beobachtungen). Bau: `tools/build_hose1h.py` (braucht RDKit, nur dort), 17 256 Moleküle, 30 924 Schlüssel, 274 kB. Keine Strukturen oder
+einzelnen Spektren in der Datei. Eine Lösungsmittel-Auswahl gibt es nicht: im SDF ist es bei etwa 80 % der Spektren „Unreported“, und der
+Fehler an CDCl3-Spektren (0,21 ppm) weicht kaum vom Gesamtfehler (0,24 ppm) ab.
+Prüfung (`--holdout 0.1`, Random(1) wie bei ¹³C): 1 725 Testmoleküle, 11 380 Kohlenstoffe, alle mit Treffer, mittlerer Fehler **0,24 ppm**
+(Median 0,11) gegen 0,35 ppm (Median 0,18) für die Bereichstabelle `bereiche.json` auf denselben Atomen. Mit den Teststrukturen von
+`bereiche.json` (`--holdout-key`, 3 405 Moleküle, 22 828 Kohlenstoffe): 0,25 gegen 0,35 ppm. `simulate.py` nutzt die Tabelle, ohne Treffer
+weiter `bereiche.json`.
+
+**Lizenz:** Die Hauptseite von nmrshiftdb2 (https://nmrshiftdb.nmr.uni-koeln.de/) sagt: „The nmrshiftdb2 software is open source, the data
+is published under an open content license.“ Den Namen der Lizenz (z. B. CC-Variante) konnte ich auf den erreichbaren Seiten nicht finden
+(sourceforge.net und nmrshiftdb2.sourceforge.io liefern 403 bzw. keine Angabe). Die Dateien enthalten nur abgeleitete Statistik. Vor der
+Weitergabe im Installer den Lizenztext beim Projekt (nmrshiftdb2-admin@uni-koeln.de) oder im Datensatz nachlesen; Quelle angeben
+(Steinbeck, Kuhn: NMRShiftDB, Phytochemistry 2004; Kuhn, Schlörer: Magn. Reson. Chem. 2015).

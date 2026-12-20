@@ -8,7 +8,7 @@ werden mit ``spinsys.lines`` gerechnet (AB, ABX, AA'BB': Dacheffekt); schwächer
 danach in 1. Ordnung auf. Größere Gruppen bleiben 1. Ordnung mit Hinweis „höhere Ordnung“.
 
 shortcut: Klassen sind magnetisch äquivalent (keine Kopplung innerhalb, keine geminale), Spinsystem je Gruppe ohne
-Zuordnung der Linien je Spin (nächste Verschiebung); δ = Median der Umgebung aus ``bereiche.json`` (nmrshiftdb2; fein, grob, sonst Bereichsmitte) (Umgebungen mit
+Zuordnung der Linien je Spin (nächste Verschiebung); δ = Schalentabelle ``hose1h.json.gz`` (nmrshiftdb2), ohne Treffer Median aus ``bereiche.json`` (fein, grob, sonst Bereichsmitte) (Umgebungen mit
 gleichem Median fallen zusammen); J sind Mittelwerte
 (Vinyl: Ring cis 10 Hz, sonst trans 16 Hz, ohne Stereo-Auswertung; geminale H gleicher Klasse und Fernkopplungen
 außer aromatisch meta fehlen; Heteroaromaten wie Benzol); austauschbare H (OH, NH, SH) breites Singulett ohne
@@ -22,7 +22,7 @@ from math import comb
 import numpy as np
 
 from .. import chem
-from . import bereiche, core
+from . import bereiche, core, hose
 
 J_ALIPH, J_ORTHO, J_META, J_CIS, J_TRANS, J_ALDEHYD = 7.0, 7.8, 1.8, 10.0, 16.0, 2.5
 BREIT_HZ = 25.0  # Halbwertsbreite austauschbarer H
@@ -225,11 +225,12 @@ def environments(mol: chem.Mol, mhz: float, exchange: bool = False) -> list[SimE
     """Simulierte Umgebungen (nach δ absteigend). ``exchange``: OH/NH/SH weglassen (D2O, CD3OD)."""
     envs = [e for e in chem.environments(mol, "1H") if not (exchange and e.exchangeable)]
     delta: dict[int, float] = {}  # Klasse -> δ
+    hs = {p["atom"]: p["shift"] for p in hose.predict_h(mol)} if any(not e.exchangeable for e in envs) else {}
     for e in envs:
         c = e.atoms[0]
         d = None
-        if not e.exchangeable:  # Median aus nmrshiftdb2: feiner Schlüssel, dann grober; sonst Mitte des Bereichs
-            d = (bereiche.median("1H", chem._fkey(mol, c) + chem._flag(mol, c), True)
+        if not e.exchangeable:  # Schalentabelle (Holdout-MAE 0,24 statt 0,35 ppm), dann Median aus nmrshiftdb2: fein, grob; sonst Mitte des Bereichs
+            d = hs.get(c) or (bereiche.median("1H", chem._fkey(mol, c) + chem._flag(mol, c), True)
                  or bereiche.median("1H", chem._skey(mol, c) + chem._flag(mol, c)))
         delta[mol.classes[c]] = (e.lo + e.hi) / 2 if d is None else d
     live = {mol.classes[e.atoms[0]]: e for e in envs if not e.exchangeable}
