@@ -177,4 +177,8 @@ Hooks in `pyinstaller-hooks-contrib`). Ein eigenes Layout wäre ein großes Proj
   (Toluol ortho, Cyclohexanon C4); NMRShiftDB2-Lizenzname vor Release klären.
 - [x] M5 (20. Dezember 2026): `peakwerk/mol/editor.py`, Reiter „Zeichnen“; 10 Strukturen = RDKit-SMILES. Offen: Molfile
   aus echtem ChemDraw am Nutzer-PC prüfen.
-- [ ] M6 · [ ] M7
+- [x] M6 (20. Dezember 2026): `peakwerk/mol/references.py`, Reiter „Referenzen“; NMRShiftDB2 lokal (2 MB, 43 400
+  Verbindungen), NIST-IR/MS/Phasendaten und MassBank auf Klick, Öffnen im passenden Reiter. 10 Stoffe live geprüft.
+  Vor Release: Lizenzname NMRShiftDB2 (Datei enthält Signallisten).
+- [x] M7 (20. Dezember 2026): `peakwerk/probe.py`; Probenmolekül verteilt sich auf die Reiter, Substanzbibliothek,
+  Bericht und Publikationsexport; Projekt-Test mit drei Messungen in anderem Ordner.

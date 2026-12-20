@@ -13,7 +13,7 @@ from pathlib import Path
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from . import __version__, characterisation, crosscheck, display, i18n, series, session, style
+from . import __version__, characterisation, crosscheck, display, i18n, probe, series, session, style
 from . import ui
 from .migration import migrate_from_aprogram
 from .ui import row as ui_row
@@ -175,6 +175,9 @@ class MainWindow(QtWidgets.QMainWindow):
             if display.method_of(v) in display.NAMES:
                 display.apply(v)
         self.setCentralWidget(self._frame())
+        self.probe_label = QtWidgets.QLabel()  # Probenmolekül in der Statuszeile, in jedem Reiter sichtbar
+        self.probe_label.setStyleSheet("color: gray")
+        self.statusBar().addPermanentWidget(self.probe_label)
         self._connect_views()
         self.session_path: Path | None = None
         self.candidate_text = ""
@@ -297,8 +300,37 @@ class MainWindow(QtWidgets.QMainWindow):
         ir = self.views[1]
         self.views[11].ir_bands = lambda: [float(p["cm-1"]) for p in ir.res["peaks"]] if ir.res else []
         self.views[13].to_pxrd = lambda p: self._show(XrdView).set_reference(p)
+        self._probe_auto: dict[int, str] = {}  # id(Feld) → zuletzt vom Probenmolekül eingetragener Text
+        self.views[16].molecule_changed.connect(self._probe_changed)
         pl = self.views[7]
         self.views[9].from_pl = lambda: (pl.phi, pl.em[0].nm if pl.em else 0.0, pl.lam_ex.value(), pl.solvent.currentText())
+
+    def probe_molecule(self):
+        """(Molekül, PubChem-Stoffdaten) des Molekül-Reiters; (None, None) ohne Molekül."""
+        view = self.views[16]
+        return (view.molecule, view.props) if view.molecule else (None, None)
+
+    def probe_candidate(self) -> str:
+        """Probenmolekül als Zeile für die Kandidatenliste („SMILES Name“), sonst leer."""
+        m = self.probe_molecule()[0]
+        return f"{m.smiles} {m.name}".strip() if m else ""
+
+    def _probe_changed(self, m) -> None:
+        """Probenmolekül verteilt sich auf die Reiter: leere Felder (oder zuvor selbst eingetragene) werden vorbelegt,
+        Eingaben des Nutzers bleiben unangetastet."""
+        nmr, ir, ms = self.views[:3]
+        self.probe_label.setText(tr("Molekül: {0}").replace("{0}", probe.label(m)) if m else "")
+        self.probe_label.setToolTip(m.smiles if m else "")
+        for field, value, after in ((nmr.smiles, m.smiles if m else "", nmr._struct_changed),
+                                    (ir.smiles, m.smiles if m else "", ir._struct),
+                                    (ms.formula, m.formula if m else "", ms.calc_ea)):
+            now = field.text().strip()
+            if now and now != self._probe_auto.get(id(field)):
+                continue  # vom Nutzer eingetragen
+            if now != value:
+                field.setText(value)
+                after()
+            self._probe_auto[id(field)] = value
 
     def _inspector_buttons(self) -> None:
         for v in self.views:  # Schalter der rechten Leiste oben in jedem Inspektor, wie links
@@ -977,6 +1009,10 @@ class MainWindow(QtWidgets.QMainWindow):
             if v.path and self.belongs(v):
                 sections.append((v.title, v.plot, (f"<p>{html.escape(v.exp_line())}</p>" if v.exp_line() else "")
                                  + (ui.html_table(v.table, 30) if v.table.rowCount() else "")))
+        mol, props = self.probe_molecule()
+        if mol and sections:  # Molekül steht vor den Messungen
+            sections.insert(0, (tr("Molekül") + ": " + probe.label(mol), self.views[16].image_of(840, 640),
+                                probe.html(mol, props, self.views[16].prediction)))
         if not sections:
             QtWidgets.QMessageBox.information(self, tr("Probenbericht"), tr("Keine Messung der Probe zugeordnet (Datei → Probe und "
                                               "Zuordnung)." if self.excluded() else "Noch keine Messung geöffnet."))
@@ -1443,6 +1479,8 @@ def _smoke_deep(w: MainWindow) -> bool:
         mol.query.setText("CC(=O)Oc1ccccc1C(=O)O")
         mol.search()
         if mol.molecule is None or mol.molecule.inchikey != "BSYNRYMUTXBXSQ-UHFFFAOYSA-N" or mol.image_of(200, 150).isNull():
+            return False
+        if ir.smiles.text() != mol.molecule.smiles:  # Probenmolekül aus dem Molekül-Reiter kommt im IR-Reiter an
             return False
         ir.smiles.setText(tr("CC(C)=O"))
         ir.analyse()

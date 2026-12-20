@@ -5,11 +5,14 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import numpy as np
+import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtSvg, QtSvgWidgets, QtWidgets
 
 from .. import ui
 from ..i18n import tr
 from . import core, editor, predict, pubchem
+from .references_view import ReferencesPanel
 from .spectra_view import SpectraPanel
 
 NET_HINT = ("SMILES, InChI und Molfile werden lokal gelesen. Nur CAS-Nummer, Name, CID oder InChIKey werden an "
@@ -72,6 +75,7 @@ class CopyLabel(QtWidgets.QLabel):
 
 class MolView(QtWidgets.QWidget):
     title = "Molekül"
+    molecule_changed = QtCore.Signal(object)  # Probenmolekül (core.Molecule oder None); das Hauptfenster verteilt es
 
     def __init__(self, fetch=None):
         super().__init__()
@@ -131,6 +135,9 @@ class MolView(QtWidgets.QWidget):
         self.tabs.addTab(self.image, tr("Struktur"))
         self.tabs.addTab(self.editor, tr("Zeichnen"))
         self.tabs.addTab(ui.column(ui.button("Mit Messung vergleichen", self.compare), self.spectra), tr("Spektren"))
+        self.refs = ReferencesPanel(fetch=self.fetch, cache=cache_dir().parent / "referenzen")
+        self.refs.open_reference.connect(self.open_reference)
+        self.tabs.addTab(self.refs, tr("Referenzen"))
         body = ui.column(line, self.status, self.list, self.tabs)
         body.layout().setStretchFactor(self.tabs, 1)
         split = QtWidgets.QSplitter()
@@ -225,9 +232,11 @@ class MolView(QtWidgets.QWidget):
             self.data_note.setText(tr("Lade Stoffdaten von PubChem …"))
             ui.background(self, lambda: pubchem.fetch_props(cid, self.fetch, cache_dir()), lambda r: self._props_done(cid, r))
         self.spectra.set_molecule(m)
+        self.refs.set_molecule(m)
         if not self._editing and m is not None:
             self.editor.set_molecule(m)
         self._draw()
+        self.molecule_changed.emit(m)
 
     def _edited(self, m) -> None:
         """Zeichnung geändert (verzögert): Kennungen, Stoffdaten und Vorhersagen nachziehen, Zeichnung behalten."""
@@ -243,6 +252,43 @@ class MolView(QtWidgets.QWidget):
             self._show(m)
         finally:
             self._editing = False
+
+    def open_reference(self, ref) -> None:
+        """Referenz im passenden Reiter neben der eigenen Messung zeigen: IR als orange Referenzkurve (mit Vergleich),
+        MS und NMR als graue, nach unten gespiegelte Striche unter dem eigenen Spektrum."""
+        win = self.window()
+        views = getattr(win, "views", None)
+        if not views or not ref.x:
+            return
+        if ref.kind == "ir":
+            from ..ir.view import IrView
+
+            d = cache_dir().parent / "referenzen"
+            d.mkdir(parents=True, exist_ok=True)
+            f = d / (re.sub(r"[^\w.-]+", "_", ref.title)[:60] + ".csv")
+            f.write_text("".join(f"{x},{y}\n" for x, y in zip(ref.x, ref.y)), encoding="utf-8")
+            ir = win._show(IrView)
+            ir.set_reference(f) if ir.path else ir.open_path(f)
+        else:
+            from ..ms.view import MsView
+            from ..nmr.view import NmrView
+
+            nmr = ref.kind.startswith("nmr")
+            v = win._show(NmrView if nmr else MsView)
+            if nmr:
+                top = float(v.ds.spec.real.max()) if v.ds is not None else 1.0
+                width = 0.01 if ref.kind == "nmr1h" else 0.15
+            else:
+                top = float(np.max(v.y)) if len(v.y) else 100.0
+                width = 0.3
+            item = getattr(v, "_mol_ref", None)
+            if item is None:  # shortcut: bleibt beim Wechsel des Datensatzes stehen und skaliert nicht mit, bei Bedarf in redraw
+                item = pg.BarGraphItem(x=[], height=[], width=width, brush="#7f8c8d", pen=pg.mkPen("#7f8c8d"))
+                v.plot.addItem(item, ignoreBounds=True)
+                v._mol_ref = item
+            m = max(ref.y) or 1.0
+            item.setOpts(x=list(ref.x), height=[-0.5 * top * y / m for y in ref.y], width=width)
+        win.statusBar().showMessage(tr("Referenz gezeigt: {0}").replace("{0}", f"{ref.title} ({ref.source})"), 8000)
 
     def compare(self) -> None:
         """Vorhersage über das im NMR-Reiter geöffnete 1H- oder 13C-Spektrum legen."""
@@ -380,7 +426,8 @@ class MolView(QtWidgets.QWidget):
     # Projektdatei
     def state(self) -> dict:
         return {"query": self.query.text(), "numbers": self.numbers.isChecked(),
-                "molecule": self.molecule.to_dict() if self.molecule else None}
+                "molecule": self.molecule.to_dict() if self.molecule else None,
+                "props": self.props.to_dict() if self.molecule and self.props else None}  # Stoffdaten reisen mit
 
     def restore(self, s: dict, path=None) -> None:
         self.query.setText(str(s.get("query", "")))
@@ -390,6 +437,14 @@ class MolView(QtWidgets.QWidget):
             self._show(core.Molecule.from_dict(m) if isinstance(m, dict) else None)
         except (TypeError, ImportError):
             self._show(None)
+        p = s.get("props")
+        if self.molecule is not None and isinstance(p, dict) and p.get("cid") == self.molecule.cid:
+            try:
+                self.props = pubchem.Props.from_dict(p)
+                self.props.from_cache = True
+                self._fill()
+            except (TypeError, KeyError, ValueError):
+                self.props = None
         self.hits = [self.molecule] if self.molecule else []
         self.list.clear()
         self.list.hide()

@@ -6,7 +6,7 @@ import sqlite3
 
 from PySide6 import QtCore as C, QtWidgets as W
 
-from . import candidates, chem, substances as db
+from . import candidates, chem, probe, substances as db
 from .candidate_view import spectra
 from .ir import irlib, library as ir_library
 from .nmr import library as nmr_library
@@ -120,6 +120,16 @@ class SubstanceDialog(W.QDialog):
             self.sample.addItems([r.title for r in self.records])
         self.refresh()
 
+    @staticmethod
+    def _same_molecule(smiles, molecule) -> bool:
+        """SMILES aus dem Eingabefeld ist dasselbe Molekül wie das Probenmolekül (gleicher InChIKey)."""
+        from .mol import core as mol_core
+
+        try:
+            return bool(smiles) and mol_core.parse_local(smiles, "smiles").inchikey == molecule.inchikey
+        except (ValueError, ImportError):
+            return False
+
     def active(self):
         r = replace(self.current)
         if not self.use_ir.isChecked():
@@ -205,8 +215,11 @@ class SubstanceDialog(W.QDialog):
         smi = W.QLineEdit()
         structures = {view.smiles.text().strip() for view, active in ((self.nmr, self.use_nmr), (self.ir, self.use_ir))
                       if active.isChecked() and view.smiles.text().strip()}
+        molecule, props = self.window.probe_molecule()
         if len(structures) == 1:
             smi.setText(structures.pop())
+        elif not structures and molecule:
+            smi.setText(molecule.smiles)  # Probenmolekül aus dem Molekül-Reiter
         elif structures:
             form.addRow(W.QLabel("NMR und IR enthalten verschiedene Strukturen. Bitte Zuordnung prüfen."))
         note = W.QPlainTextEdit()
@@ -224,6 +237,8 @@ class SubstanceDialog(W.QDialog):
         while dialog.exec():
             entry.name, entry.batch = name.text(), batch.text()
             entry.smiles, entry.note = smi.text().strip(), note.toPlainText().strip()
+            if molecule and self._same_molecule(entry.smiles, molecule):
+                probe.fill_record(entry, molecule, props)
             try:
                 db.save(self.window.substance_path, entry)
             except (ValueError, sqlite3.Error, OSError) as exc:

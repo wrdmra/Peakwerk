@@ -230,3 +230,25 @@ def test_mit_messung_vergleichen(monkeypatch):
     monkeypatch.setattr(v, "window", lambda: type("W", (), {"views": [type("N", (), {"spec": spec})()]})())
     v.compare()
     assert "überlagert" in v.status.text() and v.spectra.compared.get("1H")
+
+
+def test_referenz_im_reiter_oeffnen(tmp_path, monkeypatch):
+    """Referenzen aus M6 landen im passenden Reiter: IR als Referenzkurve, MS/NMR als gespiegelte Striche."""
+    from peakwerk.app import MainWindow
+    from peakwerk.mol.references import Reference
+
+    monkeypatch.setattr(view, "cache_dir", lambda: tmp_path / "pubchem")
+
+    app()
+    w = MainWindow()
+    v = w.views[16]
+    v.open_reference(Reference("ir", "Testspektrum", "NIST", "", x=[400.0 + 4 * i for i in range(500)],
+                               y=[0.1 + (0.8 if 420 < i < 430 else 0) for i in range(500)]))
+    ir = w.views[1]
+    assert ir.path is not None and ir.path.suffix == ".csv"
+    nmr_ref = Reference("nmr1h", "Ethanol", "NMRShiftDB2", "", x=[1.2, 3.7], y=[3, 2])
+    v.open_reference(nmr_ref)
+    assert list(w.views[0]._mol_ref.opts["x"]) == [1.2, 3.7] and w.views[0]._mol_ref.opts["height"][0] < 0
+    v.open_reference(Reference("msms", "MS/MS", "MassBank", "CC BY", x=[43.0, 58.0], y=[100.0, 20.0]))
+    assert list(w.views[2]._mol_ref.opts["x"]) == [43.0, 58.0]
+    assert w.tabs.currentWidget() is w.views[2]

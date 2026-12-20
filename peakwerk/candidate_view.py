@@ -85,7 +85,7 @@ class CandidateDialog(W.QDialog):
         layout.addWidget(W.QLabel("Nur Messungen derselben Probe kombinieren. Eigene Kandidaten je Zeile als SMILES, optional mit Namen."))
         self.editor = W.QPlainTextEdit(placeholderText="CCO Ethanol\nCOC Dimethylether")
         self.editor.setMaximumHeight(90)
-        self.editor.setPlainText(window.candidate_text)
+        self.editor.setPlainText(window.candidate_text or window.probe_candidate())
         layout.addWidget(self.editor)
         actions = W.QHBoxLayout()
         self.examples = W.QCheckBox(f"Startauswahl ({len(candidates.EXAMPLES)})", checked=True)

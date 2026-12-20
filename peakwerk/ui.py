@@ -218,10 +218,13 @@ def write_report(path, title: str, intro: str, sections: list[tuple[str, object,
     for k, (head, plot, body) in enumerate(sections):
         img = ""
         if plot is not None:
-            e = ex.ImageExporter(plot.getPlotItem())
-            e.parameters()["width"] = 3000  # rund 450 dpi im PDF, scharf auch beim Hineinzoomen
-            doc.addResource(QtGui.QTextDocument.ResourceType.ImageResource, QtCore.QUrl(f"plot{k}.png"),
-                            e.export(toBytes=True))
+            if isinstance(plot, QtGui.QImage):  # fertiges Bild (Strukturbild)
+                data = plot
+            else:
+                e = ex.ImageExporter(plot.getPlotItem())
+                e.parameters()["width"] = 3000  # rund 450 dpi im PDF, scharf auch beim Hineinzoomen
+                data = e.export(toBytes=True)
+            doc.addResource(QtGui.QTextDocument.ResourceType.ImageResource, QtCore.QUrl(f"plot{k}.png"), data)
             img = f"<p><img src='plot{k}.png' width='1000'></p>"
         # ab dem zweiten Abschnitt neue Seite: sonst steht die Überschrift unten, das Bild auf der nächsten Seite
         brk = " style='page-break-before: always'" if k else ""
