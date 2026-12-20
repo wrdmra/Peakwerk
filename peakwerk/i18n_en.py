@@ -858,3 +858,14 @@ EN.update({
 })
 
 EN.update({"Basis (u)": "Base (u)", "reversibel": "reversible", "quasireversibel": "quasi-reversible", "irreversibel": "irreversible"})
+
+EN.update({
+    "Nur Teilgerüst {0} von {1} Atomen": "Only partial scaffold: {0} of {1} atoms",
+    "Zeitlimit erreicht": "Time limit reached",
+    "Elemente und Nachbarlisten müssen gleich lang und nicht leer sein.": "Elements and neighbour lists must have equal, nonzero lengths.",
+    "Ungültiger Nachbarindex im Bindungsgraphen.": "Invalid neighbour index in the bond graph.",
+    "Bindungsgraph muss ungerichtet sein.": "The bond graph must be undirected.",
+    "Atomkoordinaten müssen endlich sein und zu den Elementen passen.": "Atomic coordinates must be finite and match the elements.",
+    "Koordinaten beider Strukturen oder keine Koordinaten angeben.": "Provide coordinates for both structures or neither.",
+    "Zeitlimit muss endlich und nicht negativ sein.": "The time limit must be finite and nonnegative.",
+})

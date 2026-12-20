@@ -63,7 +63,7 @@ class StructureComparisonDialog(W.QDialog):
         try:
             result = superpose.compare(self.a, self.b, by=self.mode.currentData(), allow_inversion=self.inversion.isChecked())
         except ValueError as exc:
-            self.info.setText(tr(str(exc)))
+            self.info.setText(" · ".join(tr(part) for part in str(exc).split(" · ")))
             self.overlay.setChecked(False)
             self.table.setRowCount(0)
             return
@@ -97,7 +97,8 @@ class StructureComparisonDialog(W.QDialog):
         self.info.setText(tr("RMSD {0} Å; nicht zugeordnet A: {1}, B: {2}").format(
             f"{result.rmsd:.4f}", result.unmatched_a, result.unmatched_b) +
             (" · " + tr("Zuordnung mehrdeutig") if result.ambiguous else "") +
-            (" · " + tr("Inversion") if result.inverted else ""))
+            (" · " + tr("Inversion") if result.inverted else "") +
+            (" · " + " · ".join(tr(part) for part in result.warning.split(" · ")) if result.warning else ""))
         self.table.setSortingEnabled(False)
         self.table.setRowCount(len(result.pairs))
         worst = int(np.argmax(result.deviations))
