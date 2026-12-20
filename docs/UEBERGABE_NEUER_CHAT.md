@@ -17,7 +17,7 @@
 Erledigt: 3.14.0–3.18.0, 3.20.0. 3.19.0 teilweise (PubChem, COD ok). 3.21.0 gemessen, nicht umgesetzt. Offen, braucht Dateien/Geräte des Nutzers: nmrML/mzML gegen Schema oder Fremdprogramm, Numpress gegen Fremddatei, zweiter Windows-Rechner, echte ATR-/KBr-Spektren.
 
 ## Nicht geprüft / Risiken
-- Code von ChatGPT/DeepSeek nur über Tests und Diff-Stichproben gelesen. **Keine der neuen Oberflächen im laufenden Programm angesehen** (DC, Rechner, hkl, Strukturvergleich, DOSY-Karte, Basislinie, Entfaltung, Berichtskopf, Kernanbindungen, Pulverindizierung).
+- Fehlersuche erledigt: `docs/FEHLERSUCHE_2026-12.md` (Behobenes, bewusst Offenes, Ungeprüftes). Neue Oberflächen offscreen bedient, nicht mit echtem Bildschirm.
 - Mehrere neue Kerne nur synthetisch getestet (DOSY: kein echter Datensatz, Test übersprungen; Entfaltung: Bandenzahl bei echten, mehrdeutigen Spektren ungeprüft; Autoindex: nur Synthetik).
 - ¹³C-Vorhersage: eigene Schalenschlüssel (kein echter HOSE-Code), ohne Stereochemie, Messwerte gemischt (meist CDCl3), Lizenz des Datensatzes vor Weitergabe prüfen (wie bei `bereiche.json`).
 - Startzeit nach den neuen Reitern nur offscreen gemessen: Bau aller Ansichten 0,5 s, Import 0,8 s.
@@ -25,6 +25,5 @@ Erledigt: 3.14.0–3.18.0, 3.20.0. 3.19.0 teilweise (PubChem, COD ok). 3.21.0 ge
 - Berichtskopf: ob jeder PDF-Bericht den Kopf bekommt, nur über die gemeinsamen Helfer (`ui.py`, `series.py`, `publication_export.py`) angenommen.
 
 ## Nächste Schritte
-1. Gründliche Fehlersuche im ganzen Programm (Prompt: `docs/PROMPT_OPUS_REVIEW.md`).
-2. Pushen, Windows-Build von Hand, Artefakt installieren, Rauchtest, neue Oberflächen kurz ansehen.
-3. Release (Version erhöhen, `docs/releases/vX.Y.Z.md`, Tag) nur auf ausdrücklichen Wunsch.
+1. Neue Oberflächen im installierten Programm am echten Bildschirm ansehen.
+2. Release (Version erhöhen, `docs/releases/vX.Y.Z.md`, Tag) nur auf ausdrücklichen Wunsch.
