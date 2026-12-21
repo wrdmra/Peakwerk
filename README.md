@@ -6,7 +6,7 @@ Desktop-Programm (Windows) für NMR-, IR-, UV/Vis-, Fluoreszenz- und Massenspekt
 Der [Prüfbericht für Version 1.0.0](docs/VALIDIERUNG.md) beschreibt Referenzdaten, Sollwerte,
 Fehlergrenzen und die Grenzen der Aussagekraft für alle 15 Methodenbereiche.
 
-Die [Roadmap](docs/ROADMAP.md) beschreibt die geplanten Verbesserungen und ihre Abnahmetests; die abgeschlossene Planung 1.7.0–3.21.0 steht in [ROADMAP_2026.md](docs/ROADMAP_2026.md).
+Die [Roadmap](docs/ROADMAP.md) beschreibt die geplanten Verbesserungen und ihre Abnahmetests; abgeschlossen sind [ROADMAP_2026.md](docs/ROADMAP_2026.md) (1.7.0–3.21.0) und der [Molekül-Arbeitsplatz M1–M7](docs/ROADMAP_MOLEKUEL.md).
 
 ## Herunterladen
 
