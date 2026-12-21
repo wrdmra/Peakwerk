@@ -235,11 +235,18 @@ class Candidate:
         return hill(self.formula)
 
 
+RATIO_MASS = 200.0  # Da (neutral): darunter keine Verhältnisregeln
+
+
 def search(found: float, name: str, tol_ppm: float = 5.0, elements: str = "CHNO",
            limits: dict[str, int] | None = None, observed: list[tuple[float, float]] | None = None,
            max_n: int = 30) -> list[Candidate]:
     """Summenformeln des neutralen M, deren Ion ``name`` bei ``found`` liegt (± ``tol_ppm``).
-    Regeln (Kind & Fiehn 2007, vereinfacht): DBE ganzzahlig ≥ 0, H/C 0,2–3,1, N/C ≤ 1,3, O/C ≤ 1,2.
+    Regeln: DBE ganzzahlig ≥ 0 (Valenz); ab ``RATIO_MASS`` zusätzlich Elementverhältnisse (Kind & Fiehn 2007,
+    vereinfacht): (H + Halogen)/C ≥ 0,2 (Halogen ersetzt H), H/C ≤ 3,1, N/C ≤ 1,3, O/C ≤ 1,2. Darunter gelten die
+    Verhältnisse nicht: bei wenigen C-Atomen liegen echte Verbindungen außerhalb (CH4, Harnstoff, Ameisensäure,
+    CCl4).
+    shortcut: feste Massengrenze; große N-/O-reiche Sonderfälle (z. B. Sprengstoffe über 200 Da) fehlen weiter.
     Mit ``observed`` (Peaks des Spektrums) wird das Isotopenmuster M, M+1, M+2 verglichen."""
     limits = {"C": 80, "N": 8, "O": 16, "S": 3, "P": 2, "F": 10, "Cl": 4, "Br": 4, "I": 3, "Si": 2,
               "Na": 1, "K": 1} | (limits or {})
@@ -268,7 +275,11 @@ def search(found: float, name: str, tol_ppm: float = 5.0, elements: str = "CHNO"
             if abs(dm) > tol:
                 continue
             u = dbe(f)
-            if u < 0 or u != int(u) or not 0.2 <= h / c <= 3.1 or f.get("N", 0) > 1.3 * c or f.get("O", 0) > 1.2 * c:
+            if u < 0 or u != int(u):
+                continue
+            hx = h + sum(f.get(e, 0) for e in ("F", "Cl", "Br", "I"))
+            if target >= RATIO_MASS and not (hx >= 0.2 * c and h <= 3.1 * c and f.get("N", 0) <= 1.3 * c
+                                             and f.get("O", 0) <= 1.2 * c):
                 continue
             try:
                 calc = mz(f, name)

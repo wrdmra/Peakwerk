@@ -618,7 +618,9 @@ def _xyz_op(m: np.ndarray, t: np.ndarray) -> str:
 def shelx(text: str) -> tuple[dict[str, str], list[dict[str, list[str]]]]:
     """SHELX-Datei (.res/.ins) in dieselbe Form wie eine CIF: Kenngrößen (CIF-Namen) und Schleifen mit
     Symmetrieoperationen und Atomlagen. Liest CELL, ZERR, LATT, SYMM, SFAC, UNIT, FVAR, Atome und die R-Werte aus den
-    REM-Zeilen einer .res. shortcut: Ueq anisotroper Atome als Mittel von U11, U22, U33 und reitende H (U < 0) mit
+    REM-Zeilen einer .res. Die Kodierung 10·m + p (:func:`_fv`) gilt für Lagen, Besetzung und U-Werte. Atome in
+    ``RESI n`` heißen wie im CIF von SHELXL ``Name_n``, damit gleiche Namen verschiedener Reste eindeutig bleiben.
+    shortcut: Ueq anisotroper Atome als Mittel von U11, U22, U33 und reitende H (U < 0) mit
     0,03 Å² – genügt für Bild, Geometrie und Pulverdiagramm; für Verfeinerung SHELXL verwenden."""
     raw = text.splitlines()
     lines: list[str] = []
@@ -638,6 +640,7 @@ def shelx(text: str) -> tuple[dict[str, str], list[dict[str, list[str]]]]:
                                                  "_atom_site_u_iso_or_equiv", "_atom_site_disorder_group")}
     an: dict[str, list[str]] = {"_atom_site_aniso_label": [], **{f"_atom_site_aniso_u_{ij}": [] for ij in ANISO}}
     part = 0
+    resi = ""  # Nummer (ggf. mit Kette, „A:12“) des laufenden Rests; "" = Rest 0
     after = False  # nach HKLF folgen in einer .res nur noch R-Werte (REM) und Q-Peaks
     for ln in lines:
         tok = ln.split()
@@ -670,6 +673,9 @@ def shelx(text: str) -> tuple[dict[str, str], list[dict[str, list[str]]]]:
             unit = [float(x) for x in tok[1:]]
         elif cmd == "FVAR":
             fvars = [float(x) for x in tok[1:]] or [1.0]
+        elif cmd == "RESI":
+            resi = next((t for t in tok[1:] if re.fullmatch(r"(\w+:)?-?\d+", t)), "")
+            resi = "" if resi == "0" else resi
         elif cmd == "PART":
             part = int(float(tok[1])) if len(tok) > 1 and re.fullmatch(r"-?\d+", tok[1]) else 0
         elif cmd == "REM":
@@ -684,16 +690,17 @@ def shelx(text: str) -> tuple[dict[str, str], list[dict[str, list[str]]]]:
                 n = int(tok[1])
                 x, y, z = (_fv(float(v), fvars) for v in tok[2:5])
                 sof = _fv(float(tok[5]), fvars) if len(tok) > 5 else 1.0
-                us = [float(v) for v in tok[6:12]]
+                us = [_fv(float(v), fvars) for v in tok[6:12]]
             except ValueError:
                 continue
             if not 1 <= n <= len(sfac):
                 continue
             u = (sum(us[:3]) / 3 if len(us) >= 6 else us[0]) if us else 0.02
-            for k, v in zip(at, (tok[0], sfac[n - 1], x, y, z, sof, u if u > 0 else 0.03, part)):
+            name = f"{tok[0]}_{resi}" if resi else tok[0]
+            for k, v in zip(at, (name, sfac[n - 1], x, y, z, sof, u if u > 0 else 0.03, part)):
                 at[k].append(str(v))
             if len(us) >= 6:  # SHELX-Reihenfolge U11 U22 U33 U23 U13 U12
-                an["_atom_site_aniso_label"].append(tok[0])
+                an["_atom_site_aniso_label"].append(name)
                 for ij, v in zip(("11", "22", "33", "23", "13", "12"), us):
                     an[f"_atom_site_aniso_u_{ij}"].append(str(v))
     # LATT: positiv = zentrosymmetrisch (Inversion ergänzen), Betrag = Zentrierung

@@ -17,6 +17,7 @@ class DosyMapPanel(W.QWidget):
         self.source = None
         self.peaks = []
         self.selected = None
+        self.path = None
         self.window = W.QDoubleSpinBox(decimals=3, minimum=.001, maximum=2., value=.05, suffix=" ppm")
         self.model = W.QComboBox()
         self.model.addItem(tr("Automatisch"), "auto")
@@ -109,8 +110,10 @@ class DosyMapPanel(W.QWidget):
             results = dm.fit_peaks(spec, peaks, delta=delta, big_delta=big, window_ppm=self.window.value(), model=self.model.currentData(), method=self.method.currentData())
             ppm, logd, z = dm.map_image(spec,delta,big)
         except (ValueError, OSError) as exc:
+            self.clear()  # die Karte der vorigen Datei darf nicht als gültig stehen bleiben
             self.status.setText(tr(str(exc)))
             return
+        self.path = getattr(spec, "path", None)
         selected = self.selected
         self.peaks = results
         self.table.setRowCount(len(results))
@@ -133,6 +136,20 @@ class DosyMapPanel(W.QWidget):
         else:
             self.decay.clear()
         self.status.setText(tr("Diffusionskarte: mono-exponentielle Spaltenanpassung, keine Auflösung überlappender Diffusionsanteile."))
+
+    def clear(self):
+        self.path, self.peaks = None, []
+        self.table.setRowCount(0)
+        self.components.setRowCount(0)
+        self.decay.clear()
+        self.image.clear()
+        self.markers.clear()
+        self.status.setText("")
+
+    def check_source(self, current):
+        """``current``: Pfad des jetzt gewählten Spektrums."""
+        if self.path is not None and str(self.path) != current:
+            self.clear()
 
     @staticmethod
     def _fill(table,row,values):
