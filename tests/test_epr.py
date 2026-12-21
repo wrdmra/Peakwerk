@@ -92,3 +92,20 @@ def test_load_mt_ueber_1000_bei_q_band(tmp_path):
     f = tmp_path / "q.txt"  # 1200 mT: mit Einheit im Kopf kein Raten als Gauß
     f.write_text("Field [mT]\tI\n" + "\n".join(f"{v}\t{i}" for i, v in enumerate(np.linspace(1200, 1250, 10))))
     assert core.load(f)[0].min() == pytest.approx(1200)
+
+
+def test_frequenz_der_vorigen_datei_wird_gemeldet(tmp_path, monkeypatch):
+    from PySide6 import QtWidgets
+
+    from peakwerk.epr.view import EprView
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    v = EprView()
+    b = np.linspace(330, 340, 200)
+    f = tmp_path / "e.txt"
+    f.write_text("x")
+    monkeypatch.setattr(core, "read", lambda p: (b, np.sin(b), {"nu_ghz": 9.87}))
+    v.open_path(f)
+    assert v.nu.value() == 9.87 and "vorigen" not in v.name.text()
+    monkeypatch.setattr(core, "read", lambda p: (b, np.sin(b), {}))
+    v.open_path(f)
+    assert "vorigen Messung" in v.name.text()

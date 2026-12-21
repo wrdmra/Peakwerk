@@ -69,6 +69,8 @@ class Run:
         if bg is None:
             return x, y
         bx, by = core._average([(self.mz[k], self.inten[k]) for k in self._scans(*bg)], tol_ppm)
+        if not len(bx):  # leerer Untergrund: nichts abzuziehen
+            return x, y
         # shortcut: Abzug nur gegen den nächsten Untergrund-Peak innerhalb der Toleranz (Profil-Scans sind beim Lesen zentroidiert); Feinabzug nachrüsten bei Bedarf
         j = np.searchsorted(bx, x)
         lo, hi = np.clip(j - 1, 0, len(bx) - 1), np.clip(j, 0, len(bx) - 1)
@@ -118,23 +120,26 @@ def read_mzxml_run(path: Path) -> Run:
     import xml.etree.ElementTree as ET
 
     rows = []
-    for _, el in ET.iterparse(path):
-        if el.tag.rsplit("}", 1)[-1] != "scan":
-            continue
-        kids = {c.tag.rsplit("}", 1)[-1]: c for c in el}
-        pk = kids.get("peaks")
-        if pk is not None and (pk.text or "").strip() and el.get("retentionTime"):
-            raw = base64.b64decode(pk.text)
-            if pk.get("compressionType") == "zlib":
-                raw = zlib.decompress(raw)
-            a = np.frombuffer(raw, dtype=">f8" if pk.get("precision") == "64" else ">f4").reshape(-1, 2)
-            pm = kids.get("precursorMz")
-            rows.append((_duration(el.get("retentionTime")), int(el.get("msLevel", "1")),
-                         {"+": 1, "-": -1}.get(el.get("polarity", ""), 0),
-                         float(pm.text) if pm is not None and (pm.text or "").strip() else np.nan,
-                         *((a[:, 0].astype(float), a[:, 1].astype("f4")) if el.get("centroided") != "0"
-                           else core.centroid_profile(a[:, 0], a[:, 1]))))
-        el.clear()
+    try:
+        for _, el in ET.iterparse(path):
+            if el.tag.rsplit("}", 1)[-1] != "scan":
+                continue
+            kids = {c.tag.rsplit("}", 1)[-1]: c for c in el}
+            pk = kids.get("peaks")
+            if pk is not None and (pk.text or "").strip() and el.get("retentionTime"):
+                raw = base64.b64decode(pk.text)
+                if pk.get("compressionType") == "zlib":
+                    raw = zlib.decompress(raw)
+                a = np.frombuffer(raw, dtype=">f8" if pk.get("precision") == "64" else ">f4").reshape(-1, 2)
+                pm = kids.get("precursorMz")
+                rows.append((_duration(el.get("retentionTime")), int(el.get("msLevel", "1")),
+                             {"+": 1, "-": -1}.get(el.get("polarity", ""), 0),
+                             float(pm.text) if pm is not None and (pm.text or "").strip() else np.nan,
+                             *((a[:, 0].astype(float), a[:, 1].astype("f4")) if el.get("centroided") != "0"
+                               else core.centroid_profile(a[:, 0], a[:, 1]))))
+            el.clear()
+    except (ET.ParseError, zlib.error) as e:
+        raise ValueError(f"mzXML nicht lesbar ({Path(path).name}): {e}") from e
     return _build(rows)
 
 

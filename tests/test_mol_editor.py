@@ -387,3 +387,40 @@ def test_gui_hotspot_navigation_auswahl_kopieren(ed):
     mime = QtWidgets.QApplication.clipboard().mimeData()
     assert mime.text() == "CC"
     assert b"M  END" in bytes(mime.data("chemical/x-mdl-molfile"))
+
+
+@pytest.mark.parametrize("smiles", ["F/C=C/F", "F/C=C\\F", "CC=CC", "[2H]C([2H])([2H])Cl", "F[B-](F)(F)F", "F[P-](F)(F)(F)(F)F",
+                                    "[Na+].[Cl-]", "[BH4-].[Na+]", "[CH3]", "C[C@H](N)C(=O)O", "c1cc[nH]c1", "[NH4+]"])
+def test_rundlauf_ohne_verlust(smiles):
+    """E/Z (auch „nicht angegeben“), Isotope und Ionen überstehen Laden und Aufräumen ohne falschen Valenzfehler."""
+    s = Structure()
+    assert s.from_smiles(smiles)
+    assert s.smiles() == canon(smiles) and not s.valence_errors()
+    s.clean()
+    assert s.smiles() == canon(smiles)
+
+
+def test_aufraeumen_erhaelt_gespiegelt_gezeichnetes_stereozentrum():
+    s = Structure()
+    s.from_smiles("C[C@H](N)C(=O)O")
+    for a in s.atoms.values():  # an der Senkrechten gespiegelt, Keil und Strich getauscht: dasselbe Molekül
+        a.x = -a.x
+    s.bond_dirs = {k: ("dash" if d.startswith("wedge") else "wedge") + ("_reverse" if d.endswith("_reverse") else "")
+                   for k, d in s.bond_dirs.items()}
+    before = s.smiles()
+    s.clean()
+    assert before == canon("C[C@H](N)C(=O)O") == s.smiles()
+
+
+def test_stereozentrum_ohne_ch_beschriftung_und_ladung_loest_feste_h(ed):
+    ed.model.from_smiles("C[C@H](N)C(=O)O")
+    assert all(ed._label(i) == "" for i, a in ed.model.atoms.items() if a.element == "C")
+    s = Structure()
+    s.from_smiles("[NH4+]")
+    s.change_charge(0, -1)
+    assert s.smiles() == "N"
+
+
+def test_export_fehler_wird_gemeldet(ed, tmp_path):
+    ed.model.from_smiles("CCO")
+    assert ed.export_molfile(tmp_path / "fehlt" / "x.mol") is None and "fehlgeschlagen" in ed.status.text()

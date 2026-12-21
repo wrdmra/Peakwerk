@@ -78,7 +78,7 @@ def segments(T: np.ndarray, time: np.ndarray | None = None, seg: np.ndarray | No
         a, b = r[0], r[1]
         rate = None
         if time is not None and np.isfinite(time[[a, b - 1]]).all() and time[b - 1] > time[a]:
-            rate = abs(float(T[b - 1] - T[a]) / float(time[b - 1] - time[a])) / time_per_min
+            rate = abs(float(T[b - 1] - T[a]) / float(time[b - 1] - time[a])) * time_per_min
         out.append(Segment(_classify(T[a], T[b - 1], span), a, b, float(T[a]), float(T[b - 1]), rate))
     return out
 
@@ -95,10 +95,12 @@ def read(path: Path) -> tuple[np.ndarray, str, list[Segment]]:
     t_col, y_col, kind, rows = 0, 1, "", []
     time_col = seg_col = None
     tpm = 1.0
-    for line in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
+    header = False
+    for line in Path(path).read_text(encoding="utf-8-sig", errors="replace").splitlines():
         cells = _cells(line)
         try:
-            vals = [float(c) for c in cells if c]
+            # mit Kopfzeile bleiben leere Zellen als Lücke stehen, sonst verrutschen die Spalten
+            vals = [float(c) if c else np.nan for c in cells if c or header]
         except ValueError:
             low = [c.lower() for c in cells]
             t = [i for i, c in enumerate(low) if re.search(r"temp|°c|\bt\b", c)]
@@ -106,12 +108,13 @@ def read(path: Path) -> tuple[np.ndarray, str, list[Segment]]:
             d = [i for i, c in enumerate(low) if re.search(r"dsc|heat ?flow|wärmestrom|mw|w/g", c) and i not in t]
             if t and (m or d):
                 t_col, y_col, kind = t[0], (m or d)[0], "TGA" if m else "DSC"
+                header = True
                 tm = [i for i, c in enumerate(low) if re.search(r"time|zeit", c) and i not in t]
                 sg = [i for i, c in enumerate(low) if re.match(r"seg", c) and i not in t]
                 time_col, seg_col = (tm or [None])[0], (sg or [None])[0]
                 tpm = 60.0 if time_col is not None and re.search(r"[/\[(]\s*s\b|\bsec", low[time_col]) else 1.0
             continue
-        if len(vals) > max(t_col, y_col):
+        if len(vals) > max(t_col, y_col) and np.isfinite((vals[t_col], vals[y_col])).all():
             rows.append((vals[t_col], vals[y_col],
                          vals[time_col] if time_col is not None and len(vals) > time_col else np.nan,
                          vals[seg_col] if seg_col is not None and len(vals) > seg_col else np.nan))
@@ -181,6 +184,8 @@ def tga(t: np.ndarray, m: np.ndarray, min_loss: float = 0.5) -> Tga:
     from scipy.signal import find_peaks
     t, m = np.asarray(t, dtype=float), np.asarray(m, dtype=float)
     g, y = _grid(t, m)
+    if len(g) < 2:  # isothermes Segment: keine Temperaturrampe, also keine Stufen
+        return Tga([], None, float(100 * m[-1] / m[0]), float(t[-1]))
     y = 100 * y / y[: max(1, len(y) // 200)].mean()  # Anfangsmasse = 100 %
     dtg = -np.gradient(_smooth(y, 51), g)
     dtg_s = _smooth(dtg, 51)
@@ -220,6 +225,8 @@ def dsc(t: np.ndarray, q: np.ndarray, rate: float = 10.0, mass_mg: float = 0.0, 
     from scipy.signal import find_peaks
     t, q = np.asarray(t, dtype=float), np.asarray(q, dtype=float)
     g, y = _grid(t, q)
+    if len(g) < 2:  # isothermes Segment
+        return []
     y = _smooth(y, 15)
     sign = 1 if endo_up else -1  # endotherm nach oben bzw. unten: als positive Peaks suchen
     base = np.percentile(y, 50)

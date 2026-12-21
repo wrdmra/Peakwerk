@@ -127,11 +127,16 @@ class MolView(QtWidgets.QWidget):
         self.editor = editor.StructureEditor()
         self.editor.changed.connect(self._edited)
         self._editing = False
+        self._serial = 0  # verwirft PubChem-Antworten, wenn inzwischen etwas anderes geladen wurde
         self.spectra = SpectraPanel()
+        compare = ui.button("Mit Messung vergleichen", self.compare,
+                            "Vorhersage mit dem Spektrum im NMR- bzw. IR-Reiter überlagern")
+        compare.setProperty("ghost", True)  # flach, passt in die Höhe der Reiterleiste
+        self.spectra.tabs.setCornerWidget(compare)
         self.tabs = QtWidgets.QTabWidget()
         self.tabs.addTab(self.image, tr("Struktur"))
         self.tabs.addTab(self.editor, tr("Zeichnen"))
-        self.tabs.addTab(ui.column(ui.button("Mit Messung vergleichen", self.compare), self.spectra), tr("Spektren"))
+        self.tabs.addTab(self.spectra, tr("Spektren"))
         self.refs = ReferencesPanel(fetch=self.fetch, cache=cache_dir().parent / "referenzen")
         self.refs.open_reference.connect(self.open_reference)
         self.tabs.addTab(self.refs, tr("Referenzen"))
@@ -161,7 +166,16 @@ class MolView(QtWidgets.QWidget):
             return
         self.go.setEnabled(False)
         self.status.setText(tr("Frage PubChem …"))
-        ui.background(self, lambda: core.resolve(text, self.fetch, cache_dir()), lambda r: self._resolved(text, r))
+        self._serial += 1
+        serial = self._serial
+
+        def done(r) -> None:
+            if serial == self._serial:
+                self._resolved(text, r)
+            else:
+                self.go.setEnabled(True)
+
+        ui.background(self, lambda: core.resolve(text, self.fetch, cache_dir()), done)
 
     @staticmethod
     def _safe(fn):
@@ -185,11 +199,11 @@ class MolView(QtWidgets.QWidget):
         self.list.blockSignals(True)
         self.list.clear()
         self.list.addItems([f"{m.name or m.smiles} · {m.formula}" + (f" · CID {m.cid}" if m.cid else "") for m in result])
+        self.list.setCurrentRow(0)  # stumm: _show folgt unten einmal
         self.list.blockSignals(False)
         self.list.setVisible(len(result) > 1)
         self.status.setText(tr("{0} Treffer bei PubChem").replace("{0}", str(len(result))) if result[0].source == "PubChem"
                             else tr("Lokal gelesen ({0}).").replace("{0}", result[0].source))
-        self.list.setCurrentRow(0)
         self._show(result[0])
 
     def _choose(self, row: int) -> None:
@@ -207,6 +221,8 @@ class MolView(QtWidgets.QWidget):
     # Anzeige
     def _show(self, m: core.Molecule | None) -> None:
         self.molecule = m
+        self._serial += 1
+        self._clear_references()
         for key, label in self.values.items():
             v = getattr(m, key, None) if m else None
             if v in (None, ""):
@@ -230,25 +246,35 @@ class MolView(QtWidgets.QWidget):
             ui.background(self, lambda: pubchem.fetch_props(cid, self.fetch, cache_dir()), lambda r: self._props_done(cid, r))
         self.spectra.set_molecule(m)
         self.refs.set_molecule(m)
-        if not self._editing and m is not None:
+        if not self._editing:
             self.editor.set_molecule(m)
         self._draw()
         self.molecule_changed.emit(m)
 
     def _edited(self, m) -> None:
         """Zeichnung geändert (verzögert): Kennungen, Stoffdaten und Vorhersagen nachziehen, Zeichnung behalten."""
-        if m is None:
+        if m is None and self.editor.model.atoms:
             self.status.setText(tr("Ungültige Struktur"))
             return
+        if m is not None and self.molecule is not None and m.smiles == self.molecule.smiles:
+            return  # nur verschoben oder aufgeräumt: Name, CID und Stoffdaten behalten
         self._editing = True
         try:
-            self.hits = [m]
+            self.hits = [m] if m else []
             self.list.hide()
-            self.query.setText(m.smiles)
-            self.status.setText(tr("Gezeichnet."))
+            self.query.setText(m.smiles if m else "")
+            self.status.setText(tr("Gezeichnet.") if m else tr("Zeichnung ist leer."))
             self._show(m)
         finally:
             self._editing = False
+
+    def _clear_references(self) -> None:
+        """Gespiegelte Referenzstriche gehören zum vorigen Molekül: aus NMR- und MS-Reiter nehmen."""
+        for v in getattr(self.window(), "views", None) or []:
+            item = getattr(v, "_mol_ref", None)
+            if item is not None:
+                v.plot.removeItem(item)
+                v._mol_ref = None
 
     def open_reference(self, ref) -> None:
         """Referenz im passenden Reiter neben der eigenen Messung zeigen: IR als orange Referenzkurve (mit Vergleich),
@@ -301,11 +327,18 @@ class MolView(QtWidgets.QWidget):
             else:
                 self.status.setText(tr("Im IR-Reiter ist kein vergleichbares IR-Spektrum geöffnet."))
             return
-        spec = getattr(views[0], "spec", None) if views else None
-        if spec is None or spec.nucleus not in ("1H", "13C"):
+        page = self.spectra.tabs.currentWidget()
+        wanted = next((k for k in ("1H", "13C") if self.spectra.pages[k] is page), None)
+        nmr = views[0] if views else None
+        specs = [s for d in [getattr(nmr, "ds", None), *getattr(nmr, "sets", [])]
+                 if (s := getattr(d, "spec", None)) is not None and getattr(s, "nucleus", "") in ("1H", "13C")
+                 and hasattr(s, "real")]
+        spec = next((s for s in specs if s.nucleus == wanted), specs[0] if specs else None)  # Kern des offenen Reiters zuerst
+        if spec is None:
             self.status.setText(tr("Im NMR-Reiter ist kein 1H- oder 13C-Spektrum geöffnet."))
         else:
-            self.spectra.overlay(spec.ppm, spec.real, spec.nucleus)
+            self.spectra.overlay(spec.ppm, spec.real, spec.nucleus, spec.mhz)
+            self.spectra.tabs.setCurrentWidget(self.spectra.pages[spec.nucleus])
             self.status.setText(tr("Messung überlagert: {0}").replace("{0}", spec.nucleus))
 
     def _props_done(self, cid: int, result) -> None:
@@ -393,6 +426,16 @@ class MolView(QtWidgets.QWidget):
         renderer.render(p)
         p.end()
         return img
+
+    def save_image(self, path: Path) -> bool:
+        """Strukturbild als PNG oder SVG (nach Endung) schreiben."""
+        if path.suffix.lower() != ".svg":
+            return self.image_of(1680, 1280).save(str(path))
+        try:
+            path.write_text(core.svg(self.molecule, 840, 640, self.numbers.isChecked()), encoding="utf-8")
+        except OSError:
+            return False
+        return True
 
     def copy_image(self) -> None:
         if self.molecule is not None:

@@ -116,3 +116,34 @@ def test_stern_volmer_dialog_und_sitzung(tmp_path):
     w2 = MainWindow()
     session.load(w2, s)
     assert w2.views[9].exp_line() == d.exp_line()
+
+
+def test_einheit_irf_und_stern_volmer(tmp_path, monkeypatch):
+    import numpy as np
+    from PySide6 import QtWidgets
+
+    from peakwerk.decay import core
+    from peakwerk.decay.view import DecayView
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    warn = []
+    monkeypatch.setattr(QtWidgets.QMessageBox, "warning", lambda *a: warn.append(a))
+
+    def csv(name, x, y):
+        f = tmp_path / name
+        f.write_text("".join(f"{a};{b}\n" for a, b in zip(x, y)))
+        return f
+
+    t = np.arange(500) * 1e-10
+    s = csv("s.csv", t, 1000 * np.exp(-t / 5e-9) + 1)
+    v = DecayView()
+    v.unit.setCurrentText("µs")
+    v.open_path(s)
+    assert v.unit.currentText() == "ns"  # Sekunden wurden in ns umgerechnet
+    v.set_irf(csv("fern.csv", np.arange(1000, 1050), np.ones(50)))
+    assert warn and v.irf_path is None and "Ohne IRF" in v.irf_label.text()
+    irf = csv("irf.csv", np.arange(50) * 0.1, 1000 * np.exp(-((np.arange(50) - 20) / 3) ** 2))
+    v.set_irf(irf)
+    irf.unlink()
+    v.open_path(s)
+    assert v.irf_path is None and "Ohne IRF" in v.irf_label.text()
+    assert core.stern_volmer([1, 1, 1], [1, 2, 3]) is None

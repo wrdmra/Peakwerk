@@ -230,8 +230,8 @@ class PlView(QtWidgets.QWidget, BaselineMixin):
         if not len(self.x):
             return
         lo = self._start()
-        top = float(self.y[self.x >= lo].max()) if (self.x >= lo).any() else float(self.y.max())
-        self.curve.setData(self.x, self.y / (top or 1))
+        top = (float(self.y[self.x >= lo].max()) if (self.x >= lo).any() else float(self.y.max())) or 1.0
+        self.curve.setData(self.x, self.y / top)
         self.em = core.maxima(self.x, self.y, lo, self.rel.value())
         _fill(self.table, [[f"{b.nm:.1f}", f"{100 * b.a / top:.0f}",
                             "–" if (w := core.fwhm(self.x, self.y, b.nm)) is None else f"{w:.0f}"] for b in self.em])

@@ -743,3 +743,58 @@ def test_alte_restdichte_peaks_aus_aprogram_lesbar():
     text = "data_x\n_cell_length_a 5\nloop_\n_aprogram_peak_label\n_aprogram_peak_height\nQ1 0.5\nQ2 0.3\n"
     lp = core._loop(core.loops(text), "_peakwerk_peak_label")
     assert lp["_peakwerk_peak_label"] == ["Q1", "Q2"] and lp["_peakwerk_peak_height"] == ["0.5", "0.3"]
+
+
+STRICH = """data_x
+_cell_length_a 10.000(1)
+_cell_length_b 10
+_cell_length_c 10
+_cell_angle_alpha 90
+_cell_angle_beta 90
+_cell_angle_gamma 90
+loop_
+_symmetry_equiv_pos_as_xyz
+x,y,z
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+C1 C 0.1000(1) 0.1 0.1
+C2 C 0.2500(1) 0.1 0.1
+
+C1' ? 0.5000(9) 0.5 0.5
+C2' C 0.6500(9) 0.5 0.5
+D1 D 0.8 0.8 0.8
+H9 H ? ? ?
+loop_
+_geom_bond_atom_site_label_1
+_geom_bond_atom_site_label_2
+_geom_bond_distance
+C1' C2' 1.5000(7)
+"""
+
+
+def test_strichnamen_leerzeilen_und_fehlende_koordinaten():
+    d = core.parse(STRICH)
+    lps = core.loops(STRICH, d)
+    s = core.structure(d, lps, False)
+    assert s.labels == ["C1", "C2", "C1'", "C2'", "D1"]  # Leerzeile beendet nichts, H ohne Lage entfällt
+    assert s.elements[-1] == "H"
+    assert [b[2] for b in core.geometry_text(s, d, lps)[0]] == ["1.5000(14)", "1.5000(7)"]
+    assert core.measure(s, [2, 3], core.geom_esd(lps)) == "C1'–C2'  1.5000(7) Å"
+
+
+def test_shelx_mehrzeilige_fvar(tmp_path):
+    text = """CELL 0.71073 10 10 10 90 90 90
+SFAC C
+FVAR 0.5 0.7
+FVAR 0.3
+C1 1 0.1 0.2 0.3 21.0 0.05
+C2 1 0.3 0.2 0.3 31.0 0.05
+HKLF 4
+"""
+    (tmp_path / "f.res").write_text(text)
+    sites = core._sites(core.read(tmp_path / "f.res")[1])
+    assert [x[3] for x in sites] == pytest.approx([0.7, 0.3])

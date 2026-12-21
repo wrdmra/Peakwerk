@@ -91,3 +91,28 @@ def test_gui_laden_bereich_sitzung(lc_file):
     w.restore(s, lc_file)
     assert w.region.getRegion() == pytest.approx((19, 21)) and w.eic_text.text() == v.eic_text.text()
     w.restore({"formula": "C2H6O"}, None)  # alte Sitzung ohne "lc"
+
+
+def test_defektes_mzxml_und_leere_scans(tmp_path):
+    p = tmp_path / "kaputt.mzXML"
+    p.write_text("<mzXML><msRun><scan msLevel='1'")
+    for read in (lcms.read_run, core.read_spectrum):
+        with pytest.raises(ValueError):
+            read(p)
+    empty = np.zeros(0)
+    r = lcms.Run(np.array([0.0, 1.0]), np.array([1, 1]), np.array([1, 1]), np.full(2, np.nan),
+                 [np.array([100.0]), empty], [np.array([5.0]), empty])
+    assert list(r.spectrum(0, 0, bg=(1, 1))[0]) == [100.0]
+
+
+def test_ansicht_nullspektrum_und_gemessenes_mz(tmp_path):
+    from PySide6 import QtWidgets
+
+    from peakwerk.ms.view import MsView
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    v = MsView()
+    for name, text in (("a.csv", "100;1\n200;9\n"), ("b.csv", "300;9\n400;1\n")):
+        (tmp_path / name).write_text(text, encoding="utf-8-sig")
+        v.open_path(tmp_path / name)
+    assert v.found.text() == "300.0000" and len(v.x) == 2 and app
+    v._show_spectrum(np.zeros(0), np.zeros(0))  # leerer Scan stürzt nicht ab

@@ -6,6 +6,7 @@ HMBC-Kontakte; je Protonensignal: Kohlenstoff, COSY-Partner, HMBC-Kohlenstoffe.
 
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -156,6 +157,7 @@ def assign(h1: core.Spectrum | None, c13: core.Spectrum | None, dept135: core.Sp
         notes.append("Kein 13C-Spektrum: nur protonierte Kohlenstoffe aus dem HSQC.")
 
     # Multiplizität aus DEPT (unabhängig vom HSQC); DEPT erst auf das 13C ausrichten
+    dept135, dept90 = copy.copy(dept135), copy.copy(dept90)  # align verschiebt: nicht die geöffneten Spektren ändern
     for d in (dept135, dept90):
         if d is not None and carbons:
             align(d, [c.ppm for c in carbons])

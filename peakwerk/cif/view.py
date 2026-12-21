@@ -104,10 +104,10 @@ class CifView(QtWidgets.QWidget):
         g.addLayout(cells)
         self.pack_info = ui.muted("")
         g.addWidget(self.pack_info)
-        g.addWidget(ui.button("Verfeinerungen vergleichen", lambda: self.tabs.setCurrentWidget(self.comparison)))
-        g.addWidget(ui.button("Kontakte und H-Brückennetze", lambda: self.tabs.setCurrentWidget(self.neighbor_page)))
-        g.addWidget(ui.button(tr("Zwei Verfeinerungen vergleichen …"), self.refinement_dialog))
-        g.addWidget(ui.button("RMSD zu anderer Struktur …", self.rmsd_dialog,
+        # Kontakte, Ringe und Verfeinerungsliste haben eigene Reiter, hier nur, was es dort nicht gibt
+        other = ui.column(
+            ui.button("Zwei Verfeinerungen vergleichen …", self.refinement_dialog),
+            ui.button("RMSD zu anderer Struktur …", self.rmsd_dialog,
                               "Zweite Struktur wählen, Atome nach Bezeichnung zuordnen, überlagern und Abstände zeigen"))
         for w in (self.grow, self.minor, self.show_h, self.show_hb, self.show_poly, self.show_cell, self.show_peaks):
             if w not in (self.grow, self.minor, self.show_peaks):
@@ -125,16 +125,17 @@ class CifView(QtWidgets.QWidget):
             along.addWidget(ui.button(ax, lambda k=k: self.plot.view_along(k), f"Struktur entlang der Achse {ax} "
                                       "ausrichten (für Packungsbilder)"), 1)
         g.addLayout(along)
-        g.addWidget(ui.button("Ringe und π–π-Kontakte", lambda: self.tabs.setCurrentWidget(self.ring_page)))
         self.filter_button = ui.button("Atomfilter …", self._filter_atoms)
         g.addWidget(self.filter_button)
         row = QtWidgets.QHBoxLayout()
         row.addWidget(ui.button("Ebene A setzen", lambda: self._plane(False), "Mindestens drei Atome anklicken"))
+        tools = QtWidgets.QVBoxLayout()
         row.addWidget(ui.button("Mit B vergleichen", lambda: self._plane(True), "Zweite Gruppe anklicken und Ebenenwinkel messen"))
-        g.addLayout(row)
+        tools.addWidget(ui.muted("Klick auf 2–4 Atome: Abstand, Winkel, Torsion, ab 5: Ebene; Klick ins Leere: aufheben."))
+        tools.addLayout(row)
         self.plane_hint = ui.muted("")
-        g.addWidget(self.plane_hint)
-        g.addWidget(ui.button("Messung merken", self.keep_measure,
+        tools.addWidget(self.plane_hint)
+        tools.addWidget(ui.button("Messung merken", self.keep_measure,
                               "Die angezeigte Messung (Abstand, Winkel, Torsion, Ebene) in die Liste „Messungen“ "
                               "übernehmen; die Liste kommt in den PDF-Bericht"))
         self.bond_width = QtWidgets.QSpinBox(minimum=50, maximum=250, singleStep=10, value=100, suffix=" %")
@@ -154,12 +155,13 @@ class CifView(QtWidgets.QWidget):
         figure.addRow(self.transparent)
         figure.addRow(ui.button("Bildunterschrift …", self._show_caption))
         figure.addRow(ui.button("Bild speichern …", lambda: self.window().export_image(), "PNG, SVG oder einseitiges PDF"))
-        g.addWidget(ui.muted("Ziehen dreht, Mausrad zoomt, Doppelklick zeigt alles. Maus über einem Atom: Daten; "
-                             "Klick auf 2–4 Atome: Abstand, Winkel, Torsion, ab 5: Ebene; Klick ins Leere: aufheben."))
+        g.addWidget(ui.muted("Ziehen dreht, Mausrad zoomt, Doppelklick zeigt alles. Maus über einem Atom: Daten."))
         side = ui.inspector(
             ui.column(ui.button("Struktur öffnen …", self.open_dialog, "CIF aus SHELXL/Olex2 oder SHELX .res/.ins",
                                 primary=True), self.name),
-            ui.Section("Abbildung", figure, open_=False), ui.Section("Ansicht", g), ui.Section("Absatz", f))
+            ui.Section("Ansicht", g), ui.Section("Messen", tools, open_=False),
+            ui.Section("Mit anderer Struktur vergleichen", other, open_=False),
+            ui.Section("Abbildung", figure, open_=False), ui.Section("Absatz", f))
 
         self.table = _table(["Größe", "Wert"])
         self.bond_table = _table(["Atom 1", "Atom 2", "d / Å"])
@@ -256,6 +258,8 @@ class CifView(QtWidgets.QWidget):
             self.show_poly.blockSignals(False)
             self.plot.show_poly = self.show_poly.isChecked()  # _build zeichnet gleich neu
         self.path = path
+        if getattr(self, "_rmsd_dialog", None):  # Vergleich gehört zur alten Struktur
+            self._rmsd_dialog.close()
         self.maps.reset()
         self.comparison.reset()
         peaks = core._loop(self.lps, "_peakwerk_peak_label")
@@ -296,7 +300,7 @@ class CifView(QtWidgets.QWidget):
         if s is None:
             return
         elements = sorted(set(s.elements))
-        keys = ["@" + s.labels[i].rstrip("'") for i in self.plot.selection]
+        keys = ["@" + s.name(i) for i in self.plot.selection]
         if keys:
             elements.insert(0, "Ausgewählte Atome")
         choice, ok = QtWidgets.QInputDialog.getItem(self, "Atomfarbe", "Element oder Auswahl", elements, 0, False)

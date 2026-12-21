@@ -123,6 +123,7 @@ def make_plot(xlabel: str) -> tuple[SpectrumPlot, SpectrumViewBox]:
         ax.setPen(pg.mkPen("#d6d4cf"))
         ax.setTextPen(pg.mkPen("#787774"))
     w.getPlotItem().hideAxis("left")
+    w.getPlotItem().layout.setContentsMargins(1, 1, 1, 6)  # pyqtgraph setzt den Achsentitel 5 px unter die Achse
     w.showGrid(x=False, y=False)
     return w, vb
 

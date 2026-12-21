@@ -21,7 +21,7 @@ Für Windows stehen [Installer und portable ZIP-Datei im neuesten Release](https
    Elternordner. Bei mehreren Spektren desselben Kerns wird das aktive verwendet oder der Kern ausgelassen.
    Ohne vorhandene Multipletts oder Peaks wertet der Vergleich die 1D-Spektren vorübergehend aus.
 2. IR-Spektrum analysieren. Im MS-Reiter bei Bedarf die neutrale Summenformel oder das gemessene m/z mit
-   passendem Ion und Toleranz eintragen. Im **Menü → Strukturaufklärung** prüfen, ob alle aktivierten
+   passendem Ion und Toleranz eintragen. Im **Menü → Probe → Strukturaufklärung** prüfen, ob alle aktivierten
    Messungen zur selben Probe gehören. Fremde Messungen abwählen.
 3. Kandidaten ergänzen, etwa `CCO Ethanol` und `COC Dimethylether`, jeweils eine Zeile. **Strukturen vergleichen**
    aktualisiert die Tabelle. Eine Zeile auswählen, um Messwerte, offene Zuordnungen und Abweichungen zu sehen.
@@ -101,7 +101,7 @@ Lösungsmittelreste. Sie ersetzt keine quantitative Reinheitsbestimmung.
 
 ## Experimentalteil und Supporting Information (Strg+Umschalt+E)
 
-Unter **Menü → Publikation und Supporting Information** den Titel eintragen, Sprache und Vorlage wählen
+Unter **Menü → Berichte → Publikation und Supporting Information** den Titel eintragen, Sprache und Vorlage wählen
 und die Durchführung ergänzen. Die Angaben aus **Charakterisierung** werden übernommen. Titel,
 Durchführung, Sprache und Stil werden in der Auswertung gespeichert. Bei jedem Öffnen des Dialogs
 die Auswahl der Messungen kontrollieren. Die Häkchen gelten jeweils für diesen Export.
@@ -125,7 +125,7 @@ gezeichnet. Bei weiteren Diagrammen vor dem Export den sichtbaren Ausschnitt pr�
 
 ## Messreihe (mehrere Proben)
 
-**Menü → Messreihe** wertet Reaktionsreihen und Chargen gemeinsam aus. Zuerst **Ordner einlesen …** wählen.
+**Menü → Probe → Messreihe** wertet Reaktionsreihen und Chargen gemeinsam aus. Zuerst **Ordner einlesen …** wählen.
 Jeder Unterordner wird zu einer Probe. Erkannt werden das erste ¹H-Experiment (Bruker), eine IR-Datei
 (JCAMP, SPA) und ein Chromatogramm (CSV/TXT mit „hplc“, „gc“ oder „lc“ im Namen). Mehrdeutige oder
 fehlende Dateien bleiben offen und lassen sich mit **Datei zuordnen …** setzen.
@@ -208,7 +208,7 @@ Im NMR-Bereich:
 
 ## Anzeige anpassen
 
-**Menü → Anzeige dieser Methode …** gilt für die gerade gezeigte Methode und bleibt nach dem Neustart erhalten:
+**Menü → Ansicht → Anzeige dieser Methode …** gilt für die gerade gezeigte Methode und bleibt nach dem Neustart erhalten:
 Farbe und Breite der Messkurve, Gitterlinien und ob Werte und Beschriftungen im Diagramm erscheinen. Im NMR
 zusätzlich einzeln: Peakwerte, Multipletts, Gruppennamen im ganzen Spektrum, Integralklammern mit Werten,
 Integralkurven sowie die Farben von Peakwerten und Integralen. „Standardwerte“ stellt die Vorgaben wieder her, „Übernehmen“ speichert.
@@ -285,7 +285,7 @@ Kennungen, Tabelle bekannter und vorhergesagter Werte mit Quelle).
   Basislinie die Integrale (Klammer und Wert), über den Signalen die Integralkurven. Im ganzen Spektrum steht je
   Fragment ein Gruppenname über allen seinen Signalen (z. B. „para-disubstituierter Aromat“, „Isobutyl“).
   Überlappende Beschriftungen werden seitlich verteilt und nach jedem Zoom neu gesetzt. Im IR stehen die
-  Bandenwerte ebenso in einer eigenen Zeile mit Führungslinie. Was davon erscheint, stellt **Menü → Anzeige dieser
+  Bandenwerte ebenso in einer eigenen Zeile mit Führungslinie. Was davon erscheint, stellt **Menü → Ansicht → Anzeige dieser
   Methode …** ein.
 - **Signaltabelle mit dem Mausrad:** über der Tabelle nach unten drehen verkleinert zuerst das Spektrum, damit mehr
   Signale sichtbar werden, danach scrollt die Tabelle. Zurück nach oben wächst das Spektrum wieder.
@@ -333,7 +333,7 @@ Kennungen, Tabelle bekannter und vorhergesagter Werte mit Quelle).
   nötigen D1 (z. B. 90°-Puls alle 3,5 s: ~29 % zu klein; zg30 mit D1 1 s: praktisch quantitativ).
 - **CHCl3 in konzentrierten Proben**: wie viel der Linie bei 7.26 wirklich CHCl3 ist, wird aus den
   13C-Satelliten (±104,5 Hz, je 0,555 %) geschätzt; nur dieser Anteil wird abgezogen.
-- **Stapelauswertung** (Menü → „NMR-Datenordner stapelweise auswerten …“): alle 1D-Experimente eines Ordners mit
+- **Stapelauswertung** (Menü → Werkzeuge → „NMR-Datenordner stapelweise auswerten …“): alle 1D-Experimente eines Ordners mit
   vielen Proben – Referenz auf das Lösungsmittel, Multipletts (1H) bzw. Peaks (13C, 19F, 31P), fertige
   Experimentalzeile, Restlösungsmittel in mol-% und Hinweise – als CSV für Excel (Semikolon, öffnet per Doppelklick).
   2D und DEPT/APT werden übersprungen; ein defektes Experiment steht mit Fehlertext in der Tabelle.
@@ -398,8 +398,8 @@ Multipletts, Literaturtext, qNMR-Eingaben, 2D-Schwellen und Kreuzpeaks, IR-Einst
 Williamson–Hall-Auswahl und Tabellenwerte aus DOSY, UV-Kalibrierung und Arrhenius/Eyring. Die Spektren werden beim Öffnen wieder
 aus den Bruker-Ordnern gelesen (auch wenn Ordner und Auswertung zusammen verschoben wurden). Beim Beenden fragt das
 Programm nach, wenn etwas ungespeichert ist. **Strg+E** exportiert das Spektrum als PNG (2400 px) oder SVG.
-**Menü → Bericht als PDF** (Strg+P) schreibt für das aktuelle 1D-Spektrum eine A4-Seite mit Kopfdaten, Spektrum,
-Zeile für den Experimentalteil, Integralen, Multipletts und Peaks. **Menü → 1D-Spektrum als JCAMP-DX exportieren** schreibt ein `.jdx` (JCAMP-DX 5.01) für MestReNova, ACD/Labs
+**Menü → Berichte → Bericht als PDF** (Strg+P) schreibt für das aktuelle 1D-Spektrum eine A4-Seite mit Kopfdaten, Spektrum,
+Zeile für den Experimentalteil, Integralen, Multipletts und Peaks. **Menü → Exportieren → 1D-Spektrum als JCAMP-DX exportieren** schreibt ein `.jdx` (JCAMP-DX 5.01) für MestReNova, ACD/Labs
 und Datenbanken. NMR-Spektren als JCAMP-DX (`.jdx`, `.dx`; x in Hz oder ppm) lassen sich auch öffnen –
 sie landen automatisch im NMR-Teil, IR-JCAMP weiter im IR-Teil. Ebenso lassen sich 1D-FIDs und -Spektren anderer
 Hersteller öffnen: JEOL Delta (`.jdf`), Varian/Agilent-Ordner (`fid` + `procpar`) und NMRPipe (`.fid`, `.ft`, `.ft1`);
@@ -581,7 +581,7 @@ Tab, `;` oder `,`, auch Dezimalkomma) oder AIA/ANDI-`.cdf` (netCDF-3, ASTM E1947
 
 ## Charakterisierung für den Experimentalteil
 
-**Menü → Charakterisierung für den Experimentalteil …** (Strg+K, `peakwerk/characterisation.py`) setzt alle fertigen
+**Menü → Berichte → Charakterisierung für den Experimentalteil …** (Strg+K, `peakwerk/characterisation.py`) setzt alle fertigen
 Zeilen der offenen Auswertungen zu einem Absatz zusammen, in der üblichen Reihenfolge Probe, ¹H, ¹³C, ¹⁹F, ³¹P, IR,
 UV/Vis, HRMS, Elementaranalyse, HPLC/GC (je Kern das gewählte Spektrum, DEPT/APT und Differenzspektren nicht). Oben im Fenster
 stehen die Probenangaben: **Ausbeute** (Masse und theoretische Stoffmenge; Molmasse aus der Formel im MS-Reiter oder
@@ -831,7 +831,7 @@ Im Charakterisierungsdialog (Zeile „Evans“): Verschiebung Δδ des Referenzs
 
 ## Probenbericht (alle Methoden)
 
-**Menü → Probenbericht (alle Methoden) als PDF …** (Strg+Umschalt+P): ein PDF für die ganze Probe – vorn der
+**Menü → Berichte → Probenbericht (alle Methoden) als PDF …** (Strg+Umschalt+P): ein PDF für die ganze Probe – vorn der
 Charakterisierungsabsatz und die Befunde der Gesamtprüfung, danach je Methode mit Daten (NMR, IR, MS/EA, UV/Vis,
 HPLC/GC, TGA/DSC, PXRD, Fluoreszenz, CV, Lebensdauer, EPR, Raman, CD, CIF, DLS) eine Seite mit Spektrum/Kurve, Experimentalzeile und Ergebnistabelle.
 Dateiname-Vorschlag ist der Probenname. Diagramme stehen in allen PDF-Berichten verlustfrei und mit rund 450 dpi
@@ -839,7 +839,7 @@ im Dokument, damit Linien und Multipletts auch beim Hineinzoomen scharf bleiben.
 
 ## Probe gesamt prüfen (alle Methoden)
 
-**Menü → Probe gesamt prüfen …** (`peakwerk/crosscheck.py`) prüft die offenen NMR-Daten gegen die IR-Gruppen:
+**Menü → Probe → Probe gesamt prüfen …** (`peakwerk/crosscheck.py`) prüft die offenen NMR-Daten gegen die IR-Gruppen:
 C=O ↔ 13C 160–220 ppm, C≡N ↔ 115–125 ppm, breite O–H/N–H ↔ austauschbares 1H, Aromat ↔ 1H 6,5–8,5 ppm. Mit SMILES
 kommen Summenformel/DBE, H-Bilanz und IR-Strukturabgleich dazu; ist im MS-Reiter ein m/z eingetragen, wird die
 HRMS-Abweichung gegen die Toleranz des MS-Reiters geprüft und eine dort eingetragene Formel mit der aus dem SMILES verglichen. Eingegebene

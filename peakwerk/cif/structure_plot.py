@@ -114,10 +114,10 @@ class StructurePlot(pg.PlotWidget):
         return self.colors.get(element, core.COLOR.get(element, "#e0a0c0"))
 
     def bond_key(self, i, j):
-        return "–".join(sorted(self.s.labels[k].rstrip("'") for k in (i, j)))
+        return "–".join(sorted(self.s.name(k) for k in (i, j)))
 
     def atom_color(self, i):
-        return self.colors.get("@" + self.s.labels[i].rstrip("'"), self.color(self.s.elements[i]))
+        return self.colors.get("@" + self.s.name(i), self.color(self.s.elements[i]))
 
     # Hauptachsen-Ringe kosten je anisotropem Atom und Drehschritt Zeit; große Packungen ohne Ringe
     RIM_MAX = 600

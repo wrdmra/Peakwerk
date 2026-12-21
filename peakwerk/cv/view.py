@@ -182,7 +182,7 @@ class CvView(QtWidgets.QWidget):
             for k, line in enumerate(lines):
                 sep = ";" if ";" in line else "\t" if "\t" in line else ","
                 cols = [c.strip().lower() for c in line.split(sep)]
-                current = next((c for c in cols if re.search(r"current|^i\b",c)), "")
+                current = next((c for c in cols if re.search(core.CURRENT_COLUMN,c)), "")
                 if current:
                     unit = re.search(r"[(/\[]\s*(µa|μa|ua|na|pa|ma)\b", current)
                     factor = {"µa": 1e-6, "μa": 1e-6, "ua": 1e-6, "na": 1e-9, "pa": 1e-12, "ma": 1e-3}[unit[1]] if unit else 1.0

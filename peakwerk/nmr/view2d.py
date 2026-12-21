@@ -28,7 +28,7 @@ POS_COLORS = _ramp((140, 170, 255), (10, 30, 140))  # positiv: blau, hell → du
 NEG_COLORS = _ramp((255, 160, 150), (150, 20, 10))  # negativ (z. B. CH2 im editierten HSQC): rot
 
 
-@dataclass
+@dataclass(eq=False)  # Vergleich nach Identität, siehe view.Dataset
 class Dataset2D:
     spec: core2d.Spectrum2D
     level: float = 0.0  # Absolutwert der untersten Konturlinie

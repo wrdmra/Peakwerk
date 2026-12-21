@@ -126,6 +126,9 @@ class ReferencesPanel(QtWidgets.QWidget):
                 it.setToolTip(text if c in (1, 3, 4) else ref.url if c == 2 else "")
                 self.table.setItem(r, c, it)
         self.table.resizeColumnsToContents()
+        self.table.setColumnWidth(3, min(self.table.columnWidth(3), 180))  # lange Lizenztexte: voll im Tooltip
+        if self.refs:
+            self.table.selectRow(0)
         self.table.blockSignals(False)
         self._preview()
 

@@ -83,7 +83,8 @@ def g_factor(bands: list[Band], absorbance: tuple[np.ndarray, np.ndarray] | None
             b.g = b.value / (a / (c_mol_l * d_cm))
 
 
-def exp_line(bands: list[Band], solvent: str = "", c_mol_l: float = 0.0, converted: bool = True) -> str:
+def exp_line(bands: list[Band], solvent: str = "", c_mol_l: float = 0.0, converted: bool = True,
+             unit: str = "mdeg") -> str:
     """'CD (MeCN, c = 1.0 × 10^−4 M): λ (Δε) = 254 (+12.3), 290 (−4.5) nm.'"""
     if not bands:
         return ""
@@ -93,6 +94,7 @@ def exp_line(bands: list[Band], solvent: str = "", c_mol_l: float = 0.0, convert
     else:
         c = ""
     head = ", ".join(x for x in (solvent.strip(), c) if x)
-    q = "Δε" if converted else "θ"
-    vals = ", ".join(f"{b.nm:.0f} ({b.value:+.1f})".replace("-", "−") for b in bands)
+    q = "Δε" if converted else "ΔA" if unit == "ΔA" else "θ"
+    fmt = "+.1e" if q == "ΔA" else "+.1f"  # ΔA liegt bei 1e-4
+    vals = ", ".join(f"{b.nm:.0f} ({b.value:{fmt}})".replace("-", "−") for b in bands)
     return f"CD{f' ({head})' if head else ''}: λ ({q}) = {vals} nm."

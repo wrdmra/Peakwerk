@@ -40,3 +40,55 @@ def test_zoom_laesst_kurve_sichtbar():
         app.processEvents()
         x, y = v.curve.getData()
         assert ((x >= lo) & (x <= hi)).sum() > 50
+
+
+def test_differenz_wird_nicht_aus_fid_ersetzt(monkeypatch):
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    seen = []
+    monkeypatch.setattr(QtWidgets.QMessageBox, "information", lambda *a: seen.append(a[2]))
+    v = NmrView()
+    v.open_path(DATA / "ibuprofen_1h")
+    v.open_path(DATA / "ibuprofen_1h")
+    v.list.setCurrentRow(0)
+    v.list.item(1).setSelected(True)
+    v._difference()
+    diff = v.ds
+    v._reprocess()
+    assert seen and v.ds is diff and diff.spec.derived
+
+
+def test_wechsel_leert_sn_und_gescheitertes_laden_behaelt_auswahl(monkeypatch):
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    monkeypatch.setattr(QtWidgets.QMessageBox, "warning", lambda *a: None)
+    v = NmrView()
+    v.open_path(DATA / "ibuprofen_1h")
+    v._sino()
+    assert v.snr.text()
+    v.open_path(DATA / "ibuprofen_13c")
+    v.list.setCurrentRow(1)
+    assert not v.snr.text() and v.ph0_slider.value() == (round(v.ph0.value() * 10) if abs(v.ph0.value()) <= 180 else 0)
+
+    def kaputt(*a, **k):
+        raise ValueError("kaputt")
+
+    monkeypatch.setattr("peakwerk.nmr.core.load", kaputt)
+    v.open_path(DATA / "ibuprofen_1h")
+    assert v.list.currentRow() == 1 and v.ds is v.sets[1]
+
+
+def test_kalibrierung_bleibt_nach_loeschen_und_negative_ppm_springt_richtig():
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    v = NmrView()
+    v.open_path(DATA / "ibuprofen_1h")
+    v._auto()
+    v._auto_integrals()
+    v._calibrate(v.ds.integrals[0][2], 8)
+    zweite = v.int_table.item(1, 2).text()
+    v.int_table.selectRow(0)
+    v._remove(v.int_table, v.ds.integrals)
+    assert v.int_table.item(0, 2).text() == zweite
+
+    v.peak_table.setRowCount(1)
+    v.peak_table.setItem(0, 0, QtWidgets.QTableWidgetItem("-1.5000"))
+    v._zoom_row(v.peak_table, 0, 0)
+    assert abs(sum(v.vb.viewRange()[0]) / 2 + 1.5) < 0.05

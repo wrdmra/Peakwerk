@@ -5,6 +5,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+import re
+
 import numpy as np
 
 from .. import chem
@@ -19,7 +21,9 @@ ADDUCTS = ("[M]+", "[M+H]+", "[M+Na]+")
 # Bandenform: OpenStax Organic Chemistry 12.7/12.8 und Athabasca University, IR Tutorial, Tabelle 6.1.
 _IR = {
     "C=O": {"Keton": (1705, 1725), "Aldehyd": (1720, 1740), "Säure": (1700, 1725), "Ester": (1735, 1750),
-            "Amid": (1630, 1690), "": (1650, 1800)},
+            "Amid": (1630, 1690), "Säurehalogenid": (1770, 1820), "Anhydrid": (1740, 1830), "Carbonat": (1740, 1780),
+            "Carbamat": (1690, 1740), "Thioester": (1680, 1700), "Carboxylat": (1550, 1610), "Isocyanat": (2240, 2280),
+            "Keten": (2100, 2150), "Kohlendioxid": (2320, 2370)},
     "C≡N": {"Nitril": (2210, 2260)},
     "C≡C": {"Alkin": (2100, 2260)},
     "Aromat": {"Aromat": (1450, 1610)},
@@ -97,9 +101,45 @@ def nmr_curve(signals: list[Signal], mhz: float, linewidth_hz: float) -> tuple[n
     return x, y / max(float(y.max()), 1e-12)
 
 
+def _carbonyls(atoms) -> list[str]:
+    """Art jeder C=O-Gruppe (``ir.structure.expected`` nennt nur eine je Molekül und kennt nur fünf Arten)."""
+    out = []
+    for a in atoms:
+        nb = [(atoms[j], o) for j, o in a.nbrs]
+        if a.el != "C" or not any(b.el == "O" and o == 2 for b, o in nb):
+            continue
+        single = [b for b, o in nb if b.el == "O" and o == 1]
+        if sum(b.el == "O" and o == 2 for b, o in nb) == 2:
+            kind = "Kohlendioxid"
+        elif any(b.el in ("N", "C") and o == 2 for b, o in nb):
+            kind = "Isocyanat" if any(b.el == "N" for b, _ in nb) else "Keten"
+        elif any(b.charge < 0 for b in single):
+            kind = "Carboxylat"
+        elif any(b.el in ("F", "Cl", "Br", "I") for b, _ in nb):
+            kind = "Säurehalogenid"
+        elif any(b.h for b in single):
+            kind = "Säure"
+        elif any(b.el == "N" for b, _ in nb):
+            kind = "Carbamat" if single else "Amid"
+        elif len(single) == 2:
+            kind = "Carbonat"
+        elif any(atoms[k] is not a and atoms[k].el == "C" and any(atoms[q].el == "O" and o == 2 for q, o in atoms[k].nbrs)
+                 for b in single for k, _ in b.nbrs):
+            kind = "Anhydrid"
+        elif single:
+            kind = "Ester"
+        else:
+            kind = "Thioester" if any(b.el == "S" for b, _ in nb) else "Aldehyd" if a.h else "Keton"
+        out.append(kind)
+    return out
+
+
 def ms_pattern(m, adducts: tuple[str, ...] = ADDUCTS, min_rel: float = 0.005) -> dict[str, list[tuple[float, float]]]:
     """Isotopenmuster je Ion als ``(m/z, relative Intensität)`` (größter Peak = 1, Peaks unter ``min_rel`` weggelassen)."""
-    f = mscore.parse_formula(m.formula)
+    ion = re.fullmatch(r"(.+?)([+-])(\d*)", m.formula)  # RDKit hängt die Ladung an („C4H12N+“)
+    if ion:  # das Molekül ist schon ein Ion: nur es selbst. shortcut: mehrfach geladene Ionen ohne Muster, bei Bedarf m/z durch z
+        adducts = (f"[M]{ion[2]}",) if ion[3] in ("", "1") else ()
+    f = mscore.parse_formula(ion[1] if ion else m.formula)
     out = {}
     for a in adducts:
         try:
@@ -128,8 +168,8 @@ def ir_bands(m) -> list[dict]:
             out.append(band)
 
     for g, detail in structure.expected(m.smiles).items():
-        if g in ("O–H", "N–H"):
-            continue  # O–H und N–H je nach chemischer Umgebung unterscheiden
+        if g in ("O–H", "N–H", "C=O", "C–O"):
+            continue  # je nach chemischer Umgebung unterscheiden (unten)
         t = _IR[g]
         limits = t.get(detail) or t.get("") or next(iter(t.values()))
         peaks = {"Aromat": [(1600, 1.0), (1500, 0.85), (1460, 0.55)],
@@ -139,6 +179,14 @@ def ir_bands(m) -> list[dict]:
             add(g, detail, (1320, 1390), *_IR_SHAPES[g])
 
     atoms = _mol(m).atoms
+    for kind in _carbonyls(atoms):
+        peaks = {"Anhydrid": [(1820, 1.0), (1760, 0.7)]}.get(kind)
+        add("C=O", kind, _IR["C=O"][kind], *(("schmal", "stark", "Zwei charakteristische Banden")
+                                             if kind in ("Anhydrid", "Carboxylat") else _IR_SHAPES["C=O"]), peaks)
+        if kind == "Carboxylat":  # symmetrische Streckschwingung
+            add("C=O", kind, (1390, 1420), "schmal", "mittel", "Zwei charakteristische Banden")
+    if any(a.el == "C" and any(atoms[j].el == "O" and o == 1 and atoms[j].charge == 0 for j, o in a.nbrs) for a in atoms):
+        add("C–O", "Alkohol/Ether/Ester", _IR["C–O"]["Alkohol/Ether/Ester"], *_IR_SHAPES["C–O"])
     for atom in atoms:
         if not atom.h or atom.el not in ("O", "N"):
             continue
@@ -181,7 +229,8 @@ def ir_bands(m) -> list[dict]:
         if atom.arom:
             add("C–H", "Aromatisch", (3000, 3100), "schmal", "schwach bis mittel",
                 "Mehrere Banden unterschiedlicher Stärke", [(3030, 1.0), (3060, 0.55)])
-        elif any(atoms[j].el == "O" and order == 2 for j, order in atom.nbrs):
+        elif any(atoms[j].el == "O" and order == 2 for j, order in atom.nbrs) and all(
+                atoms[j].el in ("C", "O") and (order == 2 or atoms[j].el == "C") for j, order in atom.nbrs):
             add("C–H", "Aldehyd", (2695, 2830), "schmal", "schwach bis mittel",
                 "Meist zwei Banden", [(2720, 0.8), (2820, 1.0)])
         elif any(atoms[j].el == "C" and order == 3 for j, order in atom.nbrs):

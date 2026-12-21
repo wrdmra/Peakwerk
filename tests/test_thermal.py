@@ -153,3 +153,19 @@ def test_segment_auswahl_gui_sitzung(tmp_path):
     t1, tm1 = _program([(25, 250)])
     v2.open_path(_write(tmp_path / "eins.csv", t1, tm1))
     assert v2.segment.count() == 1
+
+
+def test_heizrate_zeit_in_sekunden(tmp_path):
+    p = tmp_path / "s.csv"
+    p.write_text("Time/s;Temp./°C;DSC/mW\n" + "\n".join(f"{3 * i};{25 + i / 2};0.1" for i in range(451)), encoding="utf-8")
+    assert core.read(p)[2][0].rate == pytest.approx(10)
+
+
+def test_isothermes_segment_leere_zellen_und_bom(tmp_path):
+    p = tmp_path / "iso.csv"
+    p.write_text("Comment;Temp;Mass %\n" + "\n".join(f";200;{100 - i / 10}" for i in range(100))
+                 + "\n;200;NaN\n", encoding="utf-8-sig")
+    t, m, kind = core.load(p)
+    assert len(t) == 100 and m[0] == 100 and kind == "TGA"
+    assert core.tga(t, m).steps == [] and core.tga(t, m).residue == pytest.approx(90.1)
+    assert core.dsc(t, m) == []

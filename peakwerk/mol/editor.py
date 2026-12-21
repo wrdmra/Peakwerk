@@ -37,10 +37,12 @@ class Atom:
     x: float = 0.0
     y: float = 0.0
     h: int | None = None  # explizite H-Zahl; None = automatisch auffüllen
+    isotope: int = 0  # Massenzahl (Deuterium: 2); 0 = natürliches Element
 
 
 def _allowed(a: Atom) -> list[int]:
-    """Wertigkeiten, die das Atom mit seiner Ladung haben darf (C und H: Ladung senkt, sonst verschiebt sie)."""
+    """Wertigkeiten, die das Atom mit seiner Ladung haben darf (C und H: Ladung senkt, B/Al: Anion hat eine mehr,
+    Metallkationen haben keine, sonst verschiebt sie)."""
     base = VALENCE.get(a.element)
     if base is None:
         values = tuple(core._rdkit().GetPeriodicTable().GetValenceList(a.element))
@@ -49,6 +51,10 @@ def _allowed(a: Atom) -> list[int]:
         base = values
     if a.element in ("C", "H"):
         return [max(v - abs(a.charge), 0) for v in base]
+    if a.element in ("B", "Al", "Ga", "In"):
+        return [max(v - a.charge, 0) for v in base]
+    if a.charge > 0 and a.element in ("Li", "Na", "K", "Rb", "Cs", "Be", "Mg", "Ca", "Sr", "Ba"):
+        return [max(v - a.charge, 0) for v in base]
     return [max(v + a.charge, 0) for v in base]
 
 
@@ -58,7 +64,7 @@ class Structure:
     def __init__(self) -> None:
         self.atoms: dict[int, Atom] = {}
         self.bonds: dict[tuple[int, int], int] = {}  # (kleinere Id, größere Id) -> Ordnung 1..3
-        self.bond_dirs: dict[tuple[int, int], str] = {}  # wedge | dash
+        self.bond_dirs: dict[tuple[int, int], str] = {}  # wedge | dash (+ „_reverse“); either = E/Z unbestimmt
         self._next = 0
         self._undo: list = []
         self._redo: list = []
@@ -169,7 +175,7 @@ class Structure:
             x = origin[0] + dx*math.cos(angle)-dy*math.sin(angle)
             y = origin[1] + dx*math.sin(angle)+dy*math.cos(angle)
             k = i if j == 0 and not attach else self._atom(atom.element, x, y)
-            self.atoms[k] = Atom(atom.element, atom.charge, x, y, atom.h)
+            self.atoms[k] = Atom(atom.element, atom.charge, x, y, atom.h, atom.isotope)
             ids[j] = k
         if attach:
             self.bonds[self._key(i, ids[0])] = 1
@@ -239,12 +245,13 @@ class Structure:
         if i in self.atoms and self.atoms[i].element != element:
             self._save()
             self.atoms[i].element = element
-            self.atoms[i].h = None
+            self.atoms[i].h, self.atoms[i].isotope = None, 0
 
     def change_charge(self, i: int, delta: int) -> None:
         if i in self.atoms:
             self._save()
             self.atoms[i].charge = max(-3, min(3, self.atoms[i].charge + delta))
+            self.atoms[i].h = None  # H-Zahl gehörte zur alten Ladung (NH4+ → NH3)
 
     def remove_atom(self, i: int) -> None:
         if i in self.atoms:
@@ -356,12 +363,13 @@ class Structure:
         return min(fits) if fits else 0
 
     def valence_errors(self) -> set[int]:
-        out = set()
-        for i, a in self.atoms.items():
-            s = self.bond_sum(i) + (a.h or 0)
-            if not any(v >= s for v in _allowed(a)):
-                out.add(i)
-        return out
+        """Atome, die RDKit wegen ihrer Wertigkeit ablehnt (dieselbe Prüfung wie beim Lesen der Zeichnung)."""
+        m = self.to_rdkit(sanitize=False)
+        if m is None:
+            return set()
+        ids = sorted(self.atoms)
+        return {ids[p.GetAtomIdx()] for p in core._rdkit().DetectChemistryProblems(m)
+                if p.GetType() == "AtomValenceException"}
 
     # ---- RDKit ----
     def to_rdkit(self, sanitize: bool = True):
@@ -378,6 +386,7 @@ class Structure:
             a = self.atoms[i]
             ra = Chem.Atom(a.element)
             ra.SetFormalCharge(a.charge)
+            ra.SetIsotope(a.isotope)
             if a.h is not None:
                 ra.SetNumExplicitHs(a.h)
                 ra.SetNoImplicit(True)
@@ -390,7 +399,8 @@ class Structure:
             m.AddBond(idx[a], idx[b], kinds[o])
             if direction:
                 rbond = m.GetBondBetweenAtoms(idx[a], idx[b])
-                rbond.SetBondDir(Chem.BondDir.BEGINDASH if direction.startswith("dash") else Chem.BondDir.BEGINWEDGE)
+                rbond.SetBondDir(Chem.BondDir.EITHERDOUBLE if direction == "either" else
+                                 Chem.BondDir.BEGINDASH if direction.startswith("dash") else Chem.BondDir.BEGINWEDGE)
         conf = Chem.Conformer(len(ids))
         for i in ids:
             conf.SetAtomPosition(idx[i], Point3D(self.atoms[i].x / BOND * 1.5, -self.atoms[i].y / BOND * 1.5, 0))
@@ -407,6 +417,8 @@ class Structure:
             return mol
         try:
             Chem.SanitizeMol(mol)
+            Chem.SetDoubleBondNeighborDirections(mol, mol.GetConformer())  # E/Z aus der Zeichnung
+            Chem.AssignStereochemistry(mol, cleanIt=True, force=True)
             return Chem.RemoveHs(mol)
         except Exception:
             return None
@@ -437,7 +449,8 @@ class Structure:
 
     def load_rdkit(self, mol, depict: bool = False) -> None:
         """Zeichnung durch ein RDKit-Molekül ersetzen (ein Undo-Schritt). Ohne brauchbare Koordinaten oder mit `depict`
-        werden 2D-Koordinaten berechnet. # shortcut: E/Z-Stereo und Radikale werden noch nicht vollständig gespeichert."""
+        werden 2D-Koordinaten berechnet. Nicht angegebene E/Z-Stereochemie bleibt unbestimmt („either“), statt aus der
+        Zeichnung eine zu erfinden. # shortcut: Radikale nur über die feste H-Zahl, bei Bedarf eigenes Feld."""
         from rdkit.Chem import rdDepictor
 
         Chem = core._rdkit()
@@ -447,6 +460,8 @@ class Structure:
                                                              for p in mol.GetConformer().GetPositions()):
             rdDepictor.Compute2DCoords(mol)
         Chem.WedgeMolBonds(mol, mol.GetConformer())
+        undefined = {s.centeredOn for s in Chem.FindPotentialStereo(mol)
+                     if s.type == Chem.StereoType.Bond_Double and s.specified != Chem.StereoSpecified.Specified}
         pos = mol.GetConformer().GetPositions()
         lens = sorted(math.dist(pos[b.GetBeginAtomIdx()][:2], pos[b.GetEndAtomIdx()][:2]) for b in mol.GetBonds())
         scale = BOND / lens[len(lens) // 2] if lens and lens[len(lens) // 2] > 1e-6 else BOND / 1.5
@@ -459,6 +474,7 @@ class Structure:
             sym = a.GetSymbol()
             i = self._atom(sym, (pos[a.GetIdx()][0] - cx) * scale, -(pos[a.GetIdx()][1] - cy) * scale)
             self.atoms[i].charge = a.GetFormalCharge()
+            self.atoms[i].isotope = a.GetIsotope()
             self.atoms[i].h = a.GetNumExplicitHs() if a.GetNoImplicit() else None
         for b in mol.GetBonds():
             o = {Chem.BondType.DOUBLE: 2, Chem.BondType.TRIPLE: 3}.get(b.GetBondType(), 1)
@@ -468,6 +484,12 @@ class Structure:
                 self.bond_dirs[k] = "wedge" if b.GetBeginAtomIdx() == k[0] else "wedge_reverse"
             elif b.GetBondDir() == Chem.BondDir.BEGINDASH:
                 self.bond_dirs[k] = "dash" if b.GetBeginAtomIdx() == k[0] else "dash_reverse"
+            elif b.GetIdx() in undefined:
+                self.bond_dirs[k] = "either"
+        for i, a in self.atoms.items():  # feste H-Zahl nur behalten, wo sie vom Auffüllen abweicht (Radikale)
+            h, a.h = a.h, None
+            if h is not None and h != self.implicit_h(i):
+                a.h = h
 
     def from_smiles(self, text: str) -> bool:
         m = core._rdkit().MolFromSmiles(text.strip())
@@ -492,18 +514,34 @@ class Structure:
         return True
 
     def clean(self) -> None:
-        """Aufräumen: RDKit berechnet die 2D-Koordinaten neu (Ids und Bindungen bleiben)."""
+        """Aufräumen: RDKit berechnet die 2D-Koordinaten neu (Ids und Bindungen bleiben). Die Keile werden zu den neuen
+        Koordinaten neu gesetzt, sonst kehrte sich ein Stereozentrum um."""
         from rdkit.Chem import rdDepictor
 
         m = self.to_rdkit(sanitize=False)
         if m is None:
             return
         self._save()
+        full = self.to_rdkit()  # E/Z muss am Molekül stehen, damit die neue Zeichnung sie übernimmt
+        if full is not None and full.GetNumAtoms() == m.GetNumAtoms():
+            m = full
+        Chem = core._rdkit()
         rdDepictor.Compute2DCoords(m)
+        ids = sorted(self.atoms)
+        if any(a.GetChiralTag() != Chem.ChiralType.CHI_UNSPECIFIED for a in m.GetAtoms()):
+            for b in m.GetBonds():
+                b.SetBondDir(Chem.BondDir.NONE)  # sonst bleiben die alten Keile stehen
+            Chem.WedgeMolBonds(m, m.GetConformer())
+            self.bond_dirs = {k: d for k, d in self.bond_dirs.items() if d == "either"}
+            for b in m.GetBonds():
+                d = {Chem.BondDir.BEGINWEDGE: "wedge", Chem.BondDir.BEGINDASH: "dash"}.get(b.GetBondDir())
+                if d:
+                    i, j = ids[b.GetBeginAtomIdx()], ids[b.GetEndAtomIdx()]
+                    self.bond_dirs[self._key(i, j)] = d if i < j else d + "_reverse"
         pos = m.GetConformer().GetPositions()
         n = len(pos)
         cx, cy = sum(p[0] for p in pos) / n, sum(p[1] for p in pos) / n
-        for k, i in enumerate(sorted(self.atoms)):
+        for k, i in enumerate(ids):
             self.atoms[i].x = (pos[k][0] - cx) / 1.5 * BOND
             self.atoms[i].y = -(pos[k][1] - cy) / 1.5 * BOND
 
@@ -658,7 +696,8 @@ class StructureEditor(QtWidgets.QWidget):
     # ---- Werkzeugleiste ----
     @staticmethod
     def _tool_icon(kind) -> QtGui.QIcon:
-        pm = QtGui.QPixmap(32, 32)
+        pm = QtGui.QPixmap(96, 96)  # dreifach gezeichnet, scharf auch bei skalierter Anzeige
+        pm.setDevicePixelRatio(3)
         pm.fill(QtGui.QColor(QtCore.Qt.GlobalColor.transparent))
         p = QtGui.QPainter(pm)
         p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
@@ -668,17 +707,19 @@ class StructureEditor(QtWidgets.QWidget):
         if name == "select":
             p.setPen(QtGui.QPen(QtGui.QColor("#202020"), 1.2, QtCore.Qt.PenStyle.DashLine))
             p.drawRect(7, 7, 18, 18)
-        elif name == "erase":
-            p.setPen(QtGui.QPen(QtGui.QColor("#202020"), 1.6))
-            p.drawLine(8, 24, 24, 8)
-            p.drawLine(24, 24, 8, 8)
+        elif name == "erase":  # Radiergummi, nicht mit „Leeren“ zu verwechseln
+            p.translate(16, 16)
+            p.rotate(-40)
+            p.setPen(QtGui.QPen(QtGui.QColor("#202020"), 1.4))
+            p.drawRoundedRect(QtCore.QRectF(-10, -5, 20, 10), 2, 2)
+            p.fillRect(QtCore.QRectF(-10, -5, 8, 10), QtGui.QColor("#202020"))
         elif name in ("bond", "draw"):
             order = kind[1] if name == "bond" else 1
         elif name == "atom":
             p.drawText(QtCore.QRectF(0, 0, 32, 32), QtCore.Qt.AlignmentFlag.AlignCenter, "C")
         if name in ("bond", "draw"):
-            for off in {1: (0,), 2: (-2.5, 2.5), 3: (-4, 0, 4)}[order]:
-                p.drawLine(7, 16 + off, 25, 16 + off)
+            for off in {1: (0,), 2: (-3, 3), 3: (-5, 0, 5)}[order]:
+                p.drawLine(QtCore.QLineF(6, 16 + off, 26, 16 + off))
         elif name in ("wedge", "dash"):
             p.setPen(QtGui.QPen(QtGui.QColor("#202020"), 1.4))
             p.drawLine(7, 24, 25, 8)
@@ -729,12 +770,12 @@ class StructureEditor(QtWidgets.QWidget):
             b = QtWidgets.QToolButton()
             b.setText(text)
             b.setIcon(self._tool_icon(tool))
-            b.setIconSize(QtCore.QSize(28, 28))
+            b.setIconSize(QtCore.QSize(26, 26))
             b.setCheckable(True)
             b.setAutoRaise(True)
             b.setToolTip(tr(tip))
             b.clicked.connect(lambda _=False, t=tool: self.set_tool(t))
-            b.setStyleSheet("QToolButton:checked { background: #dceaff; border: 1px solid #6c96ce; border-radius: 4px; }")
+            b.setStyleSheet("QToolButton { padding: 0; } QToolButton:checked { background: #dceaff; border: 1px solid #6c96ce; }")
             self._tool_group.addButton(b)
             self._tool_buttons[tool] = b
             return b
@@ -783,11 +824,13 @@ class StructureEditor(QtWidgets.QWidget):
             b.clicked.connect(lambda _=False, e=el: self.set_element(e))
             self._elem_group.addButton(b)
             self._elem_buttons[el] = b
+            b.setStyleSheet("QToolButton { padding: 4px 5px; min-width: 16px; }")
             top.addWidget(b)
         top.addWidget(action_btn("…", self._periodic_table, "Periodensystem"))
         top.addStretch(1)
         grid = QtWidgets.QToolButton()
-        grid.setText("▦")
+        grid.setText(tr("Raster"))
+        grid.setStyleSheet("QToolButton:checked { background: #dceaff; color: #202020; border: 1px solid #6c96ce; }")
         grid.setToolTip(tr("Raster anzeigen"))
         grid.setCheckable(True)
         grid.setChecked(self.view.grid)
@@ -797,13 +840,13 @@ class StructureEditor(QtWidgets.QWidget):
         top.addWidget(action_btn("↷", self.redo, "Wiederholen (Strg+Y)"))
         top.addWidget(action_btn(tr("Aufräumen"), self.clean, "2D-Koordinaten neu berechnen (RDKit)"))
         top.addWidget(action_btn(tr("Einpassen"), self._fit, "Einpassen"))
-        top.addWidget(action_btn("✕", self.clear, "Zeichnung verwerfen"))
-        top.addWidget(action_btn("⇥", self.paste, "SMILES oder Molfile aus der Zwischenablage (Strg+V)"))
-        top.addWidget(action_btn("⎘", self.copy_smiles, "SMILES kopieren (Strg+C)"))
+        top.addWidget(action_btn(tr("Leeren"), self.clear, "Zeichnung verwerfen"))
         export = QtWidgets.QToolButton()
         export.setText(tr("Exportieren"))
         export.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QtWidgets.QMenu(export)
+        menu.addAction(tr("SMILES kopieren (Strg+C)"), self.copy_smiles)
+        menu.addSeparator()
         menu.addAction(tr("Molfile…"), lambda: self.export_molfile())
         menu.addAction(tr("SMILES…"), lambda: self.export_smiles())
         menu.addAction("SVG…", lambda: self.export_svg())
@@ -869,7 +912,7 @@ class StructureEditor(QtWidgets.QWidget):
             if symbol not in {periodic.GetElementSymbol(n) for n in range(1,119)}:
                 return
             self.model._save()
-            a.element = symbol
+            a.element, a.isotope = symbol, 0
             a.h = None if h is None else int(h or 1)
             a.charge = {"+":1,"-":-1}.get(charge,0)
         self._touch()
@@ -928,9 +971,11 @@ class StructureEditor(QtWidgets.QWidget):
     def molecule(self) -> core.Molecule | None:
         return self.model.molecule()
 
-    def set_molecule(self, m: core.Molecule) -> None:
-        """Molekül laden (kein `changed`; die Außenwelt hat es ja schon)."""
-        if self.model.from_smiles(m.smiles):
+    def set_molecule(self, m: core.Molecule | None) -> None:
+        """Molekül laden, `None` leert (kein `changed`; die Außenwelt hat es ja schon)."""
+        if m is None:
+            self.model.clear()
+        if m is None or self.model.from_smiles(m.smiles):
             self._selected.clear()
             self._hover = None
             self._redraw()
@@ -992,7 +1037,11 @@ class StructureEditor(QtWidgets.QWidget):
             path, _ = QtWidgets.QFileDialog.getSaveFileName(self, title, start, filt)
         if not path:
             return None
-        Path(path).write_text(text, encoding="utf-8")
+        try:
+            Path(path).write_text(text, encoding="utf-8")
+        except OSError as e:
+            self.status.setText(tr("Speichern fehlgeschlagen: {0}").replace("{0}", str(e)))
+            return None
         return str(path)
 
     def export_molfile(self, path=None):
@@ -1326,9 +1375,10 @@ class StructureEditor(QtWidgets.QWidget):
     def _label(self, i: int) -> str:
         a = self.model.atoms[i]
         h = self.model.implicit_h(i)
-        if a.element == "C" and a.charge == 0 and a.h is None and self.model.neighbors(i):
+        if a.element == "C" and a.charge == 0 and a.h is None and not a.isotope and self.model.neighbors(i):
             return ""
-        s = a.element + (("H" + (f"<sub>{h}</sub>" if h > 1 else "")) if h and a.element != "H" else "")
+        s = "D" if a.element == "H" and a.isotope == 2 else (f"<sup>{a.isotope}</sup>" if a.isotope else "") + a.element
+        s += (("H" + (f"<sub>{h}</sub>" if h > 1 else "")) if h and a.element != "H" else "")
         if a.charge:
             s += "<sup>" + ("" if abs(a.charge) == 1 else str(abs(a.charge))) + ("+" if a.charge > 0 else "−") + "</sup>"
         return s
@@ -1363,6 +1413,10 @@ class StructureEditor(QtWidgets.QWidget):
                 x2, y2 = x2 - ux * 10, y2 - uy * 10
             nx, ny = -uy, ux
             direction = m.bond_dirs.get((i, j))
+            if direction == "either":  # E/Z unbestimmt: gekreuzte Doppelbindung
+                for s in (1, -1):
+                    sc.addLine(x1 + nx*2.5*s, y1 + ny*2.5*s, x2 - nx*2.5*s, y2 - ny*2.5*s, black)
+                continue
             if direction:
                 if direction.endswith("_reverse"):
                     x1,y1,x2,y2 = x2,y2,x1,y1

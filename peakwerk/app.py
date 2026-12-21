@@ -191,6 +191,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.sample: dict = {}  # Ausbeute, Aussehen, Smp., Rf für die Charakterisierung
         m = self.menu = QtWidgets.QMenu("Datei", self)
         o = m.addMenu("Spektrum öffnen")
+        o.addAction("Molekül (Molfile/SDF) öffnen …", lambda: self._show(MolView).open_dialog())
         o.addAction("NMR öffnen …", lambda: self._show(NmrView).open_dialog(), QtGui.QKeySequence.StandardKey.Open)
         o.addAction("IR öffnen …", lambda: self._show(IrView).open_dialog())
         o.addAction("Massenspektrum öffnen …", lambda: self._show(MsView).open_dialog())
@@ -215,33 +216,40 @@ class MainWindow(QtWidgets.QMainWindow):
         m.addAction("Auswertung speichern unter …", self.save_as, QtGui.QKeySequence("Ctrl+Shift+S"))
         m.addAction("Projekt mit Messdaten kopieren …", self.export_project)
         m.addSeparator()
-        m.addAction("Spektrum als Bild exportieren …", self.export_image, QtGui.QKeySequence("Ctrl+E"))
-        m.addAction("1D-Spektrum als JCAMP-DX exportieren …", self.export_jcamp)
-        m.addAction("Exportieren als … (JCAMP-DX, nmrML, mzML)", self.export_as)
-        m.addAction("Bericht als PDF …", self.export_pdf, QtGui.QKeySequence("Ctrl+P"))
-        m.addAction("Berichtskopf …", self.reporthead_dialog)
-        m.addAction("Probenbericht (alle Methoden) als PDF …", self.sample_report, QtGui.QKeySequence("Ctrl+Shift+P"))
-        m.addAction("Publikation und Supporting Information …", self.publish_dialog, QtGui.QKeySequence("Ctrl+Shift+E"))
-        m.addAction("Probe und Zuordnung …", self.sample_dialog)
-        m.addAction("Probe gesamt prüfen …", self.crosscheck)
+        e = m.addMenu("Exportieren")
+        e.addAction("Spektrum als Bild exportieren …", self.export_image, QtGui.QKeySequence("Ctrl+E"))
+        e.addAction("1D-Spektrum als JCAMP-DX exportieren …", self.export_jcamp)
+        e.addAction("Exportieren als … (JCAMP-DX, nmrML, mzML)", self.export_as)
+        b = m.addMenu("Berichte")
+        b.addAction("Bericht als PDF …", self.export_pdf, QtGui.QKeySequence("Ctrl+P"))
+        b.addAction("Probenbericht (alle Methoden) als PDF …", self.sample_report, QtGui.QKeySequence("Ctrl+Shift+P"))
+        b.addAction("Charakterisierung für den Experimentalteil …", self.characterisation, QtGui.QKeySequence("Ctrl+K"))
+        b.addAction("Publikation und Supporting Information …", self.publish_dialog, QtGui.QKeySequence("Ctrl+Shift+E"))
+        b.addSeparator()
+        b.addAction("Berichtskopf …", self.reporthead_dialog)
+        pr = m.addMenu("Probe")
+        pr.addAction("Probe und Zuordnung …", self.sample_dialog)
+        pr.addAction("Probe gesamt prüfen …", self.crosscheck)
         # Programmweit, damit das Kürzel auch im Fenster „Messreihe“ und anderen eigenen Fenstern wirkt
-        m.addAction("Strukturaufklärung …", self.compare_candidates, QtGui.QKeySequence("Ctrl+Shift+K")
-                    ).setShortcutContext(QtCore.Qt.ShortcutContext.ApplicationShortcut)
-        m.addAction("Messreihe (mehrere Proben) …", self.series_dialog)
-        m.addAction("Rechner …", self._calculator, QtGui.QKeySequence("Ctrl+Shift+R"))
-        m.addAction("DOSY-Auswertung …", lambda: self._tool("dosy_dialog"))
-        m.addAction("Kalibriergerade (UV/Vis) …", lambda: self._tool("calibration_dialog"))
-        m.addAction("Arrhenius und Eyring …", lambda: self._tool("arrhenius_dialog"))
-        m.addAction("Substanz bei PubChem suchen …", lambda: self._lookup("pubchem"))
-        m.addAction("Struktur aus der COD laden …", lambda: self._lookup("cod"))
-        m.addAction("Substanzdatenbank und Fremdsignale …", self.substances, QtGui.QKeySequence("Ctrl+Shift+D"))
-        m.addAction("NMR-Datenordner stapelweise auswerten …", self.batch)
-        m.addAction("Charakterisierung für den Experimentalteil …", self.characterisation, QtGui.QKeySequence("Ctrl+K"))
+        pr.addAction("Strukturaufklärung …", self.compare_candidates, QtGui.QKeySequence("Ctrl+Shift+K")
+                     ).setShortcutContext(QtCore.Qt.ShortcutContext.ApplicationShortcut)
+        pr.addAction("Messreihe (mehrere Proben) …", self.series_dialog)
+        pr.addAction("Substanzdatenbank und Fremdsignale …", self.substances, QtGui.QKeySequence("Ctrl+Shift+D"))
+        wz = m.addMenu("Werkzeuge")
+        wz.addAction("Rechner …", self._calculator, QtGui.QKeySequence("Ctrl+Shift+R"))
+        wz.addAction("DOSY-Auswertung …", lambda: self._tool("dosy_dialog"))
+        wz.addAction("Kalibriergerade (UV/Vis) …", lambda: self._tool("calibration_dialog"))
+        wz.addAction("Arrhenius und Eyring …", lambda: self._tool("arrhenius_dialog"))
+        wz.addAction("NMR-Datenordner stapelweise auswerten …", self.batch)
+        wz.addSeparator()
+        wz.addAction("Substanz bei PubChem suchen …", lambda: self._lookup("pubchem"))
+        wz.addAction("Struktur aus der COD laden …", lambda: self._lookup("cod"))
         m.addSeparator()
-        m.addAction("Anzeige dieser Methode …", self.display_dialog)
-        self.left_action = m.addAction("Seitenleiste links", lambda: self._show_left(self.left_action.isChecked()), QtGui.QKeySequence("Ctrl+B"))
-        self.right_action = m.addAction("Seitenleiste rechts", lambda: self._show_right(self.right_action.isChecked()),
-                                        QtGui.QKeySequence("Ctrl+Shift+B"))
+        an = m.addMenu("Ansicht")
+        an.addAction("Anzeige dieser Methode …", self.display_dialog)
+        self.left_action = an.addAction("Seitenleiste links", lambda: self._show_left(self.left_action.isChecked()), QtGui.QKeySequence("Ctrl+B"))
+        self.right_action = an.addAction("Seitenleiste rechts", lambda: self._show_right(self.right_action.isChecked()),
+                                         QtGui.QKeySequence("Ctrl+Shift+B"))
         for a, key in ((self.left_action, "ui/left"), (self.right_action, "ui/right")):
             a.setCheckable(True)
             a.setChecked(settings().value(key, True, bool))
@@ -255,20 +263,23 @@ class MainWindow(QtWidgets.QMainWindow):
         self._inspector_buttons()
         self._show_left(self.left_action.isChecked())
         self._show_right(self.right_action.isChecked())
-        m.addSeparator()
-        m.addAction("Kurzhilfe zur Methode", self.show_help, QtGui.QKeySequence("F1"))
-        m.addAction("Fehlerprotokoll öffnen", self.open_error_log)
-        self.update_action = m.addAction("Beim Start auf neue Version prüfen")
+        hi = m.addMenu("Hilfe")
+        hi.addAction("Kurzhilfe zur Methode", self.show_help, QtGui.QKeySequence("F1"))
+        hi.addAction("Bedienung", self._help, QtGui.QKeySequence("Shift+F1"))
+        hi.addAction("Fehlerprotokoll öffnen", self.open_error_log)
+        self.update_action = hi.addAction("Beim Start auf neue Version prüfen")
         self.update_action.setCheckable(True)
         self.update_action.setChecked(settings().value("update/check", True, bool))
         self.update_action.toggled.connect(lambda on: settings().setValue("update/check", on))
-        self.lang_action = m.addAction("English interface (after restart)")
+        an.addSeparator()
+        self.lang_action = an.addAction("English interface (after restart)")
         self.lang_action.setCheckable(True)
         self.lang_action.setChecked(settings().value("language", "de") == "en")
         self.lang_action.toggled.connect(self._set_language)
-        m.addAction("Bedienung", self._help, QtGui.QKeySequence("F1"))
+        m.addSeparator()
         m.addAction("Beenden", self.close, QtGui.QKeySequence.StandardKey.Quit)
-        self.addActions([a for a in m.actions() + o.actions() if not a.menu()])  # Kürzel ohne Menüleiste
+        # Kürzel ohne Menüleiste (Dateilisten wie „Zuletzt geöffnet“ haben keine)
+        self.addActions([a for menu in (m, o, e, b, pr, wz, an, hi) for a in menu.actions() if not a.menu()])
         order = [self.nav.item(r) for r in range(self.nav.count())
                  if self.nav.item(r).data(QtCore.Qt.ItemDataRole.UserRole) >= 0]
         for k, it in enumerate(order[:9], 1):  # Strg+1 … 9: Methoden in der Reihenfolge der Seitenleiste
@@ -277,7 +288,7 @@ class MainWindow(QtWidgets.QMainWindow):
             it.setToolTip(tr(f"Strg+{k}"))
         QtGui.QShortcut(QtGui.QKeySequence("Ctrl+0"), self, activated=self.show_start)
         self.menu_button.setMenu(m)
-        self.statusBar().showMessage(tr("Bruker-Ordner oder IR-Datei hierher ziehen oder über Datei öffnen."))
+        self.statusBar().showMessage(tr("Messdatei oder Bruker-Ordner hierher ziehen oder oben rechts „Öffnen …“ wählen."))
         i18n.translate_tree(self)  # englische Oberfläche, falls gewählt (nur beim Start)
         self._saved = self._state()  # leeres Fenster gilt als unverändert
         self._backup: Path | None = None
@@ -532,6 +543,8 @@ class MainWindow(QtWidgets.QMainWindow):
                                ui.muted("Strg+1 bis 9: Methode wählen · Strg+0: diese Seite"), stretch_last=True),
                         margins=(28, 20, 28, 20))
         box.setMaximumWidth(860)
+        box.layout().setStretchFactor(self.start_list, 100)
+        box.layout().addStretch(1)  # leere Liste: Hinweis bleibt oben statt über die Seite verteilt
         page = QtWidgets.QWidget()
         lay = QtWidgets.QHBoxLayout(page)
         lay.addWidget(box, 1)
@@ -596,7 +609,7 @@ class MainWindow(QtWidgets.QMainWindow):
         if i in session.KEYS and self.sample.get("name") and self.role(self.views[i]) == "unklar":
             sample = " / ".join(x for x in (self.sample.get("name"), self.sample.get("batch")) if x)
             self.statusBar().showMessage(tr(f"{p.name} passt nicht zu Probe {sample}: als „unklar“ markiert, geht nicht "
-                                         "in Berichte ein. Zuordnung über Datei → Probe und Zuordnung …"))
+                                         "in Berichte ein. Zuordnung über Menü → Probe → Probe und Zuordnung …"))
         self._sync_nav(i)
 
     # ------------------------------------------------------------ zuletzt geöffnet
@@ -836,6 +849,11 @@ class MainWindow(QtWidgets.QMainWindow):
         import pyqtgraph.exporters as ex
 
         v = self.tabs.currentWidget()
+        if isinstance(v, MolView):
+            return self._export_molecule(v)
+        if not hasattr(v, "plot"):
+            QtWidgets.QMessageBox.information(self, tr("Exportieren"), tr("Diese Ansicht hat kein Spektrum."))
+            return
         if isinstance(v, NmrView):
             item = v.panel2d.center.scene() if v.center.currentIndex() == 1 else v.plot.getPlotItem()
         else:
@@ -864,6 +882,21 @@ class MainWindow(QtWidgets.QMainWindow):
             e.export(f if f.lower().endswith(".png") else f + ".png")
         self.statusBar().showMessage(tr(f"Exportiert: {f}"), 5000)
 
+    def _export_molecule(self, v: MolView) -> None:
+        if v.molecule is None:
+            QtWidgets.QMessageBox.information(self, tr("Exportieren"), tr("Zuerst ein Molekül anzeigen."))
+            return
+        f, selected = QtWidgets.QFileDialog.getSaveFileName(self, tr("Strukturbild exportieren"), settings().value("last_dir", ""),
+                                                            "PNG (*.png);;SVG (*.svg)")
+        if not f:
+            return
+        if not f.lower().endswith((".png", ".svg")):
+            f += ".svg" if selected.startswith("SVG") else ".png"
+        if not v.save_image(Path(f)):
+            QtWidgets.QMessageBox.warning(self, tr("Exportieren"), tr("Speichern fehlgeschlagen: {0}").replace("{0}", f))
+            return
+        self.statusBar().showMessage(tr(f"Exportiert: {f}"), 5000)
+
     def reporthead_dialog(self):
         from .reporthead_view import ReportHeadDialog
         ReportHeadDialog(self).exec()
@@ -872,7 +905,7 @@ class MainWindow(QtWidgets.QMainWindow):
         v = self.tabs.currentWidget()
         if not ((isinstance(v, NmrView) and v.ds) or (isinstance(v, IrView) and v.path)
                 or (isinstance(v, MsView) and (v.path or v.formula.text().strip())) or (isinstance(v, (UvView, ChromView, ThermalView, XrdView, PlView, CvView, DecayView, EprView, RamanView, CdView, CifView, DlsView)) and v.path)):
-            QtWidgets.QMessageBox.information(self, tr("Bericht"), tr("Zuerst ein 1D-NMR-, IR-, UV/Vis- oder Massenspektrum, Chromatogramm, TGA/DSC, Diffraktogramm, CV, eine Abklingkurve ein EPR-, Raman-, CD-Spektrum, eine CIF oder DLS-Messung auswählen "
+            QtWidgets.QMessageBox.information(self, tr("Bericht"), tr("Zuerst ein 1D-NMR-, IR-, UV/Vis- oder Massenspektrum, Chromatogramm, TGA/DSC, Diffraktogramm, CV, eine Abklingkurve, ein EPR-, Raman-, CD-Spektrum, eine CIF oder DLS-Messung auswählen "
                                               "(MS: oder eine Formel eintragen)."))
             return
         f, _ = QtWidgets.QFileDialog.getSaveFileName(self, "Bericht als PDF", settings().value("last_dir", ""),
@@ -1006,7 +1039,7 @@ class MainWindow(QtWidgets.QMainWindow):
             sections.append(("MS / Elementaranalyse", ms.plot if ms.path else None,
                              "".join(f"<p>{html.escape(x)}</p>" for x in ms_text)))
         for v in rest:
-            if v.path and self.belongs(v):
+            if v.path and hasattr(v, "plot") and self.belongs(v):  # Molekül und DC-Laufmittel haben kein Spektrum
                 sections.append((v.title, v.plot, (f"<p>{html.escape(v.exp_line())}</p>" if v.exp_line() else "")
                                  + (ui.html_table(v.table, 30) if v.table.rowCount() else "")))
         mol, props = self.probe_molecule()
@@ -1014,7 +1047,7 @@ class MainWindow(QtWidgets.QMainWindow):
             sections.insert(0, (tr("Molekül") + ": " + probe.label(mol), self.views[16].image_of(840, 640),
                                 probe.html(mol, props, self.views[16].prediction)))
         if not sections:
-            QtWidgets.QMessageBox.information(self, tr("Probenbericht"), tr("Keine Messung der Probe zugeordnet (Datei → Probe und "
+            QtWidgets.QMessageBox.information(self, tr("Probenbericht"), tr("Keine Messung der Probe zugeordnet (Menü → Probe → Probe und "
                                               "Zuordnung)." if self.excluded() else "Noch keine Messung geöffnet."))
             return False
         if path is None:

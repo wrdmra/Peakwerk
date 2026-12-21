@@ -30,7 +30,7 @@ PEAK_C, MULT_C, INT_C, HL_C = "#9f2f2d", "#956400", "#346538", "#1f6c9f"
 LEAD_C = "#d9a9a8"  # Führungslinien der Peak-Werte, blass, damit sie das Spektrum nicht überdecken
 
 
-@dataclass
+@dataclass(eq=False)  # Vergleich nach Identität: Feldvergleich scheitert an den numpy-Arrays gleicher Experimente
 class Dataset:
     spec: core.Spectrum
     peaks: list[core.Peak] = field(default_factory=list)
@@ -621,7 +621,7 @@ class NmrView(QtWidgets.QWidget):
             self.add(ds)
         if errors:
             QtWidgets.QMessageBox.warning(self, tr("Nicht alle Experimente geladen"), tr("\n".join(errors)))
-        if self.sets:
+        if self.sets and len(errors) < len(exps):  # sonst bleibt die Auswahl, wie sie war
             self.list.setCurrentRow(len(self.sets) - len(exps) + len(errors))
 
     def add(self, ds: Dataset | Dataset2D) -> None:
@@ -658,6 +658,8 @@ class NmrView(QtWidgets.QWidget):
             sb.blockSignals(True)
             sb.setValue(val)
             sb.blockSignals(False)
+        self._sync_slider()
+        self.snr.setText("")  # S/N gehört zum vorigen Spektrum
         self.bl.blockSignals(True)
         self.bl.setChecked(s.baseline)
         self.bl.blockSignals(False)
@@ -1029,8 +1031,8 @@ class NmrView(QtWidgets.QWidget):
             if col is None:
                 lo, hi = sorted(float(table.item(row, c).text()) for c in (0, 1))
             else:
-                txt = table.item(row, col).text().replace("–", "-")
-                xs = [float(x) for x in txt.split("-") if x.strip() and x.strip() != "—"]
+                txt = table.item(row, col).text().replace("–", " ")  # „hi–lo“; „-62.30“ behält das Vorzeichen
+                xs = [float(x) for x in re.findall(r"-?\d+(?:\.\d+)?", txt)]
                 lo, hi = min(xs), max(xs)
         except (ValueError, AttributeError):
             return
@@ -1113,7 +1115,8 @@ class NmrView(QtWidgets.QWidget):
                                  f"{w:.2f}" if np.isfinite(w := core.fwhm(s, p.ppm)) else "–"] for p in ds.peaks])
         self.peak_report.setPlainText(core.peak_report(s, ds.peaks) if ds.peaks else "")
         if ds.integrals and not ds.int_ref:
-            ds.int_ref = ds.integrals[0][2]
+            # nach Löschen/Phase dieselbe H-Einheit wie die Multipletts, sonst Bereich 1 = 1
+            ds.int_ref = self._unit_of(ds) or ds.integrals[0][2]
         _fill(self.int_table, [[f"{hi:.3f}", f"{lo:.3f}", self._int_text(raw)] for lo, hi, raw in ds.integrals], {2})
         self._qnmr()
         _fill(self.decon_table, [[f"{l.ppm:.4f}", f"{l.fwhm_hz:.2f}", f"{l.eta:.2f}", self._int_text(l.area)]
@@ -1333,7 +1336,8 @@ class NmrView(QtWidgets.QWidget):
 
     # Rückgängig/Wiederholen: Schnappschuss der bearbeitbaren Felder vor und nach jeder Änderung
     # shortcut: nur 1D-Ansicht und nur diese Felder (kein Phasen-/Basislinienzustand), andere Ansichten später
-    _UNDO_FIELDS = ("integrals", "int_ref", "peaks", "mults", "assigned", "match", "h_user", "calibrated", "frag_hl")
+    _UNDO_FIELDS = ("integrals", "int_ref", "peaks", "mults", "assigned", "match", "h_user", "calibrated", "frag_hl",
+                    "decon")
 
     @staticmethod
     def _snapshot(ds: Dataset) -> dict:
@@ -1437,6 +1441,8 @@ class NmrView(QtWidgets.QWidget):
                     ds.spec.shift(d1, d2)
                     for p in ds.peaks:
                         p.f1, p.f2 = p.f1 + d1, p.f2 + d2
+                    for r in ds.regions:  # [f2a, f2b, f1a, f1b, Integral]
+                        r[:4] = r[0] + d2, r[1] + d2, r[2] + d1, r[3] + d1
                     n += 1
             elif ds.spec.nucleus == nuc:
                 ds.spec.ppm = ds.spec.ppm + d
@@ -1447,11 +1453,15 @@ class NmrView(QtWidgets.QWidget):
                     r[1] += d
                 for m in ds.mults:
                     m.lo, m.hi, m.center = m.lo + d, m.hi + d, m.center + d
+                for line in ds.decon:
+                    line.ppm += d
                 ds.match, ds.assigned = None, []
                 n += 1
         self.window().statusBar().showMessage(
             tr(f"Referenz um {d:+.4f} ppm verschoben ({n} Spektren der Probe mit {nuc})"), 6000) \
             if isinstance(self.window(), QtWidgets.QMainWindow) else None
+        self.undo_stack.clear()  # Schnappschüsse tragen die alten ppm-Werte
+        self.panel2d.undo_stack.clear()
         self.redraw()
 
     def _ref_solvent(self) -> None:
@@ -1471,11 +1481,14 @@ class NmrView(QtWidgets.QWidget):
             return
         s = self.ds.spec
         s.ph0, s.ph1 = self.ph0.value(), self.ph1.value()
+        self._sync_slider()
+        s.update()
+        self._refresh_values()
+
+    def _sync_slider(self) -> None:
         self.ph0_slider.blockSignals(True)
         self.ph0_slider.setValue(int(round(self.ph0.value() * 10)) if abs(self.ph0.value()) <= 180 else 0)
         self.ph0_slider.blockSignals(False)
-        s.update()
-        self._refresh_values()
 
     def _autophase(self) -> None:
         if self.ds:
@@ -1495,14 +1508,21 @@ class NmrView(QtWidgets.QWidget):
         for r in ds.integrals:
             r[2] = core.signal_integral(ds.spec, r[0], r[1])
         if ds.integrals:
-            ds.int_ref = None
+            ds.int_ref = ds.calibrated
         for m, (lo, hi) in zip(ds.mults, core.integration_bounds(ds.spec, [(m.lo, m.hi) for m in ds.mults])):
             m.integral = core.signal_integral(ds.spec, lo, hi)
+            if ds.calibrated:
+                m.nh = round(m.integral / ds.calibrated, 2)
+        self.undo_stack.clear()  # Schnappschüsse tragen Integrale der alten Phase/Basislinie
         self.redraw()
 
     def _reprocess(self) -> None:
         ds = self.ds
         if not ds:
+            return
+        if ds.spec.derived or ds.spec.series is not None:  # sonst ersetzt das FID-Spektrum die Differenz bzw. Serie
+            QtWidgets.QMessageBox.information(self, tr("FID"), tr("Differenzen und Pseudo-2D-Serien lassen sich "
+                                              "nicht aus der FID neu verarbeiten."))
             return
         try:
             proc = {"WDW": self.wdw.currentIndex(), "GB": self.gb.value(), "SSB": self.ssb.value(),
@@ -2029,7 +2049,7 @@ class NmrView(QtWidgets.QWidget):
             f, _ = QtWidgets.QFileDialog.getOpenFileName(self, "Literaturzeilen importieren", "", "Text (*.txt);;Alle (*)")
         if not f:
             return
-        n = library.import_text(self.lib_path, Path(f).read_text(encoding="utf-8"))
+        n = library.import_text(self.lib_path, Path(f).read_text(encoding="utf-8-sig", errors="replace"))
         self.verdict.setText(tr(f"{n} Einträge in die eigene Bibliothek übernommen."))
 
     def _assign(self) -> None:

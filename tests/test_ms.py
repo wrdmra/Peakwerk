@@ -118,3 +118,14 @@ def test_mzxml_mittelt_scans(tmp_path):
     assert len(x) == 2  # 271.1437 und 271.1440 liegen 1,1 ppm auseinander: ein Peak
     assert x[0] == pytest.approx((271.1437 * 100 + 271.1440 * 300) / 400, abs=1e-4)
     assert y.tolist() == pytest.approx([200, 25])  # Summe / 2 Scans
+
+
+def test_isotopenmuster_mehrfach_geladen_und_schwerstes_isotop_nicht_leichtestes():
+    f = ms.parse_formula("C60H80N10O12")
+    single = ms._nominal(ms.isotope_pattern(f, "[M+H]+"))
+    double = ms._nominal(ms.isotope_pattern(f, "[M+2H]2+"), z=2, m0=ms.mz(f, "[M+2H]2+"))
+    assert double == pytest.approx(single, abs=0.01)  # früher M+1 (Abstand 0,5) in M gezählt
+    fe = ms.parse_formula("C10H10Fe")
+    assert ms._nominal(ms.isotope_pattern(fe), m0=ms.mass(fe))[1] < 0.2  # bezogen auf 56Fe, nicht 54Fe
+    b = ms.parse_formula("C6H7BO2")  # Phenylboronsäure
+    assert ms.mass(b) == pytest.approx(122.0539, abs=1e-3) and ms.isotope_pattern(b)[0][1] == pytest.approx(0.248, abs=0.01)

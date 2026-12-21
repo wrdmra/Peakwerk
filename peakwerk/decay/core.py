@@ -22,9 +22,18 @@ UNITS = {"ps": 1e-12, "ns": 1e-9, "µs": 1e-6, "ms": 1e-3}
 def load(path) -> tuple[np.ndarray, np.ndarray]:
     """Zeit und Counts (zwei Spalten). Zeiten in s (alle < 1 ms) werden in ns umgerechnet, sonst bleibt die Einheit."""
     t, y = read_spectrum(path)
-    if 0 < np.abs(t).max() < 1e-3:
+    if _is_seconds(t):
         t = t * 1e9
     return t, y
+
+
+def _is_seconds(t: np.ndarray) -> bool:
+    return 0 < np.abs(t).max() < 1e-3
+
+
+def in_seconds(path) -> bool:
+    """True, wenn ``load`` die Zeiten dieser Datei von s in ns umrechnet."""
+    return _is_seconds(read_spectrum(path)[0])
 
 
 @dataclass
@@ -176,7 +185,7 @@ def stern_volmer(q_mm: list[float], values: list[float]) -> SternVolmer | None:
     q, v = np.asarray(q_mm, float) / 1000, np.asarray(values, float)
     ok = np.isfinite(q) & np.isfinite(v) & (v > 0)
     q, v = q[ok], v[ok]
-    if len(q) < 3:
+    if len(q) < 3 or np.ptp(q) == 0:  # ohne verschiedene [Q] keine Gerade
         return None
     ratio = v[int(np.argmin(q))] / v
     slope, icpt = np.polyfit(q, ratio, 1)

@@ -43,3 +43,14 @@ def test_refinement_esd():
     row = next(r for r in d[2] if r[0] == "C1–C2")
     assert row[3] == pytest.approx(.02)
     assert row[4] == pytest.approx(.02/(2**.5*.002))
+
+def test_neue_struktur_schliesst_vergleich():
+    from peakwerk.cif.view import CifView
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    view = CifView()
+    view.open_path(DATA / "sucrose.cif")
+    view.rmsd_dialog(DATA / "sucrose.cif")
+    d = view._rmsd_dialog
+    d.overlay.setChecked(True)
+    view.open_path(DATA / "sucrose.cif")
+    assert not d.isVisible() and not len(view.plot.overlay_xyz)

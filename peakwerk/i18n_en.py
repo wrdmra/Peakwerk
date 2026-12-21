@@ -945,8 +945,8 @@ EN.update({
     "{0} konnte nicht geschrieben werden.": "{0} could not be written.",
     "{0} lässt sich nicht schreiben ({1}).\nIst die Datei noch in Excel offen? Schließen oder anderen Namen wählen.":
         "{0} cannot be written ({1}).\nIs the file still open in Excel? Close it or choose another name.",
-    "{0} passt nicht zu Probe {1}: als „unklar“ markiert, geht nicht in Berichte ein. Zuordnung über Datei → Probe und Zuordnung …":
-        "{0} does not match sample {1}: marked as “unclear”, not included in reports. Assign via File → Sample and assignment …",
+    "{0} passt nicht zu Probe {1}: als „unklar“ markiert, geht nicht in Berichte ein. Zuordnung über Menü → Probe → Probe und Zuordnung …":
+        "{0} does not match sample {1}: marked as “unclear”, not included in reports. Assign via Menu → Sample → Sample and assignment …",
     "{0} · {1} unabhängige Reflexe · {2}\nMinimum {3} · Maximum {4} · σ = {5} e/Å³ · Rot negativ · Weiß null · Blau positiv":
         "{0} · {1} unique reflections · {2}\nMinimum {3} · maximum {4} · σ = {5} e/Å³ · red negative · white zero · blue positive",
     "{0}{1} hat keine {2}-Umgebung.": "{0}{1} has no {2} environment.",
@@ -1127,4 +1127,24 @@ EN.update({
     "Halbwertsbreite der simulierten NMR-Linien": "FWHM of simulated NMR lines",
     "Linienbreite der Darstellung, keine gemessene Linienbreite": "Display linewidth, independent of measured linewidth",
     "Aromatisch": "Aromatic", "Aliphatisch": "Aliphatic", "Alken": "Alkene", "Terminales Alkin": "Terminal alkyne",
+    "Säurehalogenid": "Acyl halide", "Anhydrid": "Anhydride", "Carbonat": "Carbonate", "Carbamat": "Carbamate",
+    "Thioester": "Thioester", "Carboxylat": "Carboxylate", "Isocyanat": "Isocyanate", "Keten": "Ketene",
+    "Kohlendioxid": "Carbon dioxide", "Raster": "Grid", "Zeichnung ist leer.": "Drawing is empty.",
+    "SMILES kopieren (Strg+C)": "Copy SMILES (Ctrl+C)", "berechnet für {0} MHz": "calculated for {0} MHz",
+    "Vorhersage mit dem Spektrum im NMR- bzw. IR-Reiter überlagern": "Overlay prediction with the spectrum in the NMR or IR tab",
+    "Exportieren": "Export", "Berichte": "Reports", "Probe": "Sample", "Werkzeuge": "Tools", "Ansicht": "View", "Hilfe": "Help",
+    "Molekül (Molfile/SDF) öffnen …": "Open molecule (Molfile/SDF) …", "Diese Ansicht hat kein Spektrum.": "This view has no spectrum.",
+    "Zuerst ein Molekül anzeigen.": "Show a molecule first.", "Strukturbild exportieren": "Export structure image",
+    "Differenzen und Pseudo-2D-Serien lassen sich nicht aus der FID neu verarbeiten.":
+        "Differences and pseudo-2D series cannot be reprocessed from the FID.",
+    "Die IRF passt nicht zum Zeitbereich der Abklingkurve.": "The IRF does not match the time range of the decay curve.",
+    "Keine Mikrowellenfrequenz in der Datei: Der Wert stammt aus der vorigen Messung, bitte prüfen.":
+        "No microwave frequency in the file: the value comes from the previous measurement, please check.",
+    "Messdatei oder Bruker-Ordner hierher ziehen oder oben rechts „Öffnen …“ wählen.":
+        "Drop a data file or Bruker folder here, or choose “Open …” at the top right.",
+    "Messen": "Measure", "Mit anderer Struktur vergleichen": "Compare with another structure",
+    "Klick auf 2–4 Atome: Abstand, Winkel, Torsion, ab 5: Ebene; Klick ins Leere: aufheben.":
+        "Click 2–4 atoms: distance, angle, torsion; 5 or more: plane; click empty space to clear.",
+    "Ziehen dreht, Mausrad zoomt, Doppelklick zeigt alles. Maus über einem Atom: Daten.":
+        "Drag rotates, wheel zooms, double-click shows everything. Hover over an atom for its data.",
 })
