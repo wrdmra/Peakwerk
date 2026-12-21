@@ -62,8 +62,11 @@ def to_dict(window, base: Path) -> dict:
                 for d in diffs if d.diff and id(d.diff[0]) in where and id(d.diff[1]) in where]
     ir = window.views[1]
     v = window.views[0]
+    row = v.list.currentRow()  # Differenzen stehen nach dem Laden hinten: Zeile in dieser Reihenfolge merken
+    stored = [d for d in v.sets if d not in diffs] + [d for d in diffs if d.diff and id(d.diff[0]) in where and id(d.diff[1]) in where]
+    current = stored.index(v.sets[row]) if 0 <= row < len(v.sets) and v.sets[row] in stored else row
     qnmr ={k: sb.value() for k, sb in v.q.items()} | {"purity": v.q_purity.value()}
-    return {"version": VERSION, "nmr": nmr, "nmr_diff": nmr_diff, "current": window.views[0].list.currentRow(), "qnmr": qnmr,
+    return {"version": VERSION, "nmr": nmr, "nmr_diff": nmr_diff, "current": current, "qnmr": qnmr,
             "smiles": v.smiles.text(), "sim_struct": v.sim_struct.isChecked(),
             "candidates": window.candidate_text,
             "candidate_choice": window.candidate_choice,

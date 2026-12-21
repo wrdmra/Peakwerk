@@ -53,3 +53,12 @@ def test_modul_ohne_app_und_qt(tmp_path):
              "assert 'peakwerk.app' not in sys.modules and 'PySide6' not in sys.modules" % (str(root), str(tmp_path / "o2")))
     r = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
+
+
+def test_projektkopie_mit_relativen_pfaden(tmp_path):
+    import json
+
+    from peakwerk import batch
+    f = tmp_path / "Reihe.aprog"
+    f.write_text(json.dumps({"portable": True, "series": {"samples": [{"name": "P1", "files": {"uv": "Messdaten/1/a.csv"}}]}}))
+    assert Path(batch._load(f)["samples"][0]["files"]["uv"]) == tmp_path.resolve() / "Messdaten/1/a.csv"

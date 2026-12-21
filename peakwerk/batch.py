@@ -20,6 +20,9 @@ def _load(src: Path) -> dict:
     ser = data.get("series") if isinstance(data, dict) else None
     if not isinstance(ser, dict) or not isinstance(ser.get("samples"), list):
         raise ValueError("keine Messreihe in der Sitzung")
+    if data.get("portable"):  # Projektkopie: Pfade gelten relativ zur Auswertung, nicht zum aktuellen Ordner
+        for s in ser["samples"]:
+            s["files"] = {m: str(src.resolve().parent / p) if p else p for m, p in s["files"].items()}
     return ser
 
 

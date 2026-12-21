@@ -129,3 +129,4 @@ def test_tga_solvat_und_dsc_smp():
     assert cc.check(dsc_melt=75.5, mp="75-77")[-1].status == cc.OK
     assert cc.check(dsc_melt=60.0, mp="75–77")[-1].status == cc.BAD
     assert cc.check(dsc_melt=60.0)[-1].status == cc.HINT
+    assert cc.check(dsc_melt=-20.5, mp="-22 – -20")[-1].status == cc.OK  # Vorzeichen zählt

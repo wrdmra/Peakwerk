@@ -38,3 +38,16 @@ def test_bad_smiles():
     for s in ("", "C(C", "C1CC", "C?C"):
         with pytest.raises(ValueError):
             chem.parse_smiles(s)
+
+
+def test_aromatische_heteroatome_ohne_erfundene_h():
+    """Thiophen, N-substituierte Azole und Coffein bekamen je Heteroatom ein H zu viel."""
+    from peakwerk import chem
+    from peakwerk.nmr import bereiche, hose
+
+    for s, f in (("c1ccsc1", "C4H4S"), ("Cn1cccc1", "C5H7N"), ("c1cc[nH]c1", "C4H5N"), ("c1ccncc1", "C5H5N"),
+                 ("Cn1cnc2c1c(=O)n(C)c(=O)n2C", "C8H10N4O2"), ("c1cscn1", "C3H3NS"), ("c1ccoc1", "C4H4O")):
+        assert chem.formula(chem.parse_smiles(s)) == f
+    thiophen = chem.parse_smiles("c1ccsc1")
+    assert all(r["sphere"] == 4 and abs(r["shift"] - 126.5) < 2 for r in hose.predict(thiophen))
+    assert bereiche.umgebung("1H", chem._skey(thiophen, 2))  # Statistikschlüssel weiter gültig
