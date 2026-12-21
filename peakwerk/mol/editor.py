@@ -6,6 +6,8 @@ from __future__ import annotations
 import copy
 import itertools
 import math
+import re
+import weakref
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -21,6 +23,9 @@ DELAY_MS = 400
 # erlaubte Wertigkeiten je Element (Ladung verschiebt sie, siehe `_allowed`)
 VALENCE = {"C": (4,), "N": (3,), "O": (2,), "S": (2, 4, 6), "P": (3, 5), "F": (1,), "Cl": (1,), "Br": (1,), "I": (1,), "H": (1,)}
 KEYS = {"C": "C", "N": "N", "O": "O", "S": "S", "P": "P", "F": "F", "L": "Cl", "B": "Br", "I": "I", "H": "H"}
+GROUP_KEYS = {"m": "C", "e": "CC", "a": "c1ccccc1", "P": "c1ccccc1", "A": "C(=O)C",
+              "O": "OC", "N": "[N+](=O)[O-]", "F": "C(F)(F)F", "E": "C(=O)OC",
+              "z": "C#C", "y": "C(=O)OC(C)(C)C", "H": "C(=O)OCc1ccccc1", "Q": "C(=O)OCC1c2ccccc2-c2ccccc21"}
 COLORS = {"N": "#1f3fbf", "O": "#d05a00", "S": "#a08000", "P": "#a05000", "F": "#2a8a2a", "Cl": "#2a8a2a", "Br": "#2a8a2a",
           "I": "#2a8a2a"}
 
@@ -36,7 +41,12 @@ class Atom:
 
 def _allowed(a: Atom) -> list[int]:
     """Wertigkeiten, die das Atom mit seiner Ladung haben darf (C und H: Ladung senkt, sonst verschiebt sie)."""
-    base = VALENCE[a.element]
+    base = VALENCE.get(a.element)
+    if base is None:
+        values = tuple(core._rdkit().GetPeriodicTable().GetValenceList(a.element))
+        if -1 in values:
+            return list(range(9))
+        base = values
     if a.element in ("C", "H"):
         return [max(v - abs(a.charge), 0) for v in base]
     return [max(v + a.charge, 0) for v in base]
@@ -97,13 +107,75 @@ class Structure:
         """Richtung (Bogenmaß) am Atom, in der am meisten Platz zu den anderen Atomen ist."""
         a = self.atoms[i]
         best, best_d = 0.0, -1.0
-        for k in range(12):
-            ang = k * math.pi / 6
+        neighbors = self.neighbors(i)
+        angles = [k * math.pi / 6 for k in range(12)]
+        if len(neighbors) == 1:
+            b = self.atoms[neighbors[0]]
+            back = math.atan2(b.y-a.y, b.x-a.x)
+            angles = [back + math.pi] if self.bonds[self._key(i,neighbors[0])] == 3 else [back + 2*math.pi/3, back - 2*math.pi/3]
+        for ang in angles:
             px, py = a.x + BOND * math.cos(ang), a.y + BOND * math.sin(ang)
             d = min([math.hypot(o.x - px, o.y - py) for j, o in self.atoms.items() if j != i] or [1e9])
             if round(d, 1) > round(best_d, 1):
                 best, best_d = ang, d
         return best
+
+    def draw_bond(self, start, end, pos, target, element="C", order=1, direction=None):
+        """Eine vollständige Geste entspricht einem Undo-Schritt."""
+        if start is not None and start == end:
+            return start
+        self._save()
+        if start is None:
+            start = self._atom("C", *pos)
+        if end is None:
+            end = self._atom(element, *target)
+        k = self._key(start, end)
+        self.bonds[k] = order if k not in self.bonds or order != 1 or direction else self.bonds[k] % 3 + 1
+        self.bond_dirs.pop(k, None)
+        if direction:
+            self.bond_dirs[k] = direction if start == k[0] else direction + "_reverse"
+        return end
+
+    def extend_chain(self, start, pos, angle, count):
+        self._save()
+        if start is None:
+            start = self._atom("C", *pos)
+        for step in range(count):
+            a = self.atoms[start]
+            theta = angle + (math.pi / 3 if step % 2 else 0)
+            end = self._atom("C", a.x + BOND*math.cos(theta), a.y + BOND*math.sin(theta))
+            self.bonds[self._key(start, end)] = 1
+            start = end
+        return start
+
+    def apply_group(self, i, smiles):
+        """Echte Teilstruktur am Anschlussatom mit einer Undo-Aktion."""
+        fragment = Structure()
+        if not fragment.from_smiles(smiles):
+            return None
+        a = self.atoms[i]
+        angle = self.free_angle(i)
+        attach = len(self.neighbors(i)) > 1
+        self._save()
+        origin = (a.x + BOND*math.cos(angle), a.y + BOND*math.sin(angle)) if attach else (a.x, a.y)
+        root = fragment.atoms[0]
+        others = fragment.neighbors(0)
+        if others:
+            b = fragment.atoms[others[0]]
+            angle -= math.atan2(b.y-root.y, b.x-root.x)
+        ids = {}
+        for j, atom in fragment.atoms.items():
+            dx, dy = atom.x-root.x, atom.y-root.y
+            x = origin[0] + dx*math.cos(angle)-dy*math.sin(angle)
+            y = origin[1] + dx*math.sin(angle)+dy*math.cos(angle)
+            k = i if j == 0 and not attach else self._atom(atom.element, x, y)
+            self.atoms[k] = Atom(atom.element, atom.charge, x, y, atom.h)
+            ids[j] = k
+        if attach:
+            self.bonds[self._key(i, ids[0])] = 1
+        for (u, v), order in fragment.bonds.items():
+            self.bonds[self._key(ids[u], ids[v])] = order
+        return ids[0]
 
     # ---- Zeichnen ----
     def add_atom(self, element: str = "C", x: float = 0.0, y: float = 0.0) -> int:
@@ -149,7 +221,11 @@ class Structure:
             return False
         self._save()
         self.bonds[k] = 1
-        self.bond_dirs[k] = direction
+        previous = self.bond_dirs.get(k, "")
+        oriented = direction if a == k[0] else direction+"_reverse"
+        if previous == oriented:
+            oriented = direction+"_reverse" if a == k[0] else direction
+        self.bond_dirs[k] = oriented
         return True
 
     def set_atom_position(self, i: int, x: float, y: float) -> bool:
@@ -160,9 +236,10 @@ class Structure:
         return True
 
     def set_element(self, i: int, element: str) -> None:
-        if i in self.atoms and element in VALENCE and self.atoms[i].element != element:
+        if i in self.atoms and self.atoms[i].element != element:
             self._save()
             self.atoms[i].element = element
+            self.atoms[i].h = None
 
     def change_charge(self, i: int, delta: int) -> None:
         if i in self.atoms:
@@ -199,6 +276,7 @@ class Structure:
             a, b = (self.atoms[i] for i in bond)
             mx, my = (a.x + b.x) / 2, (a.y + b.y) / 2
             ln = math.hypot(b.x - a.x, b.y - a.y) or 1.0
+            r = ln/(2*math.sin(math.pi/n))
             nx, ny = -(b.y - a.y) / ln, (b.x - a.x) / ln
             ap = r * math.cos(math.pi / n)
             others = [o for j, o in self.atoms.items() if j not in bond]
@@ -306,11 +384,13 @@ class Structure:
             idx[i] = m.AddAtom(ra)
         kinds = {1: Chem.BondType.SINGLE, 2: Chem.BondType.DOUBLE, 3: Chem.BondType.TRIPLE}
         for (a, b), o in self.bonds.items():
-            m.AddBond(idx[a], idx[b], kinds[o])
             direction = self.bond_dirs.get((a, b))
+            if direction and direction.endswith("_reverse"):
+                a,b = b,a
+            m.AddBond(idx[a], idx[b], kinds[o])
             if direction:
                 rbond = m.GetBondBetweenAtoms(idx[a], idx[b])
-                rbond.SetBondDir(Chem.BondDir.BEGINDASH if direction == "dash" else Chem.BondDir.BEGINWEDGE)
+                rbond.SetBondDir(Chem.BondDir.BEGINDASH if direction.startswith("dash") else Chem.BondDir.BEGINWEDGE)
         conf = Chem.Conformer(len(ids))
         for i in ids:
             conf.SetAtomPosition(idx[i], Point3D(self.atoms[i].x / BOND * 1.5, -self.atoms[i].y / BOND * 1.5, 0))
@@ -357,7 +437,7 @@ class Structure:
 
     def load_rdkit(self, mol, depict: bool = False) -> None:
         """Zeichnung durch ein RDKit-Molekül ersetzen (ein Undo-Schritt). Ohne brauchbare Koordinaten oder mit `depict`
-        werden 2D-Koordinaten berechnet. # shortcut: Stereo (Keile) und Radikale gehen verloren, bei Bedarf nachrüsten."""
+        werden 2D-Koordinaten berechnet. # shortcut: E/Z-Stereo und Radikale werden noch nicht vollständig gespeichert."""
         from rdkit.Chem import rdDepictor
 
         Chem = core._rdkit()
@@ -366,6 +446,7 @@ class Structure:
         if depict or mol.GetNumConformers() == 0 or not any(abs(p[0]) + abs(p[1]) > 1e-6
                                                              for p in mol.GetConformer().GetPositions()):
             rdDepictor.Compute2DCoords(mol)
+        Chem.WedgeMolBonds(mol, mol.GetConformer())
         pos = mol.GetConformer().GetPositions()
         lens = sorted(math.dist(pos[b.GetBeginAtomIdx()][:2], pos[b.GetEndAtomIdx()][:2]) for b in mol.GetBonds())
         scale = BOND / lens[len(lens) // 2] if lens and lens[len(lens) // 2] > 1e-6 else BOND / 1.5
@@ -376,16 +457,17 @@ class Structure:
         self.atoms, self.bonds, self.bond_dirs, self._next = {}, {}, {}, 0
         for a in mol.GetAtoms():
             sym = a.GetSymbol()
-            i = self._atom(sym if sym in VALENCE else "C", (pos[a.GetIdx()][0] - cx) * scale, -(pos[a.GetIdx()][1] - cy) * scale)
+            i = self._atom(sym, (pos[a.GetIdx()][0] - cx) * scale, -(pos[a.GetIdx()][1] - cy) * scale)
             self.atoms[i].charge = a.GetFormalCharge()
+            self.atoms[i].h = a.GetNumExplicitHs() if a.GetNoImplicit() else None
         for b in mol.GetBonds():
             o = {Chem.BondType.DOUBLE: 2, Chem.BondType.TRIPLE: 3}.get(b.GetBondType(), 1)
             k = self._key(b.GetBeginAtomIdx(), b.GetEndAtomIdx())
             self.bonds[k] = o
             if b.GetBondDir() == Chem.BondDir.BEGINWEDGE:
-                self.bond_dirs[k] = "wedge"
+                self.bond_dirs[k] = "wedge" if b.GetBeginAtomIdx() == k[0] else "wedge_reverse"
             elif b.GetBondDir() == Chem.BondDir.BEGINDASH:
-                self.bond_dirs[k] = "dash"
+                self.bond_dirs[k] = "dash" if b.GetBeginAtomIdx() == k[0] else "dash_reverse"
 
     def from_smiles(self, text: str) -> bool:
         m = core._rdkit().MolFromSmiles(text.strip())
@@ -449,10 +531,12 @@ class _View(QtWidgets.QGraphicsView):
 
     def __init__(self, ed: "StructureEditor") -> None:
         super().__init__(ed.scene)
-        self.ed = ed
+        self.ed = weakref.proxy(ed)
         self.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
         self.setBackgroundBrush(QtGui.QColor("white"))
         self.setMouseTracking(True)
+        self._pan = None
+        self.grid = True
         self.setFocusPolicy(QtCore.Qt.FocusPolicy.StrongFocus)
         self.setMinimumSize(420, 320)
         self.setSceneRect(-600, -400, 1200, 800)
@@ -464,40 +548,42 @@ class _View(QtWidgets.QGraphicsView):
 
     def drawBackground(self, painter: QtGui.QPainter, rect: QtCore.QRectF) -> None:
         painter.fillRect(rect, QtGui.QColor("white"))
-        grid = 20.0
-        left = math.floor(rect.left()/grid)*grid
-        top = math.floor(rect.top()/grid)*grid
-        painter.setPen(QtGui.QPen(QtGui.QColor("#e8edf2"), 0.6))
-        x = left
-        while x <= rect.right():
-            painter.drawLine(QtCore.QLineF(x, rect.top(), x, rect.bottom()))
-            x += grid
-        y = top
-        while y <= rect.bottom():
-            painter.drawLine(QtCore.QLineF(rect.left(), y, rect.right(), y))
-            y += grid
-        painter.setPen(QtGui.QPen(QtGui.QColor("#d8e0e7"), 0.8))
-        major = 100.0
-        x = math.floor(rect.left()/major)*major
-        while x <= rect.right():
-            painter.drawLine(QtCore.QLineF(x, rect.top(), x, rect.bottom()))
-            x += major
-        y = math.floor(rect.top()/major)*major
-        while y <= rect.bottom():
-            painter.drawLine(QtCore.QLineF(rect.left(), y, rect.right(), y))
-            y += major
-
+        if self.grid and self.transform().m11() > 0.55:
+            pen = QtGui.QPen(QtGui.QColor("#eaf0f4"),0)
+            painter.setPen(pen)
+            grid = BOND / 2
+            x = math.floor(rect.left()/grid)*grid
+            while x <= rect.right():
+                painter.drawLine(QtCore.QLineF(x,rect.top(),x,rect.bottom()))
+                x += grid
+            y = math.floor(rect.top()/grid)*grid
+            while y <= rect.bottom():
+                painter.drawLine(QtCore.QLineF(rect.left(),y,rect.right(),y))
+                y += grid
     def mousePressEvent(self, ev):
         self.setFocus()
         if ev.button() == QtCore.Qt.MouseButton.LeftButton:
             self.ed._press(*self._pos(ev))
         elif ev.button() == QtCore.Qt.MouseButton.MiddleButton:
-            self.setDragMode(QtWidgets.QGraphicsView.DragMode.ScrollHandDrag)
-            super().mousePressEvent(ev)
+            self._pan = ev.position().toPoint()
+            self.viewport().setCursor(QtCore.Qt.CursorShape.ClosedHandCursor)
+            ev.accept()
+
+    def mouseDoubleClickEvent(self, ev):
+        if self.ed.tool[0] == "select" and ev.button() == QtCore.Qt.MouseButton.LeftButton:
+            self.ed._move(*self._pos(ev))
+            self.ed._select_component()
+            self.ed._press_at = self.ed._press_atom = None
+        else:
+            super().mouseDoubleClickEvent(ev)
 
     def mouseMoveEvent(self, ev):
-        if ev.buttons() & QtCore.Qt.MouseButton.MiddleButton:
-            super().mouseMoveEvent(ev)
+        if self._pan is not None:
+            point = ev.position().toPoint()
+            delta = point-self._pan
+            self._pan = point
+            self.horizontalScrollBar().setValue(self.horizontalScrollBar().value()-delta.x())
+            self.verticalScrollBar().setValue(self.verticalScrollBar().value()-delta.y())
         else:
             self.ed._move(*self._pos(ev))
 
@@ -505,16 +591,17 @@ class _View(QtWidgets.QGraphicsView):
         if ev.button() == QtCore.Qt.MouseButton.LeftButton:
             self.ed._release(*self._pos(ev))
         elif ev.button() == QtCore.Qt.MouseButton.MiddleButton:
-            super().mouseReleaseEvent(ev)
-            self.setDragMode(QtWidgets.QGraphicsView.DragMode.NoDrag)
+            self._pan = None
+            self.viewport().unsetCursor()
+            ev.accept()
 
     def wheelEvent(self, ev):
         factor = 1.15 if ev.angleDelta().y() > 0 else 1 / 1.15
-        self.scale(factor, factor)
+        if 0.3 <= self.transform().m11()*factor <= 5:
+            self.setTransformationAnchor(QtWidgets.QGraphicsView.ViewportAnchor.AnchorUnderMouse)
+            self.scale(factor, factor)
 
     def keyPressEvent(self, ev):
-        if ev.key() == QtCore.Qt.Key.Key_Space:
-            self.setDragMode(QtWidgets.QGraphicsView.DragMode.ScrollHandDrag)
         if not self.ed._key(ev):
             super().keyPressEvent(ev)
 
@@ -535,12 +622,17 @@ class StructureEditor(QtWidgets.QWidget):
         self.model = Structure()
         self.scene = QtWidgets.QGraphicsScene(self)
         self.view = _View(self)
+        font = QtGui.QFont("Segoe UI")
+        font.setPixelSize(13)
+        self.setFont(font)
         self.element = "C"
         self.tool = ("draw",)  # ("draw",) | ("erase",) | ("ring", n, aromatisch)
         self._press_at: tuple[float, float] | None = None
         self._press_atom: int | None = None
+        self._selected: set[int] = set()
+        self._selection_rect = None
         self._hover: tuple | None = None
-        self._rubber: QtWidgets.QGraphicsLineItem | None = None
+        self._rubber: QtWidgets.QGraphicsPathItem | None = None
         self._hover_item = None
         self._ring_preview = None
         self._timer = QtCore.QTimer(self)
@@ -580,20 +672,25 @@ class StructureEditor(QtWidgets.QWidget):
             p.setPen(QtGui.QPen(QtGui.QColor("#202020"), 1.6))
             p.drawLine(8, 24, 24, 8)
             p.drawLine(24, 24, 8, 8)
-        elif name == "bond":
-            order = kind[1]
+        elif name in ("bond", "draw"):
+            order = kind[1] if name == "bond" else 1
+        elif name == "atom":
+            p.drawText(QtCore.QRectF(0, 0, 32, 32), QtCore.Qt.AlignmentFlag.AlignCenter, "C")
+        if name in ("bond", "draw"):
             for off in {1: (0,), 2: (-2.5, 2.5), 3: (-4, 0, 4)}[order]:
                 p.drawLine(7, 16 + off, 25, 16 + off)
         elif name in ("wedge", "dash"):
             p.setPen(QtGui.QPen(QtGui.QColor("#202020"), 1.4))
             p.drawLine(7, 24, 25, 8)
             if name == "wedge":
-                poly = QtGui.QPolygonF([QtCore.QPointF(7, 24), QtCore.QPointF(14, 17), QtCore.QPointF(8, 20)])
+                poly = QtGui.QPolygonF([QtCore.QPointF(7, 24), QtCore.QPointF(21, 5), QtCore.QPointF(28, 12)])
                 p.setBrush(QtGui.QColor("#202020"))
                 p.drawPolygon(poly)
             else:
-                p.setPen(QtGui.QPen(QtGui.QColor("#202020"), 1.2, QtCore.Qt.PenStyle.DashLine))
-                p.drawLine(7, 24, 25, 8)
+                for k in range(1,7):
+                    t=k/7
+                    x,y=7+18*t,24-16*t
+                    p.drawLine(QtCore.QLineF(x-4*t,y-4*t,x+4*t,y+4*t))
         elif name == "chain":
             p.drawLine(7, 23, 13, 14)
             p.drawLine(13, 14, 19, 23)
@@ -613,8 +710,10 @@ class StructureEditor(QtWidgets.QWidget):
             poly = QtGui.QPolygonF(pts)
             p.drawPolygon(poly)
             if aromatic:
-                p.drawLine(pts[1].x(), pts[1].y(), pts[3].x(), pts[3].y())
-                p.drawLine(pts[2].x(), pts[2].y(), pts[4].x(), pts[4].y())
+                for i in range(0, n, 2):
+                    u, v = pts[i], pts[(i+1) % n]
+                    p.drawLine(QtCore.QLineF(QtCore.QPointF(16+(u.x()-16)*0.72, 16+(u.y()-16)*0.72),
+                                             QtCore.QPointF(16+(v.x()-16)*0.72, 16+(v.y()-16)*0.72)))
         p.end()
         return QtGui.QIcon(pm)
 
@@ -635,6 +734,7 @@ class StructureEditor(QtWidgets.QWidget):
             b.setAutoRaise(True)
             b.setToolTip(tr(tip))
             b.clicked.connect(lambda _=False, t=tool: self.set_tool(t))
+            b.setStyleSheet("QToolButton:checked { background: #dceaff; border: 1px solid #6c96ce; border-radius: 4px; }")
             self._tool_group.addButton(b)
             self._tool_buttons[tool] = b
             return b
@@ -642,21 +742,21 @@ class StructureEditor(QtWidgets.QWidget):
         def action_btn(label, fn, tip):
             b = QtWidgets.QToolButton()
             b.setText(label)
+            b.setMinimumWidth(30)
             b.setToolTip(tr(tip))
             b.clicked.connect(lambda _=False: fn())
             return b
 
-        self._toolbar = QtWidgets.QToolBar()
-        self._toolbar.setOrientation(QtCore.Qt.Orientation.Vertical)
-        self._toolbar.setMovable(False)
-        self._toolbar.setIconSize(QtCore.QSize(28, 28))
-        self._toolbar.setToolButtonStyle(QtCore.Qt.ToolButtonStyle.ToolButtonIconOnly)
+        self._toolbar = QtWidgets.QWidget()
+        self._toolbar.setObjectName("moleculeTools")
+        palette = QtWidgets.QGridLayout(self._toolbar)
+        palette.setContentsMargins(4,4,4,4)
+        palette.setSpacing(3)
 
         select = tool_btn(("select",), "Auswahl verschieben (V)")
         erase = tool_btn(("erase",), "Radierer (Entf)")
-        for tool in (("bond", 1), ("bond", 2), ("bond", 3)):
-            pass
         single = tool_btn(("draw",), "Einfachbindung / Atom setzen (X)")
+        atom = tool_btn(("atom",), "Atom")
         double = tool_btn(("bond", 2), "Doppelbindung (2)")
         triple = tool_btn(("bond", 3), "Dreifachbindung (3)")
         wedge = tool_btn(("wedge",), "Keilbindung")
@@ -664,13 +764,13 @@ class StructureEditor(QtWidgets.QWidget):
         chain = tool_btn(("chain",), "Kette")
         plus = tool_btn(("charge_plus",), "Positive Ladung (+)")
         minus = tool_btn(("charge_minus",), "Negative Ladung (−)")
-        for b in (select, erase, single, double, triple, wedge, dash, chain, plus, minus):
-            self._toolbar.addWidget(b)
-        self._toolbar.addSeparator()
+
         rings = [tool_btn(("ring", n, False), "{n}-Ring".format(n=n)) for n in range(3, 9)]
         benzene = tool_btn(("ring", 6, True), "Benzol")
-        for b in (*rings, benzene):
-            self._toolbar.addWidget(b)
+        for j,b in enumerate((select, erase, single, double, triple, wedge, dash, chain, atom, plus, minus, *rings, benzene)):
+            b.setFixedSize(34,34)
+            palette.addWidget(b,j//2,j%2)
+        palette.setRowStretch(10,1)
 
         self._elem_group = QtWidgets.QButtonGroup(self)
         self._elem_buttons: dict[str, QtWidgets.QAbstractButton] = {}
@@ -684,13 +784,22 @@ class StructureEditor(QtWidgets.QWidget):
             self._elem_group.addButton(b)
             self._elem_buttons[el] = b
             top.addWidget(b)
+        top.addWidget(action_btn("…", self._periodic_table, "Periodensystem"))
         top.addStretch(1)
-        top.addWidget(action_btn(tr("Rückgängig"), self.undo, "Strg+Z"))
-        top.addWidget(action_btn(tr("Wiederholen"), self.redo, "Strg+Y"))
+        grid = QtWidgets.QToolButton()
+        grid.setText("▦")
+        grid.setToolTip(tr("Raster anzeigen"))
+        grid.setCheckable(True)
+        grid.setChecked(self.view.grid)
+        grid.toggled.connect(self._set_grid)
+        top.addWidget(grid)
+        top.addWidget(action_btn("↶", self.undo, "Rückgängig (Strg+Z)"))
+        top.addWidget(action_btn("↷", self.redo, "Wiederholen (Strg+Y)"))
         top.addWidget(action_btn(tr("Aufräumen"), self.clean, "2D-Koordinaten neu berechnen (RDKit)"))
-        top.addWidget(action_btn(tr("Leeren"), self.clear, "Zeichnung verwerfen"))
-        top.addWidget(action_btn(tr("Einfügen"), self.paste, "SMILES oder Molfile aus der Zwischenablage (Strg+V)"))
-        top.addWidget(action_btn(tr("Kopieren"), self.copy_smiles, "Strg+C"))
+        top.addWidget(action_btn(tr("Einpassen"), self._fit, "Einpassen"))
+        top.addWidget(action_btn("✕", self.clear, "Zeichnung verwerfen"))
+        top.addWidget(action_btn("⇥", self.paste, "SMILES oder Molfile aus der Zwischenablage (Strg+V)"))
+        top.addWidget(action_btn("⎘", self.copy_smiles, "SMILES kopieren (Strg+C)"))
         export = QtWidgets.QToolButton()
         export.setText(tr("Exportieren"))
         export.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
@@ -700,19 +809,89 @@ class StructureEditor(QtWidgets.QWidget):
         menu.addAction("SVG…", lambda: self.export_svg())
         export.setMenu(menu)
         top.addWidget(export)
+        shortcuts = QtWidgets.QToolButton()
+        shortcuts.setText("?")
+        shortcuts.setToolTip(tr("Tastenkürzel"))
+        shortcuts.clicked.connect(self._show_shortcuts)
+        top.addWidget(shortcuts)
         single.setChecked(True)
         self._elem_buttons["C"].setChecked(True)
 
+    def _set_grid(self, enabled):
+        self.view.grid = enabled
+        self.view.viewport().update()
+
+    def _periodic_table(self):
+        Chem = core._rdkit()
+        periodic = Chem.GetPeriodicTable()
+        dialog = QtWidgets.QDialog(self)
+        dialog.setWindowTitle(tr("Periodensystem"))
+        layout = QtWidgets.QGridLayout(dialog)
+        periods = [
+            [1]+[None]*16+[2],
+            [3,4]+[None]*10+list(range(5,11)),
+            [11,12]+[None]*10+list(range(13,19)),
+            list(range(19,37)),list(range(37,55)),
+            [55,56,None]+list(range(72,87)),
+            [87,88,None]+list(range(104,119)),
+            [None]*2+list(range(57,72)),
+            [None]*2+list(range(89,104)),
+        ]
+        for row, period in enumerate(periods):
+            for col, number in enumerate(period):
+                if number is None:
+                    continue
+                symbol = periodic.GetElementSymbol(number)
+                button = QtWidgets.QToolButton()
+                button.setText(symbol)
+                button.setToolTip(str(number))
+                button.setFixedSize(32,32)
+                button.clicked.connect(lambda _=False,e=symbol: (self.set_element(e),dialog.accept()))
+                layout.addWidget(button,row,col)
+        dialog.exec()
+
+    def _edit_label(self, i):
+        a = self.model.atoms[i]
+        value, ok = QtWidgets.QInputDialog.getText(self,tr("Atom beschriften"),tr("Elementsymbol oder Gruppe"),text=a.element)
+        if not ok:
+            return
+        value = value.strip()
+        groups = {"Me":"C", "Et":"CC", "Ph":"c1ccccc1", "Ac":"C(=O)C", "OMe":"OC", "t-Bu":"C(C)(C)C",
+                  "Boc":"C(=O)OC(C)(C)C", "COOH":"C(=O)O", "NO2":"[N+](=O)[O-]","CF3":"C(F)(F)F"}
+        if value in groups:
+            self.model.apply_group(i,groups[value])
+        else:
+            match = re.fullmatch(r"([A-Z][a-z]?)(?:H(\d*))?([+-])?",value)
+            if not match:
+                return
+            symbol, h, charge = match.groups()
+            periodic = core._rdkit().GetPeriodicTable()
+            if symbol not in {periodic.GetElementSymbol(n) for n in range(1,119)}:
+                return
+            self.model._save()
+            a.element = symbol
+            a.h = None if h is None else int(h or 1)
+            a.charge = {"+":1,"-":-1}.get(charge,0)
+        self._touch()
+
+    def _show_shortcuts(self):
+        message = tr("Über Atom: c/n/o/s/p/f/l/b/i/h = Element. m/e = Methyl/Ethyl, a/P = Phenyl, O = Methoxy, N = Nitro, F = CF3, A = Acetyl, E = Ester, y = Boc, H = Cbz, Q = Fmoc. 1/0 = Kette verlängern, 2 = Carbonyl, 3 = Phenyl, 4/5 = Keile, 6/7 = Cyclohexyl/Cyclopentyl, 8 = Methyliden, 9 = Dimethyl, z = Alkin. Über Bindung: 1/2/3 = Ordnung. X = Einfachbindung, Leertaste = Auswahl, Pfeile = Hotspot weiterbewegen, +/− = Ladung, Entf = Löschen.")
+        QtWidgets.QMessageBox.information(self,tr("Tastenkürzel"),message)
+
     def set_tool(self, tool: tuple) -> None:
         self.tool = tool
+        self.view.setFocus()
         if tool in self._tool_buttons:
             self._tool_buttons[tool].setChecked(True)
 
     def set_element(self, el: str) -> None:
         self.element = el
+        atom_button = self._tool_buttons[("atom",)]
+        atom_button.setText(el)
+        atom_button.setToolButtonStyle(QtCore.Qt.ToolButtonStyle.ToolButtonTextOnly)
         if el in self._elem_buttons:
             self._elem_buttons[el].setChecked(True)
-        self.set_tool(("draw",))
+        self.set_tool(("atom",))
 
     # ---- Modell ändern (jeweils neu zeichnen + verzögertes Signal) ----
     def _touch(self) -> None:
@@ -729,12 +908,14 @@ class StructureEditor(QtWidgets.QWidget):
 
     def clear(self) -> None:
         self.model.clear()
+        self._selected.clear()
+        self._hover = None
         self._touch()
 
     def clean(self) -> None:
         self.model.clean()
         self._touch()
-        QtCore.QTimer.singleShot(0, self._fit)
+        QtCore.QTimer.singleShot(0, self, self._fit)
 
     def _hover_charge(self, d: int) -> None:
         if self._hover and self._hover[0] == "atom" and self._hover[1] in self.model.atoms:
@@ -750,14 +931,19 @@ class StructureEditor(QtWidgets.QWidget):
     def set_molecule(self, m: core.Molecule) -> None:
         """Molekül laden (kein `changed`; die Außenwelt hat es ja schon)."""
         if self.model.from_smiles(m.smiles):
+            self._selected.clear()
+            self._hover = None
             self._redraw()
             self._timer.stop()
-            QtCore.QTimer.singleShot(0, self._fit)
+            QtCore.QTimer.singleShot(0, self, self._fit)
 
     def _fit(self) -> None:
         if self.model.atoms:
             rect = self.scene.itemsBoundingRect().adjusted(-40, -40, 40, 40)
             self.view.fitInView(rect, QtCore.Qt.AspectRatioMode.KeepAspectRatio)
+            zoom = self.view.transform().m11()
+            if zoom > 1.8:
+                self.view.scale(1.8/zoom,1.8/zoom)
 
     # ---- Austausch ----
     def load_text(self, text: str) -> bool:
@@ -765,8 +951,10 @@ class StructureEditor(QtWidgets.QWidget):
         ok = {"molfile": self.model.from_molblock, "smiles": self.model.from_smiles,
               "inchi": self.model.from_inchi}.get(kind, lambda t: False)(text)
         if ok:
+            self._selected.clear()
+            self._hover = None
             self._touch()
-            QtCore.QTimer.singleShot(0, self._fit)
+            QtCore.QTimer.singleShot(0, self, self._fit)
         else:
             self.status.setText(tr("Zwischenablage enthält weder SMILES noch Molfile."))
         return ok
@@ -777,9 +965,22 @@ class StructureEditor(QtWidgets.QWidget):
         return self.load_text(text or "")
 
     def copy_smiles(self) -> None:
-        s = self.model.smiles()
-        if s:
-            QtWidgets.QApplication.clipboard().setText(s)
+        model = self.model
+        if self.tool[0] == "select" and self._selected:
+            model = Structure()
+            model.atoms = {i:a for i,a in self.model.atoms.items() if i in self._selected}
+            model.bonds = {k:v for k,v in self.model.bonds.items() if set(k)<=self._selected}
+            model.bond_dirs = {k:v for k,v in self.model.bond_dirs.items() if k in model.bonds}
+        mol = model.to_rdkit()
+        if mol is not None:
+            Chem = core._rdkit()
+            mime = QtCore.QMimeData()
+            mime.setText(Chem.MolToSmiles(mol))
+            block = Chem.MolToMolBlock(mol).encode("utf-8")
+            mime.setData("chemical/x-mdl-molfile",block)
+            if QtCore.QSysInfo.productType() == "windows":
+                mime.setData('application/x-qt-windows-mime;value="MDL Molfile"',block)
+            QtWidgets.QApplication.clipboard().setMimeData(mime)
 
     def _export(self, path, title: str, filt: str, suffix: str, text: str | None) -> str | None:
         if text is None:
@@ -811,26 +1012,50 @@ class StructureEditor(QtWidgets.QWidget):
 
     def _move(self, x: float, y: float) -> None:
         m = self.model
+        if self._press_at is not None and self.tool[0] == "select" and self._press_atom is None:
+            if self._selection_rect is None:
+                self._selection_rect = self.scene.addRect(QtCore.QRectF(),QtGui.QPen(QtGui.QColor("#759ace"),1,QtCore.Qt.PenStyle.DashLine))
+            self._selection_rect.setRect(QtCore.QRectF(QtCore.QPointF(*self._press_at),QtCore.QPointF(x,y)).normalized())
+            return
         if self._press_at is not None and self.tool[0] in ("draw", "bond", "wedge", "dash", "chain", "select"):
             if self._rubber is None:
-                self._rubber = self.scene.addLine(0, 0, 0, 0, QtGui.QPen(QtGui.QColor("#888"), 1, QtCore.Qt.PenStyle.DashLine))
+                self._rubber = self.scene.addPath(QtGui.QPainterPath(), QtGui.QPen(QtGui.QColor("#7293bd"), 1.4, QtCore.Qt.PenStyle.DashLine))
             a = m.atoms.get(self._press_atom)
             sx, sy = (a.x, a.y) if a else self._press_at
             if self.tool[0] in ("draw", "bond", "wedge", "dash", "chain") and math.hypot(x-sx, y-sy) > 2:
                 ang = round(math.atan2(y-sy, x-sx) / (math.pi/12)) * (math.pi/12)
                 endx, endy = sx + BOND * math.cos(ang), sy + BOND * math.sin(ang)
-                self._rubber.setLine(sx, sy, endx, endy)
+                hit = m.atom_at(x,y)
+                if hit is not None and hit != self._press_atom:
+                    b = m.atoms[hit]
+                    endx,endy = b.x,b.y
+                preview = QtGui.QPainterPath(QtCore.QPointF(sx,sy))
+                if self.tool[0] == "chain":
+                    count = max(1, round(math.hypot(x-sx,y-sy)/BOND))
+                    for step in range(count):
+                        theta = ang + (math.pi/3 if step%2 else 0)
+                        sx += BOND*math.cos(theta)
+                        sy += BOND*math.sin(theta)
+                        preview.lineTo(sx,sy)
+                else:
+                    preview.lineTo(endx,endy)
+                self._rubber.setPath(preview)
             else:
-                self._rubber.setLine(sx, sy, x, y)
+                preview = QtGui.QPainterPath(QtCore.QPointF(sx,sy))
+                preview.lineTo(x,y)
+                self._rubber.setPath(preview)
             return
         if self._ring_preview is not None:
             self.scene.removeItem(self._ring_preview)
             self._ring_preview = None
         if self.tool[0] == "ring" and self._press_at is None:
             n = self.tool[1]
-            r = BOND/(2*math.sin(math.pi/n))
-            pts = [QtCore.QPointF(x+r*math.cos(-math.pi/2+k*2*math.pi/n),
-                                  y+r*math.sin(-math.pi/2+k*2*math.pi/n)) for k in range(n)]
+            preview = Structure()
+            preview.atoms, preview.bonds, preview._next = copy.deepcopy((m.atoms,m.bonds,m._next))
+            atom = m.atom_at(x,y)
+            bond = m.bond_at(x,y) if atom is None else None
+            ids = preview.add_ring(n,self.tool[2],atom=atom,bond=bond,pos=(x,y))
+            pts = [QtCore.QPointF(preview.atoms[i].x,preview.atoms[i].y) for i in ids]
             poly = QtGui.QPolygonF(pts)
             self._ring_preview = self.scene.addPolygon(poly,
                                                         QtGui.QPen(QtGui.QColor("#888"), 1,
@@ -862,107 +1087,106 @@ class StructureEditor(QtWidgets.QWidget):
         start = self._press_atom
         self._press_at = self._press_atom = None
         m = self.model
-        drag = math.hypot(x - px, y - py) > 6
-        if self._rubber is not None:
-            self.scene.removeItem(self._rubber)
-            self._rubber = None
+        drag = math.hypot(x-px, y-py) > 6
         kind = self.tool[0]
+        bond = m.bond_at(px, py) if start is None else None
+        target = None
         if kind == "select":
-            if start is not None and drag:
-                m.set_atom_position(start, x, y)
+            if start is not None:
+                if start not in self._selected:
+                    self._selected = {start}
+                if drag:
+                    m._save()
+                    for i in self._selected & m.atoms.keys():
+                        m.atoms[i].x += x-px
+                        m.atoms[i].y += y-py
+            elif drag:
+                self._selected = {i for i, a in m.atoms.items()
+                                  if min(px,x) <= a.x <= max(px,x) and min(py,y) <= a.y <= max(py,y)}
+            else:
+                self._selected = set(bond or ())
         elif kind == "erase":
-            bond = m.bond_at(px, py)
             if start is not None:
                 m.remove_atom(start)
             elif bond:
                 m.remove_bond(*bond)
         elif kind == "ring":
-            n, arom = self.tool[1], self.tool[2]
-            bond = m.bond_at(px, py)
+            m.add_ring(self.tool[1], self.tool[2], atom=start, bond=bond, pos=(px, py))
+        elif kind in ("charge_plus", "charge_minus"):
             if start is not None:
-                m.add_ring(n, arom, atom=start)
-            elif bond:
-                m.add_ring(n, arom, bond=bond)
-            else:
-                m.add_ring(n, arom, pos=(px, py))
-        elif kind == "charge_plus":
-            if start is not None:
-                m.change_charge(start, 1)
-        elif kind == "charge_minus":
-            if start is not None:
-                m.change_charge(start, -1)
-        elif kind in ("wedge", "dash") and m.bond_at(px, py):
-            m.set_bond_dir(*m.bond_at(px, py), "wedge" if kind == "wedge" else "dash")
-        elif kind in ("wedge", "dash"):
-            if drag:
-                ang = round(math.atan2(y-py, x-px)/(math.pi/12))*(math.pi/12)
-                ex, ey = px + BOND*math.cos(ang), py + BOND*math.sin(ang)
-                end = m.atom_at(ex, ey)
-                if start is None:
-                    start = m.add_atom("C", px, py)
-                    end = m.add_bonded_atom(start, self.element, ex, ey)
-                    m.set_bond_dir(start, end, "wedge" if kind == "wedge" else "dash")
-                elif end is not None and end != start:
-                    m.add_bond(start, end)
-                    m.set_bond_dir(start, end, "wedge" if kind == "wedge" else "dash")
-                else:
-                    end = m.add_bonded_atom(start, self.element, ex, ey)
-                    m.set_bond_dir(start, end, "wedge" if kind == "wedge" else "dash")
-        elif kind == "bond":
-            bond = m.bond_at(px, py)
-            if drag:
-                end = m.atom_at(x, y)
-                if start is None:
-                    start = m.add_atom("C", px, py)
-                if end is not None and end != start:
-                    m.add_bond(start, end, self.tool[1])
-                else:
-                    ang = round(math.atan2(y-py, x-px)/(math.pi/12))*(math.pi/12)
-                    ex, ey = px + BOND*math.cos(ang), py + BOND*math.sin(ang)
-                    j = m.add_bonded_atom(start, self.element, ex, ey)
-                    m.set_bond_order(start, j, self.tool[1])
-            elif bond:
-                m.set_bond_order(*bond, self.tool[1])
-            elif start is not None:
-                m.set_element(start, self.element)
-            else:
-                m.add_atom("C", px, py)
-        elif drag:
-            end = m.atom_at(x, y)
+                m.change_charge(start, 1 if kind == "charge_plus" else -1)
+        elif kind == "atom" and not drag:
             if start is None:
-                start = m.add_atom("C", px, py)
-            if end is not None and end != start:
-                if not m.add_bond(start, end):
-                    m.cycle_bond(start, end)
+                target = m.add_atom(self.element, px, py)
             else:
-                a = m.atoms[start]
-                ang = round(math.atan2(y - a.y, x - a.x) / (math.pi / 12)) * (math.pi / 12)
-                ex, ey = a.x + BOND * math.cos(ang), a.y + BOND * math.sin(ang)
-                j = m.add_bonded_atom(start, self.element, ex, ey)
-                if self.tool == ("bond", 2):
-                    m.set_bond_order(start, j, 2)
-                elif self.tool == ("bond", 3):
-                    m.set_bond_order(start, j, 3)
-        elif start is not None:
-            m.set_element(start, self.element)
-        elif m.bond_at(px, py):
-            m.cycle_bond(*m.bond_at(px, py))
+                m.set_element(start, self.element)
+                target = start
+        elif bond and not drag:
+            if kind in ("wedge", "dash"):
+                m.set_bond_dir(*bond, kind)
+            elif kind == "bond":
+                m.set_bond_order(*bond, self.tool[1])
+            else:
+                m.cycle_bond(*bond)
         else:
-            m.add_atom("C", px, py)
-        self._move(x, y)  # Ziel unter der Maus merken: Tasten (+, −, Entf, Element) wirken auch ohne weitere Bewegung
+            a = m.atoms.get(start)
+            sx, sy = (a.x, a.y) if a else (px, py)
+            angle = (round(math.atan2(y-sy, x-sx)/(math.pi/12))*(math.pi/12)
+                     if drag else m.free_angle(start) if start is not None else -math.pi/6)
+            ex, ey = sx+BOND*math.cos(angle), sy+BOND*math.sin(angle)
+            if kind == "chain":
+                target = m.extend_chain(start, (sx,sy), angle, max(1, round(math.hypot(x-sx,y-sy)/BOND)))
+            else:
+                end = m.atom_at(x,y) if drag else m.atom_at(ex,ey)
+                if end == start:
+                    end = None
+                if end is None:
+                    end = m.atom_at(ex,ey)
+                order = self.tool[1] if kind == "bond" else 1
+                target = m.draw_bond(start, end, (sx,sy), (ex,ey),
+                                     self.element if kind == "atom" else "C", order,
+                                     kind if kind in ("wedge","dash") else None)
         self._touch()
+        if target is not None:
+            a = m.atoms[target]
+            self._move(a.x,a.y)
+        else:
+            self._move(x,y)
+
+    def _select_component(self):
+        self.set_tool(("select",))
+        h = self._hover
+        if h:
+            todo = [h[1]] if h[0] == "atom" else list(h[1])
+            connected = set()
+            while todo:
+                i = todo.pop()
+                if i not in connected and i in self.model.atoms:
+                    connected.add(i)
+                    todo.extend(self.model.neighbors(i))
+            self._selected = connected
+        else:
+            self._selected = set(self.model.atoms)
+        self._redraw()
 
     def _key(self, ev) -> bool:
         key, mods = ev.key(), ev.modifiers()
         Key = QtCore.Qt.Key
+        hotkey = ev.text()
+        if mods & QtCore.Qt.KeyboardModifier.ShiftModifier and hotkey.isalpha():
+            hotkey = hotkey.upper()
         ctrl = bool(mods & QtCore.Qt.KeyboardModifier.ControlModifier)
         if ctrl:
             if key == Key.Key_A:
                 self.set_tool(("select",))
+                self._selected = set(self.model.atoms)
+                self._redraw()
             elif key == Key.Key_Z and not mods & QtCore.Qt.KeyboardModifier.ShiftModifier:
                 self.undo()
             elif key == Key.Key_Y or key == Key.Key_Z:
                 self.redo()
+            elif key == Key.Key_K and mods & QtCore.Qt.KeyboardModifier.ShiftModifier:
+                self.clean()
             elif key == Key.Key_V:
                 self.paste()
             elif key == Key.Key_C:
@@ -970,9 +1194,17 @@ class StructureEditor(QtWidgets.QWidget):
             else:
                 return False
             return True
+        h = self._hover
         if key in (Key.Key_Delete, Key.Key_Backspace):
             h = self._hover
-            if h and h[0] == "atom" and h[1] in self.model.atoms:
+            if self._selected and self.tool[0] == "select":
+                self.model._save()
+                for i in self._selected:
+                    self.model.atoms.pop(i, None)
+                self.model.bonds = {k:v for k,v in self.model.bonds.items() if not self._selected.intersection(k)}
+                self.model.bond_dirs = {k:v for k,v in self.model.bond_dirs.items() if k in self.model.bonds}
+                self._selected.clear()
+            elif h and h[0] == "atom" and h[1] in self.model.atoms:
                 self.model.remove_atom(h[1])
             elif h and h[0] == "bond" and h[1] in self.model.bonds:
                 self.model.remove_bond(*h[1])
@@ -988,13 +1220,104 @@ class StructureEditor(QtWidgets.QWidget):
                 order = {Key.Key_1: 1, Key.Key_2: 2, Key.Key_3: 3}[key]
                 self.model.set_bond_order(*h[1], order)
                 self._touch()
+            elif h and h[0] == "atom" and h[1] in self.model.atoms:
+                i = h[1]
+                a = self.model.atoms[i]
+                if key == Key.Key_2:
+                    m = self.model
+                    if m.bond_sum(i) == 2 and len(m.neighbors(i)) == 2:
+                        angle = m.free_angle(i)
+                        m.draw_bond(i,None,(a.x,a.y),(a.x+BOND*math.cos(angle),a.y+BOND*math.sin(angle)),"O",2)
+                    else:
+                        m.apply_group(i,"C(=O)C")
+                    self._touch()
+                elif key == Key.Key_1:
+                    j = self.model.extend_chain(i,(a.x,a.y),self.model.free_angle(i),1)
+                    self._touch()
+                    self._move(self.model.atoms[j].x,self.model.atoms[j].y)
+                else:
+                    self.model.apply_group(i,"c1ccccc1")
+                    self._touch()
             else:
-                return True
-        elif ev.text().upper() in KEYS and not mods & QtCore.Qt.KeyboardModifier.AltModifier:
-            self.set_element(KEYS[ev.text().upper()])
-            if self._hover and self._hover[0] == "atom":  # Taste über einem Atom ändert es gleich
-                self.model.set_element(self._hover[1], self.element)
+                self.set_tool(("draw",) if key == Key.Key_1 else ("bond", 2 if key == Key.Key_2 else 3))
+        elif hotkey in ("0","4","5","6","7","8","9") and h and h[0] == "atom" and h[1] in self.model.atoms:
+            i = h[1]
+            m = self.model
+            a = m.atoms[i]
+            angle = m.free_angle(i)
+            digit = hotkey
+            if digit in ("0","4","5","8"):
+                j = m.draw_bond(i,None,(a.x,a.y),(a.x+BOND*math.cos(angle),a.y+BOND*math.sin(angle)),
+                                order=2 if digit == "8" else 1,
+                                direction={"4":"wedge","5":"dash"}.get(digit))
                 self._touch()
+                self._move(m.atoms[j].x,m.atoms[j].y)
+            elif digit in ("6","7"):
+                n = 6 if digit == "6" else 5
+                if len(m.neighbors(i)) == 2 and m.bond_sum(i) == 2:
+                    m.add_ring(n,atom=i)
+                else:
+                    m.apply_group(i,"C1"+"C"*(n-1)+"1")
+                self._touch()
+            else:
+                m._save()
+                for _ in range(2):
+                    angle = m.free_angle(i)
+                    j = m._atom("C",a.x+BOND*math.cos(angle),a.y+BOND*math.sin(angle))
+                    m.bonds[m._key(i,j)] = 1
+                self._touch()
+        elif h and h[0] == "bond" and h[1] in self.model.bonds and hotkey in ("a","4","5","6","7","8","w","h"):
+            if hotkey in ("w","h"):
+                self.model.set_bond_dir(*h[1], "wedge" if hotkey=="w" else "dash")
+            else:
+                self.model.add_ring(6 if hotkey=="a" else int(hotkey),hotkey=="a",bond=h[1])
+            self._touch()
+        elif hotkey == "x":
+            self.set_tool(("draw",))
+        elif key in (Key.Key_Return, Key.Key_Enter) and h and h[0] == "atom" and h[1] in self.model.atoms:
+            self._edit_label(h[1])
+        elif key == Key.Key_Space:
+            self._select_component()
+        elif key in (Key.Key_Left, Key.Key_Right, Key.Key_Up, Key.Key_Down):
+            if h:
+                dx, dy = {Key.Key_Left:(-1,0), Key.Key_Right:(1,0), Key.Key_Up:(0,-1), Key.Key_Down:(0,1)}[key]
+                m = self.model
+                if h[0] == "atom" and h[1] in m.atoms:
+                    i = h[1]
+                    a = m.atoms[i]
+                    candidates = [m.atoms[j] for j in m.neighbors(i)]
+                    positions = [((a.x+b.x)/2,(a.y+b.y)/2) for b in candidates]
+                    origin = a.x,a.y
+                elif h[0] == "bond" and h[1] in m.bonds:
+                    a,b = (m.atoms[i] for i in h[1])
+                    origin = (a.x+b.x)/2,(a.y+b.y)/2
+                    positions = [(a.x,a.y),(b.x,b.y)]
+                else:
+                    positions = []
+                    origin = (0,0)
+                forward = [(x,y) for x,y in positions if (x-origin[0])*dx+(y-origin[1])*dy > 0.1]
+                if forward:
+                    x,y = max(forward,key=lambda p: ((p[0]-origin[0])*dx+(p[1]-origin[1])*dy) /
+                               max(math.hypot(p[0]-origin[0],p[1]-origin[1]),1))
+                    self._move(x,y)
+        elif hotkey in GROUP_KEYS and self._hover and self._hover[0] == "atom" and self._hover[1] in self.model.atoms:
+            i = self.model.apply_group(self._hover[1], GROUP_KEYS[hotkey])
+            self._touch()
+            if i is not None:
+                self._move(self.model.atoms[i].x,self.model.atoms[i].y)
+        elif (hotkey.upper() in KEYS or hotkey in ("q","w")) and not mods & QtCore.Qt.KeyboardModifier.AltModifier:
+            element = {"q":"O","w":"N"}.get(hotkey) or KEYS[hotkey.upper()]
+            if self._hover and self._hover[0] == "atom" and self._hover[1] in self.model.atoms:
+                self.model.set_element(self._hover[1], element)
+                self.element = element
+                self._elem_buttons[element].setChecked(True)
+                self._tool_buttons[("atom",)].setText(element)
+                self._tool_buttons[("atom",)].setToolButtonStyle(QtCore.Qt.ToolButtonStyle.ToolButtonTextOnly)
+                self._touch()
+                a = self.model.atoms[self._hover[1]]
+                self._move(a.x,a.y)
+            else:
+                self.set_element(element)
         else:
             return False
         return True
@@ -1003,7 +1326,7 @@ class StructureEditor(QtWidgets.QWidget):
     def _label(self, i: int) -> str:
         a = self.model.atoms[i]
         h = self.model.implicit_h(i)
-        if a.element == "C" and a.charge == 0 and a.h is None:
+        if a.element == "C" and a.charge == 0 and a.h is None and self.model.neighbors(i):
             return ""
         s = a.element + (("H" + (f"<sub>{h}</sub>" if h > 1 else "")) if h and a.element != "H" else "")
         if a.charge:
@@ -1014,9 +1337,18 @@ class StructureEditor(QtWidgets.QWidget):
         sc, m = self.scene, self.model
         sc.clear()
         self._rubber = None
+        self._selection_rect = None
         self._hover_item = None
         self._ring_preview = None
         errors = m.valence_errors()
+        if m.atoms:
+            points = [QtCore.QPointF(a.x,a.y) for a in m.atoms.values()]
+            bounds = QtGui.QPolygonF(points).boundingRect().adjusted(-160,-160,160,160)
+            self.view.setSceneRect(QtCore.QRectF(-600,-400,1200,800).united(bounds))
+        self._selected.intersection_update(m.atoms)
+        for i in self._selected:
+            a = m.atoms[i]
+            sc.addEllipse(a.x-10,a.y-10,20,20,QtGui.QPen(QtGui.QColor("#759ace")),QtGui.QBrush(QtGui.QColor("#e2edfa")))
         labelled = {i for i in m.atoms if self._label(i)}
         black = QtGui.QPen(QtGui.QColor("#202020"), 1.8)
         for (i, j), o in m.bonds.items():
@@ -1032,18 +1364,46 @@ class StructureEditor(QtWidgets.QWidget):
             nx, ny = -uy, ux
             direction = m.bond_dirs.get((i, j))
             if direction:
-                if direction == "wedge":
+                if direction.endswith("_reverse"):
+                    x1,y1,x2,y2 = x2,y2,x1,y1
+                if direction.startswith("wedge"):
                     cx, cy = (x1+x2)/2, (y1+y2)/2
                     poly = QtGui.QPolygonF([
-                        QtCore.QPointF(x1+nx*1.5, y1+ny*1.5),
-                        QtCore.QPointF(cx-nx*5, cy-ny*5),
-                        QtCore.QPointF(cx+nx*5, cy+ny*5),
+                        QtCore.QPointF(x1, y1),
+                        QtCore.QPointF(x2-nx*4, y2-ny*4),
+                        QtCore.QPointF(x2+nx*4, y2+ny*4),
                     ])
                     sc.addPolygon(poly, QtGui.QPen(QtGui.QColor("#202020"), 1.2),
                                   QtGui.QBrush(QtGui.QColor("#202020")))
                 else:
-                    sc.addLine(x1, y1, x2, y2, QtGui.QPen(QtGui.QColor("#202020"), 1.8, QtCore.Qt.PenStyle.DashLine))
+                    for step in range(1, 8):
+                        f = step/8
+                        cx, cy = x1+(x2-x1)*f, y1+(y2-y1)*f
+                        sc.addLine(cx-nx*4*f, cy-ny*4*f, cx+nx*4*f, cy+ny*4*f, black)
                 continue
+            if o == 2:
+                # Kürzester alternativer Pfad identifiziert die Ringinnenseite.
+                paths = [[i]]
+                seen = {i}
+                ring = None
+                while paths and not ring:
+                    path = paths.pop(0)
+                    for k in m.neighbors(path[-1]):
+                        if {path[-1],k} == {i,j} or k in seen:
+                            continue
+                        if k == j:
+                            ring = path+[j]
+                            break
+                        seen.add(k)
+                        paths.append(path+[k])
+                if ring:
+                    cx = sum(m.atoms[k].x for k in ring)/len(ring)
+                    cy = sum(m.atoms[k].y for k in ring)/len(ring)
+                    offset = 4 if (cx-a.x)*nx+(cy-a.y)*ny > 0 else -4
+                    sc.addLine(x1,y1,x2,y2,black)
+                    sc.addLine(x1+ux*6+nx*offset,y1+uy*6+ny*offset,
+                               x2-ux*6+nx*offset,y2-uy*6+ny*offset,black)
+                    continue
             for off in {1: (0,), 2: (-2.5, 2.5), 3: (-4, 0, 4)}[o]:
                 sc.addLine(x1 + nx * off, y1 + ny * off, x2 + nx * off, y2 + ny * off, black)
         for i, a in m.atoms.items():
@@ -1054,9 +1414,9 @@ class StructureEditor(QtWidgets.QWidget):
             html = self._label(i)
             if html:
                 t = sc.addText("")
-                f = t.font()
-                f.setPointSize(11)
-                f.setBold(True)
+                f = QtGui.QFont("Arial")
+                f.setPixelSize(14)
+                t.document().setDocumentMargin(1)
                 t.setFont(f)
                 t.setHtml(html)
                 t.setDefaultTextColor(QtGui.QColor("#e00000" if bad else COLORS.get(a.element, "#202020")))
@@ -1064,14 +1424,22 @@ class StructureEditor(QtWidgets.QWidget):
                 sc.addRect(a.x-r.width()/2-2, a.y-r.height()/2-1, r.width()+4, r.height()+2,
                            QtGui.QPen(QtGui.QColor("white"), 0),
                            QtGui.QBrush(QtGui.QColor("white")))
+                t.setZValue(2)
                 t.setPos(a.x - r.width() / 2, a.y - r.height() / 2)
         smi = None
+        mol = None
         if m.atoms:
             try:
-                smi = m.smiles()
+                mol = m.to_rdkit()
+                smi = core._rdkit().MolToSmiles(mol) if mol is not None else None
             except Exception:
                 smi = None
-            self.status.setText(smi if smi else (tr("Ungültige Struktur (Valenz)") if errors else tr("Ungültige Struktur")))
+            if smi:
+                from rdkit.Chem import rdMolDescriptors, Descriptors
+                formula = rdMolDescriptors.CalcMolFormula(mol)
+                self.status.setText(f"{formula}  ·  M = {Descriptors.MolWt(mol):.3f} g/mol  ·  {rdMolDescriptors.CalcExactMolWt(mol):.4f} Da  ·  {smi}")
+            else:
+                self.status.setText(tr("Ungültige Struktur (Valenz)") if errors else tr("Ungültige Struktur"))
         else:
             self.status.setText("")
 

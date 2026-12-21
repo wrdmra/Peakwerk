@@ -85,8 +85,9 @@ Eingabe: SMILES, InChI oder Molfile werden lokal gelesen; CAS-Nummer, Name, PubC
 Gesendet wird nur die Eingabe; Ergebnisse bleiben gespeichert (offline nutzbar).
 Ein Klick auf einen Wert kopiert ihn; Molfile/SDF öffnen (erstes Molekül) und als Molfile speichern.
 Stoffdaten: gemessene Werte aus PubChem (Median, Quellen im Tooltip), sonst Vorhersage nach Joback (±2 mittlere Fehler).
-Zeichnen: Klick setzt C, Ziehen eine Bindung, Klick auf Bindung schaltet 1-2-3, Tasten wählen das Element.
-Spektren: ¹H, ¹³C, MS, IR vorhergesagt; „Mit Messung vergleichen“ legt das Spektrum aus dem NMR-Reiter darüber.
+Zeichnen: Klick erzeugt oder verlängert eine Bindung, Ziehen bestimmt die Richtung. Über Atomen wirken Element- und Gruppen-Hotkeys; ? zeigt die Belegung.
+Spektren: ¹H, ¹³C, MS, IR vorhergesagt; Verschiebungen stehen im ¹H-/¹³C-Reiter auch direkt an den Atomen.
+„Mit Messung vergleichen“ überlagert das Spektrum aus dem NMR- oder IR-Reiter.
 Referenzen: gemessene NMR-Signale (NMRShiftDB2, lokal), NIST-IR/MS und MassBank-MS/MS auf Klick; „Im Reiter öffnen“ zeigt sie neben der eigenen Messung. Das Molekül füllt leere SMILES-/Formelfelder der anderen Reiter.
 Was als SMILES lesbar ist, gilt als SMILES: „CO“ ist Methanol, nicht Kohlenmonoxid.""",
     "DlsView": """Die DLS-Auswertung analysiert Partikelgrößenverteilungen und Korrelationsdaten aus dynamischer Lichtstreuung.
@@ -185,8 +186,9 @@ Input: SMILES, InChI or molfile are read locally; for a CAS number, name, PubChe
 Only the input is sent; results are stored (usable offline).
 A click on a value copies it; open molfile/SDF (first molecule) and save as molfile.
 Substance data: measured values from PubChem (median, sources in the tooltip), otherwise a Joback prediction (±2 mean errors).
-Draw: a click places C, dragging draws a bond, clicking a bond cycles 1-2-3, keys choose the element.
-Spectra: predicted ¹H, ¹³C, MS, IR; “Compare with measurement” overlays the spectrum from the NMR tab.
+Draw: click to create or extend a bond, drag to set its direction. Element and group hotkeys work over atoms; ? shows the key map.
+Spectra: predicted ¹H, ¹³C, MS, IR; shifts also appear on atoms in the ¹H/¹³C tabs.
+“Compare with measurement” overlays the spectrum from the NMR or IR tab.
 References: measured NMR signals (NMRShiftDB2, local), NIST IR/MS and MassBank MS/MS on click; “Open in tab” shows them next to your own measurement. The molecule fills empty SMILES/formula fields in the other tabs.
 Anything readable as SMILES counts as SMILES: “CO” is methanol, not carbon monoxide.""",
     "DlsView": """DLS analysis evaluates particle size distributions and correlation data from dynamic light scattering.

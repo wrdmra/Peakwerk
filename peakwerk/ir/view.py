@@ -242,6 +242,14 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
                           + (f"<br>{h}" if (h := core.hint(path)) else ""))
         self.redraw(autorange=True)
 
+    def measurement_absorbance(self) -> tuple[np.ndarray, np.ndarray]:
+        """Aktuell angezeigte Messkurve als normierte Absorption, unabhängig vom Darstellungsmodus."""
+        if self.path is None or self.curve.xData is None or self.curve.yData is None:
+            return np.empty(0), np.empty(0)
+        x = np.asarray(self.curve.xData, float).copy()
+        y = np.asarray(self.curve.yData, float).copy()
+        return x, 1.0 - y / 100.0 if self.trans.isChecked() else y
+
     def baseline_input(self):
         if not self.path:
             return np.array([]),np.array([])

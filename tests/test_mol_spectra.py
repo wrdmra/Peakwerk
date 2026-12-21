@@ -8,6 +8,7 @@ from pathlib import Path  # noqa: E402
 import numpy as np  # noqa: E402
 import pytest  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
+from PySide6.QtCore import Qt  # noqa: E402
 
 from peakwerk.mol import core, spectra  # noqa: E402
 from peakwerk.mol.spectra_view import SpectraPanel  # noqa: E402
@@ -89,10 +90,114 @@ def test_ms_chlorbenzol_m_plus_2():
 
 def test_ir_aceton_carbonyl():
     bands = spectra.ir_bands(_mol("CC(C)=O"))
-    assert [b["group"] for b in bands] == ["C=O"]
-    assert bands[0]["lo"] <= 1715 <= bands[0]["hi"]  # Aceton 1715 cm⁻¹
+    assert {b["group"] for b in bands} == {"C=O", "C–H"}
+    carbonyl = next(b for b in bands if b["group"] == "C=O")
+    assert carbonyl["lo"] <= 1715 <= carbonyl["hi"]  # Aceton 1715 cm⁻¹
+    assert (carbonyl["width"], carbonyl["intensity"]) == ("schmal", "stark")
     ester = spectra.ir_bands(_mol("CCOC(C)=O"))
-    assert {b["group"] for b in ester} == {"C=O", "C–O"}
+    assert {b["group"] for b in ester} == {"C=O", "C–O", "C–H"}
+
+
+def test_ir_bandenform_nach_umgebung():
+    primary = {b["group"]: b for b in spectra.ir_bands(_mol("NC(CO)c1ccccc1"))}
+    assert primary["O–H"]["width"] == "breit"
+    assert primary["N–H"]["shape"] == "Meist zwei Banden"
+    assert primary["N–H"]["intensity"] == "mittel"
+    assert primary["Aromat"]["width"] == "schmal"
+    secondary = next(b for b in spectra.ir_bands(_mol("CCNC")) if b["group"] == "N–H")
+    assert secondary["shape"] == "Meist eine Bande"
+    assert not any(b["group"] == "N–H" for b in spectra.ir_bands(_mol("CN(C)C")))
+    acid = next(b for b in spectra.ir_bands(_mol("CC(=O)O")) if b["group"] == "O–H")
+    assert (acid["lo"], acid["hi"], acid["width"]) == (2500, 3300, "sehr breit")
+    nitro = [b for b in spectra.ir_bands(_mol("C[N+](=O)[O-]")) if b["group"] == "NO2"]
+    assert len(nitro) == 2 and all(b["intensity"] == "stark" for b in nitro)
+
+
+def test_ir_tabelle_und_hinweis():
+    QApplication.instance() or QApplication([])
+    panel = SpectraPanel()
+    page = panel.pages["IR"]
+    panel.set_molecule(_mol("NC(CO)c1ccccc1"))
+    assert page.plot.hint == ""
+    assert page.table.columnCount() == 6
+    assert page.table.item(0, 3).text() == "breit"
+    assert page.table.item(0, 4).text() == "stark"
+    assert any("zwei Banden" in page.table.item(row, 5).text() for row in range(page.table.rowCount()))
+    assert any(item.name() == "vorhersage" for item in page.plot.listDataItems())
+    panel.set_molecule(_mol("N#N"))
+    assert page.table.rowCount() == 0
+    assert page.plot.hint == "Keine typischen Gruppenbanden erkannt"
+    panel.set_molecule(None)
+    assert page.plot.hint == "Kein Molekül"
+
+
+def test_ir_kurve_breite_intensitaet_und_mehrfachbanden():
+    bands = spectra.ir_bands(_mol("NC(CO)c1ccccc1"))
+    x, total, components = spectra.ir_curve(bands)
+    assert x[0] == 400 and x[-1] == 4000
+    assert total.max() == pytest.approx(1.0)
+    assert np.allclose(total, np.sum(components, axis=0))
+    oh = next(y for b, y in zip(bands, components) if b["group"] == "O–H")
+    nh = next(y for b, y in zip(bands, components) if b["group"] == "N–H")
+    assert oh.max() > nh.max()
+    assert np.count_nonzero(oh >= oh.max() / 2) > 3 * np.count_nonzero(nh >= nh.max() / 2)
+    assert len(spectra.pick_peaks(x, nh, rel=0.1)) == 2
+    assert any(b["group"] == "C–H" for b in spectra.ir_bands(_mol("CC")))
+
+
+def test_ir_transmission_umschaltung_und_zoom():
+    QApplication.instance() or QApplication([])
+    panel = SpectraPanel()
+    page = panel.pages["IR"]
+    panel.set_molecule(_mol("CCO"))
+    curves = page.plot.listDataItems()
+    absorption = [c.yData.copy() for c in curves]
+    page.vb.setXRange(2800, 3600, padding=0)
+    panel.ir_trans.setChecked(True)
+    assert sorted(page.vb.viewRange()[0]) == pytest.approx([2800, 3600])
+    assert all(np.allclose(c.yData, 100 * (1 - y)) for c, y in zip(curves, absorption))
+    total = next(c for c in curves if c.name() == "vorhersage")
+    assert total.opts["fillLevel"] == 100
+    assert page.vb.y_base == 100
+    panel.ir_trans.setChecked(False)
+    assert all(np.array_equal(c.yData, y) for c, y in zip(curves, absorption))
+    assert total.opts["fillLevel"] == 0
+    assert page.vb.y_base == 0
+    panel.ir_trans.setChecked(True)
+    panel.set_molecule(_mol("CC(C)=O"))
+    total = next(c for c in page.plot.listDataItems() if c.name() == "vorhersage")
+    assert total.yData.max() == pytest.approx(100)
+    assert total.yData.min() == pytest.approx(0)
+    panel.set_molecule(None)
+    panel.ir_trans.setChecked(False)
+    assert not page.plot.listDataItems()
+
+
+def test_nmr_kurve_lorentzlinien_und_kopplung():
+    signal = spectra.Signal(4.0, 1, "", lines=[(3.99, 0.5), (4.01, 0.5)])
+    x, y = spectra.nmr_curve([signal], 400.0, 1.2)
+    assert len(x) > 1000 and np.all(np.diff(x) > 0) and np.all(y > 0)
+    assert spectra.pick_peaks(x, y, rel=0.1) == pytest.approx([3.99, 4.01], abs=0.0002)
+    single = spectra.Signal(4.0, 1, "")
+    x, y = spectra.nmr_curve([single], 400.0, 2.0)
+    assert np.interp(4.0 + 2.0 / 800.0, x, y) == pytest.approx(0.5, abs=0.015)
+
+
+def test_nmr_linienbreite_erhaelt_zoom_und_messung():
+    QApplication.instance() or QApplication([])
+    panel = SpectraPanel()
+    panel.set_molecule(_mol("CCO"))
+    page = panel.pages["1H"]
+    page.vb.setXRange(1.0, 1.5, padding=0)
+    x, y = np.linspace(1.0, 1.5, 200), np.linspace(0.0, 1.0, 200)
+    panel.overlay(x, y, "1H")
+    page.vb.setXRange(1.0, 1.5, padding=0)
+    curve = next(i for i in page.plot.listDataItems() if i.name() == "vorhersage")
+    assert len(curve.xData) > 1000
+    panel.linewidth["1H"].setValue(3.0)
+    assert sorted(page.vb.viewRange()[0]) == pytest.approx([1.0, 1.5])
+    assert len([i for i in page.plot.listDataItems() if i.name() == "vorhersage"]) == 1
+    assert len([i for i in page.plot.listDataItems() if i.name() == "messung"]) == 1
 
 
 def test_compare_nachbar_ohne_doppelvergabe():
@@ -139,3 +244,39 @@ def test_ibuprofen_panel_mit_echter_messung():
     panel.overlay(s.ppm, s.real, "19F")  # unbekannter Kern: ignoriert
     panel.set_molecule(None)
     assert panel.pages["1H"].table.rowCount() == 0
+    assert panel.pages["1H"].annotation_svg == ""
+
+
+def test_spektren_zeigen_zugeordnete_verschiebungen_am_molekuel(monkeypatch):
+    from rdkit.Chem.Draw import rdMolDraw2D
+
+    original = rdMolDraw2D.PrepareAndDrawMolecule
+    notes = []
+
+    def capture(drawer, mol, *args, **kwargs):
+        notes.append([a.GetProp("atomNote") if a.HasProp("atomNote") else None for a in mol.GetAtoms()])
+        return original(drawer, mol, *args, **kwargs)
+
+    monkeypatch.setattr(rdMolDraw2D, "PrepareAndDrawMolecule", capture)
+    QApplication.instance() or QApplication([])
+    panel = SpectraPanel()
+    panel.set_molecule(_mol("c1ccccc1"))
+
+    for nucleus in ("1H", "13C"):
+        page = panel.pages[nucleus]
+        assert page.structure is not None
+        assert page.annotation_svg.startswith("<?xml")
+        assert "class='note'" in page.annotation_svg
+        assert page.structure.renderer().aspectRatioMode() == Qt.AspectRatioMode.KeepAspectRatio
+        assert len(panel.signals[nucleus][0].atoms) == 6
+    assert panel.pages["MS"].structure is None
+    assert len(notes) == 2
+    assert notes[1] == ["128,5"] * 6
+    molecule = _mol("NC(CO)c1ccccc1")
+    panel.set_molecule(molecule)
+    for nucleus, captured, decimals in (("1H", notes[-2], 2), ("13C", notes[-1], 1)):
+        for signal in panel.signals[nucleus]:
+            expected = f"{signal.delta:.{decimals}f}".replace(".", ",")
+            assert all(expected in captured[atom].split(" / ") for atom in signal.atoms)
+        # Ein erneutes Laden darf die proportionale Darstellung nicht zurücksetzen.
+        assert panel.pages[nucleus].structure.renderer().aspectRatioMode() == Qt.AspectRatioMode.KeepAspectRatio

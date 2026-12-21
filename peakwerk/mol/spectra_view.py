@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import numpy as np
 import pyqtgraph as pg
-from PySide6 import QtCore, QtWidgets
+from PySide6 import QtCore, QtSvgWidgets, QtWidgets
 
 from ..i18n import tr
 from ..plot import make_plot
-from . import spectra
+from . import core, spectra
 
 NMR_TOL = {"1H": 0.3, "13C": 5.0}  # ppm: größter Abstand Vorhersage–Messpeak für eine Zuordnung
 _PEAK = {"1H": dict(rel=0.05, merge=0.05), "13C": dict(rel=0.08, merge=0.0)}  # Peaksuche in der Messung
@@ -27,20 +27,37 @@ def _sticks(xs: list[float], ys: list[float]) -> tuple[np.ndarray, np.ndarray]:
 class _Page(QtWidgets.QWidget):
     """Plot über Tabelle."""
 
-    def __init__(self, xlabel: str, columns: list[str], invert: bool = True) -> None:
+    def __init__(self, xlabel: str, columns: list[str], invert: bool = True, annotate: bool = False) -> None:
         super().__init__()
         self.plot, self.vb = make_plot(xlabel)
         self.vb.invertX(invert)
-        self.plot.setMinimumHeight(160)
+        self.plot.setMinimumHeight(180)
         self.table = QtWidgets.QTableWidget(0, len(columns))
+        self.table.setMinimumHeight(115)
         self.table.setHorizontalHeaderLabels([tr(c) for c in columns])
         self.table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.verticalHeader().setVisible(False)
         self.table.horizontalHeader().setStretchLastSection(True)
         lay = QtWidgets.QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
-        lay.addWidget(self.plot, 3)
-        lay.addWidget(self.table, 2)
+        self.structure = None
+        self.annotation_svg = ""
+        if annotate:
+            title = QtWidgets.QLabel(tr("Vorhergesagte Verschiebungen am Molekül (ppm)"))
+            self.structure = QtSvgWidgets.QSvgWidget()
+            self.structure.setFixedHeight(200)
+            self.structure.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding,
+                                         QtWidgets.QSizePolicy.Policy.Fixed)
+            lay.addWidget(title)
+            lay.addWidget(self.structure)
+        splitter = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
+        splitter.setChildrenCollapsible(False)
+        splitter.addWidget(self.plot)
+        splitter.addWidget(self.table)
+        splitter.setStretchFactor(0, 3)
+        splitter.setStretchFactor(1, 2)
+        splitter.setSizes([300, 150])
+        lay.addWidget(splitter, 1)
 
     def fill(self, rows: list[list[str]]) -> None:
         self.table.setRowCount(len(rows))
@@ -55,6 +72,12 @@ class _Page(QtWidgets.QWidget):
     def clear_plot(self) -> None:
         self.plot.clear()
 
+    def set_annotation(self, svg: str) -> None:
+        self.annotation_svg = svg
+        if self.structure is not None:
+            self.structure.load(QtCore.QByteArray(svg.encode("utf-8")) if svg else QtCore.QByteArray())
+            self.structure.renderer().setAspectRatioMode(QtCore.Qt.AspectRatioMode.KeepAspectRatio)
+
 
 class SpectraPanel(QtWidgets.QWidget):
     """Reiter ¹H / ¹³C / MS / IR zu einem ``core.Molecule``; ``overlay`` legt ein gemessenes NMR-Spektrum darüber."""
@@ -68,11 +91,48 @@ class SpectraPanel(QtWidgets.QWidget):
         self.hint = QtWidgets.QLabel("")
         self.hint.setWordWrap(True)
         self.pages = {
-            "1H": _Page(tr("δ (ppm)"), ["δ (ppm)", "H", "Multiplizität", "Umgebung", "Messpeak (ppm)", "Abweichung"]),
-            "13C": _Page(tr("δ (ppm)"), ["δ (ppm)", "C", "Umgebung", "Quelle", "Messpeak (ppm)", "Abweichung"]),
+            "1H": _Page(tr("δ (ppm)"), ["δ (ppm)", "H", "Multiplizität", "Umgebung", "Messpeak (ppm)", "Abweichung"],
+                        annotate=True),
+            "13C": _Page(tr("δ (ppm)"), ["δ (ppm)", "C", "Umgebung", "Quelle", "Messpeak (ppm)", "Abweichung"],
+                         annotate=True),
             "MS": _Page(tr("m/z"), ["Ion", "m/z", "rel. Intensität"], invert=False),
-            "IR": _Page(tr("Wellenzahl (cm⁻¹)"), ["Gruppe", "Art", "Bereich (cm⁻¹)"]),
+            "IR": _Page(tr("Wellenzahl (cm⁻¹)"), ["Gruppe", "Art", "Bereich (cm⁻¹)", "Breite", "Intensität", "Bandenbild"]),
         }
+        self._ir_note = QtWidgets.QLabel(tr("Schematisches IR-Spektrum der erwarteten Gruppenbanden. Lage, Breite und Intensität sind Näherungen."))
+        self._ir_note.setWordWrap(True)
+        self.pages["IR"].layout().insertWidget(0, self._ir_note)
+        self._ir_curves: list[tuple[pg.PlotDataItem, np.ndarray]] = []
+        self.ir_trans = QtWidgets.QCheckBox(tr("Als Transmission anzeigen"))
+        self.ir_trans.setToolTip(tr("Normierte Transmission wie im IR-Modul"))
+        self.ir_trans.toggled.connect(self._set_ir_transmission)
+        self.pages["IR"].layout().insertWidget(1, self.ir_trans)
+        self.pages["IR"].plot.setLabel("left", tr("Relative Absorption"))
+        self.pages["IR"].plot.showAxis("left")
+        self._ir_legend = self.pages["IR"].plot.addLegend(offset=(10, 10))
+        self._ir_legend.hide()
+        self.linewidth = {}
+        for key, width in (("1H", 1.2), ("13C", 2.0)):
+            page = self.pages[key]
+            page.plot.setLabel("left", tr("rel. Intensität"))
+            page.plot.showAxis("left")
+            page.plot.getAxis("left").enableAutoSIPrefix(False)
+            page.vb.fit_y = lambda p=page: self._fit_nmr_y(p)
+            controls = QtWidgets.QWidget()
+            row = QtWidgets.QHBoxLayout(controls)
+            row.setContentsMargins(0, 0, 0, 0)
+            row.addWidget(QtWidgets.QLabel(tr("Linienbreite (Hz)")))
+            spin = QtWidgets.QDoubleSpinBox()
+            spin.setRange(0.5, 20.0)
+            spin.setSingleStep(0.5)
+            spin.setDecimals(1)
+            spin.setValue(width)
+            spin.setToolTip(tr("Halbwertsbreite der simulierten NMR-Linien"))
+            self.linewidth[key] = spin
+            spin.valueChanged.connect(lambda _, k=key: self._draw_nmr(k, self.signals[k], reset_zoom=False))
+            row.addWidget(spin)
+            row.addStretch()
+            controls.setToolTip(tr("Linienbreite der Darstellung, keine gemessene Linienbreite"))
+            page.layout().insertWidget(2, controls)
         self.tabs = QtWidgets.QTabWidget()
         for key, name in (("1H", "¹H"), ("13C", "¹³C"), ("MS", "MS"), ("IR", "IR")):
             self.tabs.addTab(self.pages[key], name)
@@ -89,12 +149,21 @@ class SpectraPanel(QtWidgets.QWidget):
         """Vorhersagen neu rechnen und anzeigen; ``None`` leert alles."""
         self.molecule = m
         self.hint.setText("")
+        self._ir_curves.clear()
+        self._ir_legend.clear()
+        self._ir_legend.hide()
+        self._ir_note.setText(tr("Schematisches IR-Spektrum der erwarteten Gruppenbanden. Lage, Breite und Intensität sind Näherungen."))
         for p in self.pages.values():
             p.clear_plot()
             p.fill([])
+            p.plot.hint = tr("Kein Molekül") if m is None else ""
+            if p.structure is not None:
+                p.set_annotation("")
         self.signals = {"1H": [], "13C": []}
         self.compared = {"1H": [], "13C": []}
         if m is None:
+            self.pages["1H"].set_annotation("")
+            self.pages["13C"].set_annotation("")
             return
         errors = []
         for key, fn in (("1H", self._show_1h), ("13C", self._show_13c), ("MS", self._show_ms), ("IR", self._show_ir)):
@@ -109,32 +178,85 @@ class SpectraPanel(QtWidgets.QWidget):
     def _fmt(v: float | None, nd: int = 2, sign: bool = False) -> str:
         return "" if v is None else f"{v:+.{nd}f}".replace(".", ",") if sign else f"{v:.{nd}f}".replace(".", ",")
 
-    def _draw_nmr(self, key: str, sigs: list[spectra.Signal]) -> None:
-        pg_ = self.pages[key]
-        xs, hs = [], []
-        for s in sigs:
-            if s.lines:
-                xs += [x for x, _ in s.lines]
-                hs += [h for _, h in s.lines]
-            else:
-                xs.append(s.delta)
-                hs.append(float(s.n))
-        top = max(hs, default=1.0) or 1.0
-        x, y = _sticks(xs, [h / top for h in hs])
-        pg_.plot.addItem(pg.PlotDataItem(x, y, connect="pairs", pen=pg.mkPen(_COLORS[0], width=1.5)))
-        pg_.vb.autoRange()
+    @staticmethod
+    def _fit_nmr_y(page: _Page) -> None:
+        lo, hi = sorted(page.vb.viewRange()[0])
+        limits = []
+        for item in page.plot.listDataItems():
+            x, y = item.xData, item.yData
+            if x is None or y is None:
+                continue
+            visible = y[(x >= lo) & (x <= hi)]
+            visible = visible[np.isfinite(visible)]
+            if visible.size:
+                limits.append((float(visible.min()), float(visible.max())))
+        if limits:
+            bottom = min(0.0, min(a for a, _ in limits))
+            top = max(b for _, b in limits)
+            span = max(top - bottom, 1e-6)
+            page.vb.setYRange(bottom - 0.045 * span, top + 0.08 * span, padding=0)
+
+    def _draw_nmr(self, key: str, sigs: list[spectra.Signal], reset_zoom: bool = True) -> None:
+        page = self.pages[key]
+        old_range = page.vb.viewRange()[0]
+        for item in list(page.plot.listDataItems()):
+            if item.name() == "vorhersage":
+                page.plot.removeItem(item)
+        frequency = self.mhz if key == "1H" else self.mhz * 0.25145
+        x, y = spectra.nmr_curve(sigs, frequency, self.linewidth[key].value())
+        if x.size:
+            curve = pg.PlotDataItem(x, y, name="vorhersage", pen=pg.mkPen(_COLORS[0], width=1.6),
+                                    autoDownsample=True, downsampleMethod="peak")
+            page.plot.addItem(curve)
+            curve.setClipToView(True)
+        if reset_zoom:
+            page.vb.autoRange()
+        else:
+            page.vb.setXRange(*old_range, padding=0)
+            self._fit_nmr_y(page)
 
     def _show_1h(self, m) -> None:
         sigs = spectra.predict_1h(m, self.mhz)
         self.signals["1H"] = sigs
+        self.pages["1H"].set_annotation(self._annotated_structure(m, sigs, 2))
         self._draw_nmr("1H", sigs)
         self._fill_nmr("1H")
 
     def _show_13c(self, m) -> None:
         sigs = spectra.predict_13c(m)
         self.signals["13C"] = sigs
+        self.pages["13C"].set_annotation(self._annotated_structure(m, sigs, 1))
         self._draw_nmr("13C", sigs)
         self._fill_nmr("13C")
+
+    @staticmethod
+    def _annotated_structure(m, sigs: list[spectra.Signal], decimals: int) -> str:
+        """2D-Struktur mit der berechneten Verschiebung an jedem zugeordneten Schweratom."""
+        from rdkit.Chem import rdDepictor
+        from rdkit.Chem.Draw import rdMolDraw2D
+
+        mol = core.mol(m)
+        if mol is None:
+            return ""
+        rdDepictor.Compute2DCoords(mol)
+        values: dict[int, list[str]] = {}
+        for signal in sigs:
+            shift = f"{signal.delta:.{decimals}f}".replace(".", ",")
+            for atom in signal.atoms:
+                if 0 <= atom < mol.GetNumAtoms():
+                    if shift not in values.setdefault(atom, []):
+                        values[atom].append(shift)
+        # RDKit platziert Atomnotizen unter Berücksichtigung der Atomsymbole und Bindungen.
+        for atom, shifts in values.items():
+            mol.GetAtomWithIdx(atom).SetProp("atomNote", " / ".join(shifts))
+        drawer = rdMolDraw2D.MolDraw2DSVG(600, 280)
+        options = drawer.drawOptions()
+        options.clearBackground = False
+        options.padding = 0.10
+        options.annotationFontScale = 0.7
+        rdMolDraw2D.PrepareAndDrawMolecule(drawer, mol)
+        drawer.FinishDrawing()
+        return drawer.GetDrawingText()
 
     def _fill_nmr(self, key: str) -> None:
         cmp = {c["index"]: c for c in self.compared[key]}
@@ -162,12 +284,83 @@ class SpectraPanel(QtWidgets.QWidget):
         bands = spectra.ir_bands(m)
         page = self.pages["IR"]
         for b in bands:
-            page.plot.addItem(pg.LinearRegionItem((b["lo"], b["hi"]), movable=False, brush=(209, 73, 91, 70)))
-        page.fill([[b["group"], b["detail"], f"{b['lo']}–{b['hi']}"] for b in bands])
+            region = pg.LinearRegionItem((b["lo"], b["hi"]), movable=False, brush=(209, 73, 91, 22),
+                                         pen=pg.mkPen((209, 73, 91, 55)))
+            region.setToolTip(f"{b['group']} · {tr(b['detail'])}\n{tr(b['width'])}, {tr(b['intensity'])}\n{tr(b['shape'])}")
+            region.setZValue(-10)
+            page.plot.addItem(region, ignoreBounds=True)
+        page.fill([[tr(b["group"]), tr(b["detail"]), f"{b['lo']}–{b['hi']}", tr(b["width"]), tr(b["intensity"]),
+                    tr(b["shape"])] for b in bands])
+        page.plot.hint = "" if bands else tr("Keine typischen Gruppenbanden erkannt")
+        page.plot.viewport().update()
         if bands:
-            page.vb.setXRange(max(max(b["hi"] for b in bands) + 200, 1800), min(min(b["lo"] for b in bands) - 200, 1000), padding=0)
+            x, total, components = spectra.ir_curve(bands)
+            for b, y in zip(bands, components):
+                component = pg.PlotDataItem(x, y, pen=pg.mkPen((110, 125, 145, 145), width=1.0,
+                                                               style=QtCore.Qt.PenStyle.DashLine))
+                component.setToolTip(f"{b['group']} · {tr(b['detail'])}")
+                page.plot.addItem(component)
+                self._ir_curves.append((component, y))
+            curve = pg.PlotDataItem(x, total, name="vorhersage", pen=pg.mkPen(_COLORS[0], width=1.8),
+                                    fillLevel=0, brush=(209, 73, 91, 30))
+            page.plot.addItem(curve)
+            self._ir_curves.append((curve, total))
+            page.vb.setXRange(400, 4000, padding=0)
+            self._set_ir_transmission()
+
+    def _set_ir_transmission(self) -> None:
+        """Wie im IR-Modul: normierte Absorption 0–1 ↔ relative Transmission 100·(1−A)."""
+        page = self.pages["IR"]
+        transmission = self.ir_trans.isChecked()
+        baseline = 100.0 if transmission else 0.0
+        page.plot.setLabel("left", tr("Transmission (normiert, %)" if transmission else "Relative Absorption"))
+        page.vb.y_base = baseline
+        if not self._ir_curves:
+            return
+        lo, hi = sorted(page.vb.viewRange()[0])
+        for curve, absorbance in self._ir_curves:
+            y = 100.0 * (1.0 - absorbance) if transmission else absorbance
+            curve.setData(curve.xData, y)
+            if curve.name() == "vorhersage":
+                curve.setFillLevel(baseline)
+        page.vb.setXRange(lo, hi, padding=0)
+        minimum = min(0.0, *(float(y.min()) for _, y in self._ir_curves))
+        page.vb.setYRange(*((-8.0, 102.0 - 100.0 * minimum) if transmission else (minimum - 0.02, 1.08)), padding=0)
 
     # --- Messung ----------------------------------------------------------------------------------------------------
+
+    def overlay_ir(self, wavenumber: np.ndarray, absorbance: np.ndarray) -> bool:
+        """Aktuelle IR-Messung als zweite, relativ normierte Kurve einblenden."""
+        x, y = np.asarray(wavenumber, float), np.asarray(absorbance, float)
+        if self.molecule is None or x.ndim != 1 or y.shape != x.shape:
+            return False
+        finite = np.isfinite(x) & np.isfinite(y)
+        x, y = x[finite], y[finite]
+        if x.size < 2 or y.max() <= 0 or x.min() == x.max():
+            return False
+        order = np.argsort(x)
+        x, y = x[order], y[order] / y.max()
+        page = self.pages["IR"]
+        for curve, _ in self._ir_curves:
+            if curve.name() == "messung":
+                page.plot.removeItem(curve)
+        self._ir_curves = [(curve, data) for curve, data in self._ir_curves if curve.name() != "messung"]
+        measurement = pg.PlotDataItem(x, y, name="messung", pen=pg.mkPen(_COLORS[1], width=1.5))
+        measurement.setZValue(5)
+        page.plot.addItem(measurement)
+        self._ir_curves.append((measurement, y))
+        self._ir_legend.clear()
+        for curve, _ in self._ir_curves:
+            if curve.name() == "vorhersage":
+                self._ir_legend.addItem(curve, tr("Vorhersage"))
+        self._ir_legend.addItem(measurement, tr("Messung"))
+        self._ir_legend.show()
+        self._ir_note.setText(tr("Schematisches IR-Spektrum der erwarteten Gruppenbanden. Lage, Breite und Intensität sind Näherungen.")
+                              + " " + tr("Messung und Vorhersage sind separat normiert."))
+        page.plot.hint = ""
+        page.vb.setXRange(min(400, x[0]), max(4000, x[-1]), padding=0)
+        self._set_ir_transmission()
+        return True
 
     def overlay(self, ppm: np.ndarray, y: np.ndarray, nucleus: str) -> None:
         """Gemessenes Spektrum (normiert auf Höhe 1) über die Vorhersage legen; Spalten „Messpeak“ und „Abweichung“ füllen.
