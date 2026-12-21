@@ -2,12 +2,13 @@
 
 Lage und Form von O–H, N–H und C=O hängen stark von der Phase ab: in der Gasphase ist O–H schmal (~3650 cm⁻¹),
 in kondensierter Phase über Wasserstoffbrücken breit und tiefer. Referenzen werden deshalb nach Phase getrennt."""
+import re
 from pathlib import Path
 
 from . import irlib
 
 MODES = ["ATR", "KBr", "Flüssigfilm", "Lösung", "Gas"]
-_KEYS = [("ATR", ("ATR", "ATTENUATED")), ("KBr", ("KBR", "PELLET", "DISC", "DISK")), ("Gas", ("GAS", "VAPOR")),
+_KEYS = [("ATR", ("ATR", "ATTENUATED")), ("KBr", ("KBR", "PELLET", "DISC", "DISK")), ("Gas", ("GAS", "GASPHASE", "VAPOR", "VAPOUR")),
          ("Lösung", ("SOLUTION", "CCL4", "CS2", "CHCL3")), ("Flüssigfilm", ("LIQUID", "NEAT", "FILM", "CAPILLARY"))]
 
 
@@ -21,7 +22,8 @@ def mode(path: Path | None, atr: bool = False) -> str:
         return ""
     h = irlib._header(text) if "##" in text else {}
     words = " ".join(h.get(k, "") for k in ("SAMPLINGPROCEDURE", "STATE", "TITLE")).upper()
-    return next((m for m, keys in _KEYS if any(k in words for k in keys)), "")
+    # ganze Wörter: „ATR“ steckt sonst auch in „Natriumsulfat“
+    return next((m for m, keys in _KEYS if any(re.search(rf"\b{k}S?\b", words) for k in keys)), "")
 
 
 def phase(m: str) -> str:

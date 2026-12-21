@@ -20,7 +20,7 @@ from ..undo import UndoStack
 from ..baseline_dialog import BaselineMixin
 import copy
 from ..plot import label_font, make_plot, spread, text_px
-from . import analyze, core, irlib, library, measurement, structure
+from . import EIGENES_MODELL, analyze, core, irlib, library, measurement, structure
 
 BANDS = [(3200, 3650, "O–H / N–H"), (2800, 3100, "C–H"), (2100, 2270, "Dreifachbindung"),
          (1650, 1820, "C=O"), (1450, 1650, "C=C / Aromat"), (400, 1500, "Fingerprint")]
@@ -75,13 +75,13 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
         self.base = QtWidgets.QCheckBox("Basislinie (Gummiband)")
         self.trans = QtWidgets.QCheckBox("Als Transmission anzeigen")
         self.trans.setChecked(True)
-        self.trans.toggled.connect(self.redraw)
+        self.trans.toggled.connect(lambda _: self.redraw())  # Signalwert wäre sonst „autorange“
         self.diff_cb = QtWidgets.QCheckBox("Referenz abziehen (Differenz)")
         self.diff_cb.setToolTip(translate("Probe − k·Referenz (grün), z. B. Lösungsmittel- oder Hintergrundabzug; die Referenz zuerst überlagern"))
         self.diff_k = QtWidgets.QDoubleSpinBox(decimals=3, minimum=0.0, maximum=100.0, singleStep=0.05, specialValueText="automatisch")
         self.diff_k.setToolTip(translate("Faktor k der Referenz; „automatisch“: kleinste Quadrate über den gemeinsamen Bereich"))
-        self.diff_cb.toggled.connect(self.redraw)
-        self.diff_k.valueChanged.connect(self.redraw)
+        self.diff_cb.toggled.connect(lambda _: self.redraw())
+        self.diff_k.valueChanged.connect(lambda _: self.redraw())
         self.prom = QtWidgets.QDoubleSpinBox(decimals=2, minimum=0.01, maximum=0.5, singleStep=0.01, value=0.05)
         self.prom.setToolTip(translate("Mindest-Prominenz der Banden (Anteil der stärksten)"))
         self.smiles = QtWidgets.QLineEdit(placeholderText="Erwartete Struktur als SMILES (optional), z. B. CC(C)=O")
@@ -270,9 +270,10 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
         x,y,_=data
         return open_deconvolution(self,x,y,lambda a:100*(1-a) if self.trans.isChecked() else a)
 
-    def _load(self):
+    def _load(self, atr: bool | None = None):
         try:
-            xs,ys,meta=irlib.load(str(self.path), baseline=self.base.isChecked() and not self.baseline_config, atr=self.atr.isChecked())
+            xs,ys,meta=irlib.load(str(self.path), baseline=self.base.isChecked() and not self.baseline_config,
+                                atr=self.atr.isChecked() if atr is None else atr)
             if self.baseline_config:
                 from .. import baseline
                 ys=baseline.subtract(xs,ys,**self.baseline_config)[0].tolist()
@@ -283,6 +284,7 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
             self.ref = None
             self.curve.clear()
             self.ref_curve.clear()
+            self.diff_curve.clear()
             self.compare.clear()
             self.name.setText(translate("Kein Spektrum geladen."))
             self._clear_analysis()
@@ -313,6 +315,8 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
                 self.compare.clear()
         lo, hi = 0.0, (100.0 if tr else 1.0)
         self.diff_curve.setData([], [])
+        if not self.diff_cb.isChecked() and "<br><b>Differenz" in self.compare.text():
+            self.compare.setText(self.compare.text().split("<br><b>Differenz")[0])
         if self.diff_cb.isChecked() and self.ref:
             lo, hi = self._draw_difference(xs, ys, tr, lo, hi)
         self.vb.y_base = 100.0 if tr else 0.0
@@ -638,7 +642,11 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
         try:
             if self.baseline_config:
                 from . import analyze_arrays
-                self.res=analyze_arrays(*self._load(),self.prom.value(),formula)
+                if (data := self._load()) is None:  # _load hat schon gemeldet
+                    return
+                self.res=analyze_arrays(*data,self.prom.value(),formula)
+                if EIGENES_MODELL and self.atr.isChecked():  # Gruppen wie in analyze() ohne ATR-Korrektur
+                    self.res["groups"] = analyze_arrays(*self._load(atr=False),self.prom.value(),formula)["groups"]
             else:
                 self.res = analyze(str(self.path), self.prom.value(), formula,
                                      baseline=self.base.isChecked(), atr=self.atr.isChecked())

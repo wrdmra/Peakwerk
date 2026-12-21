@@ -373,9 +373,20 @@ def _loop(lps: list[dict[str, list[str]]], key: str) -> dict[str, list[str]]:
     return next((lp for lp in lps if key in lp), {})
 
 
+_QUOTED = re.compile(r"""(?m)(?<!\S)(['"])(.*?)\1(?=\s|$)|['"]""")
+_HIDE, _SHOW = str.maketrans("'\"", "\x01\x02"), str.maketrans("\x01\x02", "'\"")
+
+
+def _quote_safe(text: str) -> str:
+    """CIF-Regeln für :func:`_raw_loops` (auch den Rust-Port): Anführungszeichen begrenzen nur am Anfang eines
+    Werts (C1' ist ein Name, kein offener Text), Leerzeilen und Kommentarzeilen beenden keine Schleife."""
+    text = re.sub(r"(?m)^[ \t]*(?:#[^\n]*)?\r?\n", "", text)
+    return _QUOTED.sub(lambda m: m[1] + m[2].translate(_HIDE) + m[1] if m[1] else m[0].translate(_HIDE), text)
+
+
 def loops(text: str, d: dict[str, str] | None = None) -> list[dict[str, list[str]]]:
     """CIF-Schleifen mit gemeinsamer Symmetrie für Struktur, Kontakte und beide PXRD-Kerne."""
-    lps = _raw_loops(text)
+    lps = [{k: [v.translate(_SHOW) for v in col] for k, col in lp.items()} for lp in _raw_loops(_quote_safe(text))]
     for lp in lps:  # Restdichte-Peaks aus Exporten vor 2.1.0 (damals „aprogram“)
         for k in [k for k in lp if k.startswith("_aprogram_peak_")]:
             lp["_peakwerk_peak_" + k[len("_aprogram_peak_"):]] = lp.pop(k)
@@ -449,15 +460,21 @@ def _sites(lps: list[dict[str, list[str]]]) -> list[tuple[str, str, np.ndarray, 
     out = []
     for k, label in enumerate(lp.get("_atom_site_label", [])):
         sym = lp.get("_atom_site_type_symbol", [label] * (k + 1))[k]
+        if sym in ("?", "."):
+            sym = label
         el = re.match(r"[A-Za-z]{1,2}", sym)
         el = el.group(0).capitalize() if el else ""
         if el not in ELEMENTS:
             el = el[:1]
+        if el == "D":  # Deuterium wie H
+            el = "H"
         if el not in ELEMENTS:
             continue
         try:
             xyz = np.array([number(lp[f"_atom_site_fract_{c}"][k]) for c in "xyz"], float)
         except (KeyError, TypeError):
+            continue
+        if not np.isfinite(xyz).all():  # Koordinate „?“ oder „.“: Atom ohne Lage (z. B. nicht verfeinertes H)
             continue
         occ = number(lp.get("_atom_site_occupancy", ["1"] * (k + 1))[k])
         u = number(lp.get("_atom_site_u_iso_or_equiv", ["0.02"] * (k + 1))[k])
@@ -694,11 +711,20 @@ def shelx(text: str) -> tuple[dict[str, str], list[dict[str, list[str]]]]:
     return d, [sym, at, an]
 
 
+def _one_fvar(text: str) -> str:
+    """SHELXL schreibt viele freie Variablen auf mehrere FVAR-Zeilen; :func:`shelx` erwartet sie in einer."""
+    text = re.sub(r"=[ \t]*\r?\n", " ", text)
+    pattern = r"(?im)^FVAR\b([^!\r\n]*).*\r?\n?"
+    values = " ".join(v.strip() for v in re.findall(pattern, text))
+    seen = iter([f"FVAR {values}\n"])
+    return re.sub(pattern, lambda _: next(seen, ""), text)
+
+
 def read(path) -> tuple[dict[str, str], list[dict[str, list[str]]]]:
     """Kenngrößen und Schleifen aus einer CIF oder SHELX-Datei (.res/.ins)."""
     text = Path(path).read_text(encoding="utf-8", errors="replace")
     if Path(path).suffix.lower() in (".res", ".ins"):
-        d, lps = shelx(text)
+        d, lps = shelx(_one_fvar(text))
         d["source_format"] = "shelx"
         # Ergänzungen aus dem SHELXL-Abschluss für beide Parser.
         for line in text.splitlines():
@@ -786,6 +812,10 @@ class Structure:
     occ: np.ndarray | None = None  # Besetzung
     periodic: bool = False  # bereits auf eine Zelle begrenztes Bindungsnetz
     operations: list[tuple[np.ndarray, np.ndarray]] | None = None
+    names: list[str] | None = None  # Atomname in der CIF je Atom (auch für Symmetriekopien)
+
+    def name(self, i: int) -> str:
+        return self.names[i] if self.names else self.labels[i]
 
     def symmetry(self, i):
         return _xyz_op(*self.operations[i]) if self.operations else "x,y,z"
@@ -853,6 +883,7 @@ def structure(d: dict[str, str], lps: list[dict[str, list[str]]], grow: bool = T
     if not base:
         return None
     labels, els = [b[0] for b in base], [b[1] for b in base]
+    names = list(labels)
     frac = np.array([b[2] for b in base])
     part = np.array([b[5] for b in base])
     ani = adps(lps)
@@ -901,6 +932,7 @@ def structure(d: dict[str, str], lps: list[dict[str, list[str]]], grow: bool = T
                 mm, t = ops[opi[k]]
                 operations.append((mm, t + np.rint(cf[k] - mm @ frac[i] - t)))
                 labels.append(labels[i] + "'")
+                names.append(names[i])
                 els.append(els[i])
                 us.append(rots[opi[k]] @ us[i] @ rots[opi[k]].T)
                 aniso.append(aniso[i])
@@ -918,7 +950,7 @@ def structure(d: dict[str, str], lps: list[dict[str, list[str]]], grow: bool = T
                     return pack(unit, lps, network=True)
     xyz = frac @ m.T
     return Structure(labels, els, xyz, np.array(asym), _bond_list(els, xyz, part), m, np.array(us), np.array(aniso),
-                     part, np.array(occ), operations=operations)
+                     part, np.array(occ), operations=operations, names=names)
 
 
 HB_ELEMENTS = {"N", "O", "F", "S", "Cl", "Br"}  # Donoren und Akzeptoren
@@ -1037,10 +1069,10 @@ def _calc_su(s: Structure, d: dict[str, str], sig: dict[str, np.ndarray], idx: l
     """s.u. eines Abstands (2 Atome) oder Winkels (3 Atome) aus den s.u. der Atomlagen und der Zelle.
     shortcut: Fehlerfortpflanzung ohne Kovarianzen (wie PLATON-Näherung) – bei korrelierten Lagen etwas zu groß
     oder zu klein; für die Publikation die _geom-Werte aus SHELXL, bei .fcf/Kovarianz-Lesen hier nachrüsten."""
-    base = {l: i for i, l in enumerate(s.labels) if s.asym[i]}
+    base = {s.name(i): i for i in range(len(s.labels)) if s.asym[i]}
     ops = s.operations or [(np.eye(3), np.zeros(3))] * len(s.labels)
     minv = np.linalg.inv(s.cell_m)
-    names = [s.labels[i].rstrip("'") for i in idx]
+    names = [s.name(i) for i in idx]
     if any(n not in base or n not in sig for n in names):
         return 0.0
     f0 = [minv @ s.xyz[base[n]] for n in names]
@@ -1075,7 +1107,7 @@ def geometry_text(s: Structure, d: dict[str, str], lps: list[dict[str, list[str]
     bonds, angles = _geometry_idx(s)
 
     def text(idx, x, tol, dec):
-        labs = [s.labels[i] for i in idx]
+        labs = [s.name(i) for i in idx]
         if (t := with_esd(esd, labs, x, tol)) is not None:
             return t
         e = _calc_su(s, d, sig, idx)
@@ -1140,6 +1172,7 @@ def pack(s: Structure, lps: list[dict[str, list[str]]], *, network: bool = False
     labels, els, pos, us, ani, asym = list(s.labels), list(s.elements), list(frac), list(s.u), list(s.aniso), list(s.asym)
     operations = list(s.operations or [(np.eye(3), np.zeros(3))] * len(labels))
     parts = list(s.part)
+    names = [s.name(i) for i in range(len(labels))]
     occs = list(s.occ) if s.occ is not None else [1.0] * len(labels)
     bonds = [] if network else list(s.bonds)
     groups = _components(len(frac), bonds)
@@ -1161,7 +1194,8 @@ def pack(s: Structure, lps: list[dict[str, list[str]]], *, network: bool = False
             for k, i in enumerate(g):
                 old_m, old_t = operations[i]
                 operations.append((mm @ old_m, mm @ old_t + t - shift))
-                labels.append(s.labels[i] if s.labels[i].endswith("'") else s.labels[i] + "'")
+                labels.append(s.labels[i] + "'" if s.asym[i] else s.labels[i])
+                names.append(s.name(i))
                 els.append(s.elements[i])
                 pos.append(f[k])
                 us.append(r @ s.u[i] @ r.T)
@@ -1174,7 +1208,8 @@ def pack(s: Structure, lps: list[dict[str, list[str]]], *, network: bool = False
     if network:
         bonds = _bond_list(els, xyz, np.array(parts))
     return Structure(labels, els, xyz, np.array(asym), bonds, s.cell_m, np.array(us),
-                     np.array(ani), np.array(parts), np.array(occs), periodic=network, operations=operations)
+                     np.array(ani), np.array(parts), np.array(occs), periodic=network, operations=operations,
+                     names=names)
 
 
 def pretty(label: str, el: str) -> str:
@@ -1230,9 +1265,9 @@ def geom_esd(lps: list[dict[str, list[str]]]) -> dict[tuple[str, ...], str]:
 
 
 def with_esd(esd: dict[tuple[str, ...], str], labels: list[str], value: float, tol: float) -> str | None:
-    """CIF-Wert mit Standardabweichung für diese Atome (Symmetrie-Kopien ' wie ihr Original), wenn er zum
+    """CIF-Wert mit Standardabweichung für diese Atome (Namen wie in der CIF, :meth:`Structure.name`), wenn er zum
     berechneten Wert passt (|Δ| ≤ ``tol``: dieselbe Atomfolge kann über eine andere Symmetrie anders sein)."""
-    v = esd.get(tuple(lab.rstrip("'") for lab in labels))
+    v = esd.get(tuple(labels)) or esd.get(tuple(lab.rstrip("'") for lab in labels))
     return v if v is not None and (x := number(v)) is not None and abs(x - value) <= tol else None
 
 
@@ -1242,7 +1277,7 @@ def measure(s: Structure, sel: list[int], esd: dict[tuple[str, ...], str] | None
     CIF mit Standardabweichung angibt, in dieser Form da, z. B. „2.634(1) Å“."""
     lab = [_name(s, i) for i in sel]
     x = s.xyz[sel]
-    raw = [s.labels[i] for i in sel]
+    raw = [s.name(i) for i in sel]
     if len(sel) == 2:
         d = float(np.linalg.norm(x[0] - x[1]))
         return f"{lab[0]}–{lab[1]}  {with_esd(esd or {}, raw, d, 0.01) or f'{d:.3f}'} Å"

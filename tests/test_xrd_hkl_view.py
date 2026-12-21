@@ -59,3 +59,21 @@ def test_zelle_steht_in_der_sitzung():
     w = _view()
     w.restore(s, None)
     assert _spalten(w)[-1] == "hkl"
+
+
+def test_hkl_grosse_zelle_und_referenz_ausserhalb_des_messbereichs(tmp_path):
+    from peakwerk.xrd import lattice
+
+    tt = np.arange(5, 40, 0.02)
+    peak = lambda x, pos, h: h * np.exp(-4 * np.log(2) * ((x - pos) / 0.1) ** 2)  # noqa: E731
+    hoch = lattice.two_theta(0, 0, 9, 8, 9, 25, 1.540598)
+    np.savetxt(tmp_path / "m.xy", np.c_[tt, 10 + peak(tt, 10, 1000) + peak(tt, hoch, 600)])
+    lang = np.arange(5, 80, 0.02)
+    np.savetxt(tmp_path / "r.xy", np.c_[lang, 10 + peak(lang, 10, 1000) + peak(lang, 60, 500)])
+    v = _view()
+    v.open_path(tmp_path / "m.xy")
+    v.set_reference(tmp_path / "r.xy")
+    assert [m.found is not None for m in v.matches] == [True]
+    v.set_cell((8, 9, 25, 90, 90, 90))
+    spalte = _spalten(v).index("hkl")
+    assert v.table.item(v.table.rowCount() - 1, spalte).text() == "(009)"

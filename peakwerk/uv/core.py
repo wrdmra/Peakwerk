@@ -14,8 +14,8 @@ from ..ms.core import read_spectrum
 
 
 def load(path: Path) -> tuple[np.ndarray, np.ndarray]:
-    """Wellenlänge in nm (aufsteigend) und Extinktion. Liegen die x-Werte über 2000, ist es eine Wellenzahl in cm⁻¹
-    (wird umgerechnet); Werte bis 100 mit Maximum über 5 gelten als %T. Auch Thermo/Galactic SPC und JCAMP-DX."""
+    """Wellenlänge in nm (aufsteigend) und Extinktion. Liegen die x-Werte über 5000, ist es eine Wellenzahl in cm⁻¹
+    (wird umgerechnet; UV-Vis-NIR reicht in nm bis etwa 3300); Werte bis 130 mit Maximum über 5 gelten als %T. Auch Thermo/Galactic SPC und JCAMP-DX."""
     ext = Path(path).suffix.lower()
     if ext == ".spc":
         s = spc.read(path)
@@ -34,7 +34,7 @@ def load(path: Path) -> tuple[np.ndarray, np.ndarray]:
         o = np.argsort(x)
         return x[o], to_absorbance(_trans(y[o]) if trans else y[o])
     x, y = read_spectrum(path)
-    if x.max() > 2000:  # cm⁻¹ → nm
+    if x.max() > 5000:  # cm⁻¹ → nm
         x, y = 1e7 / x[::-1], y[::-1]
     return x, to_absorbance(y)
 
@@ -66,8 +66,8 @@ def sniff(path: Path) -> bool:
 
 
 def to_absorbance(y: np.ndarray) -> np.ndarray:
-    # shortcut: %T an der Größe erkannt (Maximum 5–100); bei Grenzfällen schaltet die Oberfläche um
-    if 5 < y.max() <= 100.5 and y.min() >= 0:
+    # shortcut: %T an der Größe erkannt (Maximum 5–130, Leerprobe rauscht über 100 %); bei Fehlgriffen Einheit wählbar machen
+    if 5 < y.max() <= 130 and y.min() >= (-2 if y.max() > 20 else 0):
         return 2 - np.log10(np.clip(y, 1e-3, None))
     return y
 

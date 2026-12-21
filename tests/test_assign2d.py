@@ -18,3 +18,12 @@ def test_assign_ibuprofen_1h_13c_cosy():
 
 def test_misfit():
     assert assign2d._misfit("CH2", 2) == 0 and assign2d._misfit("CH2", 1) == 1 and assign2d._misfit("CH3", 1) == 2
+
+
+def test_dept_ausrichtung_aendert_offenes_spektrum_nicht():
+    c13 = core.load(DATA / "ibuprofen_13c")
+    dept = core.load(DATA / "ibuprofen_13c")
+    dept.shift_reference(0.0, 0.2)
+    before = float(dept.ppm[0])
+    assign2d.assign(None, c13, dept135=dept)
+    assert float(dept.ppm[0]) == before

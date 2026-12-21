@@ -501,3 +501,8 @@ def test_intrng_hz(tmp_path):
     assert core.read_intrng(f, mhz=250.0) == [(8.0, 12.0), (1.0, 2.0)]  # explizit
     f.write_text("X 0\n1 2\n")
     assert core.read_intrng(f) == []  # unbekannte Kopfzeile
+
+
+def test_literatur_negative_verschiebungen():
+    sigs = lit.parse("19F NMR (376 MHz, CDCl3) δ -62.3 (s, 3F), −110.5 – −110.9 (m), 7.40-7.30 (m)")
+    assert [(s.lo, s.hi) for s in sigs] == [(-62.3, -62.3), (-110.9, -110.5), (7.3, 7.4)]

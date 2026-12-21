@@ -29,6 +29,7 @@ ISOTOPES: dict[str, list[tuple[float, float]]] = {
     "I": [(126.904473, 1.0)],
     # Erstes Isotop = häufigstes („monoisotopische“ Masse wie bei Cl, Br und in ChemDraw/HRMS-Tabellen üblich).
     # Werte nach IUPAC/NIST (AME2016, Häufigkeiten in %/100); für Organometalle und Salze.
+    "B": [(11.00930536, 0.801), (10.01293695, 0.199)],
     "Li": [(7.0160034366, 0.9241), (6.0151228874, 0.0759)],
     "Mg": [(23.985041697, 0.7899), (24.985836976, 0.1000), (25.982592968, 0.1101)],
     "Fe": [(55.93493633, 0.91754), (53.93960899, 0.05845), (56.93539284, 0.02119), (57.93327443, 0.00282)],
@@ -57,7 +58,7 @@ ISOTOPES: dict[str, list[tuple[float, float]]] = {
 }
 MONO = {el: iso[0][0] for el, iso in ISOTOPES.items()}
 VALENCE = {"H": 1, "F": 1, "Cl": 1, "Br": 1, "I": 1, "Na": 1, "K": 1, "C": 4, "Si": 4, "N": 3, "P": 3, "O": 2, "S": 2,
-           "D": 1, "Li": 1, "Mg": 2, "Fe": 2, "Cu": 2, "Zn": 2, "Pd": 2, "Ge": 4, "Sn": 4, "Pb": 4, "As": 3, "Sb": 3,
+           "D": 1, "B": 3, "Li": 1, "Mg": 2, "Fe": 2, "Cu": 2, "Zn": 2, "Pd": 2, "Ge": 4, "Sn": 4, "Pb": 4, "As": 3, "Sb": 3,
            "Se": 2, "Te": 2}
 
 # Name, Formeländerung gegenüber M, Ladung
@@ -207,12 +208,14 @@ def isotope_pattern(f: dict[str, int], name: str | None = None, min_rel: float =
     return sorted(((m - e) / z, p / top) for m, p in dist if p / top >= min_rel)
 
 
-def _nominal(pattern: list[tuple[float, float]], n: int = 3) -> list[float]:
-    """Relative Intensitäten von M, M+1, M+2 … (nach ganzzahliger Masse zusammengefasst)."""
-    m0 = pattern[0][0] if pattern else 0.0
+def _nominal(pattern: list[tuple[float, float]], n: int = 3, z: int = 1, m0: float | None = None) -> list[float]:
+    """Relative Intensitäten von M, M+1, M+2 … (nach ganzzahliger Masse zusammengefasst). ``z``: Ladung, Abstand der
+    Isotopenpeaks 1/z; ``m0``: m/z von M, falls es nicht das leichteste Isotopolog ist (Fe, Se, Pd, B)."""
+    if m0 is None:
+        m0 = pattern[0][0] if pattern else 0.0
     out = [0.0] * n
     for m, p in pattern:
-        k = round(m - m0)
+        k = round((m - m0) * z)
         if 0 <= k < n:
             out[k] += p
     s = out[0] or 1.0
@@ -275,7 +278,7 @@ def search(found: float, name: str, tol_ppm: float = 5.0, elements: str = "CHNO"
     if observed:
         obs = _observed_pattern(observed, found, abs(z))
         for cand in out:
-            calc = _nominal(isotope_pattern(cand.formula, name))
+            calc = _nominal(isotope_pattern(cand.formula, name), z=abs(z), m0=cand.mz)
             cand.iso = float(np.mean([abs(a - b) for a, b in zip(obs[1:], calc[1:])]))
         out.sort(key=lambda c: (c.iso or 0) * 50 + abs(c.ppm))  # 2 % Musterabweichung ≈ 1 ppm
     else:
@@ -303,6 +306,8 @@ def _average(scans: list[tuple[np.ndarray, np.ndarray]], tol_ppm: float = 10.0) 
         raise ValueError("Keine MS1-Scans in der Datei")
     mz = np.concatenate([s[0] for s in scans]).astype(float)
     inten = np.concatenate([s[1] for s in scans]).astype(float)
+    if not len(mz):  # nur leere Scans
+        return mz, inten
     order = np.argsort(mz)
     mz, inten = mz[order], inten[order]
     new = np.r_[True, np.diff(mz) > mz[1:] * tol_ppm * 1e-6]  # Lücke > tol: neuer Peak
@@ -418,18 +423,21 @@ def read_mzxml(path: Path, tol_ppm: float = 10.0) -> tuple[np.ndarray, np.ndarra
     import zlib
 
     scans = []
-    for _, el in ET.iterparse(path):
-        if el.tag.rsplit("}", 1)[-1] != "scan" or el.get("msLevel", "1") != "1":
-            continue
-        peaks = next((c for c in el if c.tag.rsplit("}", 1)[-1] == "peaks"), None)
-        if peaks is None or not (peaks.text or "").strip():
-            continue
-        raw = base64.b64decode(peaks.text)
-        if peaks.get("compressionType") == "zlib":
-            raw = zlib.decompress(raw)
-        a = np.frombuffer(raw, dtype=">f8" if peaks.get("precision") == "64" else ">f4").reshape(-1, 2)  # m/z, int
-        scans.append(centroid_profile(a[:, 0], a[:, 1]) if el.get("centroided") == "0" else (a[:, 0], a[:, 1]))
-        el.clear()
+    try:
+        for _, el in ET.iterparse(path):
+            if el.tag.rsplit("}", 1)[-1] != "scan" or el.get("msLevel", "1") != "1":
+                continue
+            peaks = next((c for c in el if c.tag.rsplit("}", 1)[-1] == "peaks"), None)
+            if peaks is None or not (peaks.text or "").strip():
+                continue
+            raw = base64.b64decode(peaks.text)
+            if peaks.get("compressionType") == "zlib":
+                raw = zlib.decompress(raw)
+            a = np.frombuffer(raw, dtype=">f8" if peaks.get("precision") == "64" else ">f4").reshape(-1, 2)  # m/z, int
+            scans.append(centroid_profile(a[:, 0], a[:, 1]) if el.get("centroided") == "0" else (a[:, 0], a[:, 1]))
+            el.clear()
+    except (ET.ParseError, zlib.error) as e:
+        raise ValueError(f"mzXML nicht lesbar ({Path(path).name}): {e}") from e
     if not scans:
         raise ValueError(f"Keine MS1-Scans in {path}")
     return _average(scans, tol_ppm)
@@ -483,7 +491,7 @@ def read_mgf(path: Path) -> tuple[np.ndarray, np.ndarray]:
     shortcut: nur das erste Spektrum; bei mehreren kommt eine Warnung (``warnings``). Nachrüsten: Spektrenauswahl."""
     import warnings
     first, n, inside = [], 0, False
-    for line in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
+    for line in Path(path).read_text(encoding="utf-8-sig", errors="replace").splitlines():
         line = line.strip()
         if line.upper() == "BEGIN IONS":
             inside, n = True, n + 1
@@ -613,16 +621,18 @@ def read_spectrum(path: Path) -> tuple[np.ndarray, np.ndarray]:
     if suffix.endswith(".cdf"):
         return read_aia_ms(path)
     rows = []
-    for line in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
+    for line in Path(path).read_text(encoding="utf-8-sig", errors="replace").splitlines():
         # shortcut: ',' trennt nur, wenn weder Tab noch ';' vorkommt; sonst ist ',' Dezimalkomma (wie IR-Einfügen)
         sep = "\t" if "\t" in line else ";" if ";" in line else "," if "," in line else None
         cells = line.split(sep)
         if sep != ",":
             cells = [c.replace(",", ".") for c in cells]
         try:
-            rows.append((float(cells[0]), float(cells[1])))
+            row = float(cells[0]), float(cells[1])
         except (ValueError, IndexError):
             continue
+        if np.isfinite(row).all():  # „nan“/„inf“-Zellen der Geräteexporte überspringen
+            rows.append(row)
     if len(rows) < 2:
         raise ValueError(f"Keine zwei Zahlenspalten in {path}")
     a = np.array(sorted(rows))

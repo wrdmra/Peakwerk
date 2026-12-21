@@ -117,3 +117,12 @@ def test_load_rueckfall_sekunden_ohne_kopf(tmp_path):
     f = tmp_path / "c.txt"
     f.write_text("\n".join(f"{x}\t{x}" for x in np.linspace(0, 600, 30)))
     assert core.load(f)[0].max() == pytest.approx(10)
+
+
+def test_nan_zelle_verschluckt_nicht_alle_peaks(tmp_path):
+    x = np.linspace(0, 10, 1000)
+    y = np.exp(-((x - 5) / 0.1) ** 2)
+    y[10] = np.nan
+    p = tmp_path / "c.csv"
+    p.write_text("\n".join(f"{a};{b}" for a, b in zip(x, y)))
+    assert len(core.find(*core.load(p))) == 1

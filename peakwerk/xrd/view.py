@@ -149,7 +149,10 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
         self.wh_selection = None
         self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>2θ {self.tt.min():.1f}–{self.tt.max():.1f}°, {len(self.tt)} Punkte"))
         self.curve.setData(self.tt, self.y)
-        self.analyse()
+        if self._ref_is_cif():
+            self.set_reference(self.ref_path)  # Rechenbereich folgt der Messung
+        else:
+            self.analyse()
         self.vb.autoRange()
 
     def set_reference(self, path: Path | None) -> None:
@@ -255,8 +258,12 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
             if self.cell is None:
                 return
             self.table.setHorizontalHeaderItem(7, QtWidgets.QTableWidgetItem("hkl"))
-            matches = indexing.assign_hkl([r.two_theta for r in self.refl], self.cell,
-                                          core.ANODES[self.anode.currentText()],spacegroup=self.spacegroup)
+            lam = core.ANODES[self.anode.currentText()]
+            tts = [r.two_theta for r in self.refl]
+            # |h| ≤ a/d gilt in jeder Zelle. shortcut: höchstens 20 (Rechenzeit), für Zellachsen über ~40 Å erhöhen
+            need = max(self.cell[:3]) / core.d_spacing(max(tts, default=10.0) + 0.15, lam)
+            matches = indexing.assign_hkl(tts, self.cell, lam, spacegroup=self.spacegroup,
+                                          max_index=min(20, max(6, int(np.ceil(need)))))
             for row, match in enumerate(matches):
                 text = "(" + "".join(str(i) for i in match.hkl) + ")" if match else ""
                 item = QtWidgets.QTableWidgetItem(text)
@@ -288,7 +295,9 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
         self.refl = core.reflexes(self.tt, self.y, lam, self.min_rel.value(), self.instr.value(), self.k.value(),
                                    background_curve=np.zeros_like(self.y) if self.baseline_config else None)
         self.bg_curve.setData(self.tt, np.zeros_like(self.y) if self.baseline_config else core.background(self.tt, self.y))
-        self.matches, self.extra = core.compare(self.refl, self.ref, self.tol.value()) if self.ref else ([], [])
+        # außerhalb des gemessenen Bereichs kann ein Referenzreflex nicht „fehlen“
+        ref = [r for r in self.ref if self.tt.min() <= r.two_theta <= self.tt.max()]
+        self.matches, self.extra = core.compare(self.refl, ref, self.tol.value()) if ref else ([], [])
         hit = {round(m.found, 4) for m in self.matches if m.found is not None}
         _fill(self.table, [[f"{r.two_theta:.2f}", f"{r.d:.3f}", f"{r.rel:.0f}", f"{r.fwhm:.3f}",
                             "–" if r.size_nm is None else f"{r.size_nm:.0f}",

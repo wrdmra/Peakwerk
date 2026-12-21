@@ -133,6 +133,7 @@ class UvView(QtWidgets.QWidget, BaselineMixin):
             return
         self.reset_baseline()
         self.path = path
+        self._tauc_range = None  # Fitbereich gehört zum vorigen Spektrum
         self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.x.min():.0f}–{self.x.max():.0f} nm, {len(self.x)} Punkte"
                           + (f"<br>{h}" if (h := core.hint(path)) else "")))
         self.curve.setData(self.x, self.y)
@@ -337,10 +338,10 @@ class UvView(QtWidgets.QWidget, BaselineMixin):
         self.km.setChecked(s.get("km", False))
         for w in (self.gap_mode, self.km):
             w.blockSignals(False)
-        self._tauc_range = tuple(s["tauc_range"]) if s.get("tauc_range") else None
         self.solvent.setCurrentText(s.get("solvent", "MeCN"))
         self.formula.setText(s.get("formula", ""))
         if path:
             self.open_path(path)
+        self._tauc_range = tuple(s["tauc_range"]) if s.get("tauc_range") else None
         self.restore_baseline(s)
         self.analyse()

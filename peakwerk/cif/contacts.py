@@ -27,7 +27,8 @@ def repeat(s, counts):
     asym[:n] = s.asym
     return core.Structure(s.labels * len(shifts), els, xyz, asym, bonds, s.cell_m,
                           np.tile(s.u, (len(shifts), 1, 1)), np.tile(s.aniso, len(shifts)), part,
-                          np.tile(s.occ, len(shifts)) if s.occ is not None else None, s.periodic, operations)
+                          np.tile(s.occ, len(shifts)) if s.occ is not None else None, s.periodic, operations,
+                          [s.name(i) for i in range(n)] * len(shifts))
 
 
 @dataclass

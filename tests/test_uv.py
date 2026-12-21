@@ -135,3 +135,33 @@ def test_tauc_in_der_ansicht(tmp_path):
     w2 = MainWindow()
     session.load(w2, s)
     assert w2.views[3].exp_line() == v.exp_line() and "(automatisch)" not in w2.views[3].gap.text()
+
+
+def test_prozent_t_ueber_100_und_nir_in_nm(tmp_path):
+    import numpy as np
+
+    from peakwerk.uv import core
+    f = tmp_path / "t.csv"
+    x = np.arange(200, 701)
+    f.write_text("".join(f"{a};{b}\n" for a, b in zip(x, 101.5 - 60 * np.exp(-((x - 350) / 30) ** 2))))
+    assert core.load(f)[1].max() < 1
+    x = np.arange(200, 3301, 5)
+    f.write_text("".join(f"{a};0.1\n" for a in x))
+    assert core.load(f)[0][[0, -1]].tolist() == [200, 3300]
+
+
+def test_tauc_bereich_gilt_nur_fuer_sein_spektrum(tmp_path):
+    from PySide6 import QtWidgets
+
+    from peakwerk.uv.view import UvView
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    f = tmp_path / "a.csv"
+    f.write_text("".join(f"{a};{0.5 + (a % 7) / 100}\n" for a in range(200, 701)))
+    v = UvView()
+    v.open_path(f)
+    v._tauc_range = (1.0, 1.5)
+    s = v.state()
+    v.open_path(f)
+    assert v._tauc_range is None
+    v.restore(s, f)
+    assert v._tauc_range == (1.0, 1.5)

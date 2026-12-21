@@ -87,6 +87,7 @@ class MsView(QtWidgets.QWidget):
         self.run: lcms.Run | None = None
         self._kendrick_state = {}
         self._kendrick_dialog = None
+        self._auto_found = ""  # zuletzt aus dem Spektrum übernommenes m/z (nicht von Hand eingetippt)
         self._busy = False  # Bereichsänderung durch das Programm selbst löst keine neue Anzeige aus
 
         self.plot, self.vb = make_plot("m/z")
@@ -257,6 +258,8 @@ class MsView(QtWidgets.QWidget):
             QtWidgets.QMessageBox.warning(self, tr("MS"), tr(str(e)))
             return
         self._clear_candidates()
+        if self.found.text() == self._auto_found:
+            self.found.clear()  # m/z des vorigen Spektrums nicht in die neue HRMS-Zeile übernehmen
         self.path = path
         self.run = run
         self.notes = "".join(f"<br>{html.escape(str(n.message))}" for n in notes)
@@ -266,7 +269,7 @@ class MsView(QtWidgets.QWidget):
 
     def _show_spectrum(self, x, y, label: str = "") -> None:
         self.x, self.y = x, y
-        top = float(self.y.max()) or 1.0
+        top = float(self.y.max(initial=0)) or 1.0
         self.peaks = core.pick(self.x, self.y)
         self.name.setText(tr(f"<b>{ui.breakable(self.path.name)}</b><br>{len(self.x)} Punkte, "
                           f"{'Strichspektrum' if core.is_centroid(self.x) else 'Profil'}, {len(self.peaks)} Peaks"
@@ -283,6 +286,7 @@ class MsView(QtWidgets.QWidget):
                 self.own_sticks.setOpts(x=[], height=[])
         if not self.found.text() and self.peaks:
             self.found.setText(tr(f"{max(self.peaks, key=lambda p: p[1])[0]:.4f}"))
+            self._auto_found = self.found.text()
         self.calculate()
 
     # ------------------------------------------------------------ LC-MS
@@ -555,6 +559,7 @@ class MsView(QtWidgets.QWidget):
 
     def _take_peak(self, row: int, _col: int = 0) -> None:
         self.found.setText(self.peak_t.item(row, 0).text())
+        self._auto_found = self.found.text()
         self.calculate()
 
     # ------------------------------------------------------------ Auswertung speichern
@@ -581,6 +586,7 @@ class MsView(QtWidgets.QWidget):
         self.adduct.setCurrentText(s.get("adduct", "[M+Na]+"))
         self.method.setCurrentText(s.get("method", "ESI"))
         self.found.setText(s.get("found", ""))
+        self._auto_found = ""  # gespeicherter Wert gilt als gewollt
         self.elements.setText(s.get("elements", "CHNO"))
         self.tol.setValue(s.get("tol", 5.0))
         self.solvate.setText(s.get("solvate", ""))

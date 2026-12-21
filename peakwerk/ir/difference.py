@@ -53,6 +53,8 @@ def difference(x: np.ndarray, y: np.ndarray, xr: np.ndarray, yr: np.ndarray, k: 
     xr_sorted = xr[order]
     yr_sorted = yr[order]
     in_reference = (x >= xr_sorted[0]) & (x <= xr_sorted[-1])
+    if not np.any(in_reference):
+        raise ValueError("Keine Überlappung")
     x_values = x[in_reference]
     y_values = y[in_reference]
     yr_values = np.interp(x_values, xr_sorted, yr_sorted)

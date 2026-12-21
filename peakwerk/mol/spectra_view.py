@@ -6,6 +6,7 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtSvgWidgets, QtWidgets
 
+from .. import ui
 from ..i18n import tr
 from ..plot import make_plot
 from . import core, spectra
@@ -88,8 +89,9 @@ class SpectraPanel(QtWidgets.QWidget):
         self.molecule = None
         self.signals: dict[str, list[spectra.Signal]] = {"1H": [], "13C": []}
         self.compared: dict[str, list[dict]] = {"1H": [], "13C": []}
-        self.hint = QtWidgets.QLabel("")
-        self.hint.setWordWrap(True)
+        self.hint = ui.Hint()  # ohne Text unsichtbar, sonst bliebe eine Lücke
+        self.freq = QtWidgets.QLabel()
+        self.freq.setObjectName("muted")
         self.pages = {
             "1H": _Page(tr("δ (ppm)"), ["δ (ppm)", "H", "Multiplizität", "Umgebung", "Messpeak (ppm)", "Abweichung"],
                         annotate=True),
@@ -130,6 +132,8 @@ class SpectraPanel(QtWidgets.QWidget):
             self.linewidth[key] = spin
             spin.valueChanged.connect(lambda _, k=key: self._draw_nmr(k, self.signals[k], reset_zoom=False))
             row.addWidget(spin)
+            if key == "1H":
+                row.addWidget(self.freq)
             row.addStretch()
             controls.setToolTip(tr("Linienbreite der Darstellung, keine gemessene Linienbreite"))
             page.layout().insertWidget(2, controls)
@@ -149,6 +153,7 @@ class SpectraPanel(QtWidgets.QWidget):
         """Vorhersagen neu rechnen und anzeigen; ``None`` leert alles."""
         self.molecule = m
         self.hint.setText("")
+        self.freq.setText(tr("berechnet für {0} MHz").replace("{0}", f"{self.mhz:.0f}"))
         self._ir_curves.clear()
         self._ir_legend.clear()
         self._ir_legend.hide()
@@ -276,6 +281,10 @@ class SpectraPanel(QtWidgets.QWidget):
         for k, (ion, peaks) in enumerate(pat.items()):
             x, y = _sticks([p[0] for p in peaks], [p[1] for p in peaks])
             page.plot.addItem(pg.PlotDataItem(x, y, connect="pairs", pen=pg.mkPen(_COLORS[k % 3], width=2)))
+            if peaks:  # welches Ion welche Farbe hat
+                label = pg.TextItem(ion, color=_COLORS[k % 3], anchor=(0, 0) if k % 2 else (1, 0))
+                label.setPos(*max(peaks, key=lambda p: p[1]))
+                page.plot.addItem(label, ignoreBounds=True)
             rows += [[ion, f"{mz:.4f}".replace(".", ","), f"{100 * rel:.1f} %".replace(".", ",")] for mz, rel in peaks]
         page.fill(rows)
         page.vb.autoRange()
@@ -362,15 +371,22 @@ class SpectraPanel(QtWidgets.QWidget):
         self._set_ir_transmission()
         return True
 
-    def overlay(self, ppm: np.ndarray, y: np.ndarray, nucleus: str) -> None:
+    def overlay(self, ppm: np.ndarray, y: np.ndarray, nucleus: str, mhz: float | None = None) -> None:
         """Gemessenes Spektrum (normiert auf Höhe 1) über die Vorhersage legen; Spalten „Messpeak“ und „Abweichung“ füllen.
-        ``nucleus``: ``"1H"`` oder ``"13C"``, andere Kerne werden ignoriert."""
+        ``nucleus``: ``"1H"`` oder ``"13C"``, andere Kerne werden ignoriert. ``mhz``: Messfrequenz dieses Kerns; die
+        ¹H-Vorhersage wird darauf umgerechnet, weil Multipletts in ppm mit dem Feld schmaler werden."""
         if nucleus not in self.signals:
             return
         ppm, y = np.asarray(ppm, float), np.asarray(y, float)
-        top = float(np.nanmax(np.abs(y))) if y.size else 0.0
+        ok = np.isfinite(ppm) & np.isfinite(y)
+        ppm, y = ppm[ok], y[ok]
+        top = float(np.abs(y).max()) if y.size else 0.0
         if not top:
             return
+        proton = mhz / (1.0 if nucleus == "1H" else 0.25145) if mhz else self.mhz
+        if abs(proton - self.mhz) > 1 and self.molecule is not None:
+            self.mhz = proton
+            self.set_molecule(self.molecule)
         page = self.pages[nucleus]
         for it in [i for i in page.plot.listDataItems() if i.name() == "messung"]:
             page.plot.removeItem(it)

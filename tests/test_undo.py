@@ -51,3 +51,36 @@ def test_nmr_integral_rueckgaengig():
     assert len(v.ds.integrals) == 1
     v.vb.mode = "zoom"
     v.close()
+
+
+def _nmr(*namen):
+    from peakwerk.nmr.view import NmrView
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    v = NmrView()
+    for n in namen:
+        v.open_path(Path(__file__).parent / "data" / n)
+    return v
+
+
+def test_nmr_undo_bei_doppelt_geladenem_experiment():
+    v = _nmr("ibuprofen_1h", "ibuprofen_1h")
+    v.list.setCurrentRow(1)
+    v._auto()
+    v._undo()  # Feldvergleich der Datensätze warf hier ValueError
+    assert v.ds is v.sets[1] and v.ds.mults == []
+
+
+def test_nmr_referenz_verschiebt_alles_und_leert_undo():
+    v = _nmr("ibuprofen_1h", "ibuprofen_cosy")
+    v.list.setCurrentRow(0)
+    v.sets[1].spec.path = v.ds.spec.path.parent / "3"  # gleiche Probe
+    v.sets[1].regions = [[7.0, 7.2, 3.0, 3.2, 1.0]]
+    v.vb.setXRange(7.0, 7.3, padding=0)
+    v._deconvolve()
+    n, x = len(v.ds.decon), v.ds.decon[0].ppm
+    v._undo()
+    assert n and v.ds.decon == []  # Linienzerlegung ist rückgängig zu machen
+    v._redo()
+    v._shift(0.5)
+    assert v.ds.decon[0].ppm == x + 0.5 and v.sets[1].regions[0][:4] == [7.5, 7.7, 3.5, 3.7]
+    assert not v.undo_stack.can_undo  # alte Schnappschüsse hätten die alten ppm-Werte

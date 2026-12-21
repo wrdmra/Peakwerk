@@ -280,3 +280,17 @@ def test_spektren_zeigen_zugeordnete_verschiebungen_am_molekuel(monkeypatch):
             assert all(expected in captured[atom].split(" / ") for atom in signal.atoms)
         # Ein erneutes Laden darf die proportionale Darstellung nicht zurücksetzen.
         assert panel.pages[nucleus].structure.renderer().aspectRatioMode() == Qt.AspectRatioMode.KeepAspectRatio
+
+
+def test_ir_carbonylarten_und_ionen():
+    from peakwerk.mol import core, spectra
+
+    def kinds(s):
+        return {b["detail"] for b in spectra.ir_bands(core.resolve(s)[0]) if b["group"] == "C=O"}
+    assert kinds("CC(=O)Cl") == {"Säurehalogenid"} and kinds("CC(=O)OC(C)=O") == {"Anhydrid"}
+    assert kinds("CC(=O)[O-].[Na+]") == {"Carboxylat"} and kinds("CN=C=O") == {"Isocyanat"} and kinds("O=C=O") == {"Kohlendioxid"}
+    assert kinds("CC(=O)Oc1ccccc1C(=O)O") == {"Ester", "Säure"}  # Aspirin: früher nur eine der beiden
+    assert kinds("COC(=O)NC") == {"Carbamat"} and kinds("CC(C)=O") == {"Keton"} and kinds("CC=O") == {"Aldehyd"}
+    assert not any(b["detail"] == "Aldehyd" for b in spectra.ir_bands(core.resolve("CN(C)C=O")[0]))
+    pat = spectra.ms_pattern(core.resolve("C[N+](C)(C)C")[0])
+    assert list(pat) == ["[M]+"] and abs(pat["[M]+"][0][0] - 74.0964) < 0.001

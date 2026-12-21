@@ -58,3 +58,9 @@ def test_ansicht_mit_uv_und_sitzung(tmp_path):
     w2 = MainWindow()
     assert session.load(w2, s) == []
     assert w2.views[12].exp_line() == v.exp_line()
+
+
+def test_zeile_bei_delta_a_ohne_konzentration():
+    from peakwerk.cd import core
+    s = core.exp_line([core.Band(254, -2.3e-4)], "MeCN", 0, False, "ΔA")
+    assert "(ΔA) = 254 (−2.3e−04)" in s

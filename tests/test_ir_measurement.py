@@ -61,3 +61,12 @@ def test_broad_band_lists_competing_readings(tmp_path):
     v.open_path(f)
     v.analyse()
     assert "möglich: Carbonsäure (O–H, Dimer)" in v.notes.text()
+
+
+def test_messart_nur_ganze_woerter(tmp_path):
+    from peakwerk.ir import measurement
+    f = tmp_path / "s.jdx"
+    f.write_text("##TITLE=Natriumsulfat\n##JCAMP-DX=4.24\n", encoding="utf-8")
+    assert measurement.mode(f) == ""
+    f.write_text("##TITLE=Probe\n##SAMPLING PROCEDURE=ATR-FTIR\n", encoding="utf-8")
+    assert measurement.mode(f) == "ATR"

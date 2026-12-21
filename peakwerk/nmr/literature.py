@@ -35,7 +35,8 @@ class LitSignal:
         return f"{pos} ({extra})" if extra else pos
 
 
-_ENTRY = re.compile(r"(\d{1,3}[.,]\d+)\s*(?:[–—−-]\s*(\d{1,3}[.,]\d+))?\s*(?:\(([^()]*)\))?")
+# Vorzeichen gehört zur Zahl (19F, 31P, TMS-Nähe); der Bindestrich eines Bereichs steht dahinter
+_ENTRY = re.compile(r"(?<![\d.])([−-]?\d{1,3}[.,]\d+)\s*(?:[–—−-]\s*([−-]?\d{1,3}[.,]\d+))?\s*(?:\(([^()]*)\))?")
 _KIND = re.compile(r"^(?:br\.?\s*)?(?:s|d|t|q|p|m|quint|sext|sept|hept|[dtq]{2,4})\b", re.I)
 
 
@@ -48,8 +49,8 @@ def parse(text: str) -> list[LitSignal]:
             break
     out = []
     for m in _ENTRY.finditer(text):
-        a = float(m.group(1).replace(",", "."))
-        b = float(m.group(2).replace(",", ".")) if m.group(2) else a
+        a, b = (float(g.replace(",", ".").replace("−", "-")) if g else None for g in m.group(1, 2))
+        b = a if b is None else b
         inner = m.group(3) or ""
         if "MHz" in inner:
             continue

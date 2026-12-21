@@ -41,6 +41,7 @@ class EprView(QtWidgets.QWidget):
         self.name.setWordWrap(True)
         self.nu = QtWidgets.QDoubleSpinBox(decimals=4, minimum=0.1, maximum=500, value=9.4, suffix=" GHz")
         self.nu.setToolTip(tr("Mikrowellenfrequenz aus dem Messprotokoll (g hängt direkt davon ab)"))
+        self._nu_file = None  # zuletzt aus einem Dateikopf übernommene Frequenz
         self.conditions = QtWidgets.QLineEdit(placeholderText="z. B. CH2Cl2, 298 K")
         self.rel = QtWidgets.QDoubleSpinBox(decimals=2, minimum=0.01, maximum=0.9, singleStep=0.01, value=0.1)
         self.rel.setToolTip(tr("Mindesthöhe einer Linie (Anteil des Signalbereichs)"))
@@ -92,10 +93,14 @@ class EprView(QtWidgets.QWidget):
         except (OSError, ValueError) as e:
             QtWidgets.QMessageBox.warning(self, tr("EPR"), tr(str(e)))
             return
+        note = ""
         if info.get("nu_ghz"):  # Mikrowellenfrequenz aus dem Dateikopf (Bruker)
             self.nu.setValue(info["nu_ghz"])
+            self._nu_file = self.nu.value()
+        elif self.nu.value() == self._nu_file:  # stammt aus der vorigen Datei: g wäre unbemerkt falsch
+            note = "<br>" + tr("Keine Mikrowellenfrequenz in der Datei: Der Wert stammt aus der vorigen Messung, bitte prüfen.")
         self.path = path
-        self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.b.min():.1f}–{self.b.max():.1f} mT, {len(self.b)} Punkte"))
+        self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.b.min():.1f}–{self.b.max():.1f} mT, {len(self.b)} Punkte") + note)
         self.curve.setData(self.b, self.y)
         self.analyse()
         self.vb.autoRange(padding=0.08)

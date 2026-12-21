@@ -232,7 +232,7 @@ def test_panel(tmp_path):
     assert not p.nist_button.isEnabled() and not p.mb_button.isEnabled() and not p.open_button.isEnabled()
     p.set_molecule(_mol())
     assert p.table.rowCount() == len(R.nmr_local(ACETON)) >= 2  # lokal sofort, ohne Netz
-    assert p.nist_button.isEnabled() and p.mb_button.isEnabled() and not p.open_button.isEnabled()
+    assert p.nist_button.isEnabled() and p.mb_button.isEnabled() and p.open_button.isEnabled()  # erste Referenz vorgewählt
     p.nist_button.click()
     _wait(p)
     kinds = [r.kind for r in p.refs]

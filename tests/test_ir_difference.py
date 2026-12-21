@@ -55,3 +55,12 @@ def test_fehlerfaelle():
         d.scale_factor(X, PROBE, X, np.zeros_like(X))
     with pytest.raises(ValueError):  # Fenster ohne Punkte
         d.scale_factor(X, PROBE, X, LOESUNG, window=(10, 20))
+
+
+def test_ohne_ueberlappung_auch_mit_festem_faktor():
+    import numpy as np
+    import pytest
+
+    from peakwerk.ir.difference import difference
+    with pytest.raises(ValueError):
+        difference(np.arange(10.0), np.ones(10), np.arange(100.0, 110), np.ones(10), k=1.0)

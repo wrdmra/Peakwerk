@@ -12,6 +12,7 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
 from .. import ui
+from ..plot import SpectrumPlot
 from ..nmr.view import BLUE, PEAK_C, _fill, _table
 from . import core
 
@@ -29,7 +30,7 @@ class DecayView(QtWidgets.QWidget):
         # setzt das Hauptfenster: (Φ, λem, λex, Lösungsmittel) aus dem Fluoreszenz-Reiter
         self.from_pl: Callable[[], tuple[float | None, float, float, str]] = lambda: (None, 0.0, 0.0, "")
 
-        self.plot = pg.PlotWidget()
+        self.plot = SpectrumPlot()  # leer: Hinweis wie in den anderen Reitern
         self.plot.setBackground(None)
         self.plot.setLogMode(y=True)
         self.plot.setLabel("left", tr("Counts"))
@@ -38,6 +39,7 @@ class DecayView(QtWidgets.QWidget):
         self.fit_curve = self.plot.plot([], [], pen=pg.mkPen(PEAK_C, width=2))
         self.region = pg.LinearRegionItem((0, 1), brush=pg.mkBrush(255, 160, 0, 30))
         self.region.sigRegionChangeFinished.connect(self._from_region)
+        self.region.hide()  # erst mit Daten sinnvoll
         self.plot.addItem(self.region)
         self.res_plot = pg.PlotWidget()
         self.res_plot.setBackground(None)
@@ -127,13 +129,19 @@ class DecayView(QtWidgets.QWidget):
     def open_path(self, path: Path) -> None:
         try:
             self.t, self.y = core.load(path)
+            seconds = core.in_seconds(path)
         except (OSError, ValueError) as e:
             QtWidgets.QMessageBox.warning(self, tr("Lebensdauer"), tr(str(e)))
             return
         self.path = path
+        if seconds:  # umgerechnet: eine zuvor gewählte Einheit gilt nicht mehr
+            self.unit.blockSignals(True)
+            self.unit.setCurrentText("ns")
+            self.unit.blockSignals(False)
         self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{len(self.t)} Kanäle, {self.t[0]:g}–{self.t[-1]:g}, "
                           f"max. {self.y.max():.0f} Counts"))
         self.curve.setData(self.t, np.maximum(self.y, 1))
+        self.region.show()
         k = int(np.argmax(self.y))
         for w, x in ((self.lo, self.t[k]), (self.hi, self.t[-1])):
             w.blockSignals(True)
@@ -152,16 +160,21 @@ class DecayView(QtWidgets.QWidget):
                 ti, yi = core.load(path)
             except (OSError, ValueError) as e:
                 QtWidgets.QMessageBox.warning(self, tr("IRF"), tr(str(e)))
-                return
-            self.irf_path = path
-            if len(self.t):
-                self.irf = np.interp(self.t, ti, yi, left=0.0, right=0.0)
-                self.irf_curve.setData(self.t, np.maximum(self.irf / max(self.irf.max(), 1) * self.y.max(), 1))
-                lo = self.t[max(0, int(np.argmax(self.irf)) - 20)]  # Reconvolution: Bereich vor dem Anstieg beginnen
-                self.lo.blockSignals(True)
-                self.lo.setValue(float(lo))
-                self.lo.blockSignals(False)
-        self.irf_label.setText(f"IRF: {path.name} – Reconvolution-Fit." if path else "Ohne IRF: Tail-Fit ab dem Maximum.")
+            else:
+                self.irf_path = path
+                if len(self.t):
+                    self.irf = np.interp(self.t, ti, yi, left=0.0, right=0.0)
+                    if not self.irf.any():
+                        self.irf_path, self.irf = None, np.zeros(0)
+                        QtWidgets.QMessageBox.warning(self, tr("IRF"), tr("Die IRF passt nicht zum Zeitbereich der Abklingkurve."))
+                    else:
+                        self.irf_curve.setData(self.t, np.maximum(self.irf / max(self.irf.max(), 1) * self.y.max(), 1))
+                        lo = self.t[max(0, int(np.argmax(self.irf)) - 20)]  # Reconvolution: Bereich vor dem Anstieg beginnen
+                        self.lo.blockSignals(True)
+                        self.lo.setValue(float(lo))
+                        self.lo.blockSignals(False)
+        self.irf_label.setText(f"IRF: {self.irf_path.name} – Reconvolution-Fit." if self.irf_path
+                               else "Ohne IRF: Tail-Fit ab dem Maximum.")
         self.analyse()
 
     def take_pl(self) -> None:

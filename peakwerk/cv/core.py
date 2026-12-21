@@ -33,6 +33,9 @@ def sniff(path: Path) -> bool:
         return False
 
 
+CURRENT_COLUMN = r"current|^i\b|\(a\)|/ ?a\b|µa|ua|ma\b"  # Spaltenkopf des Stroms (klein geschrieben)
+
+
 def _num(c: str) -> float:
     return float(c.strip().replace(",", "."))
 
@@ -106,22 +109,23 @@ def load(path: Path) -> tuple[np.ndarray, np.ndarray]:
     if h.startswith("EXPLAIN") or h.startswith("EC-Lab ASCII FILE"):
         text = Path(path).read_bytes().decode("cp1252", errors="replace").lstrip("\ufeff")
         return (_gamry if h.startswith("EXPLAIN") else _mpt)(text, Path(path).name)
-    e_col, i_col, mv, rows = 0, 1, False, []
-    for line in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
+    e_col, i_col, mv, header, rows = 0, 1, False, False, []
+    for line in Path(path).read_text(encoding="utf-8-sig", errors="replace").splitlines():
         sep = "\t" if "\t" in line else ";" if ";" in line else "," if "," in line else None
         cells = [c.strip().strip('"') for c in line.split(sep)]
         if sep != ",":
             cells = [c.replace(",", ".") for c in cells]
         try:
-            vals = [float(c) for c in cells if c]
+            # mit Kopfzeile bleiben leere Zellen als Lücke stehen, sonst verrutschen die Spalten
+            vals = [float(c) if c else np.nan for c in cells if c or header]
         except ValueError:
             low = [c.lower() for c in cells]
             e = [k for k, c in enumerate(low) if re.search(r"potential|^e\b|^we|volt|\(v\)|/ ?v\b|\(mv\)|/ ?mv\b", c)]
-            i = [k for k, c in enumerate(low) if re.search(r"current|^i\b|\(a\)|/ ?a\b|µa|ua|ma\b", c) and k not in e]
+            i = [k for k, c in enumerate(low) if re.search(CURRENT_COLUMN, c) and k not in e]
             if e and i:
-                e_col, i_col, mv = e[0], i[0], "mv" in low[e[0]]
+                e_col, i_col, mv, header = e[0], i[0], "mv" in low[e[0]], True
             continue
-        if len(vals) > max(e_col, i_col):
+        if len(vals) > max(e_col, i_col) and np.isfinite((vals[e_col], vals[i_col])).all():
             rows.append((vals[e_col], vals[i_col]))
     if len(rows) < 10:
         raise ValueError(f"Keine Potential- und Stromspalte in {path}")
@@ -135,7 +139,8 @@ def sweeps(e: np.ndarray) -> list[slice]:
     d = np.sign(np.convolve(np.diff(e), np.ones(5) / 5, mode="same"))
     d[d == 0] = 1
     cut = [0] + [k + 1 for k in np.nonzero(np.diff(d))[0]] + [len(e) - 1]
-    return [slice(a, b + 1) for a, b in zip(cut[:-1], cut[1:]) if b - a > 5]
+    # zu kurze/verrauschte Rampe: alles als ein Abschnitt, damit nie eine leere Liste entsteht
+    return [slice(a, b + 1) for a, b in zip(cut[:-1], cut[1:]) if b - a > 5] or [slice(0, len(e))]
 
 
 @dataclass
@@ -167,9 +172,13 @@ def peaks(e: np.ndarray, i: np.ndarray, rel: float = 0.1, cycle: int = 1) -> lis
         for j in idx:
             h = z[j] - base
             # Onset: steilste Stelle vor dem Peak, Tangente ∩ Grundlinie
-            d = np.gradient(z[: j + 1], es[: j + 1])
-            m = int(np.argmax(np.abs(d)))
-            on = float(es[m] - (z[m] - base) / d[m]) if d[m] else None
+            keep = np.r_[True, np.diff(es[: j + 1]) != 0]  # gerundete Potentiale doppeln sich: sonst Division durch 0
+            xs, zs = es[: j + 1][keep], z[: j + 1][keep]
+            on = None
+            if len(xs) > 1:
+                d = np.gradient(zs, xs)
+                m = int(np.argmax(np.abs(d)))
+                on = float(xs[m] - (zs[m] - base) / d[m]) if d[m] else None
             out.append(Peak(float(es[j]), float(h if up else -h), up, on))
     return sorted(out, key=lambda p: p.e)
 

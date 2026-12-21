@@ -227,9 +227,10 @@ def test_mit_messung_vergleichen(monkeypatch):
     v.search()
     v.compare()
     assert "kein 1H" in v.status.text()
-    monkeypatch.setattr(v, "window", lambda: type("W", (), {"views": [type("N", (), {"spec": spec})()]})())
+    monkeypatch.setattr(v, "window", lambda: type("W", (), {"views": [type("N", (), {"ds": type("D", (), {"spec": spec})()})()]})())
     v.compare()
     assert "überlagert" in v.status.text() and v.spectra.compared.get("1H")
+    assert abs(v.spectra.mhz - spec.mhz) < 1 and "500" in v.spectra.freq.text()  # Multipletts für das Feld der Messung
 
 
 def test_ir_mit_messung_vergleichen(monkeypatch):
@@ -289,3 +290,68 @@ def test_referenz_im_reiter_oeffnen(tmp_path, monkeypatch):
     v.open_reference(Reference("msms", "MS/MS", "MassBank", "CC BY", x=[43.0, 58.0], y=[100.0, 20.0]))
     assert list(w.views[2]._mol_ref.opts["x"]) == [43.0, 58.0]
     assert w.tabs.currentWidget() is w.views[2]
+    v.query.setText("CCO")
+    v.search()
+    assert w.views[0]._mol_ref is None and w.views[2]._mol_ref is None  # gehörten zum vorigen Molekül
+
+
+def test_echtes_fenster_vergleich_bild_und_bericht(tmp_path, monkeypatch):
+    """Ohne Attrappe: Vergleich findet das geöffnete 1H-Spektrum; Bildexport und Probenbericht mit geladenem Molfile."""
+    from peakwerk.app import MainWindow
+
+    app()
+    w = MainWindow()
+    w.open_path(Path(__file__).parent / "data" / "ibuprofen_1h")
+    v = w.views[16]
+    p = tmp_path / "ibuprofen.mol"
+    p.write_text(core.molblock(core.resolve("CC(C)Cc1ccc(cc1)C(C)C(=O)O")[0]))
+    v.open_path(p)
+    v.compare()
+    assert "überlagert: 1H" in v.status.text() and v.spectra.tabs.currentWidget() is v.spectra.pages["1H"]
+    w.tabs.setCurrentWidget(v)
+    for name in ("a.png", "a.svg"):
+        monkeypatch.setattr(QtWidgets.QFileDialog, "getSaveFileName", lambda *a, n=name: (str(tmp_path / n), ""))
+        w.export_image()
+        assert (tmp_path / name).stat().st_size > 500
+    assert w.sample_report(tmp_path / "bericht.pdf")
+    keys = [s.toString() for a in w.actions() for s in a.shortcuts()]
+    assert len(keys) == len(set(keys)) and {"F1", "Ctrl+K", "Ctrl+Shift+K", "Ctrl+B"} <= set(keys)  # doppelt = wirkungslos
+    v.query.setText("CCO")
+    v.search()
+
+
+def test_aufraeumen_behaelt_name_und_leeren_leert():
+    app()
+    v = view.MolView(lambda url: "")
+    seen = []
+    v.molecule_changed.connect(seen.append)
+    v.query.setText("CCO")
+    v.search()
+    assert len(seen) == 1  # früher zweimal je Suche
+    v.molecule.name = "Ethanol"
+    v.editor.clean()
+    QtTest.QTest.qWait(600)
+    assert v.molecule.name == "Ethanol" and len(seen) == 1
+    v.editor.clear()
+    assert wait_for(lambda: v.molecule is None) and v.query.text() == "" and "leer" in v.status.text()
+    v.query.setText("CCO")
+    v.search()
+    v.restore({})
+    assert not v.editor.model.atoms
+
+
+def test_spaete_pubchem_antwort_ueberschreibt_nichts(tmp_path, monkeypatch):
+    app()
+    monkeypatch.setattr(view, "cache_dir", lambda: tmp_path)
+    gate = threading.Event()
+
+    def slow(url):
+        gate.wait(5)
+        return fetch(url)
+    v = view.MolView(slow)
+    v.query.setText("Aspirin")
+    v.search()
+    v._resolved("lokal", core.resolve("c1ccccc1"))
+    v.go.setEnabled(False)
+    gate.set()
+    assert wait_for(lambda: v.go.isEnabled()) and v.molecule.smiles == "c1ccccc1"

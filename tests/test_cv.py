@@ -125,3 +125,32 @@ def test_ch_instruments_und_csv(tmp_path):
     csv = tmp_path / "x.txt"
     csv.write_text("Potential/V,Current/A\n" + "\n".join(f"{a:.3f},{b:.3e}" for a, b in zip(e, i)))
     assert not core.sniff(csv)
+
+
+def test_leere_zellen_bom_und_nan(tmp_path):
+    p = tmp_path / "l.csv"
+    p.write_text("Note;Potential/V;Current/A\n" + "\n".join(f";{i / 100};{i}" for i in range(20))
+                 + "\n;0.2;nan\n", encoding="utf-8-sig")
+    e, i = core.load(p)
+    assert len(e) == 20 and e[1] == 0.01 and i[19] == 19
+
+
+def test_onset_bei_gerundeten_potentialen_und_kurze_rampe():
+    e = np.round(np.r_[np.linspace(0, 1, 2000), np.linspace(1, 0, 2000)], 3)
+    i = np.r_[np.exp(-((e[:2000] - 0.6) / 0.05) ** 2), -np.exp(-((e[2000:] - 0.5) / 0.05) ** 2)]
+    assert all(np.isfinite(p.onset) for p in core.peaks(e, i))
+    assert core.sweeps(np.r_[0, 1, 2, 3, 4, 5, 4, 3, 2, 1] * 0.1) == [slice(0, 10)]
+
+
+def test_diffusion_einheit_bei_deutschem_spaltenkopf(tmp_path):
+    from PySide6 import QtWidgets
+
+    from peakwerk.cv.view import CvView
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    e = np.r_[np.linspace(0, 1, 200), np.linspace(1, 0, 200)]
+    i = np.r_[np.exp(-((e[:200] - 0.6) / 0.05) ** 2), -np.exp(-((e[200:] - 0.5) / 0.05) ** 2)] * 10
+    p = tmp_path / "g.csv"
+    p.write_text("Potential/V;Strom (µA)\n" + "\n".join(f"{a};{b}" for a, b in zip(e, i)), encoding="utf-8")
+    v = CvView()
+    v.open_path(p)
+    assert v._diffusion_rows()[0][0][1] < 2e-5 and app

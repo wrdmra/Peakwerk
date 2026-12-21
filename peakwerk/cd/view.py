@@ -144,7 +144,8 @@ class CdView(QtWidgets.QWidget):
         self.line_edit.setText(self.exp_line())
 
     def exp_line(self) -> str:
-        return core.exp_line(self.bs, self.solvent.currentText(), self.conc.value() * 1e-6, self.converted)
+        return core.exp_line(self.bs, self.solvent.currentText(), self.conc.value() * 1e-6, self.converted,
+                             self.unit.currentText())
 
     def write_pdf(self, path: Path) -> None:
         import html
