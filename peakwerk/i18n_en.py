@@ -1147,4 +1147,7 @@ EN.update({
         "Click 2–4 atoms: distance, angle, torsion; 5 or more: plane; click empty space to clear.",
     "Ziehen dreht, Mausrad zoomt, Doppelklick zeigt alles. Maus über einem Atom: Daten.":
         "Drag rotates, wheel zooms, double-click shows everything. Hover over an atom for its data.",
+    "Die FID enthält keine verwertbaren Daten.": "The FID contains no usable data.",
+    "Achtung: Die Tabelle stammt aus anderen Daten als den jetzt geöffneten – bei Bedarf neu übernehmen.":
+        "Note: the table was taken from different data than now open – import again if needed.",
 })

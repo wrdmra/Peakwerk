@@ -272,6 +272,8 @@ Kennungen, Tabelle bekannter und vorhergesagter Werte mit Quelle).
   verarbeitet: Fensterfunktion wie in TopSpin (WDW: EM, GM, SINE, QSINE, TRAP mit LB, GB, SSB, TM1/TM2; Vorgabe und
   SI aus `pdata/1/procs`), FID-Offset nach `BC_mod` (single/quad), Zero-Filling, Fourier-Transformation, automatische
   Phase, Basislinie (Polynom vom Grad `ABSG` im Bereich `ABSF1`–`ABSF2` wie TopSpin `abs`, sonst über das ganze Spektrum).
+  „Aus FID neu verarbeiten“ behält Peaks, Integrale, Multipletts, Referenzierung und Kalibrierung (die Werte werden
+  neu integriert) und lässt sich mit Strg+Z zurücknehmen.
 - **Befehlszeile** (unter dem Spektrum, TopSpin-Namen): `lb 1`, `gb`, `ssb`, `wdw em|gm|sine|qsine|trap|no`, `si 64k`,
   `ph0`/`ph1`, `ef`/`ft` (Fenster + FT aus der FID), `efp`/`fp` (dazu Autophase), `apk`, `abs`, `sref`, `pp`, `int`,
   `mana`, `sino`, `.all`, `help`. Ohne Wert zeigt ein Befehl den aktuellen Wert; jeder andere Name wird als Parameter
@@ -457,7 +459,8 @@ Reiter **MS** (`peakwerk/ms/`), auch ohne Spektrum nutzbar:
   `HRMS (ESI): m/z [M+Na]+ calcd for C13H18NaO2 229.1199, found 229.1201 (Δ +0.9 ppm).`
 - **Isotopenmuster** des Ions (Tabelle und orange Striche im Spektrum, auf den gemessenen Peak skaliert).
 - **Summenformel aus m/z:** erlaubte Elemente (z. B. `CHNOSClBr`) und Toleranz → Kandidaten für das neutrale M nach
-  ppm sortiert; Regeln: DBE ganzzahlig ≥ 0, H/C 0,2–3,1, N/C ≤ 1,3, O/C ≤ 1,2. Ist ein Spektrum geladen, wird
+  ppm sortiert; Regeln: DBE ganzzahlig ≥ 0; ab 200 Da (neutral) zusätzlich (H+Halogen)/C ≥ 0,2, H/C ≤ 3,1, N/C ≤ 1,3,
+  O/C ≤ 1,2 (kleine Moleküle wie Harnstoff oder CCl4 lägen sonst außerhalb). Ist ein Spektrum geladen, wird
   zusätzlich das Muster M+1/M+2 verglichen (Cl, Br, S fallen so auf). Doppelklick übernimmt die Formel.
 - **Massenspektrum** als CSV/TXT (m/z, Intensität; Tab, `;` oder `,`, auch Dezimalkomma), Profil oder Strichspektrum.
   Peaks werden gepickt, der stärkste wird als gemessener Wert vorgeschlagen; Doppelklick auf einen Peak übernimmt ihn.
@@ -794,7 +797,7 @@ ablegen (`.cif`, `.res` und `.ins` landen immer hier).
   Die Tabellen bleiben vollständig. Der Filter wird mit der Sitzung gespeichert. Doppelklick auf einen
   Ring oder Kontakt hebt den Filter auf, damit alle beteiligten Atome sichtbar sind.
 - **SHELX `.res`/`.ins`:** CELL, ZERR (Z), LATT (Inversion und Zentrierung), SYMM, SFAC/UNIT (Formel), FVAR und die
-  Kodierung 10·m + p (feste Werte, freie Variablen), Fortsetzungszeilen mit `=`; Q-Peaks werden separat angezeigt, R1, wR2
+  Kodierung 10·m + p (feste Werte, freie Variablen; auch für U-Werte), RESI (Atome heißen wie im SHELXL-CIF `C1_2`), Fortsetzungszeilen mit `=`; Q-Peaks werden separat angezeigt, R1, wR2
   und GooF aus den REM-Zeilen nach HKLF gelesen. Ueq anisotroper Atome als Mittel von U11/U22/U33 (genähert).
 - **Strukturbild** (Reiter „Struktur“): Kugel-Stab-Modell in Elementfarben, Bindungen aus den Kovalenzradien
   (Cordero 2008, + 0,45 Å), Elementarzelle mit a, b, c; Ziehen dreht, Mausrad zoomt, Doppelklick zeigt alles.

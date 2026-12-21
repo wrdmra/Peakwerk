@@ -708,7 +708,7 @@ class NmrView(QtWidgets.QWidget):
         self.add(Dataset(spec, diff=(self.ds, others[0], k)))
         self.list.setCurrentRow(len(self.sets) - 1)
 
-    def _replace(self, new) -> None:
+    def _replace(self, new) -> None:  # neu verarbeitetes 2D-Spektrum (panel2d)
         row = self.list.currentRow()
         self.sets[row] = new
         self._select(row)
@@ -1344,20 +1344,25 @@ class NmrView(QtWidgets.QWidget):
         return {k: (v if k == "match" else copy.deepcopy(v)) for k in NmrView._UNDO_FIELDS for v in [getattr(ds, k)]}
 
     @contextlib.contextmanager
-    def _edit(self, text: str):
+    def _edit(self, text: str, spec: bool = False):
+        """``spec``: auch das Spektrum selbst wird ersetzt (neu aus der FID) und gehört zum Schnappschuss."""
         ds = self.ds
         before = self._snapshot(ds) if ds else None
+        if ds and spec:
+            before["spec"] = ds.spec  # ohne Kopie: das Objekt wird ersetzt, nicht verändert
         yield
         if ds is None:
             return
         after = self._snapshot(ds)
+        if spec:
+            after["spec"] = ds.spec
 
         def restore(snap: dict) -> None:
             if ds in self.sets:
                 for k, v in snap.items():
-                    setattr(ds, k, v if k == "match" else copy.deepcopy(v))
+                    setattr(ds, k, v if k in ("match", "spec") else copy.deepcopy(v))
                 if ds is self.ds:
-                    self.redraw()
+                    self._select(self.list.currentRow()) if spec else self.redraw()
         self.undo_stack.push(lambda: restore(after), lambda: restore(before), text)
 
     def _undo(self) -> None:
@@ -1504,17 +1509,56 @@ class NmrView(QtWidgets.QWidget):
 
     def _refresh_values(self) -> None:
         """Nach Phase/Basislinie: Integrale neu berechnen, Kurve neu zeichnen."""
-        ds = self.ds
-        for r in ds.integrals:
-            r[2] = core.signal_integral(ds.spec, r[0], r[1])
-        if ds.integrals:
-            ds.int_ref = ds.calibrated
-        for m, (lo, hi) in zip(ds.mults, core.integration_bounds(ds.spec, [(m.lo, m.hi) for m in ds.mults])):
-            m.integral = core.signal_integral(ds.spec, lo, hi)
-            if ds.calibrated:
-                m.nh = round(m.integral / ds.calibrated, 2)
+        self._reintegrate(self.ds)
         self.undo_stack.clear()  # Schnappschüsse tragen Integrale der alten Phase/Basislinie
         self.redraw()
+
+    @staticmethod
+    def _reintegrate(ds: Dataset, rescale: bool = False) -> None:
+        """Alle Bereiche auf ``ds.spec`` neu integrieren. Von Hand kalibriert gilt die Kalibrierung weiter (mit
+        ``rescale``, d. h. neuer Verarbeitung mit anderer Rohskala, im Verhältnis der Gesamtflächen mitskaliert);
+        sonst bleibt die Gesamtzahl der H erhalten und verteilt sich nach den neuen Integralen."""
+        def raws() -> list[float]:
+            return [r[2] for r in ds.integrals] + [m.integral for m in ds.mults]
+
+        old, old_int = raws(), sum(r[2] for r in ds.integrals)
+        for r in ds.integrals:
+            r[2] = core.signal_integral(ds.spec, r[0], r[1])
+        for m, (lo, hi) in zip(ds.mults, core.integration_bounds(ds.spec, [(m.lo, m.hi) for m in ds.mults])):
+            m.integral = core.signal_integral(ds.spec, lo, hi)
+        if ds.calibrated:
+            new = raws()
+            # Das kalibrierte Signal ist das, dessen altes Integral eine glatte Eingabe (2 Stellen) ergibt: sein H
+            # bleibt exakt. shortcut: nach einer Phasenänderung nicht mehr erkennbar, dann Faktor aus der
+            # Gesamtfläche; nachrüsten, wenn die Kalibrierung ihr Signal in der Sitzung mitführt
+            hit = [(a, b) for a, b in zip(old, new)
+                   if abs(a / ds.calibrated - round(a / ds.calibrated, 2)) < 1e-9 * abs(a / ds.calibrated)]
+            a, b = hit[0] if hit else (sum(old), sum(new))
+            if rescale and a > 0 and b > 0:
+                k = b / a
+                ds.calibrated *= k
+                for line in ds.decon:
+                    line.area *= k
+            ds.int_ref = ds.calibrated
+            for m in ds.mults:
+                m.nh = round(m.integral / ds.calibrated, 2)
+            return
+        with_h = [m for m in ds.mults if m.nh and m.nh > 0]
+        area, n = sum(m.integral for m in with_h), sum(m.nh for m in with_h)
+        new_int = sum(r[2] for r in ds.integrals)
+        k = None
+        if area > 0 and n > 0:
+            unit = area / n
+            k = unit / ds.int_ref if ds.int_ref else None
+            ds.int_ref = unit
+            for m in ds.mults:
+                m.nh = m.integral / unit  # ungerundet, sonst summiert sich beim Phasenregler der Rundungsfehler
+        elif ds.int_ref and old_int > 0 and new_int > 0:
+            k = new_int / old_int
+            ds.int_ref *= k
+        if rescale and k and k > 0:
+            for line in ds.decon:
+                line.area *= k
 
     def _reprocess(self) -> None:
         ds = self.ds
@@ -1528,10 +1572,23 @@ class NmrView(QtWidgets.QWidget):
             proc = {"WDW": self.wdw.currentIndex(), "GB": self.gb.value(), "SSB": self.ssb.value(),
                     "SI": 1024 * SI_K[self.si.currentIndex() - 1] if self.si.currentIndex() else 0}
             new = core.load(ds.spec.path, from_fid=True, lb=self.lb.value(), proc=proc)
+            if not (np.isfinite(new.real).all() and np.any(new.real)):
+                raise ValueError("Die FID enthält keine verwertbaren Daten.")
+            # Referenzierung: um so viel ist die jetzige Achse gegenüber ihrer Quelle verschoben
+            old = ds.spec
+            base = core.load(old.path, from_fid=old.from_fid, lb=old.lb, proc=old.proc)
+            new.ppm = new.ppm + (old.ppm[0] - base.ppm[0])
         except Exception as e:
             QtWidgets.QMessageBox.warning(self, tr("FID"), tr(str(e)))
             return
-        self._replace(Dataset(new))
+        with self._edit("Aus FID neu verarbeitet", spec=True):
+            ds.spec = new
+            self._reintegrate(ds, rescale=True)
+            for p in ds.peaks:  # Lage bleibt, Höhe vom neuen Spektrum
+                p.height = float(np.interp(p.ppm, new.ppm[::-1], new.real[::-1]))
+            if ds.match and ds.lit_text:
+                ds.match = lit.match(new, lit.parse(ds.lit_text))
+            self._select(self.list.currentRow())
 
     # ------------------------------------------------------------ Kommandozeile (TopSpin-Namen)
 
@@ -1566,9 +1623,7 @@ class NmrView(QtWidgets.QWidget):
 
         def ft(phase):
             def f(_):
-                self._reprocess()
-                if phase:
-                    self._autophase()
+                self._reprocess()  # phast dabei schon; ein zweites Autophasen löschte nur das Rückgängig
                 return "aus FID verarbeitet" + (" und gephast" if phase else "")
             return f
 

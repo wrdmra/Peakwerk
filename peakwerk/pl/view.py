@@ -175,6 +175,7 @@ class PlView(QtWidgets.QWidget, BaselineMixin):
         self.vb.autoRange()
 
     def set_reference(self, path: Path | None) -> None:
+        from_file = self.ref_xy is not None
         self.ref_path, self.ref_xy = path, None
         if path:
             try:
@@ -182,6 +183,10 @@ class PlView(QtWidgets.QWidget, BaselineMixin):
             except (OSError, ValueError) as e:
                 QtWidgets.QMessageBox.warning(self, tr("Fluoreszenz-Standard"), tr(str(e)))
                 self.ref_path = None
+        if from_file and self.ref_xy is None:  # F aus der vorigen Standard-Datei gilt nicht mehr
+            self.f_ref.blockSignals(True)
+            self.f_ref.setValue(0)
+            self.f_ref.blockSignals(False)
         self.ref_name.setText(self.ref_path.name if self.ref_path else "")
         self.analyse()
 
@@ -341,6 +346,9 @@ class PlView(QtWidgets.QWidget, BaselineMixin):
                 getattr(self, k).setValue(s[k])
         for w in widgets:
             w.blockSignals(False)
+        # Standard und Anregung der bisherigen Ansicht gehören nicht zur geladenen Sitzung
+        self.ref_path = self.ref_xy = self.ex_path = self.ex_xy = None
+        self.ref_name.setText("")
         if path:
             self.open_path(path)
         self.restore_baseline(s)

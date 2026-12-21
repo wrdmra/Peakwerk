@@ -1246,7 +1246,8 @@ class MainWindow(QtWidgets.QMainWindow):
                 def source():
                     rows, delta, big = self.views[0].dosy_rows()
                     return rows, {"percent": False, "delta": delta*1000, "big": big*1000}, ["g (T/m)", "I"]
-                dialog.set_source(source, "Aus Spektrum übernehmen")
+                dialog.set_source(source, "Aus Spektrum übernehmen",
+                                  key=lambda: self.views[0].ds.spec.path if self.views[0].ds else None)
                 dialog.map_panel.set_source(self.views[0].dosy_map_source)
             elif name == "calibration_dialog":
                 def source():
@@ -1254,17 +1255,19 @@ class MainWindow(QtWidgets.QMainWindow):
                     if not uv.calibration_points:
                         raise ValueError("Keine UV-Kalibrierpunkte vorhanden.")
                     return uv.calibration_points, {}, [f"c ({uv.calibration_unit})", f"A ({uv.calibration_nm or 'λ'} nm)"]
-                dialog.set_source(source)
+                dialog.set_source(source, key=lambda: self.views[3].calibration_points)
                 if self.views[3].calibration_points and not len(dialog.values()):
                     dialog.import_measurements()
             elif name == "arrhenius_dialog":
-                dialog.set_source(lambda: (series.arrhenius_rows(self.series), {"kelvin": True}, ["T (K)", "k (1/s)"]))
+                dialog.set_source(lambda: (series.arrhenius_rows(self.series), {"kelvin": True}, ["T (K)", "k (1/s)"]),
+                                  key=lambda: series.arrhenius_rows(self.series))
                 if self.series.get("samples") and not len(dialog.values()):
                     dialog.import_measurements()
             self._tool_dialogs[name] = dialog
             dialog.finished.connect(lambda _, n=name, d=dialog: self.tool_states.update({n: d.state()}))
             i18n.translate_tree(dialog)
         self._tool_dialog = dialog
+        dialog.check_source()
         dialog.show()
         dialog.raise_()
 

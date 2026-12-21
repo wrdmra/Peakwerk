@@ -10,11 +10,12 @@ from collections.abc import Callable
 
 import numpy as np
 import pyqtgraph as pg
-from PySide6 import QtGui, QtWidgets
+from PySide6 import QtCore, QtGui, QtWidgets
 
 from . import ui
 
 Plot = dict  # x, y (Punkte), fx, fy (Gerade), xlabel, ylabel
+STALE = "Achtung: Die Tabelle stammt aus anderen Daten als den jetzt geöffneten – bei Bedarf neu übernehmen."
 
 
 class TableFitDialog(QtWidgets.QDialog):
@@ -29,7 +30,9 @@ class TableFitDialog(QtWidgets.QDialog):
         self.setModal(False)
         self.resize(760, 460)
         self.compute, self.params = compute, {k: w for k, _, w in params}
-        self.measurement_source = None
+        self.measurement_source = self.source_key = None
+        self.origin: str | None = None  # Kennung der Daten, aus denen die Tabelle übernommen wurde (None: von Hand)
+        self.hint = hint
         self.table = QtWidgets.QTableWidget(8, 2)
         self.headers = list(headers)
         self.table.setHorizontalHeaderLabels(translated_items(self.headers))
@@ -62,9 +65,14 @@ class TableFitDialog(QtWidgets.QDialog):
         lay.addLayout(left, 1)
         lay.addLayout(right, 2)
         QtGui.QShortcut(QtGui.QKeySequence.StandardKey.Paste, self.table, self.paste)
+        self.table.itemChanged.connect(self._edited)
 
-    def set_source(self, source, label="Aus Messdaten übernehmen"):
-        self.measurement_source = source
+    def _edited(self, _item) -> None:
+        self.origin = None  # von Hand geändert: ab jetzt eigene Werte des Nutzers
+
+    def set_source(self, source, label="Aus Messdaten übernehmen", key=None):
+        """``key()`` kennzeichnet die Daten hinter ``source`` (z. B. der Dateipfad)."""
+        self.measurement_source, self.source_key = source, key
         self.import_button.setText(tr(label))
         self.import_button.show()
 
@@ -74,6 +82,10 @@ class TableFitDialog(QtWidgets.QDialog):
         try:
             rows, params, headers = self.measurement_source()
         except ValueError as e:
+            if self.origin is not None:  # übernommene Werte der vorigen Datei nicht stehen lassen
+                self.set_rows([])
+            else:
+                self._clear_result()
             self.result.setText(tr(str(e)))
             return
         self.set_rows(rows)
@@ -81,13 +93,45 @@ class TableFitDialog(QtWidgets.QDialog):
         if headers:
             self.headers = list(headers)
             self.table.setHorizontalHeaderLabels(translated_items(self.headers))
+        self.origin = self._current_key()
+
+    def _current_key(self) -> str | None:
+        if self.source_key is None:
+            return None
+        try:
+            return str(self.source_key())
+        except ValueError:
+            return None
+
+    def stale(self) -> bool:
+        """Die Tabelle stammt aus anderen Daten als den jetzt geöffneten."""
+        return self.origin is not None and self.source_key is not None and self._current_key() != self.origin
+
+    def check_source(self) -> None:
+        """Nach einem Dateiwechsel darf das alte Ergebnis nicht als gültig dastehen (die Tabelle bleibt)."""
+        if self.stale():
+            self._clear_result()
+            self.result.setText(f"<i>{tr(STALE)}</i>")
+
+    def changeEvent(self, event) -> None:
+        if event.type() == QtCore.QEvent.Type.ActivationChange and self.isActiveWindow():
+            self.check_source()
+        super().changeEvent(event)
+
+    def _clear_result(self) -> None:
+        self.plot.clear()
+        self.result.setText(tr(self.hint))
 
     def set_rows(self, rows) -> None:
+        self.origin = None
+        self._clear_result()
+        self.table.blockSignals(True)
         self.table.clearContents()
         self.table.setRowCount(max(8, len(rows) + 1))
         for r, (a, b) in enumerate(rows):
             self.table.setItem(r, 0, QtWidgets.QTableWidgetItem(f"{a:g}"))
             self.table.setItem(r, 1, QtWidgets.QTableWidgetItem(f"{b:g}"))
+        self.table.blockSignals(False)
 
     def paste(self) -> None:
         rows = []
@@ -114,7 +158,7 @@ class TableFitDialog(QtWidgets.QDialog):
         return np.array(out, float).reshape(-1, 2)
 
     def state(self) -> dict:
-        return {"headers": self.headers,
+        return {"headers": self.headers, "origin": self.origin,
                 "rows": [[self.table.item(r, c).text() if self.table.item(r, c) else ""
                           for c in (0, 1)] for r in range(self.table.rowCount())],
                 "params": {k: (w.value() if hasattr(w, "value") else w.isChecked()) for k, w in self.params.items()}}
@@ -124,12 +168,16 @@ class TableFitDialog(QtWidgets.QDialog):
             self.headers = list(state["headers"])
             self.table.setHorizontalHeaderLabels(translated_items(self.headers))
         if "rows" in state:
+            self.table.blockSignals(True)
             self.table.clearContents()
             self.table.setRowCount(max(8, len(state["rows"])))
             for r, row in enumerate(state["rows"]):
                 for c, text in enumerate(row[:2]):
                     if text:
                         self.table.setItem(r, c, QtWidgets.QTableWidgetItem(str(text)))
+            self.table.blockSignals(False)
+        if "origin" in state:
+            self.origin = state["origin"]
         for k, value in state.get("params", {}).items():
             if k in self.params:
                 w = self.params[k]
@@ -143,9 +191,10 @@ class TableFitDialog(QtWidgets.QDialog):
         try:
             text, pl = self.compute(self.values(), p)
         except ValueError as e:
+            self.plot.clear()
             self.result.setText(f"<i>{tr(str(e))}</i>")
             return
-        self.result.setText(text)
+        self.result.setText(f"<i>{tr(STALE)}</i><br>{text}" if self.stale() else text)
         self.plot.clear()
         self.plot.setLabel("bottom", tr(pl["xlabel"]))
         self.plot.setLabel("left", tr(pl["ylabel"]))
@@ -175,6 +224,11 @@ def _dosy(rows: np.ndarray, p: dict) -> tuple[str, Plot]:
 
 
 class DosyDialog(TableFitDialog):
+    def check_source(self):
+        super().check_source()
+        if self.source_key is not None:
+            self.map_panel.check_source(self._current_key())
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         from .nmr.dosy_map_view import DosyMapPanel
