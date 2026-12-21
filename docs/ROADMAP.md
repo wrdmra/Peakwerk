@@ -1,184 +1,138 @@
-# Peakwerk-Roadmap: Molekül-Arbeitsplatz
+# Peakwerk-Roadmap: vom Spektrum zum fertigen Ergebnis
 
-Planungsstand 20. Dezember 2026 · Ausgangspunkt Release v2.10.0 mit allen Punkten bis 3.21.0
-(abgeschlossene Planung: [ROADMAP_2026.md](ROADMAP_2026.md)).
+Planungsstand 22. Dezember 2026 · Ausgangspunkt Release v2.11.1 · Vorschlag, noch nicht abgestimmt.
+Abgeschlossen: [Molekül-Arbeitsplatz M1–M7](ROADMAP_MOLEKUEL.md), [Planung bis 3.21.0](ROADMAP_2026.md).
 
-**Ziel:** Peakwerk wird schrittweise zur All-in-one-Suite. Im Mittelpunkt steht ein Molekül. Man gibt es ein
-(SMILES, CAS-Nummer, Name, PubChem-CID, InChI/InChIKey oder Zeichnung) und sieht sofort:
+**Ziel:** Peakwerk liest und zeigt inzwischen viele Methoden. Jetzt sollen die Auswertungen bis zum Ergebnis reichen,
+das im Laborbuch steht: Umsatz, Gehalt, Bindungskonstante, bestätigte Struktur.
 
-- Struktur und Kenndaten,
-- **bekannte Messdaten** aus offenen Datenbanken, jeweils mit Quelle,
-- **vorhergesagte** Werte, wenn nichts bekannt ist (¹H, ¹³C, Siedepunkt, Schmelzpunkt, Aggregatzustand),
-- den direkten Vergleich mit den eigenen Messungen.
+Grundlage: Review von 2.11.0, die `shortcut:`-Kommentare und ein Abgleich mit dem Code. Der Nutzen im Labor ist eine
+Einschätzung und nicht abgefragt.
 
-Bekannte Werte haben immer Vorrang vor Vorhersagen. Jede Vorhersage zeigt ihre Unsicherheit.
+| Schritt | Schwerpunkt | Ergebnis im Labor | Aufwand |
+| --- | --- | --- | --- |
+| R1 | Bekannte Fehler und Datenverlust | Keine Auswertung geht mehr ohne Rückfrage verloren. | klein |
+| R2 | Abnahme mit echten Gerätedateien | Belegt, dass die eigenen Dateien richtig gelesen werden. | klein, braucht Dateien |
+| R3 | Strukturprüfung auf einen Klick | Molekül + ¹H, ¹³C, 2D, MS, IR → Übersicht „passt / offen / widerspricht“. | mittel |
+| R4 | Reaktionsverfolgung | Umsatz gegen Zeit, k und Halbwertszeit aus einer Spektrenserie. | mittel |
+| R5 | HPLC/GC quantitativ | Kalibriergerade und interner Standard → Gehalt in mg/mL. | mittel |
+| R6 | MS/MS auswerten | Fragmentpeaks mit Formel, Neutralverlust und Teilstruktur. | mittel |
+| R7 | Ansatzrechner und Reaktionsschema | Edukte und Äquivalente → Einwaagen, Ausbeute, Text für den Experimentalteil. | mittel |
+| R8 | Titration und Bindungskonstanten | K_a aus NMR-, UV/Vis- oder Fluoreszenztitration. | mittel |
+| R9 | PXRD: Phasen und Zelle | Phasen gegen eigene CIF-Sammlung suchen, Gitterparameter verfeinern. | groß |
+| R10 | Bedienung und Wartbarkeit | Weniger Klicks, lesbar für Farbenblinde, kleinere Quelldateien. | laufend |
 
-| Schritt | Schwerpunkt | Ergebnis im Labor |
-| --- | --- | --- |
-| M1 | Molekül-Reiter: Eingabe und Strukturbild | CAS-Nummer einfügen → Struktur, Formel, Masse und Kennungen erscheinen. |
-| M2 | Bekannte Stoffdaten aus PubChem | Schmelz- und Siedepunkt, Dichte und Aussehen mit Quelle, auch offline aus dem Zwischenspeicher. |
-| M3 | Eigenschaften vorhersagen | Siede- und Schmelzpunkt geschätzt, dazu der Aggregatzustand bei 25 °C mit Unsicherheit. |
-| M4 | Spektren vorhersagen und vergleichen | ¹H- und ¹³C-Spektrum aus der Struktur, mit einem Klick über die eigene Messung gelegt. |
-| M5 | Struktureditor | Moleküle zeichnen und ändern; SMILES oder Molfile aus ChemDraw einfügen. |
-| M6 | Bekannte Spektren | Gemessene NMR-, IR- und MS-Referenzspektren zum Molekül laden. |
-| M7 | Molekül als Mittelpunkt der Probe | Kandidaten, Substanzbibliothek, Projekt und Bericht nutzen dasselbe Molekül. |
+Empfehlung: R1 und R2 zuerst, dann R3 und R4 und danach ein Release. R5–R9 sind voneinander unabhängig und lassen sich
+nach Bedarf umsortieren.
 
-Nach M4 bietet sich ein Release an (Vorschlag 3.0.0). Danach folgen M5–M7.
+## R1 · Bekannte Fehler und Datenverlust
 
-## Grundsatzentscheidung vor M1: RDKit als Laufzeitabhängigkeit
+- „Aus FID neu verarbeiten“ verwirft Peaks und Integrale ohne Rückfrage → Bereiche behalten, neu integrieren und den
+  Schritt rückgängig machen können.
+- H-Werte der Signaltabelle nach einer Phasenkorrektur auch ohne Handkalibrierung neu berechnen.
+- Diffusions-, Kinetik- und PL-Dialoge: Werte der vorigen Datei nicht stehen lassen.
+- SHELX: codierte U-Werte (`10.05`) und gleiche Atomnamen in mehreren `RESI` richtig lesen (danach `rust-anything gate`).
+- Summenformelsuche: Methan, Harnstoff und ähnliche kleine Moleküle nicht durch die H/C- und N/C-Regeln ausschließen.
+- **Abnahme:** je Punkt ein Test, der vorher fehlschlägt.
 
-Bisher hat Peakwerk einen eigenen SMILES-Leser (`chem.py`) und kein Strukturbild. Für 2D-Koordinaten, Zeichnung,
-InChI, Molfile und Deskriptoren ist RDKit der Standard (BSD-Lizenz, Wheels für Python 3.12 und 3.14 vorhanden,
-Hooks in `pyinstaller-hooks-contrib`). Ein eigenes Layout wäre ein großes Projekt mit vielen Fehlerquellen.
+## R2 · Abnahme mit echten Gerätedateien
 
-- Nur lazy importieren; `test_start_ohne_scipy` um RDKit erweitern.
-- Vor dem Einbau im GitHub-Build prüfen: Rauchtest mit Strukturbild, Größenzuwachs messen (erwartet etwa 40 MB).
-- `chem.py` bleibt für die bestehenden Rechenwege (Fragmente, ¹³C-Schlüssel, Simulation). Keine Doppelpflege:
-  neue Funktionen nutzen RDKit, alte werden nur bei Bedarf umgestellt.
-- Fällt RDKit im Build aus, ist M1 ohne Strukturbild möglich. Dann wird neu entschieden.
+- Je Gerät eine echte Datei gegen die Herstellersoftware prüfen: Peaklagen, Integrale, Achsen, Einheiten.
+- Vorrang haben bisher nur nach Formatbeschreibung gebaute oder ungeprüfte Teile: DOSY, Varian/Agilent, DLS-Export, HPLC.
+- Molfile aus echtem ChemDraw einfügen; eine Projektkopie auf einem zweiten PC öffnen.
+- **Abnahme:** Tabelle „Gerät · Datei · Sollwert · Abweichung“ in `VALIDIERUNG.md`. Was nicht vorliegt, bleibt dort
+  als „ungeprüft“ stehen. Dateien kommen nur mit Zustimmung ins Repository.
 
-## M1 · Molekül-Reiter: Eingabe und Strukturbild
+## R3 · Strukturprüfung auf einen Klick
 
-- Neuer Reiter „Molekül“ (`peakwerk/mol/`, `core.py` ohne GUI, `view.py`), eingetragen in `MODULES`.
-- Ein Eingabefeld erkennt den Typ selbst:
-  - **Lokal, ohne Netz:** SMILES, InChI, Molfile oder SDF (auch aus der Zwischenablage).
-  - **Über PubChem PUG REST:** CAS-Nummer (mit Prüfziffer prüfen), Name, CID, InChIKey.
-  - Mehrdeutige Treffer zur Auswahl anzeigen.
-- Anzeige:
-  - 2D-Strukturbild (RDKit, SVG), mit Atomnummern auf Wunsch,
-  - Summenformel, molare Masse, monoisotopische Masse,
-  - kanonischer SMILES, InChI, InChIKey, CID, CAS,
-  - Kopieren als SMILES, Molfile oder Bild.
-- Netzabfragen in einem Thread mit Zeitlimit; Fehlermeldung statt Einfrieren. Dabei den bekannten
-  `shortcut` in `lookup_view.py` (blockiert bis 10 s) gleich mit beheben.
-- Zwischenspeicher im Benutzerdatenordner (JSON je InChIKey).
-- Projektdatei: `state()`/`restore()`. Alte `.aprog` ohne Molekül müssen laden.
-- **Abnahme:** 20 Stoffe über CAS, Name und SMILES. Formel und Masse stimmen mit PubChem überein. Ungültige
-  CAS-Nummer und fehlendes Netz geben eine Meldung. Tests ohne Netz über eingespeiste Antworten (wie `lookup.py`).
+Fast alle Teile gibt es (Vorhersage, Kandidatenvergleich, Kreuzpeak-Prüfung, HRMS), sie sind aber auf mehrere Fenster
+verteilt.
 
-## M2 · Bekannte Stoffdaten aus PubChem
+- Knopf „Struktur prüfen“ im Molekül-Reiter: ein Ergebnisblatt für alle geöffneten Messungen der Probe.
+- HSQC, HMBC und COSY aus der Struktur vorhersagen und als Marken über das gemessene 2D-Spektrum legen.
+- Zuordnung ¹H/¹³C als Gesamtoptimum statt Signal für Signal (`scipy.optimize.linear_sum_assignment`).
+- Je Signal eine Begründung und ein Sprung ins Spektrum. Keine Prozentzahl „Struktur richtig“, solange sie nicht an
+  falschen Strukturen geprüft ist.
+- **Abnahme:** 10 Stoffe aus Referenzdaten, je mit der richtigen Struktur und zwei Isomeren. Angegeben wird, wie oft
+  die richtige vorn liegt.
 
-- Quelle: PUG View (`/rest/pug_view/data/compound/<CID>/JSON?heading=…`). Abschnitte:
-  - Melting Point, Boiling Point, Density, Vapor Pressure,
-  - Solubility, Flash Point, Physical Description,
-  - GHS-Einstufung (Piktogramme, H-Sätze).
-- PubChem liefert Freitext aus vielen Quellen („135 °C“, „275 °F“, „decomposes“, Bereiche, Druckangaben).
-  - Zahlen und Einheiten auslesen, in °C umrechnen.
-  - Jeden Wert mit Originaltext und Quelle zeigen.
-  - Bei mehreren Angaben Median und Spannweite angeben.
-  - Siedepunkte bei vermindertem Druck kennzeichnen.
-- Zwischenspeicher mit Abrufdatum. Offline wird der gespeicherte Stand angezeigt.
-- Nutzungsregeln von PubChem einhalten: höchstens 5 Anfragen pro Sekunde, kein Massenabruf. Lizenz und Quelle
-  der Einzelwerte im Hinweistext nennen.
-- **Abnahme:** 30 Stoffe mit bekanntem Schmelz- und Siedepunkt. Die ausgelesenen Werte stimmen mit der
-  PubChem-Seite überein. Fahrenheit, Bereiche, „decomposes“ und Werte unter vermindertem Druck sind getestet.
+## R4 · Reaktionsverfolgung
 
-## M3 · Eigenschaften vorhersagen
+Vorhanden sind relative Integrale über mehrere Spektren sowie Arrhenius und Eyring. Dazwischen fehlt der Schritt von
+den Integralen zur Geschwindigkeitskonstante.
 
-- **Siede- und Schmelzpunkt:** Gruppenbeiträge nach Joback und Reid (1987).
-  - Laut Originalarbeit liegt der mittlere Fehler beim Siedepunkt bei etwa 13 K, beim Schmelzpunkt bei etwa 23 K.
-  - Für den Siedepunkt zusätzlich die Korrektur nach Stein und Brown (1994) prüfen.
-  - Übernommen wird die genauere Methode laut eigener Messung.
-- **Weitere Kennwerte:**
-  - kritische Daten und Verdampfungsenthalpie (Joback),
-  - logP und Molrefraktion (Crippen, RDKit),
-  - TPSA, H-Brücken-Donoren und -Akzeptoren.
-- **Aggregatzustand bei 25 °C und 1 bar:**
-  - Bekannte Werte aus M2 haben Vorrang.
-  - Sonst aus der Vorhersage, mit Unsicherheitsband (±2 MAE).
-  - Liegt 25 °C im Band, wird „unsicher“ angezeigt statt einer falschen Sicherheit.
-- Werte außerhalb des Gültigkeitsbereichs kennzeichnen: Salze, Metallkomplexe, Polymere und Moleküle mit fehlenden
-  Gruppenbeiträgen.
-- **Abnahme:** 200 Stoffe mit Messwerten aus M2. MAE und Fehlerverteilung je Eigenschaft stehen in
-  `docs/VALIDIERUNG.md`. Mindestens 90 % der eindeutigen Fälle erhalten den richtigen Aggregatzustand.
+- Zeitachse aus den Messzeiten der Bruker-Ordner oder von Hand; Edukt- und Produktbereich festlegen.
+- Umsatz und Konzentration gegen Zeit, Fit 0., 1. und 2. Ordnung mit Fehlerangabe und Residuen, Halbwertszeit.
+- k direkt an Arrhenius/Eyring übergeben. Danach dieselbe Rechnung für UV/Vis und HPLC/GC nutzen.
+- **Abnahme:** simulierte Reihen mit Rauschen (k innerhalb der angegebenen Unsicherheit) und eine echte Messreihe.
 
-## M4 · Spektren vorhersagen und vergleichen
+## R5 · HPLC/GC quantitativ
 
-- **¹³C:** vorhandene Schalentabelle `nmr/hose.py` (NMRShiftDB2, Holdout-MAE 2,99 ppm).
-- **¹H:** neue Schalentabelle aus den rund 18 000 ¹H-Spektren in NMRShiftDB2.
-  - Gebaut wie `tools/build_hose.py`.
-  - Ersetzt die Bereichstabelle in `nmr/simulate.py`, nur wenn der Holdout-Test genauer ist.
-  - Kopplungen und Multipletts weiter aus `simulate.py`.
-  - Lösungsmittel wählbar, wo die Daten es hergeben.
-- **MS:** Isotopenmuster für [M]⁺, [M+H]⁺ und [M+Na]⁺ (vorhanden in `ms/`).
-- **IR:** erwartete Gruppenbanden (vorhanden in `ir/structure.py`).
-- **Vergleich mit der eigenen Messung:**
-  - Knopf „Mit Messung vergleichen“ legt die Vorhersage über das geöffnete Spektrum.
-  - Abweichungen je Signal werden angezeigt.
-- Lizenz der NMRShiftDB2-Daten für die Weitergabe im Installer prüfen und im Hinweistext nennen.
-- **Abnahme:** ¹H-Holdout-MAE gegen die heutige Bereichstabelle. Ethylacetat, Acetophenon, Toluol und Cyclohexanon
-  gegen Literaturwerte. Überlagerung mit einem echten Spektrum aus `tests/data`.
+Bisher gibt es Flächenprozente und Trennkennzahlen, aber keinen Gehalt.
 
-## M5 · Struktureditor
+- Kalibriergerade je Substanz (Fläche gegen Konzentration) mit R², Nachweis- und Bestimmungsgrenze; der Rechenkern der
+  UV/Vis-Kalibrierung wird wiederverwendet.
+- Interner Standard mit Responsefaktor; Peaks über Zeitfenster benennen.
+- Mehrere Chromatogramme überlagern, mehrere Detektorkanäle wählen; Gehalt auch in der Messreihe.
+- **Abnahme:** nachgerechnetes Lehrbuchbeispiel und ein echter Kalibriersatz.
 
-- **Eigener Editor auf `QGraphicsScene`:**
-  - Atom setzen und Element per Taste wählen (C, N, O, S, P, F, Cl, Br, I, H).
-  - Bindung ziehen; Einfach-, Doppel- und Dreifachbindung umschalten.
-  - Ringvorlagen (3–8, Benzol), Ladung, Löschen, Rückgängig.
-  - „Aufräumen“ per RDKit-2D-Koordinaten.
-- Ein eingebettetes Web-Werkzeug (Ketcher) wurde verworfen. Es bräuchte QtWebEngine, das ist etwa 100 MB groß und im
-  PyInstaller-Build heikel.
-- Austausch:
-  - SMILES und Molfile aus der Zwischenablage. ChemDraw legt beim Kopieren auch ein Molfile ab; das binäre CDX wird
-    nicht gelesen.
-  - Export als Molfile, SMILES und SVG.
-- Jede Änderung aktualisiert Formel, Masse, Eigenschaften und Vorhersagen (verzögert, nicht bei jedem Mausklick).
-- **Abnahme:** 10 Strukturen zeichnen, darunter Aromaten, Ladungen und Ringe. Der SMILES stimmt mit der
-  RDKit-Kanonisierung überein. Ein aus ChemDraw kopiertes Molfile ist am Nutzer-PC geprüft.
+## R6 · MS/MS auswerten
 
-## M6 · Bekannte Spektren
+MS2-Scans werden gelistet und angezeigt, aber nicht gedeutet.
 
-- **NMRShiftDB2:** gemessene ¹H- und ¹³C-Verschiebungen zum Molekül (lokal über InChIKey, aus dem Tabellenbau).
-- **NIST Chemistry WebBook:** IR- und Massenspektren als JCAMP über die CAS-Nummer, dazu Phasenübergangsdaten (Tboil,
-  Tfus).
-  - Nutzungsbedingungen vorher prüfen; nur Einzelabruf auf Klick, kein Massenabruf.
-- **MassBank:** MS/MS-Referenzspektren über die offene Schnittstelle. Die Lizenz je Spektrum (CC) wird angezeigt.
-- Geladene Referenzen öffnen sich direkt im passenden Reiter, als Referenz neben der eigenen Messung.
-- **Nicht geplant:**
-  - SDBS: keine Schnittstelle, die Nutzungsbedingungen verbieten den automatischen Abruf.
-  - Reaxys und SciFinder: kostenpflichtig.
-  - ChemSpider: API-Schlüssel nötig, später möglich.
-  - CAS Common Chemistry: Zugang auf Antrag, später möglich.
-- **Abnahme:** Für 10 Stoffe Referenzspektren laden und mit den Quellen vergleichen. Ohne Netz und bei fehlenden
-  Spektren gibt es eine klare Meldung.
+- Fragmentpeaks mit möglichen Teilformeln der Vorläuferformel und typischen Neutralverlusten (H₂O, CO, NH₃ …) beschriften.
+- Bei bekanntem Molekül Teilstrukturen aus einfachen und doppelten Bindungsbrüchen zuordnen.
+- Vergleich mit dem geladenen MassBank-Spektrum: gespiegelte Darstellung und Kosinus-Ähnlichkeit.
+- **Abnahme:** 10 MassBank-Spektren; Anteil erklärter Intensität für die richtige und für falsche Strukturen.
 
-## M7 · Molekül als Mittelpunkt der Probe
+## R7 · Ansatzrechner und Reaktionsschema
 
-- Probe oder Charge bekommt ein Molekül. NMR, IR, MS, UV, XRD und CIF zeigen es an und nutzen es für die Zuordnung,
-  die Kandidaten und den Strukturvergleich.
-- Die Substanzbibliothek (`substances.py`) speichert das Molekül mit Kennungen und bekannten Daten.
-- Bericht und Publikationsexport: Strukturbild, Kennungen und eine Tabelle mit bekannten und vorhergesagten Werten,
-  jeweils mit Quelle.
-- **Abnahme:** Ein Projekt mit Molekül und drei Messungen speichern, am zweiten PC öffnen. Bericht, Kandidaten und
-  Vergleich zeigen dasselbe Molekül.
+- Edukte und Reagenzien als Molekül oder Name; Äquivalente, Masse, Volumen (Dichte), Stoffmenge; limitierende Komponente.
+- Theoretische Ausbeute und Ausbeute in %. Molmassen kommen aus dem Molekül, Dichten aus den PubChem-Daten.
+- Reaktionsschema aus den vorhandenen Strukturbildern: Pfeil, Bedingungen, Export als SVG/PNG.
+- Durchführung mit Mengenangaben in den Publikationsexport übernehmen.
+- **Nicht geplant:** ein eigenes Laborjournal mit Rechten und Revisionssicherheit.
+- **Abnahme:** 5 Vorschriften aus der Literatur nachrechnen.
+
+## R8 · Titration und Bindungskonstanten
+
+- Eingabe: δ, Absorbanz oder Intensität gegen Gastkonzentration, auch direkt aus geöffneten Spektren.
+- 1:1-Modell exakt (quadratische Lösung, nicht Benesi-Hildebrand), Verdünnung, globaler Fit über mehrere Signale;
+  1:2 erst nach bestandener Abnahme.
+- K_a mit Vertrauensbereich und Residuen; Warnung, wenn die Konzentrationen K_a nicht festlegen.
+- **Abnahme:** simulierte Daten von K_a = 10 bis 10⁶ M⁻¹ und ein publizierter Datensatz.
+
+## R9 · PXRD: Phasen und Zelle
+
+- Diffraktogramm gegen eine eigene CIF-Sammlung und gezielt geladene COD-Einträge vergleichen, auch als Gemisch.
+- Ganzprofilanpassung ohne Strukturmodell (Pawley/Le Bail): Gitterparameter mit Fehler, Nullpunkt, Profil, R_wp.
+- **Nicht geplant:** volle Rietveld-Verfeinerung; dafür gibt es GSAS-II, TOPAS und FullProf.
+- **Abnahme:** Standard (Si oder LaB₆) innerhalb der zertifizierten Gitterparameter und ein bekanntes Zweiphasengemisch.
+
+## R10 · Bedienung und Wartbarkeit (nebenbei)
+
+- Befehlssuche (Strg+K): Funktion tippen statt im Menü suchen.
+- Grün/Orange/Rot zusätzlich mit Symbolen kennzeichnen.
+- Beim ersten Start ein Beispielprojekt anbieten.
+- Restliche Laufzeittexte und Kurzhilfe ins Englische übersetzen.
+- `nmr/view.py` (2064 Zeilen) und `app.py` (1627) beim nächsten größeren Eingriff teilen, nicht als Selbstzweck.
+- Bekannte Genauigkeitslücken: ¹³C-Vorhersage bei dünn belegten Umgebungen (Ethanol, Toluol ortho).
+
+## Bewusst nicht geplant
+
+- Cloud, Benutzerkonten und Mehrbenutzerbetrieb: Messdaten bleiben lokal.
+- Automatische Strukturaufklärung ohne Vorschläge: dafür gibt es AILSA (`nmr/`).
+- KI-Deutung ohne nachvollziehbaren Rechenweg.
+- Weitere Messmethoden, bevor R1–R5 stehen.
 
 ## Regeln für alle Schritte
 
 - Jeder Schritt einzeln: umsetzen, Tests, volle Suite, lokal committen, Stand hier abhaken.
 - Push, GitHub-Build und Release nur auf Wunsch.
-- Tests laufen ohne Netz; Netzantworten werden eingespeist.
-- Startzeit unverändert halten (RDKit und Netz nur lazy).
-- Vorhersagen und ausgelesene Werte werden gegen echte Daten geprüft. Ergebnisse stehen in `docs/VALIDIERUNG.md`.
-- Jede Datenquelle wird mit Lizenz und Abrufdatum angezeigt. Nichts wird in Messdatenordner geschrieben.
+- Tests laufen ohne Netz. Startzeit bleibt unverändert (schwere Module nur lazy).
+- Jede neue Zahl bekommt Einheit und Unsicherheit und wird gegen echte oder publizierte Daten geprüft.
+- Nichts wird in Messdatenordner geschrieben.
 
 ## Stand
 
-- [x] M1 (20. Dezember 2026): Reiter `peakwerk/mol/`, RDKit lazy (Starttest), PubChem-Abfrage im Hintergrund, Speicher
-  `pubchem/` im Benutzerdatenordner, PubChem/COD-Dialog blockiert nicht mehr. Abnahme live: 20 Eingaben (10 CAS, 6 Namen,
-  2 SMILES, CID, InChIKey) – Formel und exakte Masse gleich PubChem; molare Masse gleich bis auf PubChems Rundung
-  (Cholesterin 386,7 statt 386,66). Gefunden dabei: erster numpy-Import hing im Hintergrund-Thread → RDKit-Teile werden im
-  Hauptthread geladen.
-- [x] M2 (20. Dezember 2026): `peakwerk/mol/pubchem.py`, Stoffdaten im Reiter (gemessen vor vorhergesagt, Quellen im
-  Tooltip, 30 Tage gespeichert). Abnahme 30 Stoffe live: alle mit Tm/Tb, alle innerhalb ±5 °C der Tabellenwerte.
-- [x] M3 (20. Dezember 2026): `peakwerk/mol/predict.py`; Stein-Brown übernommen (MAE Tb 16,8 K, Tm 29,8 K an 226
-  Stoffen). Aggregatzustand: 98 % der festen Aussagen richtig, aber 45 % „unsicher“ (Details `docs/VALIDIERUNG.md`).
-- [x] M4 (20. Dezember 2026): `peakwerk/mol/spectra.py`, Reiter „Spektren“ mit Vergleich. ¹H-Schalentabelle
-  Holdout-MAE 0,24 ppm gegen 0,35 ppm (bereiche.json) → in `nmr/simulate.py` übernommen. Schwach: einzelne ¹³C-Werte
-  (Toluol ortho, Cyclohexanon C4); NMRShiftDB2-Lizenzname vor Release klären.
-- [x] M5 (20. Dezember 2026): `peakwerk/mol/editor.py`, Reiter „Zeichnen“; 10 Strukturen = RDKit-SMILES. Offen: Molfile
-  aus echtem ChemDraw am Nutzer-PC prüfen.
-- [x] M6 (20. Dezember 2026): `peakwerk/mol/references.py`, Reiter „Referenzen“; NMRShiftDB2 lokal (2 MB, 43 400
-  Verbindungen), NIST-IR/MS/Phasendaten und MassBank auf Klick, Öffnen im passenden Reiter. 10 Stoffe live geprüft.
-  Vor Release: Lizenzname NMRShiftDB2 (Datei enthält Signallisten).
-- [x] M7 (20. Dezember 2026): `peakwerk/probe.py`; Probenmolekül verteilt sich auf die Reiter, Substanzbibliothek,
-  Bericht und Publikationsexport; Projekt-Test mit drei Messungen in anderem Ordner.
+- [ ] R1 · [ ] R2 · [ ] R3 · [ ] R4 · [ ] R5 · [ ] R6 · [ ] R7 · [ ] R8 · [ ] R9 · [ ] R10
