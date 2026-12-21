@@ -98,7 +98,8 @@ def scan(folder: Path) -> list[dict]:
 def _stamp(method: str, path: str, template: dict) -> str:
     p = Path(path)
     mtime = max([q.stat().st_mtime for q in p.rglob("*") if q.is_file()] or [0]) if p.is_dir() else p.stat().st_mtime
-    return hashlib.sha1(json.dumps([method, str(p), mtime, template.get(method)], sort_keys=True).encode()).hexdigest()
+    # Version: nach einem Update neu rechnen, sonst stünden alte Ergebnisse unter der neuen Programmversion im Bericht
+    return hashlib.sha1(json.dumps([method, str(p), mtime, template.get(method), __version__], sort_keys=True).encode()).hexdigest()
 
 
 def _nmr(path: str, p: dict) -> dict:

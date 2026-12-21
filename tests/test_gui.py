@@ -693,6 +693,11 @@ def test_differenz_in_sitzung(tmp_path):
     v.vb.mode = "integral"
     v._auto()
     v._range(1.0, 2.0)
+    v.open_path(DATA / "ibuprofen_1h")  # hinter der Differenz geöffnet und gewählt
+    assert v.list.currentRow() == 3 and session.to_dict(w, tmp_path)["current"] == 2  # Differenzen laden zuletzt
+    w.views[0].sets.pop()
+    v.list.takeItem(3)
+    v.list.setCurrentRow(2)
     d = v.sets[2]
     f = tmp_path / "d.aprog"
     session.save(w, f)

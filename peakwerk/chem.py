@@ -125,6 +125,8 @@ def parse_smiles(smiles: str) -> Mol:
     for a in atoms:
         if a.explicit_h is not None:
             a.h = a.explicit_h
+        elif a.arom and a.el != "C":
+            a.h = 0  # aromatisches n, s, o, p trägt H nur als Klammeratom ([nH]); sonst bekämen Thiophen und Coffein H
         else:
             used = int(sum(o for _, o in a.nbrs))
             a.h = max(0, next((v for v in _VALENCE[a.el] if v >= used), _VALENCE[a.el][-1]) - used)
@@ -279,11 +281,20 @@ def _label(mol: Mol, i: int, nbrs: bool = True) -> str:
     return f"{g} an {', '.join(others)}" if others else g
 
 
+def _klabel(mol: Mol, i: int) -> str:
+    """Wie ``_label`` ohne Nachbarn, mit den Namen der Statistik (``data/bereiche.json``): dort heißt jeder
+    pyrrolartige Ring-N „NH“ (auch substituiert) und jeder Ring-S „SH“. Bei einer neuen Ableitung entbehrlich."""
+    a = mol.atoms[i]
+    if a.arom and a.explicit_h is None and (a.el == "S" or a.el in ("N", "P") and len(a.nbrs) == 3):
+        return a.el + "H"
+    return _label(mol, i, False)
+
+
 def _skey(mol: Mol, i: int) -> str:
     """Schlüssel für die Statistik: Atom und seine Nachbarn mit Bindungsordnung und Zahl (feiner als ``_label``,
     das z. B. Keton und Ester gleich benennt)."""
-    nb = sorted(f"{o}{_label(mol, j, False)}" for j, o in mol.atoms[i].nbrs)
-    return f"{_label(mol, i, False)}:{','.join(nb)}"
+    nb = sorted(f"{o}{_klabel(mol, j)}" for j, o in mol.atoms[i].nbrs)
+    return f"{_klabel(mol, i)}:{','.join(nb)}"
 
 
 def _fkey(mol: Mol, i: int) -> str:
@@ -293,8 +304,8 @@ def _fkey(mol: Mol, i: int) -> str:
     def tags(j: int) -> str:
         # am Aromaten zählt die Art des Substituenten (CH3, CH2, CH, C=O …), sonst nur der Einfluss
         return ",".join(sorted({t for k, _ in mol.atoms[j].nbrs if k != i for t in
-                                ([_label(mol, k, False)] if mol.atoms[j].arom and not mol.atoms[k].arom else _tag(mol, k))}))
-    return _skey(mol, i) + "|" + ";".join(sorted(f"{_label(mol, j, False)}{{{tags(j)}}}" for j, _ in mol.atoms[i].nbrs))
+                                ([_klabel(mol, k)] if mol.atoms[j].arom and not mol.atoms[k].arom else _tag(mol, k))}))
+    return _skey(mol, i) + "|" + ";".join(sorted(f"{_klabel(mol, j)}{{{tags(j)}}}" for j, _ in mol.atoms[i].nbrs))
 
 
 def _tag(mol: Mol, k: int) -> list[str]:

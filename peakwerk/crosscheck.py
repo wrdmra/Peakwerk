@@ -136,7 +136,7 @@ def _dsc(onset: float, mp: str) -> list[Finding]:
     """DSC-Schmelzonset gegen den angegebenen Schmelzpunkt (± 3 °C um den Bereich)."""
     import re
 
-    nums = [float(x) for x in re.findall(r"\d+(?:[.,]\d+)?", mp.replace(",", "."))]
+    nums = [float(x) for x in re.findall(r"(?<![\d.])-?\d+(?:\.\d+)?", mp.replace(",", ".").replace("−", "-"))]
     if not nums:
         return [Finding("DSC", HINT, f"erstes Endotherm (Schmelzen?) Onset {onset:.1f} °C – Smp. in der "
                                      "Charakterisierung eintragen")]
