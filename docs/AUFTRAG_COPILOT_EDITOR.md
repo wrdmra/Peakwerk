@@ -1,5 +1,17 @@
 # Auftrag für Copilot: Struktureditor überarbeiten (Bedienung wie ChemDraw)
 
+## Nachprüfung der Bedienung (ChemDraw 25 und Bildschirmaufnahme)
+
+- Ein Klick auf eine freie Stelle mit dem Bindungswerkzeug erzeugt eine Bindung mit zwei C-Atomen. Ein Klick auf ein Atom verlängert das Gerüst; Ziehen bestimmt die Richtung. Das Atomwerkzeug dient dagegen zur Einzelatomplatzierung.
+- Der Hotspot bezeichnet ein Atom oder eine Bindung. Die Zuordnung der Tasten hängt vom Hotspot ab. Pfeiltasten ermöglichen die Navigation in der Struktur; die Leertaste wählt eine Struktur aus.
+- Die neueren Hotkeys unterscheiden Groß- und Kleinbuchstaben. Beispielsweise sind `o` und `O` für Sauerstoff bzw. Methoxy vorgesehen, `n` und `N` für Stickstoff bzw. Nitro, `p` und `P` für Phosphor bzw. Phenyl.
+- Die aktuellen Ziffern-Hotkeys über einem Atom umfassen Kettenverlängerung (0/1), Carbonyl (2), Phenyl (3/a), Keile (4/5), Cyclohexyl/Cyclopentyl (6/7), Methyliden (8) und Dimethyl (9). `z` erzeugt eine Alkin-Gruppe. Die Ziffern über einer Bindung haben andere Funktionen.
+- `m`, `e`, `A`, `E`, `F`, `y`, `H`, `Q` entsprechen u. a. Methyl, Ethyl, Acetyl, Methylester, CF3, Boc, Cbz und Fmoc. In Peakwerk werden Gruppen als chemische Teilstrukturen gezeichnet, damit SMILES, Formel und Masse korrekt auswertbar sind.
+- Die Bildschirmaufnahme zeigt bei ca. 4–12 s einen Benzolring mit sukzessiver Kettenverlängerung und Doppelbindung, bei 16–32 s Änderungen von Elementen über Hotspots und Periodensystem und bei 36–42 s die Beschriftung sowie Gesamtauswahl. Das Raster, die Elementpalette und die aktuelle Summenformel/Masse helfen bei diesem Ablauf.
+- Peakwerk implementiert diese Kernabläufe mit eigener Werkzeugpalette. Die kontextabhängigen Gruppenvarianten, Tastaturnavigation und Auswahl sind vereinfacht; Reaktionszeichnungen und freie Textobjekte sind noch nicht Bestandteil des Editors.
+
+Quellen: [ChemDraw 25 User Guide, Abschnitt Hotkeys und Fixed Bonds](https://chemistry.beloit.edu/classes/programs/ChemDraw_25_manual.pdf) und [Revvity, ChemDraw Tips and Tricks](https://revvitysignals.com/sites/default/files/2025-01/rs-ebook-ChemDraw-Tips-and-Tricks%20%282%29.pdf).
+
 ## Kurzrecherche zur ChemDraw-Bedienung
 
 - Die Werkzeugpalette ist vertikal und bietet Auswahl, Radierer, Bindungsarten, Atom-/Textwerkzeuge und Ringvorlagen.

@@ -7,7 +7,7 @@ from PySide6.QtTest import QTest
 from peakwerk.mol import core, editor
 from peakwerk.mol.editor import BOND, Structure
 
-QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+APP = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
 Qt = QtCore.Qt
 
 
@@ -173,10 +173,14 @@ def ed():
     e = editor.StructureEditor()
     e.show()
     yield e
+    QtWidgets.QApplication.clipboard().clear()
     e.close()
+    e.deleteLater()
+    QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
 
 
 def test_gui_atom_setzen_und_element_per_taste(ed):
+    ed.set_tool(('atom',))
     click(ed, 0, 0)
     assert [a.element for a in ed.model.atoms.values()] == ["C"]
     key(ed, Qt.Key_N)
@@ -188,7 +192,9 @@ def test_gui_atom_setzen_und_element_per_taste(ed):
 
 
 def test_gui_bindung_ziehen_und_umschalten(ed):
+    ed.set_tool(('atom',))
     click(ed, 0, 0)
+    ed.set_tool(('draw',))
     drag(ed, 0, 0, BOND, 0)  # von Atom ziehen: neues Atom mit Bindung
     assert len(ed.model.atoms) == 2 and list(ed.model.bonds.values()) == [1]
     b = ed.model.atoms[1]
@@ -200,7 +206,9 @@ def test_gui_bindung_ziehen_und_umschalten(ed):
     assert list(ed.model.bonds.values()) == [1]
     drag(ed, 0, 0, BOND, 0)  # zwischen zwei Atomen: vorhandene Bindung umschalten, keine neue
     assert len(ed.model.bonds) == 1
+    ed.set_tool(('atom',))
     click(ed, 0, 100)
+    ed.set_tool(('draw',))
     drag(ed, 0, 100, 0, 0)  # zwei vorhandene Atome verbinden
     assert len(ed.model.bonds) == 2
 
@@ -224,6 +232,7 @@ def test_gui_ring_rueckgaengig_loeschen(ed):
 
 
 def test_gui_ladung_und_entf(ed):
+    ed.set_tool(('atom',))
     click(ed, 0, 0)
     QTest.mouseMove(ed.view.viewport(), pt(ed, 0, 0))
     key(ed, Qt.Key_Plus)
@@ -233,9 +242,11 @@ def test_gui_ladung_und_entf(ed):
 
 
 def test_gui_changed_verzoegert(ed):
+    ed.set_tool(('atom',))
     got = []
     ed.changed.connect(got.append)
     click(ed, 0, 0)
+    ed.set_tool(('draw',))
     drag(ed, 0, 0, BOND, 0)
     click(ed, BOND / 2, 0)
     assert got == []  # noch nicht: erst nach der Ruhepause
@@ -297,3 +308,82 @@ def test_keilbindung_wird_im_modell_gespeichert():
     s.add_bonded_atom(0, "N", BOND, 0)
     assert s.set_bond_dir(0, 1, "wedge")
     assert s.bond_dirs[(0, 1)] == "wedge"
+
+def test_bond_click_and_group_hotkey(ed):
+    click(ed, 0, 0)
+    assert ed.model.smiles() == "CC"
+    assert ed.model.undo() and not ed.model.atoms
+    ed.set_tool(("bond", 2))
+    click(ed, 0, 0)
+    assert ed.model.smiles() == "C=C"
+    ed.clear()
+    ed.set_tool(("draw",))
+    click(ed, 0, 0)
+    a = ed.model.atoms[max(ed.model.atoms)]
+    QTest.mouseMove(ed.view.viewport(), pt(ed, a.x, a.y))
+    key(ed, Qt.Key_E)
+    assert ed.model.smiles() == "CCC"
+    assert ed.model.undo() and ed.model.smiles() == "CC"
+
+
+def test_chain_and_select_all(ed):
+    ed.set_tool(("chain",))
+    drag(ed, 0, 0, BOND*4, 0)
+    assert ed.model.smiles() == "CCCCC"
+    key(ed, Qt.Key_A, Qt.ControlModifier)
+    assert len(ed._selected) == 5
+    key(ed, Qt.Key_Delete)
+    assert not ed.model.atoms
+    assert ed.model.undo() and ed.model.smiles() == "CCCCC"
+
+
+def test_stereo_rundlauf():
+    s = Structure()
+    assert s.from_smiles("N[C@@H](C)C(=O)O")
+    assert s.smiles() == canon("N[C@@H](C)C(=O)O")
+
+
+@pytest.mark.parametrize("hotkey,modifier,expected", [
+    (Qt.Key_E, Qt.NoModifier, "CCC"),
+    (Qt.Key_2, Qt.NoModifier, "CC(C)=O"),
+    (Qt.Key_3, Qt.NoModifier, "Cc1ccccc1"),
+    (Qt.Key_6, Qt.NoModifier, "CC1CCCCC1"),
+    (Qt.Key_7, Qt.NoModifier, "CC1CCCC1"),
+    (Qt.Key_8, Qt.NoModifier, "CC=C"),
+    (Qt.Key_9, Qt.NoModifier, "CC(C)C"),
+    (Qt.Key_Z, Qt.NoModifier, "CC#C"),
+    (Qt.Key_O, Qt.ShiftModifier, "COC"),
+    (Qt.Key_N, Qt.ShiftModifier, "C[N+](=O)[O-]"),
+    (Qt.Key_F, Qt.ShiftModifier, "CC(F)(F)F"),
+])
+def test_gui_gruppen_hotkeys(ed, hotkey, modifier, expected):
+    click(ed, 0, 0)
+    a = ed.model.atoms[1]
+    QTest.mouseMove(ed.view.viewport(), pt(ed, a.x, a.y))
+    key(ed, hotkey, modifier)
+    assert ed.model.smiles() == canon(expected)
+    assert ed.model.undo() and ed.model.smiles() == "CC"
+
+
+def test_gui_hotspot_navigation_auswahl_kopieren(ed):
+    ed.set_tool(("atom",))
+    click(ed, 0, 0)
+    ed.set_tool(("draw",))
+    drag(ed, 0, 0, BOND, 0)
+    # Ein lokales Mausereignis vermeidet Abhängigkeiten von der globalen Cursorposition im Offscreen-Backend.
+    vp = ed.view.viewport()
+    pos = pt(ed, 0, 0)
+    event = QtGui.QMouseEvent(QtCore.QEvent.Type.MouseMove, QtCore.QPointF(pos),
+                              QtCore.QPointF(vp.mapToGlobal(pos)), Qt.NoButton, Qt.NoButton, Qt.NoModifier)
+    QtWidgets.QApplication.sendEvent(vp, event)
+    assert ed._hover == ("atom", 0)
+    key(ed, Qt.Key_Right)
+    assert ed._hover == ("bond", (0, 1))
+    key(ed, Qt.Key_Right)
+    assert ed._hover == ("atom", 1)
+    key(ed, Qt.Key_Space)
+    assert ed._selected == {0, 1}
+    ed.copy_smiles()
+    mime = QtWidgets.QApplication.clipboard().mimeData()
+    assert mime.text() == "CC"
+    assert b"M  END" in bytes(mime.data("chemical/x-mdl-molfile"))

@@ -232,6 +232,43 @@ def test_mit_messung_vergleichen(monkeypatch):
     assert "überlagert" in v.status.text() and v.spectra.compared.get("1H")
 
 
+def test_ir_mit_messung_vergleichen(monkeypatch):
+    """Die echte IR-Messung wird via Schaltfläche aus dem IR-Reiter übernommen."""
+    import numpy as np
+    from peakwerk.ir.view import IrView
+
+    app()
+    v = view.MolView(lambda url: "")
+    ir = IrView()
+    monkeypatch.setattr(v, "window", lambda: type("W", (), {"views": [None, ir]})())
+    v.query.setText("CC(C)=O")
+    v.search()
+    page = v.spectra.pages["IR"]
+    v.spectra.tabs.setCurrentWidget(page)
+    v.compare()
+    assert "kein vergleichbares IR-Spektrum" in v.status.text()
+    ir.open_path(Path(__file__).parent / "data" / "ir" / "aceton.jdx")
+    ir.trans.setChecked(True)
+    x, y = ir.measurement_absorbance()
+    v.compare()
+    assert "Messung überlagert: IR" == v.status.text()
+    measured = next(i for i in page.plot.listDataItems() if i.name() == "messung")
+    assert np.allclose(measured.xData, x)
+    assert np.allclose(measured.yData, y / y.max())
+    expected_absorbance = measured.yData.copy()
+    v.spectra.ir_trans.setChecked(True)
+    assert np.allclose(measured.yData, 100 * (1 - expected_absorbance))
+    ir.trans.setChecked(False)
+    v.compare()
+    overlays = [i for i in page.plot.listDataItems() if i.name() == "messung"]
+    assert len(overlays) == 1
+    assert np.allclose(overlays[0].yData, 100 * (1 - expected_absorbance))
+    assert v.spectra._ir_legend.isVisible()
+    v.query.setText("CCO")
+    v.search()
+    assert not any(i.name() == "messung" for i in page.plot.listDataItems())
+
+
 def test_referenz_im_reiter_oeffnen(tmp_path, monkeypatch):
     """Referenzen aus M6 landen im passenden Reiter: IR als Referenzkurve, MS/NMR als gespiegelte Striche."""
     from peakwerk.app import MainWindow

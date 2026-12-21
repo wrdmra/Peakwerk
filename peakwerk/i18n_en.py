@@ -1040,6 +1040,7 @@ EN.update({
     "SMILES oder Molfile aus der Zwischenablage (Strg+V)": "SMILES or molfile from the clipboard (Ctrl+V)",
     "Als SMILES-Datei speichern": "Save as SMILES file", "Als SVG speichern": "Save as SVG",
     "δ (ppm)": "δ (ppm)", "Multiplizität": "Multiplicity", "Umgebung": "Environment",
+    "Vorhergesagte Verschiebungen am Molekül (ppm)": "Predicted shifts on the molecule (ppm)",
     "Messpeak (ppm)": "Measured peak (ppm)", "Abweichung": "Deviation", "Ion": "Ion", "rel. Intensität": "Rel. intensity",
     "Gruppe": "Group", "Art": "Type", "Bereich (cm⁻¹)": "Range (cm⁻¹)", "Wellenzahl (cm⁻¹)": "Wavenumber (cm⁻¹)",
     "Kein Molekül": "No molecule", "Vorhersage nicht möglich": "Prediction not possible",
@@ -1075,4 +1076,55 @@ EN.update({
     'bekannt': 'known',
     'Bekannte und vorhergesagte Werte': 'Known and predicted values',
     'Joback und Reid, Stein und Brown (berechnet)': 'Joback and Reid, Stein and Brown (calculated)',
+})
+
+EN.update({
+    "Einpassen": "Fit to view",
+    "Tastenkürzel": "Keyboard shortcuts",
+    "Über Atom: c/n/o/s/p/f/l/b/i/h = Element. m/e = Methyl/Ethyl, a/P = Phenyl, O = Methoxy, N = Nitro, F = CF3, A = Acetyl, E = Ester, y = Boc, H = Cbz, Q = Fmoc. 1/0 = Kette verlängern, 2 = Carbonyl, 3 = Phenyl, 4/5 = Keile, 6/7 = Cyclohexyl/Cyclopentyl, 8 = Methyliden, 9 = Dimethyl, z = Alkin. Über Bindung: 1/2/3 = Ordnung. X = Einfachbindung, Leertaste = Auswahl, Pfeile = Hotspot weiterbewegen, +/− = Ladung, Entf = Löschen.":
+    "Over atom: c/n/o/s/p/f/l/b/i/h = element. m/e = methyl/ethyl, a/P = phenyl, O = methoxy, N = nitro, F = CF3, A = acetyl, E = ester, y = Boc, H = Cbz, Q = Fmoc. 1/0 = extend chain, 2 = carbonyl, 3 = phenyl, 4/5 = wedges, 6/7 = cyclohexyl/cyclopentyl, 8 = methylidene, 9 = dimethyl, z = alkyne. Over bond: 1/2/3 = order. X = single bond, space = select, arrows = move hotspot, +/− = charge, Del = delete.",
+})
+
+EN.update({"Periodensystem":"Periodic table", "Raster anzeigen":"Show grid", "Atom beschriften":"Edit atom label",
+           "Elementsymbol oder Gruppe":"Element symbol or group"})
+
+EN.update({"Rückgängig (Strg+Z)":"Undo (Ctrl+Z)", "Wiederholen (Strg+Y)":"Redo (Ctrl+Y)",
+           "SMILES kopieren (Strg+C)":"Copy SMILES (Ctrl+C)"})
+
+EN.update({
+    "Bandenbild": "Band shape", "Breite": "Width",
+    "Typische IR-Banden. Breite und Intensität können je nach Probe und Messbedingungen variieren.":
+        "Typical IR bands. Width and intensity can vary with the sample and measurement conditions.",
+    "Keine typischen Gruppenbanden erkannt": "No typical group bands identified",
+    "schmal": "narrow", "schmal bis mittelbreit": "narrow to moderately broad", "breit": "broad",
+    "sehr breit": "very broad", "variabel": "variable", "stark": "strong", "mittel": "medium",
+    "mittel bis stark": "medium to strong", "schwach bis mittel": "weak to medium",
+    "Meist eine ausgeprägte Bande": "Usually one prominent band",
+    "Meist eine spitze Bande": "Usually one sharp band",
+    "Bei symmetrischen Alkinen ggf. kaum sichtbar": "May be barely visible in symmetric alkynes",
+    "Mehrere Banden unterschiedlicher Stärke": "Several bands of varying intensity",
+    "Oft mehrere Banden im Fingerprintbereich": "Often several bands in the fingerprint region",
+    "Zwei charakteristische Banden": "Two characteristic bands",
+    "Durch Wasserstoffbrücken häufig bis in den C–H-Bereich verbreitert":
+        "Hydrogen bonding often broadens the band into the C–H region",
+    "Freie O–H-Gruppen können eine schmale Bande bilden": "Free O–H groups can show a narrow band",
+    "Abhängig von Wasserstoffbrücken": "Depends on hydrogen bonding",
+    "Häufig mehrere überlagerte Banden": "Often several overlapping bands",
+    "Meist zwei Banden bei NH₂, eine bei NH": "Usually two bands for NH₂, one for NH",
+    "Meist eine Bande": "Usually one band", "Meist zwei Banden": "Usually two bands",
+    "Carbonsäure": "Carboxylic acid", "Hydroxygruppe": "Hydroxy group", "Primäres Amin": "Primary amine",
+    "Sekundäres Amin": "Secondary amine", "Ammonium": "Ammonium", "Heteroaromat": "Heteroaromatic",
+    "Aromat": "Aromatic", "Alkohol/Ether/Ester": "Alcohol/ether/ester", "Keton": "Ketone",
+    "Aldehyd": "Aldehyde", "Säure": "Acid", "Amid": "Amide", "Alkin": "Alkyne", "Nitril": "Nitrile",
+    "Alkohol": "Alcohol", "Phenol": "Phenol", "Ester": "Ester", "Nitro": "Nitro",
+    "Schematisches IR-Spektrum der erwarteten Gruppenbanden. Lage, Breite und Intensität sind Näherungen.":
+        "Schematic IR spectrum of expected group bands. Positions, widths and intensities are approximations.",
+    "Relative Absorption": "Relative absorption", "Linienbreite (Hz)": "Linewidth (Hz)",
+    "Transmission (normiert, %)": "Transmittance (normalized, %)",
+    "Normierte Transmission wie im IR-Modul": "Normalized transmittance as in the IR module",
+    "Im IR-Reiter ist kein vergleichbares IR-Spektrum geöffnet.": "No comparable IR spectrum is open in the IR tab.",
+    "Messung und Vorhersage sind separat normiert.": "Measurement and prediction are normalized separately.",
+    "Halbwertsbreite der simulierten NMR-Linien": "FWHM of simulated NMR lines",
+    "Linienbreite der Darstellung, keine gemessene Linienbreite": "Display linewidth, independent of measured linewidth",
+    "Aromatisch": "Aromatic", "Aliphatisch": "Aliphatic", "Alken": "Alkene", "Terminales Alkin": "Terminal alkyne",
 })

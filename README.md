@@ -232,17 +232,27 @@ Molrefraktion (Crippen), TPSA, H-Brücken-Donoren/-Akzeptoren (RDKit). Salze, Me
 Gruppenbeitrag gelten als außerhalb des Gültigkeitsbereichs. **Zustand bei 25 °C:** gemessene Werte vor vorhergesagten;
 vorhergesagte mit Band ±2 mittlere Fehler, liegt 25 °C darin, steht „unsicher“. Validierung: `docs/VALIDIERUNG.md`.
 
-**Zeichnen** (Struktureditor): Klick ins Leere setzt C, Ziehen von einem Atom zeichnet eine Bindung (30°-Raster), Klick
-auf eine Bindung schaltet Einfach/Doppel/Dreifach; Tasten C N O S P F, L = Cl, B = Br, I, H wählen das Element (über
-einem Atom sofort), + und − ändern die Ladung, Entf löscht. Ringe 3–8 und Benzol an Atom, Bindung oder frei; Rückgängig
-(Strg+Z), Wiederholen (Strg+Y), Aufräumen (RDKit-2D-Koordinaten). Einfügen liest SMILES und Molfiles, auch das Molfile, das
-ChemDraw beim Kopieren ablegt (CDX nicht). Export als Molfile, SMILES, SVG. Valenzfehler sind rot markiert. Gut 0,4 s
-nach der letzten Änderung ziehen Kennungen, Stoffdaten und Vorhersagen nach. Keine Keilbindungen (Stereo geht verloren).
+**Zeichnen** (Struktureditor): Das Bindungswerkzeug (x) setzt per Klick eine Bindung oder verlängert eine Kette, Ziehen
+bestimmt die Richtung (15°-Raster). Der Klick auf eine bestehende Bindung schaltet Einfach/Doppel/Dreifach. Das Atomwerkzeug
+setzt Einzelatome. Über einem Atom wählen Kleinbuchstaben c/n/o/s/p/f/l/b/i/h das Element, Großbuchstaben und weitere
+Hotkeys wie a, e, O, N, F erzeugen funktionelle Gruppen. Die vollständige Belegung steht unter `?` im Editor. Per Eingabe
+kann ein Atom beschriftet werden. Ringe, Keile, Ketten, Periodensystem und Auswahlrechteck stehen in der Werkzeugpalette.
+Strg+A wählt alles, Entf löscht, Strg+Z/Y machen Änderungen rückgängig/wiederholen und Strg+Umschalt+K räumt auf. Das Raster
+ist abschaltbar. Mausrad zoomt, mittlere Maustaste verschiebt. Summenformel und Massen erscheinen laufend unter der Zeichnung.
+Einfügen liest SMILES und Molfiles, auch das Molfile aus der ChemDraw-Zwischenablage. Export als Molfile, SMILES, SVG.
+Valenzfehler sind rot markiert. Gut 0,4 s nach der letzten Änderung ziehen Kennungen, Stoffdaten und Vorhersagen nach.
+Keilbindungen unterstützen Chiralität an tetraedrischen Zentren; E/Z-Stereochemie und CDX sind noch nicht vollständig unterstützt.
 
 **Spektren:** ¹H (Verschiebung aus der ¹H-Schalentabelle aus NMRShiftDB2, Kopplungen und Multipletts wie in der
-Simulation), ¹³C (Schalentabelle), MS-Isotopenmuster für [M]⁺, [M+H]⁺, [M+Na]⁺ und erwartete IR-Banden.
+Simulation), ¹³C (Schalentabelle), MS-Isotopenmuster für [M]⁺, [M+H]⁺, [M+Na]⁺ und erwartete IR-Banden mit qualitativer
+Bandenbreite, Intensität und charakteristischer Form. NMR zeigt zusammenhängende Lorentzlinien mit einstellbarer
+Halbwertsbreite (Hz); IR zeigt eine schematische relative Absorptionskurve der erwarteten Gruppenbanden.
+Die IR-Lage, -Breite und -Intensität sind Näherungen und kein berechnetes vollständiges Schwingungsspektrum.
+In den ¹H- und ¹³C-Reitern stehen die vorhergesagten Verschiebungen zusätzlich direkt an den zugehörigen Atomen.
 **Mit Messung vergleichen** legt das im NMR-Reiter geöffnete ¹H- oder ¹³C-Spektrum darüber und nennt je Signal den
 nächsten Messpeak und die Abweichung.
+Bei ausgewähltem IR-Spektrum wird die aktuelle Messkurve aus dem IR-Reiter überlagert. Messung und Vorhersage
+werden separat normiert und gemeinsam als Absorption oder Transmission dargestellt.
 
 **Referenzen:** gemessene ¹H- und ¹³C-Signale aus NMRShiftDB2 (lokal, über den InChIKey), auf Klick IR- und
 Massenspektrum sowie Siede- und Schmelzpunkt aus dem NIST Chemistry WebBook (über die CAS-Nummer, nur Einzelabruf, Daten

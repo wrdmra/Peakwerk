@@ -288,12 +288,21 @@ class MolView(QtWidgets.QWidget):
         win.statusBar().showMessage(tr("Referenz gezeigt: {0}").replace("{0}", f"{ref.title} ({ref.source})"), 8000)
 
     def compare(self) -> None:
-        """Vorhersage über das im NMR-Reiter geöffnete 1H- oder 13C-Spektrum legen."""
+        """Vorhersage mit einer geöffneten NMR- oder IR-Messung überlagern."""
         views = getattr(self.window(), "views", None)
-        spec = getattr(views[0], "spec", None) if views else None
         if self.molecule is None:
             self.status.setText(tr("Zuerst ein Molekül anzeigen."))
-        elif spec is None or spec.nucleus not in ("1H", "13C"):
+            return
+        if self.spectra.tabs.currentWidget() is self.spectra.pages["IR"]:
+            ir = views[1] if views and len(views) > 1 else None
+            data = ir.measurement_absorbance() if ir is not None else ([], [])
+            if self.spectra.overlay_ir(*data):
+                self.status.setText(tr("Messung überlagert: {0}").replace("{0}", "IR"))
+            else:
+                self.status.setText(tr("Im IR-Reiter ist kein vergleichbares IR-Spektrum geöffnet."))
+            return
+        spec = getattr(views[0], "spec", None) if views else None
+        if spec is None or spec.nucleus not in ("1H", "13C"):
             self.status.setText(tr("Im NMR-Reiter ist kein 1H- oder 13C-Spektrum geöffnet."))
         else:
             self.spectra.overlay(spec.ppm, spec.real, spec.nucleus)
