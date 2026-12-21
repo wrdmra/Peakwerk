@@ -333,6 +333,7 @@ class MainWindow(QtWidgets.QMainWindow):
         nmr, ir, ms = self.views[:3]
         self.probe_label.setText(tr("Molekül: {0}").replace("{0}", probe.label(m)) if m else "")
         self.probe_label.setToolTip(m.smiles if m else "")
+        nmr.panel2d.redraw()  # erwartete Kreuzpeaks folgen dem Molekül
         for field, value, after in ((nmr.smiles, m.smiles if m else "", nmr._struct_changed),
                                     (ir.smiles, m.smiles if m else "", ir._struct),
                                     (ms.formula, m.formula if m else "", ms.calc_ea)):

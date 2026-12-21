@@ -284,18 +284,18 @@ def pick_peaks(x: np.ndarray, y: np.ndarray, rel: float = 0.05, merge: float = 0
 
 
 def compare(pred_signals: list[Signal], measured_peaks_ppm: list[float], tol: float) -> list[dict]:
-    """Je Signal der nächste Messpeak: ``{"index", "delta", "peak", "diff"}`` (``peak``/``diff`` = ``None`` ohne Peak innerhalb ``tol``;
-    ``diff`` = gemessen − vorhergesagt). Zuordnung gierig nach kleinstem Abstand, jeder Peak höchstens einmal.
-    # shortcut: keine Optimierung der Gesamtzuordnung (Hungarian) und keine Intensitäts-/H-Zahl-Prüfung, bei dichten Spektren nachrüsten"""
-    pairs = sorted((abs(p - s.delta), i, j) for i, s in enumerate(pred_signals) for j, p in enumerate(measured_peaks_ppm))
+    """Je Signal der zugeordnete Messpeak: ``{"index", "delta", "peak", "diff"}`` (``peak``/``diff`` = ``None`` ohne Partner
+    innerhalb ``tol``; ``diff`` = gemessen − vorhergesagt). Gesamtoptimum (``linear_sum_assignment``): möglichst viele
+    Paare, darunter die kleinste Summe |Δδ|; jeder Peak höchstens einmal.
+    # shortcut: keine Intensitäts-/H-Zahl-Prüfung in der Zuordnung, bei dichten ¹H-Spektren nachrüsten"""
     got: dict[int, int] = {}
-    used: set[int] = set()
-    for d, i, j in pairs:
-        if d > tol:
-            break
-        if i not in got and j not in used:
-            got[i] = j
-            used.add(j)
+    if pred_signals and measured_peaks_ppm:
+        from scipy.optimize import linear_sum_assignment
+
+        d = np.abs(np.subtract.outer([s.delta for s in pred_signals], np.asarray(measured_peaks_ppm, float)))
+        allowed = d <= tol
+        big = 1.0 + tol * len(pred_signals)  # ein verbotenes Paar kostet mehr als alle erlaubten zusammen
+        got = {int(i): int(j) for i, j in zip(*linear_sum_assignment(np.where(allowed, d, big))) if allowed[i, j]}
     return [{"index": i, "delta": s.delta, "peak": measured_peaks_ppm[got[i]] if i in got else None,
              "diff": measured_peaks_ppm[got[i]] - s.delta if i in got else None}
             for i, s in enumerate(pred_signals)]

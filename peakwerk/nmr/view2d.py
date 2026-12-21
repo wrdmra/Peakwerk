@@ -142,7 +142,16 @@ class Nmr2DPanel:
         self.proj_mode.setToolTip(tr("Was oben und links gezeigt wird; ohne 1D-Spektrum der Probe: Betrag-Maximum"))
         self.proj_mode.currentIndexChanged.connect(lambda _: self.ds and self._projections())
         f.addRow("Projektionen", self.proj_mode)
+        self.predicted = QtWidgets.QCheckBox(tr("Erwartete Kreuzpeaks (Struktur)"))
+        self.predicted.setToolTip(tr("HSQC, HMBC (2J/3J) und COSY aus dem Molekül im Molekül-Reiter. Rechteck: Streuung der "
+                                     "vorhergesagten Verschiebungen."))
+        self.predicted.toggled.connect(self.redraw)
+        f.addRow(self.predicted)
+        self.predicted_note = ui.muted("")
+        self.predicted_note.setWordWrap(True)
+        self._pred_items: list = []
         v.addLayout(f)
+        v.addWidget(self.predicted_note)  # im Formularlayout würde die umbrochene Zeile abgeschnitten
         reser = QtWidgets.QPushButton("Aus SER neu verarbeiten (Betrag)")
         reser.clicked.connect(self._reprocess)
         v.addWidget(reser)
@@ -224,6 +233,7 @@ class Nmr2DPanel:
         for it in self._reg_items:
             self.main.removeItem(it)
         self._reg_items = []
+        self._draw_predicted()
         ref = ds.regions[0][4] if ds.regions and ds.regions[0][4] else 1.0
         self.reg_table.setRowCount(len(ds.regions))
         for r, (a, b, c, d, val) in enumerate(ds.regions):
@@ -240,6 +250,34 @@ class Nmr2DPanel:
             for c, val in enumerate((f"{p.f2:.3f}", f"{p.f1:.2f}" if s.nuc1 != "1H" else f"{p.f1:.3f}",
                                      "+" if p.height > 0 else "−", f"{p.volume / vmax:.3f}")):
                 self.table.setItem(r, c, QtWidgets.QTableWidgetItem(val))
+
+    def _draw_predicted(self) -> None:
+        for it in self._pred_items:
+            self.main.removeItem(it)
+        self._pred_items = []
+        note, s = "", self.ds.spec
+        if self.predicted.isChecked():
+            m = getattr(self.side.window(), "probe_molecule", lambda: (None, None))()[0]
+            if m is None:
+                note = tr("Kein Molekül im Molekül-Reiter.")
+            elif s.kind not in ("HSQC", "HMBC", "COSY") or (s.nuc2, s.nuc1) != ("1H", "1H" if s.kind == "COSY" else "13C"):
+                note = tr("Nur für ¹H-HSQC, -HMBC und -COSY.")
+            else:
+                from ..mol import twod
+
+                try:
+                    peaks = [p for p in twod.cross_peaks(m) if p["type"] == s.kind]
+                except ValueError as e:
+                    peaks, note = [], str(e)
+                for p in peaks:
+                    box = QtWidgets.QGraphicsRectItem(p["f2"] - p["sd2"], p["f1"] - p["sd1"], 2 * p["sd2"], 2 * p["sd1"])
+                    box.setPen(pg.mkPen((230, 126, 34, 200), width=1.2, cosmetic=True, style=QtCore.Qt.PenStyle.DashLine))
+                    box.setToolTip(p["text"])
+                    self.main.addItem(box, ignoreBounds=True)
+                    self._pred_items.append(box)
+                note = note or tr("{n} erwartete Kreuzpeaks (orange)").format(n=len(peaks))
+        self.predicted_note.setText(note)
+        self.predicted_note.setVisible(bool(note))
 
     def _projections(self) -> None:
         s = self.ds.spec

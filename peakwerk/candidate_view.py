@@ -2,12 +2,14 @@
 
 from .i18n import tr, translated_items
 from dataclasses import replace
+import math
 import sqlite3
 
 from PySide6 import QtCore, QtGui, QtWidgets as W
 
 from . import candidates, substances
 from .ir import library as ir_library
+from .ms import core as mscore
 from .nmr import core, library as nmr_library
 
 
@@ -45,6 +47,134 @@ def spectra(nmr):
             count = len(data.c)
         notes.append(f"{nucleus}  {ds.spec.path} ({count} Signale)")
     return data, notes
+
+
+def measurements(nmr=None, ir=None, ms=None, cif=None):
+    """(Messwerte, Hinweise) aus den übergebenen Reitern; ``None``: nicht verwenden."""
+    data, notes = spectra(nmr) if nmr is not None else (candidates.Measurements(), [])
+    if ir is not None:
+        data.groups = [g for g in ir.res["groups"] if g["p"] >= 0.5]
+        notes.append(f"IR  {ir.path} ({len(data.groups)} Gruppen ab p = 0,5)")
+        if ir.formula.text().strip():
+            notes.append(f"IR wurde mit Formelvorgabe {ir.formula.text()} ausgewertet.")
+        for g in data.groups:
+            bands = ", ".join(str(e["cm-1"]) for e in g.get("evidence", []))
+            notes.append(f"{g['group']} (p = {g['p']:.2f})" + (f"  {bands} cm⁻¹" if bands else ""))
+    if ms is not None:
+        data.formula = ms.formula.text().strip()
+        data.found = ms._found()
+        if ms.found.text().strip() and data.found is None:
+            raise ValueError("Ungültiges m/z im MS-Reiter.")
+        data.adduct, data.tolerance = ms.adduct.currentText(), ms.tol.value()
+    if cif is not None:
+        from .cif import core as cif_core, molecules
+
+        struct = cif_core.structure(cif.d, cif.lps)
+        data.crystal = molecules.components(struct) if struct else []
+        notes.append(f"Kristall  {cif.path} ({len(data.crystal)} verschiedene Moleküle). "
+                     "Die Spezies im Kristall muss nicht die in Lösung sein.")
+    return data, notes
+
+
+class CheckDialog(W.QDialog):
+    """Ergebnisblatt „Struktur prüfen“: alle Messungen der Probe gegen das Molekül."""
+
+    COLORS = {"passt": "#1e7b34", "widerspricht": "#b03a2e", "offen": "#7a7a7a"}
+
+    def __init__(self, window, molecule):
+        super().__init__(window, windowTitle=tr("Struktur prüfen"))
+        self.resize(940, 620)
+        self.window, self.molecule = window, molecule
+        layout = W.QVBoxLayout(self)
+        self.summary = W.QLabel(wordWrap=True, textFormat=QtCore.Qt.TextFormat.PlainText)
+        layout.addWidget(self.summary)
+        self.table = W.QTableWidget(0, 3)
+        self.table.setHorizontalHeaderLabels(translated_items(["Befund", "Methode", "Begründung"]))
+        self.table.setEditTriggers(W.QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.setSelectionBehavior(W.QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.verticalHeader().hide()
+        self.table.setWordWrap(True)
+        header = self.table.horizontalHeader()
+        header.setSectionResizeMode(0, W.QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(1, W.QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(2, W.QHeaderView.ResizeMode.Stretch)
+        header.sectionResized.connect(lambda *_: self.table.resizeRowsToContents())
+        self.table.cellDoubleClicked.connect(self.goto)
+        layout.addWidget(self.table)
+        footer = W.QDialogButtonBox()
+        footer.addButton(tr("Neu prüfen"), W.QDialogButtonBox.ButtonRole.ActionRole).clicked.connect(self.run)
+        footer.addButton(tr("Als Text kopieren"), W.QDialogButtonBox.ButtonRole.ActionRole).clicked.connect(self.copy_report)
+        footer.addButton(tr("Schließen"), W.QDialogButtonBox.ButtonRole.RejectRole).clicked.connect(self.reject)
+        layout.addWidget(footer)
+        self.run()
+
+    def run(self):
+        from .mol import check
+
+        window = self.window
+        nmr, ir, ms = window.views[:3]
+        from .cif.view import CifView
+        cif = next((v for v in window.views if isinstance(v, CifView)), None)
+        self.nmr, self.findings, notes = nmr, [], []
+        self.data = candidates.Measurements()
+        try:
+            use_ms = window.belongs(ms) and bool(ms.found.text().strip() or ms.formula.text().strip())
+            self.data, notes = measurements(
+                nmr if nmr.sets and window.belongs(nmr) else None,
+                ir if ir.res and window.belongs(ir) else None,
+                ms if use_ms else None,
+                cif if cif is not None and cif.d and window.belongs(cif) else None)
+            # aus dem Molekül vorbelegte Formel ist keine Messung und würde sich selbst bestätigen
+            if self.data.formula == window._probe_auto.get(id(ms.formula)):
+                self.data.formula = ""
+            if self.data.formula:
+                self.data.formula = mscore.hill(mscore.parse_formula(self.data.formula))
+            if self.data.found is not None and not (math.isfinite(self.data.found) and self.data.found > 0):
+                raise ValueError("Positives, endliches m/z im MS-Reiter eintragen.")
+            self.findings = check.check(self.molecule, self.data)
+        except (ValueError, OSError, KeyError) as exc:
+            self.summary.setText(str(exc))
+            self.table.setRowCount(0)
+            return
+        counts = {s: sum(f["status"] == s for f in self.findings) for s in check.ORDER}
+        unpicked = [d.spec.kind for d in (nmr._sample_sets()[1] if window.belongs(nmr) else [])
+                    if hasattr(d.spec, "kind") and d.spec.kind in ("COSY", "HSQC", "HMBC") and not d.peaks]
+        if unpicked:
+            notes = notes + [tr("{x}: noch keine Kreuzpeaks gepickt, daher nicht bewertet.").format(x=", ".join(unpicked))]
+        excluded = window.excluded()
+        self.notes = notes + ([tr("Nicht verwendet: {x}").format(x=", ".join(excluded))] if excluded else [])
+        self.head = tr("{name}: {w} widerspricht · {o} offen · {p} passt").format(
+            name=" · ".join(x for x in (self.molecule.name, self.molecule.formula) if x),
+            w=counts["widerspricht"], o=counts["offen"], p=counts["passt"])
+        self.summary.setText("\n".join([self.head, tr("Hinweise, kein Strukturbeweis. Doppelklick springt zum NMR-Signal."),
+                                        *self.notes]))
+        self.table.setRowCount(len(self.findings))
+        for i, f in enumerate(self.findings):
+            for j, text in enumerate((tr(f["status"]), f["method"], f["text"])):
+                item = W.QTableWidgetItem(text)
+                if j == 0:
+                    item.setForeground(QtGui.QColor(self.COLORS[f["status"]]))
+                if f["target"]:
+                    item.setToolTip(tr("Doppelklick: im NMR-Reiter anzeigen"))
+                self.table.setItem(i, j, item)
+        self.table.resizeRowsToContents()
+
+    def goto(self, row, _col=0):
+        target = self.findings[row]["target"] if 0 <= row < len(self.findings) else None
+        if target and self.nmr.goto(target, self.data.spectra.get(target[0])):
+            self.window.tabs.setCurrentWidget(self.nmr)
+
+    def report_text(self):
+        lines = [self.head, *self.notes]
+        for status in ("widerspricht", "offen", "passt"):
+            rows = [f for f in self.findings if f["status"] == status]
+            if rows:
+                lines += ["", tr(status).upper(), *(f"{f['method']}\t{f['text']}" for f in rows)]
+        return "\n".join(lines)
+
+    def copy_report(self):
+        if self.findings:
+            W.QApplication.clipboard().setText(self.report_text())
 
 
 class CandidateDialog(W.QDialog):
@@ -205,28 +335,10 @@ class CandidateDialog(W.QDialog):
     def evaluate(self):
         self.clear()
         try:
-            data, notes = spectra(self.nmr) if self.use_nmr.isChecked() else (candidates.Measurements(), [])
-            if self.use_ir.isChecked():
-                data.groups = [g for g in self.ir.res["groups"] if g["p"] >= 0.5]
-                notes.append(f"IR  {self.ir.path} ({len(data.groups)} Gruppen ab p = 0,5)")
-                if self.ir.formula.text().strip():
-                    notes.append(f"IR wurde mit Formelvorgabe {self.ir.formula.text()} ausgewertet.")
-                for g in data.groups:
-                    bands = ", ".join(str(e["cm-1"]) for e in g.get("evidence", []))
-                    notes.append(f"{g['group']} (p = {g['p']:.2f})" + (f"  {bands} cm⁻¹" if bands else ""))
-            if self.use_ms.isChecked():
-                data.formula = self.ms.formula.text().strip()
-                data.found = self.ms._found()
-                if self.ms.found.text().strip() and data.found is None:
-                    raise ValueError("Ungültiges m/z im MS-Reiter.")
-                data.adduct, data.tolerance = self.ms.adduct.currentText(), self.ms.tol.value()
-            if self.use_cif.isChecked():
-                from .cif import core as cif_core, molecules
-
-                struct = cif_core.structure(self.cif.d, self.cif.lps)
-                data.crystal = molecules.components(struct) if struct else []
-                notes.append(f"Kristall  {self.cif.path} ({len(data.crystal)} verschiedene Moleküle). "
-                             "Die Spezies im Kristall muss nicht die in Lösung sein.")
+            data, notes = measurements(self.nmr if self.use_nmr.isChecked() else None,
+                                       self.ir if self.use_ir.isChecked() else None,
+                                       self.ms if self.use_ms.isChecked() else None,
+                                       self.cif if self.use_cif.isChecked() else None)
             entries = self.entries(notes)
             self.results, errors = candidates.rank(entries, data, generate_isomers=self.generate.isChecked(),
                                                    use_2d=self.use_2d.isChecked())
