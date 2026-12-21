@@ -272,6 +272,12 @@ SMILES-Felder (NMR, IR), die MS-Summenformel und die Kandidatenliste (Eingaben b
 und bekannten Werten in der Substanzbibliothek gespeichert und erscheint in Probenbericht und Publikationsexport (Strukturbild,
 Kennungen, Tabelle bekannter und vorhergesagter Werte mit Quelle).
 
+**Struktur prüfen** (Knopf rechts oben): ein Ergebnisblatt für alle Messungen der Probe (¹H, ¹³C, 2D, MS, IR,
+Kristall), sortiert nach widerspricht / offen / passt, je Zeile mit Messwert, Erwartung und Toleranz; Doppelklick springt
+zum NMR-Signal, „Als Text kopieren“ übernimmt das Blatt. ¹H/¹³C werden gemeinsam optimal zugeordnet (bis 0,3 bzw.
+5 ppm passt, bis doppelt so weit offen). Eine aus dem Molekül vorbelegte Summenformel zählt nicht als Messung; 2D zählt
+erst mit gepickten Kreuzpeaks. Es sind Hinweise, kein Beweis und keine Prozentzahl (Abnahme: `docs/VALIDIERUNG.md`).
+
 ## NMR
 
 - **Öffnen:** Probenordner (mit den Experimentnummern 1, 2, …) oder einzelnes Experiment wählen bzw. ins Fenster ziehen.
@@ -399,6 +405,10 @@ oben und links, sonst die Maximalprojektion.
   Gruppenvorschlag; je H-Signal Kohlenstoff, COSY-Partner und HMBC-Kohlenstoffe; dazu eine C/H-Bilanz.
   DEPT wird automatisch auf das 13C ausgerichtet (es zeigt kein Lösungsmittelsignal).
 - Ohne `pdata/1/2rr` wird die SER verarbeitet (Betragsspektrum, Vorzeichen gehen dabei verloren).
+
+**Erwartete Kreuzpeaks (Struktur):** legt HSQC-, HMBC- (2J/3J) bzw. COSY-Marken aus dem Molekül des Molekül-Reiters über
+das gemessene Spektrum (orange, Rechteck = Streuung der vorhergesagten Verschiebungen; ohne OH/NH, ohne geminale und
+Fernkopplungen).
 
 ## Auswertung speichern
 

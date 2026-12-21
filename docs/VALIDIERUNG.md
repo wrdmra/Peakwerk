@@ -311,3 +311,24 @@ y0 = 2,9 / 13,5 / 23,0 → x0 = 0,72 / 6,21 / 11,13, s_x0 = 0,26 / 0,24 / 0,26, 
 ≤ 0,006). Interner Standard: von Hand gerechnetes Beispiel (Rechnung im Test), 10,00 ± 9,46 mg/mL.
 Offen: kein echter Kalibriersatz eines Geräts geprüft; Mehrkanal-CSV nur mit erzeugten Dateien. Unsicherheit der
 Standards, der Verdünnung und der ISTD-Zugabe ist nicht enthalten.
+## R3 Strukturprüfung (22. Dezember 2026)
+
+Je Stoff die richtige Struktur und zwei Konstitutionsisomere durch `mol/check.py`; „vorn“ = echt besser als beide
+(erst Zahl der Widersprüche, dann mittlere |Δδ|/Toleranz, fehlende Partner zählen 2; ¹H 0,3 ppm, ¹³C 5 ppm).
+
+**Zirkelschluss:** Die Vorhersagetabellen stammen aus NMRShiftDB2, und **alle zehn Messstoffe stehen dort auch** (gleiche
+Konnektivität). Unabhängig sind nur die Messwerte, nicht die Vorhersage; für unbekannte Stoffe sind die Zahlen deutlich
+schlechter zu erwarten. Die Toleranzstufen wurden vor dieser Messung festgelegt und nicht daran angepasst.
+
+**Eigene Messungen** (9 × BMRB-¹H in D₂O aus `aprogram_refdata/basis.json`, Ibuprofen ¹H/¹³C aus `tests/data`; H-Zahlen wie
+im Programm ohne Kalibrierung nicht bewertet): p-Kresol, Leucin, Phenylalanin, Valin, Alanin, Milchsäure,
+Propionsäure, 4-Hydroxybenzoesäure, Acetophenon, Ibuprofen.
+
+- Widersprüche, dann Abweichung: **richtige Struktur vorn in 9 von 10.** Fehlfall Phenylalanin (1 Widerspruch, das
+  Isomer 3-Amino-2-phenylpropansäure 0).
+- Nur Abweichung: 10 von 10. Nur ¹H (außer Ibuprofen) trennt schwach: bei Valin, Leucin, 4-HBA und Ibuprofen hat auch
+  ein Isomer keinen Widerspruch.
+
+**NMRShiftDB2-Werte (reiner Zirkelschluss, nur Plausibilität):** 9 von 10 (Fehlfall Coffein: 4 Widersprüche wie das
+Isomer Isocaffein); nur Abweichung 8 von 10 (Aspirin, Coffein). Die richtige Struktur hat bei Coffein, Menthol und
+Benzylalkohol 3–5 Widersprüche: ein Widerspruch allein widerlegt eine Struktur nicht.

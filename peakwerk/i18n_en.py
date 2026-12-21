@@ -1281,4 +1281,76 @@ EN.update({
     'unter Nachweisgrenze': 'below the limit of detection',
     'unter Bestimmungsgrenze': 'below the limit of quantitation',
     'außerhalb des Kalibrierbereichs': 'outside the calibration range',
+    'Struktur prüfen':
+        'Check structure',
+    'Alle Messungen der Probe gegen dieses Molekül prüfen':
+        'Check all measurements of the sample against this molecule',
+    'Befund':
+        'Result',
+    'Neu prüfen':
+        'Check again',
+    'Nicht verwendet: {x}':
+        'Not used: {x}',
+    '{name}: {w} widerspricht · {o} offen · {p} passt':
+        '{name}: {w} contradicting · {o} open · {p} matching',
+    'Hinweise, kein Strukturbeweis. Doppelklick springt zum NMR-Signal.':
+        'Hints, not proof of structure. Double-click jumps to the NMR signal.',
+    'Doppelklick: im NMR-Reiter anzeigen':
+        'Double-click: show in the NMR tab',
+    'passt':
+        'match',
+    'offen':
+        'open',
+    'widerspricht':
+        'contradicts',
+    'Erwartete Kreuzpeaks (Struktur)':
+        'Expected cross peaks (structure)',
+    'HSQC, HMBC (2J/3J) und COSY aus dem Molekül im Molekül-Reiter. Rechteck: Streuung der vorhergesagten Verschiebungen.':
+        'HSQC, HMBC (2J/3J) and COSY from the molecule in the Molecule tab. Rectangle: scatter of the predicted shifts.',
+    'Kein Molekül im Molekül-Reiter.':
+        'No molecule in the Molecule tab.',
+    'Nur für ¹H-HSQC, -HMBC und -COSY.':
+        'Only for ¹H HSQC, HMBC and COSY.',
+    '{n} erwartete Kreuzpeaks (orange)':
+        '{n} expected cross peaks (orange)',
+    'Streuung ±{sd}':
+        'scatter ±{sd}',
+    'ohne Streuungsangabe':
+        'no scatter given',
+    'erwartet {x} ppm ({spread}, Toleranz ±{tol})':
+        'expected {x} ppm ({spread}, tolerance ±{tol})',
+    '{label}: gemessen {x} ppm, {expected}, Δ {d} ppm':
+        '{label}: measured {x} ppm, {expected}, Δ {d} ppm',
+    'außerhalb der Toleranz':
+        'outside tolerance',
+    'Integral {a} H statt {b} H':
+        'integral {a} H instead of {b} H',
+    'kein Signal; austauschbar, evtl. nicht sichtbar':
+        'no signal; exchangeable, may be invisible',
+    'kein eigenes Signal; vermutlich überlagert':
+        'no separate signal; probably overlapped',
+    'kein Signal; Vorhersage zu unsicher für einen Widerspruch':
+        'no signal; prediction too uncertain to count as contradiction',
+    'kein Signal gefunden':
+        'no signal found',
+    'zweites Signal zu {x} ppm (z. B. diastereotope H, Verunreinigung)':
+        'second signal for {x} ppm (e.g. diastereotopic H, impurity)',
+    'evtl. das austauschbare H':
+        'possibly the exchangeable H',
+    'ohne Gegenstück in der Vorhersage':
+        'no counterpart in the prediction',
+    ', nächstes erwartetes {x} ppm (Toleranz ±{tol})':
+        ', nearest expected {x} ppm (tolerance ±{tol})',
+    'Signal {x} ppm: {why}{hint}':
+        'Signal {x} ppm: {why}{hint}',
+    'erwartet {x} cm⁻¹':
+        'expected {x} cm⁻¹',
+    'gemessen {x} cm⁻¹':
+        'measured {x} cm⁻¹',
+    'gemessen {a}, berechnet {b}':
+        'measured {a}, calculated {b}',
+    '(Toleranz F2 ±{a}, F1 ±{b} ppm)':
+        '(tolerance F2 ±{a}, F1 ±{b} ppm)',
+    '{x}: noch keine Kreuzpeaks gepickt, daher nicht bewertet.':
+        '{x}: no cross peaks picked yet, therefore not evaluated.',
 })

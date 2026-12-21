@@ -10,8 +10,8 @@ from .. import ui
 from ..i18n import tr
 from ..plot import make_plot
 from . import core, spectra
+from .check import NMR_TOL
 
-NMR_TOL = {"1H": 0.3, "13C": 5.0}  # ppm: größter Abstand Vorhersage–Messpeak für eine Zuordnung
 _PEAK = {"1H": dict(rel=0.05, merge=0.05), "13C": dict(rel=0.08, merge=0.0)}  # Peaksuche in der Messung
 _COLORS = ("#d1495b", "#2e86ab", "#3a7d44")
 _MEASURED = "#9a9892"

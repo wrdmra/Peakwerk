@@ -114,7 +114,8 @@ class MolView(QtWidgets.QWidget):
         self.data_note = ui.muted("")
         self.data_note.setWordWrap(True)
         side = ui.inspector(
-            ui.column(ui.button("Aus Zwischenablage einfügen", self.paste),
+            ui.column(ui.button("Struktur prüfen", self.check, "Alle Messungen der Probe gegen dieses Molekül prüfen"),
+                      ui.button("Aus Zwischenablage einfügen", self.paste),
                       ui.button("Molfile/SDF öffnen …", self.open_dialog),
                       ui.button("Als Molfile speichern …", self.save_dialog)),
             ui.Section("Kennungen", ui.column(ui.muted(tr("Klick auf einen Wert kopiert ihn.")), form)),
@@ -312,6 +313,21 @@ class MolView(QtWidgets.QWidget):
             m = max(ref.y) or 1.0
             item.setOpts(x=list(ref.x), height=[-0.5 * top * y / m for y in ref.y], width=width)
         win.statusBar().showMessage(tr("Referenz gezeigt: {0}").replace("{0}", f"{ref.title} ({ref.source})"), 8000)
+
+    def check(self) -> None:
+        """Ergebnisblatt: alle geöffneten Messungen der Probe gegen das Molekül."""
+        win = self.window()
+        if self.molecule is None or not getattr(win, "views", None):
+            self.status.setText(tr("Zuerst ein Molekül anzeigen."))
+            return
+        from ..candidate_view import CheckDialog
+
+        old = getattr(self, "_check", None)
+        if old is not None:
+            old.close()
+            old.deleteLater()
+        self._check = CheckDialog(win, self.molecule)
+        self._check.show()  # nicht modal: neben den Spektren offen lassen
 
     def compare(self) -> None:
         """Vorhersage mit einer geöffneten NMR- oder IR-Messung überlagern."""
