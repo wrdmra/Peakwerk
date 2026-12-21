@@ -31,6 +31,8 @@ Der PDF-Bericht wird mit Strg+P erstellt.""",
 Öffne CSV/TXT/ASC-Dateien oder AIA/ANDI-CDF-Dateien; Zeit in Minuten oder Sekunden wird erkannt.
 Peaks werden anhand des Signal-Rausch-Verhältnisses erkannt und ihre Grenzen, Flächen und Flächen-% in einer Tabelle angezeigt.
 Zeitfenster, Totzeit und Mindestfläche lassen sich festlegen; bei chiraler Phase werden ee und Auflösung Rs bestimmt.
+„Quantifizieren …“ legt je Substanz eine Kalibriergerade an (extern oder mit internem Standard) und gibt den Gehalt der Probe mit 95-%-Bereich aus.
+Weitere Chromatogramme lassen sich überlagern; bei mehreren Signalspalten ist der Detektorkanal wählbar.
 Die Tabelle kann für Excel kopiert werden; der PDF-Bericht wird mit Strg+P erstellt und Einstellungen werden in der .aprog-Auswertung gespeichert.""",
     "ThermalView": """Die Thermoanalyse wertet thermogravimetrische TGA- und DSC-Messungen aus.
 Öffne CSV- oder TXT-Exporte des Geräts; Temperatur-, Masse- und Wärmestromspalten werden anhand der Kopfzeile erkannt.
@@ -132,6 +134,8 @@ Create the PDF report with Ctrl+P.""",
 Open CSV/TXT/ASC or AIA/ANDI CDF files; time in minutes or seconds is recognised.
 Peaks are detected from the signal-to-noise ratio and their boundaries, areas and area percentages are displayed in a table.
 Time window, dead time and minimum area can be specified; for chiral phases, ee and resolution Rs are calculated.
+"Quantify …" sets up a calibration line per substance (external or internal standard) and reports the sample content with its 95% interval.
+Further chromatograms can be overlaid; with several signal columns the detector channel can be chosen.
 The table can be copied to Excel; create a PDF report with Ctrl+P, and settings are saved in the .aprog analysis.""",
     "ThermalView": """Thermal analysis evaluates thermogravimetric TGA and DSC measurements.
 Open CSV or TXT instrument exports; temperature, mass and heat-flow columns are recognised by their headers.

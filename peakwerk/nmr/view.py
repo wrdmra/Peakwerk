@@ -494,6 +494,8 @@ class NmrView(QtWidgets.QWidget):
                  "Wie TopSpin dcon: überlappende Signale als Lorentz/Gauß-Linien anpassen → Fläche je Linie"),
                 ("Serie: Integrale in allen Spektren", self._series,
                  "Gleiche Integralbereiche in allen 1D-Spektren dieses Kerns, je Spektrum relativ zu Bereich 1"),
+                ("Reaktionsverfolgung …", lambda: self.window()._tool("reaction_dialog"),
+                 "Umsatz gegen Zeit aus der Serie: k, Halbwertszeit, Ordnung"),
                 ("T1/T2 aus der Serie", self._t1,
                  "T1 (vdlist): I0·(1 − 2A·exp(−t/T1)); T2 (vclist): I0·exp(−t/T2) – je Integralbereich"),
                 ("Restlösungsmittel quantifizieren", self._residuals,

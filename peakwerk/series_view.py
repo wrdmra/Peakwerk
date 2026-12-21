@@ -55,6 +55,8 @@ class SeriesDialog(W.QDialog):
         sel = W.QHBoxLayout()
         sel.addWidget(ui.button("Einstellung dieser Probe auf Auswahl anwenden", self.apply_to_selection))
         sel.addWidget(ui.button("Auswahl auf Reihen-Vorlage zurücksetzen", lambda: self.apply_to_selection(reset=True)))
+        sel.addWidget(ui.button("Verdünnung / ISTD-Konzentration …", self.set_sample_amounts,
+                                "HPLC/GC: Werte der ausgewählten Proben für die Quantifizierung"))
         sel.addStretch()
         lay.addLayout(sel)
         low = W.QHBoxLayout()
@@ -95,6 +97,8 @@ class SeriesDialog(W.QDialog):
             self.output.setPlainText(tr("Keine Probe ausgewählt."))
             return
         own = json.loads(json.dumps(series.template_for(self.ser, src))) if not reset else None
+        if own and own.get("chrom", {}).get("quant") == self.ser["template"].get("chrom", {}).get("quant"):
+            own.get("chrom", {}).pop("quant", None)  # sonst bliebe die alte Kalibrierung an der Probe hängen
         for r in rows:
             s = self.ser["samples"][r]
             if reset:
@@ -120,8 +124,11 @@ class SeriesDialog(W.QDialog):
     def refresh(self):
         series.fill(self.ser)  # alte Sitzungen: Vorlage für neue Methoden ergänzen
         ms = series.active(self.ser)
+        shown = json.loads(json.dumps(self.ser["template"]))
+        if quant := shown.get("chrom", {}).get("quant"):  # Kalibrierpunkte nicht in die Kopfzeile
+            shown["chrom"]["quant"] = ", ".join(s["name"] for s in quant["substances"]) + f" ({quant['unit']})"
         self.template.setText("Vorlage: " + " · ".join(
-            f"{series.LABELS[m]} {json.dumps(self.ser['template'].get(m, {}), ensure_ascii=False)}" for m in ms)
+            f"{series.LABELS[m]} {json.dumps(shown.get(m, {}), ensure_ascii=False)}" for m in ms)
             + f"\nReferenz: {self.ser.get('reference') or 'keine (in der Liste wählen)'}")
         row = self.table.currentRow()
         chosen = self.selected_rows()
@@ -223,7 +230,11 @@ class SeriesDialog(W.QDialog):
         self.ser["template"] = {"nmr": {"total_h": nmr.total_h.value()},
                                 "ir": {"prom": ir.prom.value(), "baseline": ir.base.isChecked(), "atr": ir.atr.isChecked()},
                                 "chrom": {"t_from": chrom.t_from.value(), "t_to": chrom.t_to.value(),
-                                          "min_pct": chrom.min_pct.value(), "snr": chrom.snr.value()},
+                                          "min_pct": chrom.min_pct.value(), "snr": chrom.snr.value(),
+                                          "channel": chrom.column(), "dilution": chrom.dilution.value(),
+                                          "istd_conc": chrom.istd_conc.value(),
+                                          "quant": json.loads(json.dumps(chrom.quant))
+                                          if chrom.quant["substances"] else None},
                               "uv": {"lo": uv.lo.value(), "rel": uv.rel.value()},
                               "thermal": {"kind": "auto", "min_loss": thermal.min_loss.value(),
                                           "rate": thermal.rate.value(), "mass": thermal.mass.value(),
@@ -232,6 +243,28 @@ class SeriesDialog(W.QDialog):
                                       "instr": xrd.instr.value(), "k": xrd.k.value()}}
         self.output.setPlainText(tr("Vorlage aus den Reitern übernommen. Vor dem Auswerten mit „Vorschau“ an einer "
                                  "Probe prüfen. Geänderte Parameter werten die betroffenen Methoden neu aus."))
+        self.refresh()
+
+    def set_sample_amounts(self, _checked=False, values: tuple[float, float] | None = None):
+        """Verdünnungsfaktor und ISTD-Konzentration der ausgewählten Proben (Abweichung von der Vorlage)."""
+        rows = self.selected_rows()
+        if not rows:
+            self.output.setPlainText(tr("Keine Probe ausgewählt."))
+            return
+        if values is None:
+            now = series.template_for(self.ser, self.ser["samples"][rows[0]])["chrom"]
+            dilution, ok = W.QInputDialog.getDouble(self, tr("HPLC/GC"), tr("Verdünnungsfaktor"),
+                                                    now.get("dilution", 1.0), 1e-6, 1e9, 4)
+            if not ok:
+                return
+            conc, ok = W.QInputDialog.getDouble(self, tr("HPLC/GC"), tr("ISTD-Konzentration der Probe"),
+                                                now.get("istd_conc", 0.0), 0, 1e9, 5)
+            if not ok:
+                return
+            values = dilution, conc
+        for r in rows:
+            own = self.ser["samples"][r].setdefault("template", {}).setdefault("chrom", {})
+            own["dilution"], own["istd_conc"] = values
         self.refresh()
 
     def set_reference(self):
@@ -298,6 +331,8 @@ class SeriesDialog(W.QDialog):
                 lines.append("Gruppen: " + (", ".join(f"{g} ({p:.2f})" for g, p in r["groups"]) or "keine"))
             elif m == "chrom" and r:
                 lines.append(", ".join(f"{rt:.2f} min {pct:.1f} %" for rt, pct in r["peaks"]))
+                if r.get("content"):
+                    lines.append(series.content_text(r))
             elif r:
                 lines.append(series.line(m, r))
         self.output.setPlainText("\n".join(lines))

@@ -21,7 +21,8 @@ from . import __version__
 METHODS = ("nmr", "ir", "chrom", "uv", "thermal", "xrd")
 LABELS = {"nmr": "¹H-NMR", "ir": "IR", "chrom": "HPLC/GC", "uv": "UV/Vis", "thermal": "Thermoanalyse", "xrd": "PXRD"}
 TEMPLATE = {"nmr": {"total_h": 0}, "ir": {"prom": 0.05, "baseline": False, "atr": False},
-            "chrom": {"t_from": 0.0, "t_to": 0.0, "min_pct": 0.05, "snr": 10.0},  # t_to 0 = bis zum Ende
+            "chrom": {"t_from": 0.0, "t_to": 0.0, "min_pct": 0.05, "snr": 10.0,  # t_to 0 = bis zum Ende
+                      "channel": 1, "quant": None, "dilution": 1.0, "istd_conc": 0.0},
             "uv": {"lo": 200.0, "rel": 0.05},
             "thermal": {"kind": "auto", "min_loss": 0.5, "rate": 10.0, "mass": 0.0, "endo_up": False, "rel": 0.1},
             "xrd": {"anode": "Cu Kα", "min_rel": 2.0, "instr": 0.0, "k": 0.9}}
@@ -126,11 +127,17 @@ def _ir(path: str, p: dict) -> dict:
 def _chrom(path: str, p: dict) -> dict:
     from .chrom import core
 
-    t, y = core.load(Path(path))
+    t, y = core.load(Path(path), p.get("channel", 1))
     peaks = core.find(t, y, p.get("t_from", 0.0), p.get("t_to") or None, p.get("min_pct", 0.05), p.get("snr", 10.0))
     main = core.main_peak(peaks)
-    return {"peaks": [[round(q.rt, 3), round(q.pct, 2)] for q in peaks],
-            "main": [round(main.rt, 3), round(main.pct, 2)] if main else None}
+    out = {"peaks": [[round(q.rt, 3), round(q.pct, 2)] for q in peaks],
+           "main": [round(main.rt, 3), round(main.pct, 2)] if main else None}
+    if method := p.get("quant"):
+        from .chrom import quant
+
+        out["content"] = [[r.name, r.value, r.half, method["unit"], "; ".join(r.notes)] for r in
+                          quant.quantify(method, peaks, p.get("dilution", 1.0), p.get("istd_conc", 0.0))]
+    return out
 
 
 def _uv(path: str, p: dict) -> dict:
@@ -264,6 +271,16 @@ def _reference(series: dict) -> dict | None:
     return next((s for s in series["samples"] if s["name"] == series.get("reference")), None)
 
 
+def content_text(r: dict) -> str:
+    """Gehalte eines HPLC/GC-Ergebnisses: 'Coffein 0.51 ± 0.02 mg/mL (Warnung)'."""
+    if not r.get("content"):
+        return ""
+    from .chrom.quant import number
+
+    return "; ".join(f"{name} " + number(value, half, unit)
+                     + (f" ({note})" if note else "") for name, value, half, unit, note in r["content"])
+
+
 def checks(series: dict, sample: dict) -> list[str]:
     """Offene Prüfungen einer Probe: fehlende/fehlerhafte Messungen, Hinweise, Abweichungen von der Referenz."""
     out = [sample["note"]] if sample.get("note") else []
@@ -275,6 +292,9 @@ def checks(series: dict, sample: dict) -> list[str]:
             out.append(f"{LABELS[m]}: " + ("noch nicht ausgewertet" if sample["files"].get(m) else "fehlt"))
         elif st != "ok":
             out.append(f"{LABELS[m]}: {st}")
+    for name, _value, _half, _unit, note in sample.get("results", {}).get("chrom", {}).get("content") or []:
+        if note:
+            out.append(f"HPLC/GC: {name} {note}")
     ref = _reference(series)
     if ref is None or ref is sample:
         return out
@@ -412,7 +432,7 @@ def trend(series: dict, key: str) -> list[tuple[str, float | None]]:
 
 
 TABLE_HEAD = ["Probe", "Referenz", "¹H-NMR", "Signale", "IR-Gruppen", "Hauptpeak (min)", "Hauptpeak (%)", "Peaks",
-              "UV/Vis", "Thermoanalyse", "PXRD", "Offene Prüfungen", "Temperatur (K)", "k (1/s)"]
+              "UV/Vis", "Thermoanalyse", "PXRD", "Offene Prüfungen", "Temperatur (K)", "k (1/s)", "Gehalt (HPLC/GC)"]
 
 
 def table(series: dict) -> list[list[str]]:
@@ -429,7 +449,8 @@ def table(series: dict) -> list[list[str]]:
                      cell("chrom", str(len(ch["peaks"])) if ch else ""),
                      *(cell(m, line(m, r[m]) if m in r else "") for m in ("uv", "thermal", "xrd")),
                      "; ".join(checks(series, s)) or "keine",
-                     str(s.get("temperature") or ""), str(s.get("k") or "")])
+                     str(s.get("temperature") or ""), str(s.get("k") or ""),
+                     content_text(ch) if ch else ""])
     return rows
 
 
@@ -483,6 +504,8 @@ def sample_report(series: dict, sample: dict, include_head=False) -> str:
                         + "<br>Stärkste Banden: " + esc(", ".join(map(str, r["ir"]["bands"]))) + " cm⁻¹</p>")
         elif m == "chrom" and "chrom" in r:
             body.append("<p>" + esc(", ".join(f"{rt:.2f} min {pct:.1f} %" for rt, pct in r["chrom"]["peaks"])) + "</p>")
+            if r["chrom"].get("content"):
+                body.append(f"<p>Gehalt (95 %): {esc(content_text(r['chrom']))}</p>")
         elif m in r:
             body.append(f"<p>{esc(line(m, r[m]))}</p>")
         body.append(f"<p><small>Parameter: {esc(json.dumps(template_for(series, sample).get(m, {}), ensure_ascii=False))}</small></p>")

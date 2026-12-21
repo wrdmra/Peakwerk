@@ -112,6 +112,9 @@ def _sources(data):
         for key in ("path", *extras):
             if (data.get(method) or {}).get(key):
                 yield data[method], key
+    for overlay in (data.get("chrom") or {}).get("overlays") or []:  # überlagerte Chromatogramme
+        if overlay.get("path"):
+            yield overlay, "path"
     cif = data.get("cif") or {}
     if cif.get("reflections"):
         yield cif, "reflections"

@@ -63,14 +63,56 @@ def sniff(path: Path) -> bool:
         return False
 
 
-def load(path: Path) -> tuple[np.ndarray, np.ndarray]:
+def _cells(path: Path) -> list[list[str]]:
+    """Zeilen einer Tabelle, getrennt wie in ``ms.core.read_spectrum``."""
+    out = []
+    for line in Path(path).read_text(encoding="utf-8-sig", errors="replace").splitlines():
+        sep = "\t" if "\t" in line else ";" if ";" in line else "," if "," in line else None
+        cells = line.split(sep)
+        out.append(cells if sep == "," else [c.replace(",", ".") for c in cells])
+    return out
+
+
+def _number(cells: list[str], j: int) -> float | None:
+    try:
+        v = float(cells[j])
+    except (ValueError, IndexError):
+        return None
+    return v if np.isfinite(v) else None
+
+
+def channels(path: Path) -> list[tuple[int, str]]:
+    """(Spalte, Name) je Signalspalte, wenn eine Tabelle mehr als eine hat, sonst leer.
+    shortcut: eine gemeinsame Zeitspalte (die erste); Paare Zeit/Signal je Detektor nachrüsten bei solchen Exporten."""
+    if Path(path).suffix.lower() in (".cdf", ".mzxml", ".mzml", ".gz", ".mgf", ".jdx", ".dx", ".jcamp"):
+        return []  # AIA/ANDI hat nur ordinate_values
+    rows = _cells(path)
+    data = [c for c in rows if _number(c, 0) is not None]
+    width = max(map(len, data), default=0)
+    cols = [j for j in range(1, width) if 2 * sum(_number(c, j) is not None for c in data) > len(data)]
+    if len(cols) < 2:
+        return []
+    head = next((c for c in reversed(rows) if _number(c, 0) is None and len(c) > cols[-1]), None)
+    return [(j, (head[j].strip().strip('"') if head else "") or f"Spalte {j + 1}") for j in cols]
+
+
+def _read_column(path: Path, column: int) -> tuple[np.ndarray, np.ndarray]:
+    rows = [(t, y) for c in _cells(path) if (t := _number(c, 0)) is not None and (y := _number(c, column)) is not None]
+    if len(rows) < 2:
+        raise ValueError(f"{Path(path).name}: Spalte {column + 1} nicht vorhanden")
+    a = np.array(sorted(rows))
+    return a[:, 0], a[:, 1]
+
+
+def load(path: Path, column: int = 1) -> tuple[np.ndarray, np.ndarray]:
     """Zeit (min, aufsteigend) und Signal. Einheit der Zeitspalte aus dem Kopf („Time (s)“, „[sec]“, „min“); s wird
     in min umgerechnet. Ohne Einheitsangabe: Ende > 200 gilt als Sekunden.
     shortcut: Rückfall rät nach der Länge (> 200 „min“ ist für HPLC/GC unüblich); Einheit im Kopf angeben, wenn die
-    Datei keine hat. Kopfformate nur aus der Beschreibung bekannt, mit echter Gerätedatei prüfen."""
+    Datei keine hat. Kopfformate nur aus der Beschreibung bekannt, mit echter Gerätedatei prüfen.
+    ``column``: Signalspalte bei Tabellen mit mehreren Kanälen (siehe ``channels``), 1 = zweite Spalte."""
     if Path(path).suffix.lower() == ".cdf":
         return read_aia(path)
-    t, y = read_spectrum(path)
+    t, y = read_spectrum(path) if column == 1 else _read_column(path, column)
     unit = _time_unit(path)
     if unit is None:
         unit = "s" if t.max() > 200 else "min"
