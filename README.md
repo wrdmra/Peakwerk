@@ -161,6 +161,13 @@ Lösungsmittel meist CDCl3; für Ladungen, Metalle und seltene Umgebungen unsich
 - **Kalibriergerade (UV/Vis) …:** Konzentration und Extinktion; Steigung, R², Nachweis- (3,3·s/m) und Bestimmungsgrenze (10·s/m),
   auf Wunsch die Konzentration einer Probe aus ihrer Extinktion. Im UV-Reiter lassen sich Konzentration und Absorbanz bei gewählter
   Wellenlänge sammeln; alle Punkte verwenden dieselbe Einheit und Wellenlänge und werden in der Sitzung gespeichert.
+- **Reaktionsverfolgung …** (auch im NMR-Reiter bei „Serie“): Umsatz aus Edukt- und Produktintegral (H-Zahlen je Signal),
+  gegen internen Standard oder direkt eingefügte Zeit/Wert-Paare (UV/Vis, HPLC). Aus NMR: markierte Spektren (sonst alle
+  dieses Kerns), Zeiten aus `DATE` der Bruker-Ordner (= Ende der Messung; mit `audita.txt` Messungsmitte) relativ zum
+  ersten Spektrum plus Versatz, alles änderbar. Fit 0., 1. und 2. Ordnung auf die Originaldaten mit k ± 95 %, t½, R²,
+  Residuen und AICc; Hinweis bei zu geringem Umsatz. k ist über −d[A]/dt = k·[A]ⁿ definiert (2. Ordnung: gleiche
+  Anfangskonzentrationen bzw. 2A → P); ohne c₀ sind 0./2. Ordnung als k/[A]₀ bzw. k·[A]₀ angegeben. Ergebnis
+  kopieren, CSV speichern, k 1. Ordnung in s⁻¹ samt Temperatur an Arrhenius/Eyring übergeben.
 - **Arrhenius und Eyring …:** Geschwindigkeitskonstanten (1/s) bei mindestens drei Temperaturen: Eₐ, ln A, ΔH‡, ΔS‡ und ΔG‡ (298 K).
   Die Messreihe hat einen Tab für Temperatur (TE/TEMP in K, wenn verfügbar) und manuell eingetragenes k (1/s); beide erscheinen in der CSV.
 - **Substanz bei PubChem suchen …:** Name oder CAS liefert Formel, Molmasse und SMILES; „SMILES übernehmen“ trägt es in die NMR- und
@@ -536,6 +543,17 @@ Tab, `;` oder `,`, auch Dezimalkomma) oder AIA/ANDI-`.cdf` (netCDF-3, ASTM E1947
 - **Experimentalteil:** `HPLC (C18, MeCN/H2O 60:40, 1 mL/min, 254 nm): tR = 5.32 min, purity 98.0% (area)`;
   PDF-Bericht (Strg+P), Einstellungen in der `.aprog`-Auswertung. Im HPLC/GC-Reiter abgelegte CSV-Dateien öffnen
   als Chromatogramm.
+- **Mehrere Detektorkanäle:** Hat eine CSV/TXT mehr als zwei Spalten, wird die Signalspalte rechts unter
+  „Signalspalte“ gewählt (Vorgabe: die zweite). AIA/ANDI enthält nur einen Kanal.
+- **Quantifizieren …:** Substanzen mit t_R ± Zeitfenster anlegen (z. B. aus dem markierten Peak), Kalibrierpunkte aus
+  dem geöffneten Standard übernehmen oder einfügen (Konz., Fläche; mit internem Standard zusätzlich Konz. und Fläche
+  des ISTD). Gerade, Residuen, R², LOD 3,3·s/m, LOQ 10·s/m. Gehalt der Probe mit Verdünnungsfaktor und 95-%-Bereich
+  (Miller & Miller, Gl. 5.9) in Peaktabelle und Kacheln; in die Experimentalzeile nur Werte ≥ LOQ im
+  Kalibrierbereich. Ungewichtete lineare Regression.
+- **Überlagerung:** weitere Chromatogramme darüberlegen, ein-/ausblenden, optional normiert oder versetzt;
+  ausgewertet wird nur das geöffnete.
+- **Messreihe:** „Vorlage aus den Reitern übernehmen“ nimmt die Kalibrierung mit; Gehalt je Probe steht in der
+  CSV-Tabelle. Abweichende Verdünnung/ISTD-Konzentration je Probe über „Verdünnung / ISTD-Konzentration …“.
 
 ## TGA/DSC (Thermoanalyse)
 

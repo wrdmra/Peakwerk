@@ -18,6 +18,20 @@ Plot = dict  # x, y (Punkte), fx, fy (Gerade), xlabel, ylabel
 STALE = "Achtung: Die Tabelle stammt aus anderen Daten als den jetzt geöffneten – bei Bedarf neu übernehmen."
 
 
+def numbers(text: str, n: int) -> list[list[float]]:
+    """Zahlenzeilen mit mindestens ``n`` Werten aus eingefügtem Text (Tab, ';' oder Leerraum; Dezimalkomma)."""
+    rows = []
+    for line in text.splitlines():
+        parts = re.split(r"[\t;]+|\s{2,}|\s", line.strip())
+        try:
+            nums = [float(p.replace(",", ".")) for p in parts if p]
+        except ValueError:
+            continue  # Kopfzeilen überspringen
+        if len(nums) >= n:
+            rows.append(nums[:n])
+    return rows
+
+
 class TableFitDialog(QtWidgets.QDialog):
     """``compute(rows, p)`` bekommt die gültigen Zeilen (n, 2) und die Parameter und gibt (Text, Plot) zurück;
     ``ValueError`` wird als Meldung angezeigt."""
@@ -134,15 +148,7 @@ class TableFitDialog(QtWidgets.QDialog):
         self.table.blockSignals(False)
 
     def paste(self) -> None:
-        rows = []
-        for line in QtWidgets.QApplication.clipboard().text().splitlines():
-            parts = re.split(r"[\t;]+|\s{2,}|\s", line.strip())
-            try:
-                nums = [float(p.replace(",", ".")) for p in parts if p]
-            except ValueError:
-                continue  # Kopfzeilen überspringen
-            if len(nums) >= 2:
-                rows.append(nums[:2])
+        rows = numbers(QtWidgets.QApplication.clipboard().text(), 2)
         if rows:
             self.set_rows(rows)
 
@@ -279,6 +285,13 @@ def _calib(rows: np.ndarray, p: dict) -> tuple[str, Plot]:
 def calibration_dialog(parent=None) -> TableFitDialog:
     return TableFitDialog("Kalibriergerade (UV/Vis)", ["c", "A"], [("unknown", "Probe A (optional)", _spin(0.0, 0.0, 100, 4))],
                           _calib, "Konzentration (beliebige Einheit) und Extinktion bei der Messwellenlänge.", parent)
+
+
+# ------------------------------------------------------------------ Reaktionsverfolgung
+def reaction_dialog(parent=None) -> QtWidgets.QDialog:
+    from .reaction_view import ReactionDialog
+
+    return ReactionDialog(parent)
 
 
 # ------------------------------------------------------------------ Arrhenius/Eyring

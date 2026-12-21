@@ -239,6 +239,7 @@ class MainWindow(QtWidgets.QMainWindow):
         wz.addAction("Rechner …", self._calculator, QtGui.QKeySequence("Ctrl+Shift+R"))
         wz.addAction("DOSY-Auswertung …", lambda: self._tool("dosy_dialog"))
         wz.addAction("Kalibriergerade (UV/Vis) …", lambda: self._tool("calibration_dialog"))
+        wz.addAction("Reaktionsverfolgung …", lambda: self._tool("reaction_dialog"))
         wz.addAction("Arrhenius und Eyring …", lambda: self._tool("arrhenius_dialog"))
         wz.addAction("NMR-Datenordner stapelweise auswerten …", self.batch)
         wz.addSeparator()
@@ -1267,7 +1268,8 @@ class MainWindow(QtWidgets.QMainWindow):
             dialog.finished.connect(lambda _, n=name, d=dialog: self.tool_states.update({n: d.state()}))
             i18n.translate_tree(dialog)
         self._tool_dialog = dialog
-        dialog.check_source()
+        if hasattr(dialog, "check_source"):  # die Reaktionsverfolgung hat keine einzelne Quelldatei
+            dialog.check_source()
         dialog.show()
         dialog.raise_()
 

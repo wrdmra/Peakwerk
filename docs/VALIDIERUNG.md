@@ -282,3 +282,32 @@ kopiert, Original gelöscht, in neuem Fenster geladen: Molekül, NMR-SMILES, MS-
 Publikationsexport zeigen dasselbe Molekül. Eingaben des Nutzers werden nicht überschrieben; alte Substanzdateien laden.
 Offen: Prüfung auf einem echten zweiten PC.
 
+## R4 Reaktionsverfolgung (22. Dezember 2026)
+
+Simulation: 12 Punkte von 0 bis 40 Zeiteinheiten, [A]₀ = 0,5 mol/L, Rauschen 1 % von [A]₀, 2000 Seeds je Fall,
+Überdeckung des 95-%-Intervalls:
+
+| Ordnung (k) | Plateau fest: k / t½ | Plateau frei: k / t½ |
+|---|---|---|
+| 0. (0,01 mol/(L·t)) | 95,7 % / 95,5 % | nicht bestimmbar (Plateau nicht erreicht, wird gemeldet) |
+| 1. (0,06 t⁻¹) | 95,2 % / 95,0 % | 94,5 % / 94,5 % |
+| 2. (0,2 L/(mol·t)) | 95,3 % / 95,2 % | 94,8 % / 94,8 % |
+
+AICc wählt bei Rauschen von 1 % von [A]₀ in 200 von 200 Seeds je Ordnung die richtige (hoher Umsatz).
+
+Fremddaten: NIST StRD „BoxBOD“ (1. Ordnung, Bildung mit freiem Plateau) – k, Plateau, beide Standardfehler und RSS
+stimmen mit den zertifizierten Werten überein. N2O5-Zerfall in flüssigem Brom (Atkins-Übungsdaten, aus dem
+Gedächtnis zitiert, Quelle nicht nachgeschlagen): 1. Ordnung, k = 2,06·10⁻³ s⁻¹ (erwartet ≈ 2,1·10⁻³).
+
+Messzeit: `DATE` in acqus ist das Ende der Messung (drei Bruker-Datensätze: „started at“ in `audita.txt` liegt
+68–79 s davor, `DATE` = Schreibzeitpunkt der acqus).
+
+**Ungeprüft:** echte NMR-Zeitreihe (lag nicht vor), Pseudo-2D-Kinetik an Gerätedaten.
+## R5 HPLC/GC quantitativ (22. Dezember 2026)
+
+`tests/test_chrom_quant.py`: Externe Kalibrierung gegen das Lehrbuchbeispiel Fluorescein (Miller & Miller, Statistics
+and Chemometrics for Analytical Chemistry, 6. Aufl., Beispiele 5.1–5.6): b = 1,93, a = 1,52, s_y/x = 0,4329;
+y0 = 2,9 / 13,5 / 23,0 → x0 = 0,72 / 6,21 / 11,13, s_x0 = 0,26 / 0,24 / 0,26, 95 % ±0,68 / 0,62 / 0,68 (Abweichung
+≤ 0,006). Interner Standard: von Hand gerechnetes Beispiel (Rechnung im Test), 10,00 ± 9,46 mg/mL.
+Offen: kein echter Kalibriersatz eines Geräts geprüft; Mehrkanal-CSV nur mit erzeugten Dateien. Unsicherheit der
+Standards, der Verdünnung und der ISTD-Zugabe ist nicht enthalten.

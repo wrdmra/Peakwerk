@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from ..i18n import tr, KeyComboBox
+from ..i18n import tr, translated_items, KeyComboBox
 
+import copy
 from pathlib import Path
 
 import numpy as np
@@ -13,7 +14,9 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from .. import ui
 from ..nmr.view import BLUE, PEAK_C, _fill, _table
 from ..plot import make_plot
-from . import core, metrics as chrom_metrics
+from . import core, metrics as chrom_metrics, quant
+
+OVERLAY_COLORS = ("#b4232a", "#2e7d32", "#8e44ad", "#d35400", "#00838f", "#6d4c41")
 
 
 class ChromView(QtWidgets.QWidget):
@@ -25,6 +28,10 @@ class ChromView(QtWidgets.QWidget):
         self.t = self.y = np.zeros(0)
         self.peaks: list[core.Peak] = []
         self._items: list[pg.GraphicsObject] = []
+        self.quant = quant.empty()
+        self.results: list[quant.Result] = []
+        self._quant_dialog = None
+        self.overlays: list[dict] = []  # {"path", "visible", "channel", "t", "y", "curve"}; t None = Datei fehlt
 
         self.plot, self.vb = make_plot("t / min")
         self.vb.invertX(False)
@@ -56,7 +63,13 @@ class ChromView(QtWidgets.QWidget):
         for w in (self.conditions, self.detector):
             w.editingFinished.connect(self._line)
         self.method.currentTextChanged.connect(lambda _: self._line())
+        self.channel = QtWidgets.QComboBox()
+        self.channel.setToolTip(tr("Signalspalte (Detektorkanal) der Datei"))
+        self.channel.currentIndexChanged.connect(self._channel_changed)
         f = QtWidgets.QFormLayout()
+        f.addRow("Signalspalte", self.channel)
+        f.setRowVisible(self.channel, False)
+        self._form = f
         f.addRow("Methode", self.method)
         f.addRow("Bedingungen", self.conditions)
         f.addRow("Detektor", self.detector)
@@ -73,12 +86,40 @@ class ChromView(QtWidgets.QWidget):
         f.addRow(self.ee)
         f.addRow(ui.button("Sichtbaren Bereich als Fenster", self._window_from_view,
                            "Zeitfenster auf den gezoomten Bereich setzen"))
+        self.dilution = QtWidgets.QDoubleSpinBox(decimals=4, minimum=1e-4, maximum=1e9, value=1)
+        self.dilution.setToolTip(tr("Verdünnungsfaktor der Probe: Gehalt = gemessene Konzentration × Faktor"))
+        self.istd_conc = QtWidgets.QDoubleSpinBox(decimals=5, minimum=0, maximum=1e9)
+        self.istd_conc.setToolTip(tr("Konzentration des internen Standards in der gemessenen Lösung"))
+        for w in (self.dilution, self.istd_conc):
+            w.valueChanged.connect(lambda _: self.quant_changed())
+        qf = QtWidgets.QFormLayout()
+        qf.addRow(ui.button("Quantifizieren …", self.quantify_dialog, "Kalibriergerade je Substanz, Gehalt der Probe"))
+        qf.addRow("Verdünnungsfaktor", self.dilution)
+        qf.addRow("ISTD-Konzentration", self.istd_conc)
+
+        self.overlay_list = QtWidgets.QListWidget()
+        self.overlay_list.setMaximumHeight(110)
+        self.overlay_list.itemChanged.connect(self._overlay_toggled)
+        self.normalize = QtWidgets.QCheckBox("auf aktives Signal normieren")
+        self.offset = QtWidgets.QCheckBox("versetzt darstellen")
+        for w in (self.normalize, self.offset):
+            w.toggled.connect(lambda _: self._draw_overlays())
+        overlay = QtWidgets.QVBoxLayout()
+        overlay.addLayout(ui.row(ui.button("Hinzufügen …", self.overlay_dialog,
+                                           "Weitere Chromatogramme darüberlegen (nur Anzeige)"),
+                                 ui.button("Entfernen", self.remove_overlay)))
+        for w in (self.overlay_list, self.normalize, self.offset):
+            overlay.addWidget(w)
+
         side = ui.inspector(
             ui.column(ui.button("Chromatogramm öffnen …", self.open_dialog,
                                 "CSV/TXT: Zeit (min oder s), Signal", primary=True), self.name),
-            ui.Section("Methode & Integration", f))
+            ui.Section("Methode & Integration", f),
+            ui.Section("Quantifizierung", qf),
+            ui.Section("Überlagerung", overlay))
 
-        self.table = _table(["Nr.", "tR / min", "Beginn", "Ende", "Höhe", "Fläche", "Fläche %"])
+        self._head = ["Nr.", "tR / min", "Beginn", "Ende", "Höhe", "Fläche", "Fläche %"]
+        self.table = _table(self._head)
         self.table.cellDoubleClicked.connect(self._zoom)
         self.table.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.ExtendedSelection)
         self.selection_metrics = ui.Metrics()
@@ -110,23 +151,59 @@ class ChromView(QtWidgets.QWidget):
         if f:
             self.open_path(Path(f))
 
+    def column(self) -> int:
+        data = self.channel.currentData()
+        return 1 if data is None else data
+
     def open_path(self, path: Path) -> None:
         try:
-            self.t, self.y = core.load(path)
+            cols = core.channels(path)
+            names = [n for _, n in cols]
+            keep = names.index(self.channel.currentText()) if self.channel.currentText() in names else 0
+            self.t, self.y = core.load(path, cols[keep][0] if cols else 1)
         except (OSError, ValueError) as e:
             QtWidgets.QMessageBox.warning(self, tr("HPLC/GC"), tr(str(e)))
             return
         self.path = path
-        self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.t.min():.2f}–{self.t.max():.2f} min, {len(self.t)} Punkte"))
+        self.channel.blockSignals(True)
+        self.channel.clear()
+        for j, n in cols:
+            self.channel.addItem(n, j)
+        self.channel.setCurrentIndex(keep if cols else -1)
+        self.channel.blockSignals(False)
+        self._form.setRowVisible(self.channel, bool(cols))
+        self._show_signal()
+
+    def _channel_changed(self, _index: int) -> None:
+        if self.path is None:
+            return
+        try:
+            self.t, self.y = core.load(self.path, self.column())
+        except (OSError, ValueError) as e:
+            QtWidgets.QMessageBox.warning(self, tr("HPLC/GC"), tr(str(e)))
+            return
+        self._show_signal()
+
+    def _show_signal(self) -> None:
+        info = tr(f"<b>{ui.breakable(self.path.name)}</b><br>{self.t.min():.2f}–{self.t.max():.2f} min, {len(self.t)} Punkte")
+        if n := self.channel.count():
+            info += "<br>" + tr("{n} Signalspalten, ausgewertet: {name}").format(n=n, name=self.channel.currentText())
+        self.name.setText(info)
         self.curve.setData(self.t, self.y)
+        self._draw_overlays()
         self.vb.autoRange()
         self.analyse()
 
     def _fit_y(self) -> None:
         (a, b), _ = self.vb.viewRange()
-        m = (self.t >= a) & (self.t <= b)
-        if m.any():
-            lo, hi = float(self.y[m].min()), float(self.y[m].max())
+        ys = [self.y[(self.t >= a) & (self.t <= b)]]
+        for o in self.overlays:
+            if o["curve"] is not None and o["curve"].isVisible():
+                x, y = o["curve"].getData()
+                ys.append(y[(x >= a) & (x <= b)])
+        ys = np.concatenate(ys)
+        if len(ys):
+            lo, hi = float(ys.min()), float(ys.max())
             self.vb.setYRange(lo - 0.02 * (hi - lo), hi + 0.12 * (hi - lo) or 1.0, padding=0)
 
     def _window_from_view(self) -> None:
@@ -152,7 +229,7 @@ class ChromView(QtWidgets.QWidget):
         bold.setBold(True)
         for r, p in enumerate(self.peaks):
             if p is main:
-                for c in range(self.table.columnCount()):
+                for c in range(len(self._head)):
                     self.table.item(r, c).setFont(bold)
         self.table.resizeColumnsToContents()  # fette Zeile ist breiter
         for it in self._items:
@@ -170,8 +247,113 @@ class ChromView(QtWidgets.QWidget):
             for it in (fill, bl, lab):
                 self.plot.addItem(it)
                 self._items.append(it)
+        self._quantify()
         self._line()
         self._selection_metrics()
+
+    # ------------------------------------------------------------------ Quantifizierung
+
+    def quant_changed(self) -> None:
+        self._quantify()
+        self._line()
+
+    def _quantify(self) -> None:
+        """Spalten „Substanz“ und „Gehalt“ der Peaktabelle (nur wenn Substanzen angelegt sind)."""
+        subs = [s for s in self.quant["substances"] if s["name"] and s["rt"] is not None]
+        method = self.quant | {"substances": subs}
+        self.results = quant.quantify(method, self.peaks, self.dilution.value(), self.istd_conc.value())
+        head = self._head + (["Substanz", "Gehalt"] if subs else [])
+        self.table.setColumnCount(len(head))
+        self.table.setHorizontalHeaderLabels(translated_items(head))
+        if not subs:
+            return
+        names = {id(p): n for n, p in quant.assign(self.peaks, subs).items() if p is not None}
+        contents = {r.name: quant.text(r, self.quant["unit"]) + (f" ({'; '.join(map(tr, r.notes))})" if r.notes else "")
+                    for r in self.results}
+        for row, p in enumerate(self.peaks):
+            name = names.get(id(p), "")
+            content = "ISTD" if name and name == self.quant["istd"] else contents.get(name, "")
+            for col, value in enumerate((name, content), len(self._head)):
+                item = QtWidgets.QTableWidgetItem(value)
+                if self.table.item(row, 0):
+                    item.setFont(self.table.item(row, 0).font())
+                self.table.setItem(row, col, item)
+        self.table.resizeColumnsToContents()
+
+    def quantify_dialog(self) -> None:
+        from .quant_view import QuantDialog
+
+        if self._quant_dialog is None:
+            self._quant_dialog = QuantDialog(self)
+        self._quant_dialog.show()
+        self._quant_dialog.raise_()
+
+    # ------------------------------------------------------------------ Überlagerung
+
+    def overlay_dialog(self) -> None:
+        start = ui.settings().value("last_dir", "")
+        files, _ = QtWidgets.QFileDialog.getOpenFileNames(
+            self, tr("Chromatogramme überlagern"), start, "Chromatogramme (*.csv *.txt *.dat *.asc *.cdf);;Alle (*)")
+        for f in files:
+            self.add_overlay(Path(f))
+
+    def add_overlay(self, path: Path, visible: bool = True, channel: int | None = None, quiet: bool = False) -> None:
+        t = y = None
+        try:
+            cols = [j for j, _ in core.channels(path)]
+            if channel is None or cols and channel not in cols:
+                channel = self.column() if self.column() in cols else (cols[0] if cols else 1)
+            t, y = core.load(path, channel)
+        except (OSError, ValueError) as e:
+            if not quiet:  # aus der Sitzung: Eintrag behalten, damit der Verweis nicht verloren geht
+                QtWidgets.QMessageBox.warning(self, tr("HPLC/GC"), tr(str(e)))
+                return
+        curve = None
+        if t is not None:
+            curve = self.plot.plot([], [], pen=pg.mkPen(OVERLAY_COLORS[len(self.overlays) % len(OVERLAY_COLORS)]))
+        self.overlays.append({"path": path, "visible": visible, "channel": channel or 1, "t": t, "y": y, "curve": curve})
+        item = QtWidgets.QListWidgetItem(path.name if t is not None else f"{path.name} ({tr('fehlt')})")
+        item.setFlags(item.flags() | QtCore.Qt.ItemFlag.ItemIsUserCheckable)
+        item.setCheckState(QtCore.Qt.CheckState.Checked if visible else QtCore.Qt.CheckState.Unchecked)
+        item.setToolTip(str(path))
+        if curve is not None:
+            item.setForeground(curve.opts["pen"].color())
+        self.overlay_list.blockSignals(True)
+        self.overlay_list.addItem(item)
+        self.overlay_list.blockSignals(False)
+        self._draw_overlays()
+
+    def remove_overlay(self) -> None:
+        row = self.overlay_list.currentRow()
+        if row < 0:
+            return
+        o = self.overlays.pop(row)
+        if o["curve"] is not None:
+            self.plot.removeItem(o["curve"])
+        self.overlay_list.takeItem(row)
+        self._draw_overlays()
+
+    def _overlay_toggled(self, item) -> None:
+        self.overlays[self.overlay_list.row(item)]["visible"] = item.checkState() == QtCore.Qt.CheckState.Checked
+        self._draw_overlays()
+
+    def _draw_overlays(self) -> None:
+        """Nur Darstellung: Normierung (Höhe über dem Minimum wie beim aktiven Signal) und Versatz ändern keine
+        ausgewerteten Daten."""
+        span = float(np.ptp(self.y)) if len(self.y) else 0.0
+        k = 0
+        for o in self.overlays:
+            if o["curve"] is None:
+                continue
+            o["curve"].setVisible(o["visible"])
+            y = o["y"]
+            if self.normalize.isChecked() and span and np.ptp(y) > 0:
+                y = self.y.min() + (y - y.min()) * span / np.ptp(y)
+            if o["visible"]:
+                k += 1
+                if self.offset.isChecked():
+                    y = y + 0.15 * k * (span or float(np.ptp(y)))
+            o["curve"].setData(o["t"], y)
 
     def _peak_widths(self, p):
         mask = (self.t >= p.start) & (self.t <= p.end)
@@ -243,6 +425,10 @@ class ChromView(QtWidgets.QWidget):
             tiles += [("Hauptpeak tR", f"{main.rt:.2f} min"), ("Reinheit (Fläche)", f"{main.pct:.1f} %")]
         if e:
             tiles += [("ee", f"{e[0]:.1f} %"), ("Auflösung Rs", f"{e[3]:.2f}", "#346538" if e[3] >= 1.5 else "#956400")]
+        for r in self.results:
+            if r.value is not None or r.peak is not None:
+                tile = (r.name, quant.text(r, self.quant["unit"]))
+                tiles.append(tile + ("#956400",) if r.notes else tile)
         self.metrics.set(tiles)
         self.ee.setText(f"ee = {e[0]:.1f} % (Haupt {e[1].rt:.2f} min, Neben {e[2].rt:.2f} min), Rs ≈ {e[3]:.2f}"
                         + (" – nicht basisliniengetrennt (Rs < 1,5)" if e[3] < 1.5 else "") if e else
@@ -250,8 +436,9 @@ class ChromView(QtWidgets.QWidget):
         self.line_edit.setText(self.exp_line())
 
     def exp_line(self) -> str:
-        return core.exp_line(self.peaks, self.method.currentText().strip() or "HPLC", self.detector.text(),
+        line = core.exp_line(self.peaks, self.method.currentText().strip() or "HPLC", self.detector.text(),
                              self.conditions.text(), self.chiral.isChecked())
+        return line + quant.exp_part(self.results, self.quant) if line else ""
 
     def table_text(self) -> str:
         """Tabelle tabulatorgetrennt (für Excel)."""
@@ -271,13 +458,20 @@ class ChromView(QtWidgets.QWidget):
             f"<p>Zeitfenster {self.t_from.value():g}–{self.t_to.value() or self.t.max():g} min, "
             f"min. Fläche {self.min_pct.value():g} %, S/N ≥ {self.snr.value():g}</p>",
             "<h3>Peaks</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
+            "".join(f"<p>Überlagert: {html.escape(o['path'].name)}</p>" for o in self.overlays
+                    if o["visible"] and o["curve"] is not None),
         ]), self.path.name if self.path else "Chromatogramm")
 
     def state(self) -> dict:
         return {"path": str(self.path) if self.path else None, "method": self.method.currentText(),
                 "conditions": self.conditions.text(), "detector": self.detector.text(), "t_from": self.t_from.value(),
                 "t_to": self.t_to.value(), "min_pct": self.min_pct.value(), "snr": self.snr.value(),
-                "chiral": self.chiral.isChecked(), "t0": self.t0.value(), "width_method": self.width_method.currentIndex()}
+                "chiral": self.chiral.isChecked(), "t0": self.t0.value(), "width_method": self.width_method.currentIndex(),
+                "channel": self.channel.currentText(), "quant": copy.deepcopy(self.quant),
+                "dilution": self.dilution.value(), "istd_conc": self.istd_conc.value(),
+                "overlays": [{"path": str(o["path"]), "visible": o["visible"], "channel": o["channel"]}
+                             for o in self.overlays],
+                "normalize": self.normalize.isChecked(), "offset": self.offset.isChecked()}
 
     def restore(self, s: dict, path: Path | None) -> None:
         for w, k, default in ((self.t_from, "t_from", 0.0), (self.t_to, "t_to", 0.0), (self.min_pct, "min_pct", 0.05),
@@ -293,6 +487,28 @@ class ChromView(QtWidgets.QWidget):
         self.chiral.blockSignals(True)
         self.chiral.setChecked(s.get("chiral", False))
         self.chiral.blockSignals(False)
+        if self._quant_dialog is not None:
+            self._quant_dialog.close()
+            self._quant_dialog.deleteLater()
+            self._quant_dialog = None
+        self.quant = quant.empty() | copy.deepcopy(s.get("quant") or {})
+        for w, k, default in ((self.dilution, "dilution", 1.0), (self.istd_conc, "istd_conc", 0.0)):
+            w.blockSignals(True)
+            w.setValue(s.get(k, default))
+            w.blockSignals(False)
+        for w, k in ((self.normalize, "normalize"), (self.offset, "offset")):
+            w.setChecked(s.get(k, False))
+        while self.overlays:
+            self.overlay_list.setCurrentRow(0)
+            self.remove_overlay()
+        self.channel.blockSignals(True)  # open_path behält die gespeicherte Spalte über ihren Namen
+        self.channel.clear()
+        if s.get("channel"):
+            self.channel.addItem(s["channel"])
+        self.channel.blockSignals(False)
         if path:
             self.open_path(path)
-        self._line()
+        for o in s.get("overlays") or []:
+            if o.get("path"):
+                self.add_overlay(Path(o["path"]), o.get("visible", True), o.get("channel"), quiet=True)
+        self.quant_changed()
