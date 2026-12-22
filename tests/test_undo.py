@@ -84,3 +84,25 @@ def test_nmr_referenz_verschiebt_alles_und_leert_undo():
     v._shift(0.5)
     assert v.ds.decon[0].ppm == x + 0.5 and v.sets[1].regions[0][:4] == [7.5, 7.7, 3.5, 3.7]
     assert not v.undo_stack.can_undo  # alte Schnappschüsse hätten die alten ppm-Werte
+
+
+def test_nmr_autophase_und_topspin_phase_rueckgaengig():
+    from peakwerk.nmr.view import NmrView
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    v = NmrView()
+    v.open_path(Path(__file__).parent / "data" / "ibuprofen_13c")
+    good = v.ds.spec
+    assert v._autophase() == "Phase war schon besser, nicht geändert"
+    assert v.ds.spec is good and not v.undo_stack.can_undo
+    v.ph0.setValue(60)  # von Hand verdreht
+    assert v._autophase() == "automatisch gephast"
+    auto = v.ph0.value()
+    assert abs(auto) < 30
+    v._undo()
+    assert v.ds.spec.ph0 == v.ph0.value() == 60
+    v._redo()
+    assert v.ph0.value() == auto
+    v._topspin_phase()
+    assert v.ds.spec.ph0 == v.ds.spec.ph1 == v.ph0.value() == 0
+    v._undo()
+    assert v.ph0.value() == auto

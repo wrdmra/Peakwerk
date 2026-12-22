@@ -203,28 +203,48 @@ class Spectrum:
         self.update()
         return True
 
-    def autophase(self) -> None:
-        if self.pulprog.lower().startswith(EDITED):
-            # ACME bestraft negative Signale und würde das Vorzeichen (CH/CH3 gegen CH2/C) zerstören.
-            if not self.from_fid:  # pdata ist schon in TopSpin gephast
-                self.ph0 = self.ph1 = 0.0
-                return self.update()
-            if self.use_topspin_phase():
-                return
-            # shortcut: ohne TopSpin-Phase (auch JEOL/Varian) weiter ACME; dort von Hand nachphasen
+    def restore_topspin_phase(self) -> bool:
+        """Zurück zur Phase aus TopSpin (pdata/1); False, wenn es für dieses Spektrum keine gibt."""
+        if self.derived or not (Path(self.path) / "pdata" / "1" / "procs").is_file():
+            return False
+        if self.from_fid:
+            return self.use_topspin_phase()
+        self.ph0 = self.ph1 = 0.0  # pdata ist schon in TopSpin gephast
+        self.update()
+        return True
+
+    def autophase(self) -> bool:
+        """Automatische Phase (ACME). Sie ersetzt die vorhandene nur, wenn sie messbar weniger negative Fläche
+        hat: eine gute TopSpin-Phase wird sonst oft schlechter. True, wenn die Phase geändert wurde."""
+        old = (self.ph0, self.ph1)
+        edited = self.pulprog.lower().startswith(EDITED)
+        if edited:
+            # Negative Fläche sagt hier nichts, und ACME würde das Vorzeichen (CH/CH3 gegen CH2/C) zerstören.
+            if self.restore_topspin_phase():
+                return (self.ph0, self.ph1) != old
+            # shortcut: ohne TopSpin-Phase (auch JEOL/Varian) beim Laden ACME, danach nur von Hand nachphasen
+            if not self.from_fid or old != (0.0, 0.0):  # verarbeitete Daten (JCAMP) sind schon gephast
+                return False
         try:
             p0, p1 = acme(self.complex_data.real, self.complex_data.imag)
         except Exception:  # Rauschen allein lässt sich nicht phasen
-            return
+            return False
+        before = None if edited else _negative_share(self.phased(self.complex_data))
         # autops liefert die Phase am ersten Punkt; hier gilt ph0 am Pivot
         self.ph0, self.ph1 = float(p0 + p1 * self.pivot / len(self.complex_data)) % 360, float(p1)
-        self.update()
-        if self.real.min() < -0.5 * self.real.max():  # um 180° falsch herum
+        y = self.phased(self.complex_data)
+        y = y - np.median(y)
+        if y.min() < -0.5 * y.max():  # um 180° falsch herum
             self.ph0 = (self.ph0 + 180) % 360
-            self.update()
         if self.ph0 > 180:
             self.ph0 -= 360
-            self.update()
+        if before is not None:
+            after = _negative_share(self.phased(self.complex_data))
+            if not (after < 0.5 * before and before - after > 0.002):
+                self.ph0, self.ph1 = old
+                return False
+        self.update()
+        return True
 
     def shift_reference(self, old_ppm: float, new_ppm: float) -> None:
         self.ppm = self.ppm + (new_ppm - old_ppm)
@@ -243,6 +263,19 @@ class Spectrum:
     def window(self, a: float, b: float) -> slice:
         i, j = sorted((self.index(a), self.index(b)))
         return slice(i, j + 1)
+
+
+def _negative_share(y: np.ndarray) -> float:
+    """Anteil der negativen Fläche oberhalb von 3× Rauschen; der schlechtere Wert nach Abzug einer Basislinie vom
+    Grad 1 bzw. 3, damit eine wellige Basislinie allein nichts entscheidet."""
+    # shortcut: nur negative Fläche, keine Linienform; bei Bedarf Symmetrie der Linienfüße dazunehmen
+    y = y.astype(np.float64)
+    worst = 0.0
+    for order in (1, 3):
+        r = y - baseline_poly(y, order)
+        n = 3 * _noise(r)
+        worst = max(worst, float(np.clip(-r - n, 0, None).sum() / (np.clip(np.abs(r) - n, 0, None).sum() or 1.0)))
+    return worst
 
 
 def _noise(real: np.ndarray) -> float:

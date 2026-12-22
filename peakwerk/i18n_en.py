@@ -2003,3 +2003,12 @@ EN.update({
         'J-modulated: no solvent signal, the signs (CH/CH3 vs. CH2/C) are not assigned.',
     'oben': 'up', 'unten': 'down',
 })
+
+EN.update({
+    'TopSpin-Phase': 'TopSpin phase',
+    'Phase aus TopSpin wiederherstellen': 'Restore the phase from TopSpin',
+    'TopSpin-Phase wiederhergestellt': 'TopSpin phase restored',
+    'Keine TopSpin-Phase vorhanden': 'No TopSpin phase available',
+    'Phase war schon besser, nicht geändert': 'Phase was already better, not changed',
+    'DEPT/APT: Phase nicht geändert': 'DEPT/APT: phase not changed',
+})

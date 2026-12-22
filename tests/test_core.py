@@ -506,3 +506,18 @@ def test_intrng_hz(tmp_path):
 def test_literatur_negative_verschiebungen():
     sigs = lit.parse("19F NMR (376 MHz, CDCl3) δ -62.3 (s, 3F), −110.5 – −110.9 (m), 7.40-7.30 (m)")
     assert [(s.lo, s.hi) for s in sigs] == [(-62.3, -62.3), (-110.9, -110.5), (7.3, 7.4)]
+
+
+def test_autophase_keeps_better_topspin_phase_and_restores_it():
+    import numpy as np
+    s = core.load(DATA / "ibuprofen_13c")  # pdata, in TopSpin gephast
+    assert not s.autophase() and (s.ph0, s.ph1) == (0.0, 0.0)  # ACME wäre nicht messbar besser
+    good = s.real.copy()
+    s.ph0, s.ph1 = 60.0, 40.0
+    s.update()
+    assert s.autophase() and np.corrcoef(good, s.real)[0, 1] > 0.99  # verdreht: ACME übernimmt
+    assert s.restore_topspin_phase() and (s.ph0, s.ph1) == (0.0, 0.0)
+    s.pulprog, s.ph0 = "deptsp135", 90.0  # DEPT wird nie nach negativer Fläche beurteilt, sondern zurückgesetzt
+    assert s.autophase() and s.ph0 == 0.0
+    s.path = Path("ohne") / "procs.jdx"  # verarbeitetes DEPT ohne TopSpin-Ordner: ACME darf nicht ran
+    assert not s.autophase() and (s.ph0, s.ph1) == (0.0, 0.0)

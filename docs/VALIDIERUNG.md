@@ -464,3 +464,19 @@ Echte Dateien aus eigener Messung, nur gelesen; keine davon liegt im Repository.
 Durchlauf durch das Hauptfenster (offscreen): alle Dateien öffnen, auswerten, Sitzung speichern und laden, PDF-Berichte.
 Keine Ausnahme, keine blockierende Meldung, kein Schritt über 3 s (NMR 54 Experimente zusammen 39 s, übrige 9 s).
 Nicht geprüft: Varian/Agilent, Molfile aus ChemDraw, Projektkopie auf zweitem PC.
+
+## Automatische Phase (V6)
+
+65 echte Bruker-1D-Spektren (1H, 13C, 77Se, davon 3 jmod). Gütemaß: Anteil der negativen Fläche oberhalb 3× Rauschen
+(schlechterer Wert nach Basislinie Grad 1 bzw. 3). Neue Phase nur, wenn er sich mindestens halbiert und um mehr als
+0,002 sinkt.
+
+| | vorher (ACME übernimmt immer) | nachher |
+|---|---|---|
+| schlechter als TopSpin-Phase (62 ohne jmod) | u. a. 1H bis 0,048 statt 0,001, 13C bis 0,009 statt 0,001 | 0 |
+| geändert gegenüber TopSpin | alle ohne jmod | 4 (negativer Anteil 0,006→0,000; 0,08→0,02; 0,14→0,02; 0,23→0,002) |
+| um 30°, 60°/40°, −90°/−60° verdreht (62) | wie ohne Verdrehung | alle neu gephast, gleich wie ACME |
+| um dieselben Winkel verdreht, jmod aus pdata (3) | auf TopSpin zurück | auf TopSpin zurück |
+
+Laufzeit je Spektrum im Mittel 0,5 s, höchstens 2,4 s (Rechner nebenbei belastet). Grenze: beurteilt wird nur die
+negative Fläche, nicht die Linienform; kleine Phasenfehler unter der Schwelle bleiben stehen.

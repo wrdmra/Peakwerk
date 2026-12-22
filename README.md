@@ -325,6 +325,9 @@ erst mit gepickten Kreuzpeaks. Es sind Hinweise, kein Beweis und keine Prozentza
   Methode …** ein.
 - **Signaltabelle mit dem Mausrad:** über der Tabelle nach unten drehen verkleinert zuerst das Spektrum, damit mehr
   Signale sichtbar werden, danach scrollt die Tabelle. Zurück nach oben wächst das Spektrum wieder.
+- **Automatische Phase** ersetzt die vorhandene Phase nur, wenn das Spektrum danach messbar weniger negative Fläche
+  hat (DEPT/APT/jmod: nie so beurteilt), sonst bleibt sie („Phase war schon besser“). **TopSpin-Phase** stellt die
+  gespeicherte Phase wieder her; beides lässt sich mit Strg+Z zurücknehmen.
 - **Verarbeitung:** Phase 0./1. Ordnung von Hand (Pivot: größter Peak) oder automatisch, Basislinie, Referenz
   (Klick auf Peak oder automatisch auf die Mitte des Lösungsmittelsignals, Werte nach Fulmer 2010, CDCl3 = 7.26/77.16).
   Eine Referenzänderung gilt für alle Spektren der Probe mit diesem Kern (auch DEPT und 2D-Achsen).
