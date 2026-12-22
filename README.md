@@ -146,6 +146,10 @@ Transmission/Absorption, cm⁻¹/µm; DLS: Kurve, Histogramm mit angepasster Kur
 ## Nanopartikel-Blatt
 
 **Menü → Probe → Nanopartikel-Blatt:** DLS-Größe, Tauc-Kante, Emission, Quantenausbeute und IR-Banden vor/nach dem Ligandenaustausch einer Probe auf einer Seite (aus den Reitern übernommen oder Datei), Export als PDF und CSV.
+
+**Liganden im NMR** (NMR-Inspektor → Werkzeuge): zerlegt den sichtbaren Bereich in breite und schmale Linien (Anteil mit
+Basislinien-Spanne; bei DOSY D je Anteil, sonst nur Hinweis) und gibt mit internem Standard, Teilchenkonzentration und dem
+Kerndurchmesser des Blatts Liganden je Partikel und je nm² (nur kugelförmige Kerne) neben dem TGA-Wert aus.
 Kerndurchmesser nur für CdSe, CdS, CdTe (Yu et al. 2003) und PbS (Moreels et al. 2009) aus dem ersten Exzitonenmaximum, nur im belegten Bereich.
 Dazu TEM-Durchmesserliste (Einfügen/CSV, ImageJ-Fläche → d) mit Histogramm, PXRD-Scherrer-Größe, Ligandenanteil und Belegungsdichte aus der TGA und
 Teilchenkonzentration (nur CdSe, CdS, CdTe nach Yu 2003). Fluoreszenzstandards im NIR: IR-125, IR-140 (Ethanol) und IR-26 (umstritten: 0,048–0,5 %).

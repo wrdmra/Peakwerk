@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 SHAPES = ("gauss", "lorentz", "voigt", "pseudovoigt")
-BASELINES = ("none", "const", "linear")
+BASELINES = ("none", "const", "linear", "quadratic")
 _LN2 = math.log(2.0)
 _KEYS = ("x0", "height", "fwhm", "eta", "area")
 
@@ -128,7 +128,7 @@ def _fit(x, y, peaks, shape, baseline, bounds, sigma):
         weight = 1.0 / s
     if not peaks:
         return _fail("Keine Peaks vorgegeben.", x.size)
-    nb = {"none": 0, "const": 1, "linear": 2}[baseline]
+    nb = {"none": 0, "const": 1, "linear": 2, "quadratic": 3}[baseline]
     free_eta = shape in ("voigt", "pseudovoigt")
     npk = 4 if free_eta else 3
     npar = npk * len(peaks) + nb
@@ -158,7 +158,7 @@ def _fit(x, y, peaks, shape, baseline, bounds, sigma):
             lo.append(elo)
             hi.append(ehi)
     if nb:
-        p0 += [float(np.min(y))] + ([0.0] if nb == 2 else [])
+        p0 += [float(np.min(y))] + [0.0] * (nb - 1)
         lo += [-np.inf] * nb
         hi += [np.inf] * nb
     p0 = np.clip(p0, lo, hi)  # Startwerte in die Grenzen
@@ -175,7 +175,7 @@ def _fit(x, y, peaks, shape, baseline, bounds, sigma):
     def base(b):
         if nb == 0:
             return np.zeros_like(xs)
-        return b[0] + (b[1] * xs if nb == 2 else 0.0)
+        return sum(c * xs ** k for k, c in enumerate(b))
 
     def model(p):
         pk, b = unpack(p)
