@@ -9,6 +9,8 @@ from pathlib import Path
 
 import numpy as np
 
+from .. import tabelle
+
 
 def _head(path: Path, n: int = 4096) -> str:
     with open(path, "rb") as f:
@@ -110,7 +112,7 @@ def load(path: Path) -> tuple[np.ndarray, np.ndarray]:
         text = Path(path).read_bytes().decode("cp1252", errors="replace").lstrip("\ufeff")
         return (_gamry if h.startswith("EXPLAIN") else _mpt)(text, Path(path).name)
     e_col, i_col, mv, header, rows = 0, 1, False, False, []
-    for line in Path(path).read_text(encoding="utf-8-sig", errors="replace").splitlines():
+    for line in tabelle.read_text(path).splitlines():
         sep = "\t" if "\t" in line else ";" if ";" in line else "," if "," in line else None
         cells = [c.strip().strip('"') for c in line.split(sep)]
         if sep != ",":

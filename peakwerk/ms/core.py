@@ -11,6 +11,8 @@ from pathlib import Path
 
 import numpy as np
 
+from .. import tabelle
+
 ELECTRON = 0.000548579909
 # Isotope (Masse, Häufigkeit), erstes = monoisotopisch; Werte nach IUPAC/NIST
 ISOTOPES: dict[str, list[tuple[float, float]]] = {
@@ -628,18 +630,17 @@ def column_count(path: Path) -> int:
     ersten beiden; die Oberfläche weist darauf hin."""
     if Path(path).suffix.lower() not in (".csv", ".txt", ".dat", ".asc", ".xy"):
         return 0
-    with open(path, encoding="utf-8-sig", errors="replace") as f:
-        for line in f:
-            n = 0
-            for i, c in enumerate(_cells(line.rstrip("\n"))):
-                try:
-                    float(c)
-                    n += 1
-                except ValueError:
-                    if i < 2:  # keine Datenzeile
-                        break
-            if n >= 2:
-                return n
+    for line in tabelle.read_text(path).splitlines():
+        n = 0
+        for i, c in enumerate(_cells(line)):
+            try:
+                float(c)
+                n += 1
+            except ValueError:
+                if i < 2:  # keine Datenzeile
+                    break
+        if n >= 2:
+            return n
     return 0
 
 
@@ -659,7 +660,7 @@ def read_spectrum(path: Path) -> tuple[np.ndarray, np.ndarray]:
     if suffix.endswith(".cdf"):
         return read_aia_ms(path)
     rows = []
-    for line in Path(path).read_text(encoding="utf-8-sig", errors="replace").splitlines():
+    for line in tabelle.read_text(path).splitlines():
         cells = _cells(line)
         try:
             row = float(cells[0]), float(cells[1])

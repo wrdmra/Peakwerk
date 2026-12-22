@@ -232,6 +232,8 @@ Im NMR-Bereich:
 - **IR** gleich aufgebaut: Spektrum, darunter „Analysieren“ mit SMILES und die Ergebnisse (funktionelle Gruppen,
   Struktur, Banden, Hinweise), rechts Öffnen/Einfügen, Einstellungen und Vergleich & Bibliothek.
 
+**Dateien hineinziehen (Tabelle öffnen):** CSV/TXT/DAT/XLSX einfach ins Fenster ziehen. Nur wenn die Datei nicht direkt lesbar ist (mehrere Spalten, unbekannter Kopf) oder die Methode unklar ist, erscheint ein Dialog mit Vorschau und vorbelegter Wahl (Trennzeichen, Dezimalzeichen, Kopfzeilen, Spalten, Methode, Einheit); Enter öffnet. Gleiche Kopfzeilen werden als Vorlage gemerkt (Datei → Spektrum öffnen → Tabellenvorlagen …). Die Originaldatei wird nicht verändert.
+
 ## Anzeige anpassen
 
 **Menü → Ansicht → Anzeige dieser Methode …** gilt für die gerade gezeigte Methode und bleibt nach dem Neustart erhalten:

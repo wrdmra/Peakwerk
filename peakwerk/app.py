@@ -13,7 +13,7 @@ from pathlib import Path
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from . import __version__, characterisation, crosscheck, display, i18n, probe, series, session, style
+from . import __version__, characterisation, crosscheck, display, i18n, probe, series, session, style, tabelle
 from . import ui
 from .migration import migrate_from_aprogram
 from .ui import row as ui_row
@@ -162,6 +162,9 @@ class MainWindow(QtWidgets.QMainWindow):
         super().__init__()
         self.update_found.connect(self._show_update)
         i18n.set_language(settings().value("language", "de"))
+        from . import tabelle_view
+
+        tabelle_view.restore()  # gemerkte Leseregeln für „Zuletzt geöffnet“
         self.setWindowTitle(tr(f"Peakwerk {__version__} – Spektrenauswertung"))
         self.resize(1500, 900)
         self.setAcceptDrops(True)
@@ -211,6 +214,9 @@ class MainWindow(QtWidgets.QMainWindow):
         o.addAction("DLS-Messung (Partikelgröße) öffnen …", lambda: self._show(DlsView).open_dialog())
         self.recent_menu = m.addMenu("Zuletzt geöffnet")
         self._fill_recent()
+        o.addSeparator()
+        o.addAction("Als Tabelle öffnen …", self.open_table_dialog)
+        o.addAction("Tabellenvorlagen …", self.table_templates)
         m.addSeparator()
         m.addAction("Auswertung öffnen …", self.load_dialog, QtGui.QKeySequence("Ctrl+Shift+O"))
         m.addAction("Auswertung speichern", self.save, QtGui.QKeySequence.StandardKey.Save)
@@ -559,6 +565,20 @@ class MainWindow(QtWidgets.QMainWindow):
         lay.addStretch(0)
         return page
 
+    def open_table_dialog(self) -> None:
+        """Spalten selbst wählen, auch wenn die Datei sonst direkt oder über eine Vorlage geöffnet würde."""
+        from . import tabelle_view
+
+        f, _ = QtWidgets.QFileDialog.getOpenFileName(self, tr("Tabelle öffnen"), settings().value("last_dir", ""),
+                                                     tr("Tabellen (*.csv *.txt *.dat *.asc *.xy *.dpt *.xlsx);;Alle Dateien (*)"))
+        if f:
+            tabelle_view.open_table(self, Path(f).resolve(), force=True)
+
+    def table_templates(self) -> None:
+        from . import tabelle_view
+
+        tabelle_view.manage_templates(self)
+
     def _fill_start(self) -> None:
         self.start_list.clear()
         for x in settings().value("recent", [], list):
@@ -595,31 +615,45 @@ class MainWindow(QtWidgets.QMainWindow):
             self.pages.setCurrentIndex(1)
             self._sync_nav(self.tabs.currentIndex())
 
-    def open_path(self, p: Path) -> None:
+    def open_path(self, p: Path) -> bool:
+        """False nur, wenn der Tabellendialog abgebrochen wurde."""
         p = p.resolve()  # relativ (Kommandozeile) fänden Sitzung und Startseite die Daten später nicht wieder
+        if p.suffix.lower() in tabelle.SUFFIXES and p.is_file():
+            from . import tabelle_view
+
+            if (done := tabelle_view.open_table(self, p)) is not None:
+                return done
         start = self.pages.currentIndex() == 0
         self._leave_start()
         if p.suffix.lower() == SESSION:
-            return self.load(p)
+            self.load(p)
+            return True
         self._remember(p)
         cur = None if start else self.tabs.currentWidget()  # auf der Startseite ist kein Reiter gewählt, nur einer verdeckt
-        if (owner := sniffed(p)) is not None:  # Gerätedatei, am Inhalt eindeutig erkannt (Ablegen wie Öffnen)
-            self._show(owner).open_path(p)
-        elif p.is_file() and isinstance(cur, DcView) and p.suffix.lower() in (".csv", ".txt"):
-            cur.open_path(p)
-        elif p.is_file() and isinstance(cur,(MsView, UvView, ChromView, ThermalView, XrdView, PlView, CvView, DecayView, EprView, RamanView, CdView, DlsView)) and p.suffix.lower() in (".csv", ".txt", ".xy", ".dat", ".asc"):
-            cur.open_path(p)  # CSV ist mehrdeutig: im MS- bzw. UV-Reiter abgelegt = Spektrum dieser Art
-        elif p.is_file() and p.suffix.lower() == ".mzxml":  # Massenspektrometer-Export (z. B. Bruker timsTOF)
-            self._show(MsView).open_path(p)
-        elif p.is_file() and p.suffix.lower() in (".cif", ".res", ".ins", ".fcf", ".hkl"):  # Einkristall: CIF oder SHELX
-            self._show(CifView).open_path(p)
-        elif p.is_file() and p.suffix.lower() == ".xy":  # übliches Exportformat der Diffraktometer
-            self._show(XrdView).open_path(p)
-        elif p.is_file() and p.suffix.lower() in IR_SUFFIXES and not core.is_nmr_jcamp(p):
-            self._show(IrView).open_path(p)
-        else:
-            self._show(NmrView).open_path(p if p.is_dir() or core.is_nmr_jcamp(p) else p.parent)
+        cls = self._target(p, cur)
+        # NMR: Datei selbst, wenn sie das Spektrum ist (JEOL, JCAMP), sonst liegt sie in einem Bruker-Ordner
+        whole = cls is not NmrView or p.is_dir() or core.is_nmr_jcamp(p) or sniffed(p) is NmrView
+        self._show(cls).open_path(p if whole else p.parent)
         self._warn_foreign(p)
+        return True
+
+    def _target(self, p: Path, cur) -> type:
+        """Reiter für eine Datei: am Inhalt erkannt, sonst der offene Messreiter, sonst nach der Endung."""
+        if (owner := sniffed(p)) is not None:  # Gerätedatei, am Inhalt eindeutig erkannt (Ablegen wie Öffnen)
+            return owner
+        if p.is_file() and isinstance(cur, DcView) and p.suffix.lower() in (".csv", ".txt"):
+            return DcView
+        if p.is_file() and isinstance(cur, (MsView, UvView, ChromView, ThermalView, XrdView, PlView, CvView, DecayView, EprView, RamanView, CdView, DlsView)) and p.suffix.lower() in (".csv", ".txt", ".xy", ".dat", ".asc"):
+            return type(cur)  # CSV ist mehrdeutig: im MS- bzw. UV-Reiter abgelegt = Spektrum dieser Art
+        if p.is_file() and p.suffix.lower() == ".mzxml":  # Massenspektrometer-Export (z. B. Bruker timsTOF)
+            return MsView
+        if p.is_file() and p.suffix.lower() in (".cif", ".res", ".ins", ".fcf", ".hkl"):  # Einkristall: CIF oder SHELX
+            return CifView
+        if p.is_file() and p.suffix.lower() == ".xy":  # übliches Exportformat der Diffraktometer
+            return XrdView
+        if p.is_file() and p.suffix.lower() in IR_SUFFIXES and not core.is_nmr_jcamp(p):
+            return IrView
+        return NmrView
 
     def _warn_foreign(self, p: Path) -> None:
         """Gleich beim Öffnen sagen, wenn die Datei nicht zur eingestellten Probe passt."""
@@ -1466,9 +1500,12 @@ class MainWindow(QtWidgets.QMainWindow):
         return [Path(u.toLocalFile()) for u in mime.urls() if u.isLocalFile()] if mime.hasUrls() else []
 
     def open_paths(self, paths: list[Path]) -> None:
-        for p in paths:
-            self.open_path(p)
-        self.statusBar().showMessage(tr(f"Geöffnet: {', '.join(p.name for p in paths)}"), 5000)
+        from . import tabelle_view
+
+        with tabelle_view.batch():  # gleich aufgebaute Tabellen nur einmal erfragen
+            done = [p for p in paths if self.open_path(p) is not False]
+        if done:
+            self.statusBar().showMessage(tr(f"Geöffnet: {', '.join(p.name for p in done)}"), 5000)
 
     def show_help(self) -> None:
         """Kurzhilfe der aktiven Methode (F1)."""

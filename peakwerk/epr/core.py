@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 
 from ..ms.core import read_spectrum
+from .. import tabelle
 
 H_MUB = 71.4477  # h/μB in mT·GHz⁻¹: g = 71,4477 · ν(GHz) / B(mT)
 G_E = 2.00232
@@ -19,7 +20,7 @@ BANDS = {"X": 9.5, "Q": 34.0, "S": 3.0, "W": 94.0}
 
 def _field_unit(path) -> float | None:
     """Faktor Feldeinheit → mT aus den Kopfzeilen („Field [mT]“, „B (G)“, „Magnetic Field [Gauss]“, „[T]“)."""
-    for ln in reversed(Path(path).read_text(encoding="utf-8-sig", errors="replace").splitlines()):
+    for ln in reversed(tabelle.read_text(path).splitlines()):
         if re.match(r"^\s*[-+]?\.?\d", ln):
             continue  # Zahlenzeile
         cell = re.split(r"[\t;,]", ln)[0].strip().strip('"').lower()

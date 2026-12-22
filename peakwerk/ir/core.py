@@ -12,6 +12,7 @@ import numpy as np
 
 from .. import spc
 from . import irlib, opus
+from .. import tabelle
 
 JCAMP_EXT = (".jdx", ".dx", ".jcamp")
 
@@ -157,6 +158,8 @@ def as_text(path: str | Path) -> str | None:
     """Text im Format der CSV-Leser für SPC/OPUS-Dateien und für Textdateien mit Nullpunkten am Rand
     (``drop_edge_zeros``), ``None`` für alles andere (normaler Textleser)."""
     p = Path(path)
+    if rez := tabelle.lookup(p):
+        return tabelle.normalized(tabelle.lines(p), rez)
     if is_opus(p):
         x, y = opus.read(p)
         head = "ABSORBANCE"
