@@ -19,10 +19,11 @@ sind Einschätzungen.
 | X5 | Quantenausbeute belastbar | Φ aus einer Verdünnungsreihe mit Unsicherheit statt aus einem Punkt. | mittel |
 | X6 | Liganden im NMR | Freier und gebundener Ligand unterschieden, Liganden je Partikel, Abgleich mit der TGA. | mittel |
 | X7 | Verläufe auswerten | Wachstum, Alterung und Kinetik direkt aus dem Vergleich, nicht nur eine Gerade. | klein |
+| X9 | Fragmente aus NMR und IR | Funktionelle Gruppen und Molekülbausteine sicherer erkannt, mit den verbesserten Modellen aus den eigenen Repos. | mittel |
 | X8 | Einstieg und Pflege | Beispielprojekt zum Ausprobieren, Reste aus W1–W8. | laufend |
 
 Empfehlung: X1 zuerst, weil es Zahlen betrifft, die heute falsch sein können. X2 ist der kleinste Schritt mit täglichem
-Nutzen. X3 ist der größte Gewinn und baut auf Vergleich, Wiederholungen und Fundliste auf. X6 braucht X1.
+Nutzen. X9 läuft gleich mit, weil Modell und Regeln schon vorliegen. X3 ist der größte Gewinn und baut auf Vergleich, Wiederholungen und Fundliste auf. X6 braucht X1.
 
 ## X1 · Bekannte Fehlerquellen
 
@@ -107,6 +108,27 @@ Kennwert gegen Zeit kennt nur eine Gerade. Die Kinetik 0., 1. und 2. Ordnung ste
 - Geschwindigkeitskonstanten bei mehreren Temperaturen mit Unsicherheit an Arrhenius/Eyring übergeben.
 - **Abnahme:** gleiche Ergebnisse wie die Reaktionsverfolgung; künstliche Daten mit bekannten Konstanten.
 
+## X9 · Fragmente aus NMR und IR
+
+Peakwerk rechnet mit einem IR-Gruppenmodell aus 6021 Strukturen und einer alten Kopie von `wrdmra/ir`. Aus dem NMR kommen nur
+einfache ¹H-Fragmente aus Kopplungspartnern, ¹³C fließt dort nicht ein. Beide Repos sind inzwischen weiter.
+
+- **IR (X9a):** `wrdmra/ir` neu übernehmen: Modell aus 10 343 Spektren (NIST und ATR, 35 Gruppen), Summenformel per Bayes
+  verrechnet, schräge Grundlinie und Luft-CO₂ erkannt. Welches Modell je Messart gilt, entscheidet der Vergleich auf
+  Spektren, die keines der beiden kennt; sonst zählen nur die im Repo dokumentierten Werte zurückgehaltener Stoffe. Schwache
+  Gruppen (Thiol, Halogene, Sulfonylguanidine) werden als solche bezeichnet. Trefferquote je Gruppe steht am Ergebnis.
+- **NMR (X9b):** Regeln `analyze groups` aus `wrdmra/nmr` (AILSA, MIT) für ¹H und ¹³C zusammen: Ethyl, Isopropyl, tert-Butyl,
+  Säure, Aldehyd, Ketten, Substitutionsmuster am Benzol, Pyridin, Furan, Thiophen, Pyrrol/Indol, Geometrie der
+  Doppelbindung; dazu, wie viele H und Ungesättigtheiten noch offen sind. Bereiche für ³¹P, ¹⁹F, ¹¹B und ²⁹Si als kleine
+  abgeleitete Tabelle, wenn sie auf zurückgehaltenen Stoffen trägt.
+- **Zusammen:** eine Fragmentliste je Probe mit Beleg aus NMR, IR und Formel; Übereinstimmung und Widerspruch sichtbar. Klick
+  springt zum Signal oder zur Bande. Die Liste füttert Strukturvergleich und Plausibilitätsprüfung. Die Quellen zählen nicht
+  doppelt, und es entsteht keine Gesamtwahrscheinlichkeit, die niemand geprüft hat.
+- Große Datenbanken (über 700 MB) kommen nicht ins Programm. Spektren mit fremden Rechten auch nicht, nur abgeleitete Gewichte
+  mit Quelle und Lizenz.
+- **Abnahme:** Präzision und Trefferquote vorher/nachher je Gruppe auf Stoffen, die nicht im Training waren; die echten NMR- und
+  IR-Dateien; Literatur-Signallisten. Was nicht besser wird, wird nicht übernommen.
+
 ## X8 · Einstieg und Pflege
 
 - Beispielprojekt aus freien Testdaten, von der Startseite zu öffnen; zugleich der Ablauf für die Endprüfung nach einer Installation.
@@ -151,4 +173,4 @@ keine offene Beschreibung vorliegt.
 
 ## Stand
 
-- [ ] X1 · [ ] X2 · [ ] X3 · [ ] X4 · [ ] X5 · [ ] X6 · [ ] X7 · [ ] X8
+- [ ] X1 · [ ] X2 · [ ] X3 · [ ] X4 · [ ] X5 · [ ] X6 · [ ] X7 · [ ] X8 · [ ] X9
