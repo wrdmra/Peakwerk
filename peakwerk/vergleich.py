@@ -10,7 +10,7 @@ from .cd import core as cd
 from .chrom import core as chrom
 from .cv import core as cv
 from .dls import core as dls
-from .ir import irlib
+from .ir import irlib, opus
 from .pl import core as pl
 from .raman import core as raman
 from .thermal import core as thermal
@@ -34,9 +34,11 @@ NONE = "–"
 
 
 def spectrum_names(method: str, path) -> list[str]:
-    """Spektren einer Datei mit mehreren Messspalten (UV/Vis, HPLC/GC-Kanäle), sonst []."""
+    """Messungen einer Datei mit mehreren (UV/Vis, HPLC/GC-Kanäle, PXRD-Scans, OPUS-Blöcke), sonst []."""
     if method == "chrom":
         return [n for _, n in chrom.channels(path)]
+    if method in ("xrd", "ir"):
+        return [e[0] for e in (xrd if method == "xrd" else opus).measurements(path)]
     return [n for n, _, _ in uv.spectra(path)] if method == "uv" else []
 
 
@@ -65,7 +67,7 @@ def read(method: str, path, spectrum: str = "", basis: str = "", settings: dict 
     c = config(method, settings)
     try:
         if method == "xrd":
-            x, y, info = xrd.read(path, xrd.ANODES.get(c["anode"], xrd.ANODES["Cu Kα"]))
+            x, y, info = xrd.read(path, xrd.ANODES.get(c["anode"], xrd.ANODES["Cu Kα"]), spectrum)
             anode = info.get("anode") or (c["anode"] if c["anode"] in xrd.ANODES else "Cu Kα")
             return np.asarray(x, float), np.asarray(y, float), {"anode": anode, "lam": xrd.ANODES[anode]}
         if method == "raman":
@@ -106,7 +108,8 @@ def read(method: str, path, spectrum: str = "", basis: str = "", settings: dict 
         elif method == "pl":
             x, y = pl.load(path)
         else:
-            x, y, _ = irlib.load(str(path))
+            with opus.selected(path, spectrum):
+                x, y, _ = irlib.load(str(path))
     except SystemExit as e:  # der IR-Leser beendet sich bei unlesbaren Daten
         raise ValueError(str(e)) from e
     x, y = np.asarray(x, float), np.asarray(y, float)

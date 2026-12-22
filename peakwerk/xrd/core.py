@@ -61,17 +61,28 @@ def _float(el, tag: str, ns: str = "") -> float | None:
         return None
 
 
-def _read_xrdml(path: Path):
+def _scans_xrdml(path: Path) -> list:
+    """(Name, Leser) je ``scan`` mit Messpunkten; der Leser liefert (2θ, y, λ, σ, Abschwächer)."""
     import xml.etree.ElementTree as ET
     root = ET.parse(path).getroot()
     ns = root.tag[:root.tag.index("}") + 1] if root.tag.startswith("{") else ""
-    # shortcut: nur die erste Messung/Scan der Datei, mehrere Scans in einer Datei bei Bedarf einzeln anbieten
-    dp = root.find(f".//{ns}scan/{ns}dataPoints")
-    if dp is None:
+    groups = root.findall(f".//{ns}xrdMeasurement") or [root]
+    out = []
+    for i, m in enumerate(groups, 1):
+        for k, dp in enumerate(m.findall(f".//{ns}scan/{ns}dataPoints"), 1):
+            lam = _float(m, "kAlpha1", ns) or _float(root, "kAlpha1", ns)
+            name = f"Messung {i}, Scan {k}" if len(groups) > 1 else f"Scan {k}"
+            out.append((name, lambda dp=dp, lam=lam: _xrdml_scan(dp, ns, lam)))
+    if not out:
         raise ValueError("Keine Messdaten (dataPoints) in der .xrdml-Datei.")
+    return out
+
+
+def _xrdml_scan(dp, ns: str, lam):
     pos = next((p for p in dp.findall(f"{ns}positions") if p.get("axis", "").lower() in ("2theta", "2-theta")), None)
     it = dp.find(f"{ns}intensities")
-    if it is None:
+    raw = it is None  # <counts> sind die gezählten (abgeschwächten) Impulse, <intensities> schon korrigiert
+    if raw:
         it = dp.find(f"{ns}counts")
     if pos is None or it is None or not (it.text or "").strip():
         raise ValueError("Die .xrdml-Datei enthält keinen 2θ-Scan (Achse 2Theta mit Intensitäten).")
@@ -86,63 +97,109 @@ def _read_xrdml(path: Path):
         tt = np.linspace(a, b, len(y))
     if len(tt) != len(y):
         raise ValueError("Zahl der 2θ-Werte und Intensitäten stimmt nicht überein.")
+    e = dp.find(f"{ns}beamAttenuationFactors")
+    fac = np.array((e.text or "").split(), dtype=float) if e is not None else np.ones(1)
+    if len(fac) not in (1, len(y)) or not np.all(fac > 0):
+        raise ValueError("Die Abschwächerfaktoren der .xrdml-Datei passen nicht zu den Messpunkten.")
+    fac = np.broadcast_to(fac, y.shape)
+    n = y if raw else y / fac  # gezählte Impulse
+    if raw:
+        y = y * fac
+    atten = ("applied" if raw else "stored", float(fac.max())) if np.any(fac != 1) else None
     t = _float(dp, "commonCountingTime", ns)
     sigma = None
     if t and it.get("unit", "counts") == "counts":
-        # shortcut: σ = √N ohne Abschwächerfaktoren; nur wenn die Datei Zählwerte und Messzeit nennt
-        sigma = np.sqrt(np.maximum(y, 1)) / t
+        sigma = np.sqrt(np.maximum(n, 1)) * fac / t
         y = y / t  # Impulse pro Sekunde, vergleichbar zwischen Messungen
-    return tt, y, _float(root, "kAlpha1", ns), sigma
+    return tt, y, lam, sigma, atten
 
 
-def _read_brml(path: Path):
-    import re
+def _number_in(name: str) -> int:
+    return int(re.findall(r"\d+", name)[-1])
+
+
+def _scans_brml(path: Path) -> list:
     import xml.etree.ElementTree as ET
     import zipfile
     try:
         with zipfile.ZipFile(path) as z:
-            raw = ET.fromstring(z.read("Experiment0/RawData0.xml"))
-            lam = None
-            if "Experiment0/MeasurementContainer.xml" in z.namelist():
-                m = re.search(rb'<WaveLength Unit="[^"]*" Value="([0-9.]+)"', z.read("Experiment0/MeasurementContainer.xml"))
-                lam = float(m.group(1)) if m else None
+            names = sorted((n for n in z.namelist() if re.fullmatch(r"Experiment\d+/RawData\d+\.xml", n)),
+                           key=lambda n: tuple(map(int, re.findall(r"\d+", n))))
+            if not names:
+                raise KeyError("Experiment0/RawData0.xml")
+            docs = []
+            for n in names:
+                lam, mc = None, n.split("/")[0] + "/MeasurementContainer.xml"
+                if mc in z.namelist():
+                    m = re.search(rb'<WaveLength Unit="[^"]*" Value="([0-9.]+)"', z.read(mc))
+                    lam = float(m.group(1)) if m else None
+                docs.append((ET.fromstring(z.read(n)), lam))
     except (KeyError, zipfile.BadZipFile, ET.ParseError) as e:
         raise ValueError(f"Keine gültige Bruker-.brml-Datei: {e}") from e
-    # shortcut: nur die erste DataRoute (Originaldaten); Spalten nach DataViews: Zeit, Absorption, Scanachsen, …, Zähler
-    route = raw.find(".//DataRoute")
-    fields = [f.get("FieldName") for f in route.iter("FieldDefinitions")]
-    if "TwoTheta" not in fields:
+    routes = [(r, lam) for raw, lam in docs for r in raw.iter("DataRoute")
+              if "TwoTheta" in [f.get("FieldName") for f in r.iter("FieldDefinitions")]]
+    if not routes:
         raise ValueError("Die .brml-Datei enthält keine 2θ-Achse.")
-    rec = next((v for v in route.iter("RawDataView") if v.get("MeasuredDataIndex") is not None), None)
-    if rec is None:
+    routes = [(r, lam) for r, lam in routes
+              if any(v.get("MeasuredDataIndex") is not None for v in r.iter("RawDataView"))]
+    if not routes:
         raise ValueError("Die .brml-Datei enthält keinen Zähler (RecordedRawDataView).")
-    ci, ti = int(rec.get("Start")), fields.index("TwoTheta") + 2
+    return [(f"Scan {k}", lambda r=r, lam=lam: _brml_route(r, lam)) for k, (r, lam) in enumerate(routes, 1)]
+
+
+def _brml_route(route, lam):
+    # Spalten nach DataViews: Zeit, Absorption, Scanachsen, …, Zähler
+    fields = [f.get("FieldName") for f in route.iter("FieldDefinitions")]
+    views = list(route.iter("RawDataView"))
+    ci = next(int(v.get("Start")) for v in views if v.get("MeasuredDataIndex") is not None)
+    ai = next((int(v.get("Start")) for v in views if v.get("LogicName") == "AbsorptionFactor"), None)
+    ti = fields.index("TwoTheta") + 2
     rows = [d.text.split(",") for d in route.iter("Datum")]
     try:
-        a = np.array([[float(r[0]), float(r[ti]), float(r[ci])] for r in rows])
+        a = np.array([[float(r[0]), float(r[ti]), float(r[ci]), 1.0 if ai is None else float(r[ai])] for r in rows])
     except (ValueError, IndexError) as e:
         raise ValueError("Die Messpunkte der .brml-Datei sind nicht lesbar.") from e
     if len(a) < 2:
         raise ValueError("Zu wenige Messpunkte in der .brml-Datei.")
     time = np.where(a[:, 0] > 0, a[:, 0], 1)
     y = a[:, 2] / time  # Impulse pro Sekunde
-    sigma = np.sqrt(np.maximum(a[:, 2], 1)) / time if np.all(a[:, 0] > 0) else None
-    return a[:, 1], y, lam, sigma
+    # Bruker speichert die Zählwerte schon mit dem Abschwächerfaktor multipliziert (tests/data: Wert/Faktor ist
+    # ganzzahlig), deshalb bleibt y; nur σ rechnet über die gezählten Impulse: σ = √(y/a)·a
+    fac = np.where(a[:, 3] > 0, a[:, 3], 1)
+    sigma = np.sqrt(np.maximum(a[:, 2] / fac, 1)) * fac / time if np.all(a[:, 0] > 0) else None
+    return a[:, 1], y, lam, sigma, ("stored", float(fac.max())) if np.any(fac != 1) else None
 
 
-def _read_rasx(path: Path):
-    import re
+def _scans_rasx(path: Path) -> list:
     import zipfile
     try:
         with zipfile.ZipFile(path) as z:
-            txt = z.read("Data0/Profile0.txt").decode("utf-8-sig")
-            cond = z.read("Data0/MesurementConditions0.xml").decode("utf-8-sig") if "Data0/MesurementConditions0.xml" in z.namelist() else ""
+            found = sorted((n for n in z.namelist() if re.fullmatch(r"Data\d+/Profile\d+\.txt", n)),
+                           key=lambda n: (_number_in(n.split("/")[0]), _number_in(n)))
+            if not found:
+                raise KeyError("Data0/Profile0.txt")
+            out = []
+            for k, n in enumerate(found, 1):
+                cond = f"{n.split('/')[0]}/MesurementConditions{_number_in(n)}.xml"
+                cond = z.read(cond).decode("utf-8-sig") if cond in z.namelist() else ""
+                out.append((f"Scan {k}", z.read(n).decode("utf-8-sig"), cond))
     except (KeyError, zipfile.BadZipFile) as e:
         raise ValueError(f"Keine gültige Rigaku-.rasx-Datei: {e}") from e
-    m = re.search(r"<WavelengthKalpha1>([0-9.]+)<", cond)
-    # shortcut: nur Profile0 (ein Scan); 2θ-Achse wird vorausgesetzt (Spalten: Winkel, Intensität, Dämpfung)
-    tt, y = _two_cols(txt.splitlines(), "Profile0.txt")
-    return tt, y, float(m.group(1)) if m else None
+
+    def one(txt, cond):
+        m = re.search(r"<WavelengthKalpha1>([0-9.]+)<", cond)
+        # 2θ-Achse wird vorausgesetzt (Spalten: Winkel, Intensität, Dämpfung)
+        return _rigaku(txt.splitlines(), "Profile0.txt", float(m.group(1)) if m else None)
+
+    return [(name, lambda t=t, c=c: one(t, c)) for name, t, c in out]
+
+
+def _rigaku(lines, what: str, lam):
+    """Ob die Intensität bei .ras/.rasx schon mit der dritten Spalte korrigiert ist, sagt keine Formatbeschreibung:
+    der Faktor wird nur genannt, nicht angewendet."""
+    tt, y, fac = _two_cols(lines, what)
+    fac = fac[(fac != 1) & (fac > 0)]
+    return tt, y, lam, None, ("unapplied", float(fac.max())) if len(fac) else None
 
 
 def _two_cols(lines, what: str):
@@ -150,33 +207,78 @@ def _two_cols(lines, what: str):
     for ln in lines:
         c = ln.replace(",", " ").split()
         try:
-            rows.append((float(c[0]), float(c[1])))
+            x, y = float(c[0]), float(c[1])
         except (ValueError, IndexError):
             continue
+        try:
+            f = float(c[2])
+        except (ValueError, IndexError):
+            f = 1.0
+        rows.append((x, y, f))
     if len(rows) < 2:
         raise ValueError(f"Keine Messpunkte in {what}.")
     a = np.array(rows)
-    return a[:, 0], a[:, 1]
+    return a[:, 0], a[:, 1], a[:, 2]
 
 
-def _read_ras(path: Path):
-    import re
+def _scans_ras(path: Path) -> list:
     txt = Path(path).read_text(encoding="latin-1")
-    i, j = txt.find("*RAS_INT_START"), txt.find("*RAS_INT_END")
-    if i < 0 or j < 0:
-        i, j = txt.find("*RAS_DATA_START"), txt.find("*RAS_DATA_END")
-    if i < 0 or j < 0:
+    for tag in ("INT", "DATA"):
+        blocks = list(re.finditer(rf"\*RAS_{tag}_START(.*?)\*RAS_{tag}_END", txt, re.S))
+        if blocks:
+            break
+    else:
         raise ValueError("Keine Messdaten (*RAS_DATA_START … *RAS_DATA_END) in der .ras-Datei.")
-    # shortcut: nur der erste Datenblock; Dämpferfaktor (3. Spalte) wird nicht angewendet
-    tt, y = _two_cols(txt[i:j].splitlines()[1:], ".ras-Datei")
-    m = re.search(r'\*HW_XG_WAVE_LENGTH_ALPHA1\s+"?([0-9.]+)', txt)
-    return tt, y, float(m.group(1)) if m else None
+    wave = r'\*HW_XG_WAVE_LENGTH_ALPHA1\s+"?([0-9.]+)'
+    out, end = [], 0
+    for k, b in enumerate(blocks, 1):  # der Kopf eines Blocks steht vor ihm
+        m = re.search(wave, txt[end:b.start()]) or re.search(wave, txt)
+        end = b.end()
+        out.append((f"Scan {k}", lambda body=b.group(1), lam=float(m.group(1)) if m else None:
+                    _rigaku(body.splitlines()[1:], ".ras-Datei", lam)))
+    return out
 
 
-def read(path: Path, wavelength: float | None = None) -> tuple[np.ndarray, np.ndarray, dict]:
+_SCANS = {".xrdml": _scans_xrdml, ".brml": _scans_brml, ".rasx": _scans_rasx, ".ras": _scans_ras}
+
+
+def _scan(path: Path, name: str | None):
+    """Gewählter Scan (unbekannter oder leerer Name: der erste) als (Name, Zahl der Scans, Daten)."""
+    suf = path.suffix.lower()
+    try:
+        scans = _SCANS[suf](path)
+        label, reader = next((s for s in scans if s[0] == name), scans[0])
+        return label, len(scans), reader()
+    except (OSError, ValueError):
+        raise
+    except Exception as e:  # defektes XML/Zip/Zahlen: einheitlich als Dateifehler melden
+        raise ValueError(f"{path.name} ist keine lesbare {suf}-Datei ({e}).") from e
+
+
+def measurements(path: Path) -> list[tuple]:
+    """(Name, 2θ von, 2θ bis, Punkte, "°") je Scan, wenn die Datei mehrere enthält, sonst []. Wirft nie."""
+    path = Path(path)
+    try:
+        scans = _SCANS[path.suffix.lower()](path)
+    except Exception:  # unlesbar oder Textformat: die Meldung kommt beim Lesen
+        return []
+    if len(scans) < 2:
+        return []
+    out = []
+    for name, reader in scans:
+        try:
+            tt = reader()[0]
+            out.append((name, float(tt.min()), float(tt.max()), len(tt), "°"))
+        except Exception:
+            out.append((name, None, None, 0, "°"))
+    return out
+
+
+def read(path: Path, wavelength: float | None = None, name: str | None = None) -> tuple[np.ndarray, np.ndarray, dict]:
     """2θ (°), Intensität und Angaben aus dem Kopf (``wavelength`` in Å, ``anode`` falls zu ANODES passend).
     Gerätedateien: PANalytical .xrdml, Bruker .brml, Rigaku .rasx und .ras (Intensität bei xrdml/brml in Impulsen pro
-    Sekunde); sonst zwei Textspalten (.xy, .csv, .txt, .dat, .asc)."""
+    Sekunde); sonst zwei Textspalten (.xy, .csv, .txt, .dat, .asc). ``name``: Scan aus ``measurements``; die Angaben
+    nennen dann ``scan``, ``n_scans`` und ggf. ``attenuation`` = (stored | applied | unapplied, größter Faktor)."""
     path = Path(path)
     suf = path.suffix.lower()
     if suf == ".raw":
@@ -188,28 +290,24 @@ def read(path: Path, wavelength: float | None = None) -> tuple[np.ndarray, np.nd
                              ".xrdml exportieren.")
         if magic.startswith(b"RAW"):
             raise ValueError("Ältere Bruker-RAW-Versionen (vor 4) werden nicht unterstützt; als .xy exportieren.")
-    reader = {".xrdml": _read_xrdml, ".brml": _read_brml, ".rasx": _read_rasx, ".ras": _read_ras}.get(suf)
-    if reader is None:
+    if suf not in _SCANS:
         tt, y = read_spectrum(path)
         hx = tabelle.column(tabelle.kopf(path), 0)
         return (tt, y, {}) if hx.q not in ("d", "q") else _to_two_theta(path, tt, y, hx, wavelength)
-    try:
-        tt, y, lam = reader(path)[:3]
-    except (OSError, ValueError):
-        raise
-    except Exception as e:  # defektes XML/Zip/Zahlen: einheitlich als Dateifehler melden
-        raise ValueError(f"{path.name} ist keine lesbare {suf}-Datei ({e}).") from e
+    label, count, (tt, y, lam, _, atten) = _scan(path, name)
     o = np.argsort(tt)
-    info = {"wavelength": lam, "anode": _nearest_anode(lam)}
+    info = {"wavelength": lam, "anode": _nearest_anode(lam), "attenuation": atten}
+    if count > 1:
+        info |= {"scan": label, "n_scans": count}
     return tt[o], y[o], {k: v for k, v in info.items() if v}
 
 
-def counting_sigma(path: Path) -> np.ndarray | None:
-    """σ = √N/t je Punkt in der Reihenfolge von ``read``; None, wenn die Datei keine Zählwerte mit Messzeit nennt."""
-    reader = {".xrdml": _read_xrdml, ".brml": _read_brml}.get(Path(path).suffix.lower())
-    if reader is None:
+def counting_sigma(path: Path, name: str | None = None) -> np.ndarray | None:
+    """σ = √N/t (mit Abschwächerfaktor) je Punkt in der Reihenfolge von ``read``; None, wenn die Datei keine
+    Zählwerte mit Messzeit nennt."""
+    if Path(path).suffix.lower() not in (".xrdml", ".brml"):
         return None
-    tt, _, _, sigma = reader(Path(path))
+    tt, _, _, sigma, _ = _scan(Path(path), name)[2]
     return None if sigma is None else sigma[np.argsort(tt)]
 
 
@@ -245,9 +343,9 @@ def _to_two_theta(path, v, y, hx, wavelength) -> tuple[np.ndarray, np.ndarray, d
     return tt[o], y[keep][o], {k: v for k, v in info.items() if v is not None}
 
 
-def load(path: Path, wavelength: float | None = None) -> tuple[np.ndarray, np.ndarray]:
+def load(path: Path, wavelength: float | None = None, name: str | None = None) -> tuple[np.ndarray, np.ndarray]:
     """2θ (°) und Intensität, siehe ``read``."""
-    return read(path, wavelength)[:2]
+    return read(path, wavelength, name)[:2]
 
 
 def background(tt: np.ndarray, y: np.ndarray, width_deg: float = 3.0) -> np.ndarray:

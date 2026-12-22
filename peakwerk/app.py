@@ -1716,9 +1716,9 @@ class MainWindow(QtWidgets.QMainWindow):
             self._undo_keys(self._vergleich_dialog, "vergleich")
         return self._vergleich_dialog
 
-    def compare(self, method: str, paths: list[Path]) -> None:
+    def compare(self, method: str, paths: list[Path], only: list[str] | None = None) -> None:
         dlg = self._compare_window()
-        dlg.add(method, paths)
+        dlg.add(method, paths, only)
         for p in paths:
             self._remember(p)
         self._temp_note(paths)

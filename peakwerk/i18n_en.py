@@ -4748,3 +4748,21 @@ EN.update({
     "Einstellungen der Reihe: Mauszeiger hier halten": "Series settings: hover here",
     "keine (unter „Messungen“ wählen)": "none (choose under “Measurements”)",
 })
+
+EN.update({
+    "Messung wählen": "Choose measurement",
+    "Messung wählen …": "Choose measurement …",
+    "Die Datei enthält mehrere Messungen": "The file contains several measurements",
+    "nicht lesbar": "not readable",
+    "{n} Punkte": "{n} points",
+    "Öffnen": "Open",
+    "In „Proben vergleichen“": "To “Compare samples”",
+    "{a}: {n} Messungen in der Datei": "{a}: {n} measurements in the file",
+    "Messung „{a}“ von {m} in der Datei, nicht ausgewertet: {n}.": "Measurement “{a}” of {m} in the file, not evaluated: {n}.",
+    "Abschwächerfaktoren bis {a} aus der Datei auf die Zählwerte angewendet.":
+        "Attenuation factors up to {a} from the file applied to the counts.",
+    "Abschwächerfaktoren bis {a}: Die Intensitäten in der Datei sind schon korrigiert, σ berücksichtigt den Faktor.":
+        "Attenuation factors up to {a}: the intensities in the file are already corrected, σ accounts for the factor.",
+    "Achtung: Die Datei nennt Abschwächerfaktoren bis {a}. Sie sind nicht angewendet, weil unklar ist, ob die Intensitäten schon korrigiert sind.":
+        "Caution: the file gives attenuation factors up to {a}. They are not applied because it is unclear whether the intensities are already corrected.",
+})

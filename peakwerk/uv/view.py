@@ -264,7 +264,7 @@ class UvView(QtWidgets.QWidget, CorrectionMixin):
         ui.file_axes(self, *tabelle.axes("uv", spalten))
         self._tauc_range = None  # Fitbereich gehört zum vorigen Spektrum
         self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.x.min():.0f}–{self.x.max():.0f} nm, {len(self.x)} Punkte"
-                          + (f"<br>{h}" if (h := core.hint(path)) else "")) + ("" if self._spectra else ui.column_note(path)))
+                          + (f"<br>{h}" if not self._spectra and (h := core.hint(path)) else "")) + ("" if self._spectra else ui.column_note(path)))
         self.name.setText(self.name.text() + ui.head_note(path, spalten[:2]))
         if self._spectrum():
             self.name.setText(self.name.text() + "<br>" + tr("Spektrum {a} ({b} in der Datei)")

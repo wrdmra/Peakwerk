@@ -19,6 +19,18 @@ from . import core, indexing
 REF_C = "#d9822b"
 
 
+def _attenuation_note(info: dict) -> str:
+    """Was mit den Abschwächerfaktoren der Datei geschehen ist; "" ohne."""
+    if "attenuation" not in info:
+        return ""
+    kind, top = info["attenuation"]
+    return "<br>" + tr({
+        "applied": "Abschwächerfaktoren bis {a} aus der Datei auf die Zählwerte angewendet.",
+        "stored": "Abschwächerfaktoren bis {a}: Die Intensitäten in der Datei sind schon korrigiert, σ berücksichtigt den Faktor.",
+        "unapplied": "Achtung: Die Datei nennt Abschwächerfaktoren bis {a}. Sie sind nicht angewendet, weil unklar ist, ob die Intensitäten schon korrigiert sind.",
+    }[kind]).format(a=f"{top:g}")
+
+
 class XrdView(QtWidgets.QWidget, BaselineMixin):
     title = "PXRD"
 
@@ -73,6 +85,9 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
             w.valueChanged.connect(lambda _: self.analyse())
         self.anode.currentTextChanged.connect(lambda _: self._anode_changed())
         f = QtWidgets.QFormLayout()
+        self.spectrum = ""
+        self.choose_button = ui.measurement_button(self, core, "xrd")
+        f.addRow(self.choose_button)
         f.addRow("Strahlung", self.anode)
         f.addRow("min. Intensität", self.min_rel)
         f.addRow("Gerätebreite", self.instr)
@@ -158,9 +173,14 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
     def _ref_is_cif(self) -> bool:
         return bool(self.ref_path and self.ref_path.suffix.lower() in (".cif", ".res", ".ins"))
 
-    def open_path(self, path: Path) -> None:
+    def open_path(self, path: Path, name: str | None = None) -> None:
+        entries = core.measurements(path)
+        if name is None and entries:  # nur beim Öffnen von Hand; Sitzung und Rückgängig nennen den Namen
+            name = ui.choose_measurement(self, path, entries, method="xrd")
+            if name is None:
+                return
         try:
-            self.tt, self.y, info = core.read(path, core.ANODES[self.anode.currentText()])
+            self.tt, self.y, info = core.read(path, core.ANODES[self.anode.currentText()], name)
         except (OSError, ValueError) as e:
             QtWidgets.QMessageBox.warning(self, tr("PXRD"), tr(str(e)))
             return
@@ -169,7 +189,9 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
             self.anode.setCurrentText(info["anode"])
             self.anode.blockSignals(False)
         self._lam_assumed = info.get("assumed", False)
-        self.sigma = core.counting_sigma(path)
+        self.sigma = core.counting_sigma(path, name)
+        self.spectrum = info.get("scan", "")
+        self.choose_button.setVisible(bool(entries))
         self.reset_baseline()
         self.path = path
         self.wh_selection = None
@@ -179,7 +201,8 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
         self._refresh_fit_dialogs()
         self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>2θ {self.tt.min():.1f}–{self.tt.max():.1f}°, {len(self.tt)} Punkte") + ui.head_note(path)
                           + ("<br>" + tr("2θ aus d bzw. Q mit λ = {a} Å berechnet.").format(a=f"{info['converted_with']:.4f}")
-                             if "converted_with" in info else ""))
+                             if "converted_with" in info else "")
+                          + ui.measurement_note(entries, self.spectrum) + _attenuation_note(info))
         ui.file_axes(self, *tabelle.axes("xrd", tabelle.kopf(path)))
         if self._ref_is_cif():
             self.set_reference(self.ref_path)  # Rechenbereich folgt der Messung
@@ -224,6 +247,7 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
                 self.ref_path = None
             else:
                 self.ref = core.reflexes(tt, y, lam, 1.0)
+                note = ui.measurement_note(core.measurements(path), "").removeprefix("<br>")
         self.ref_name.setText(f"{path.name}: {len(self.ref)} Reflexe" + (" (aus der Struktur berechnet)" if self._ref_is_cif() else "")
                               + (f"\n{note}" if note else "") if self.ref_path else "Keine Referenz.")
         self.analyse()
@@ -523,7 +547,7 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
     # ------------------------------------------------------------ Sitzung
 
     def state(self) -> dict:
-        return {"baseline_config": self.baseline_config, "deconvolution": self.deconvolution_config, "path": str(self.path) if self.path else None, "ref": str(self.ref_path) if self.ref_path else None,
+        return {"baseline_config": self.baseline_config, "deconvolution": self.deconvolution_config, "path": str(self.path) if self.path else None, "spectrum": self.spectrum, "ref": str(self.ref_path) if self.ref_path else None,
                 "anode": self.anode.currentText(), "min_rel": self.min_rel.value(), "instr": self.instr.value(),
                 "k": self.k.value(), "tol": self.tol.value(), "wh_selection": self.wh_selection,
                 "cell": list(self.cell) if self.cell is not None else None, "spacegroup": self.spacegroup,
@@ -540,7 +564,7 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
         self.anode.setCurrentText(s.get("anode", "Cu Kα"))
         self.anode.blockSignals(False)
         if path:
-            self.open_path(path)
+            self.open_path(path, s.get("spectrum", ""))
         self.restore_baseline(s)
         self.wh_selection = s.get("wh_selection")
         self.set_cell(s.get("cell"),s.get("spacegroup"))

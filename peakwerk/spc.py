@@ -26,7 +26,7 @@ class Spc:
     fxtype: int
     fytype: int
     fexper: int
-    nsub: int  # Zahl der Unterspektren in der Datei (gelesen wird das erste)
+    nsub: int  # Zahl der Unterspektren in der Datei
 
     @property
     def hint(self) -> str:
@@ -81,8 +81,8 @@ def _arr(b: bytes, dt: str, n: int, pos: int) -> np.ndarray:
     return np.frombuffer(b, dt, n, pos).astype(float)
 
 
-def read(path: Path) -> Spc:
-    """Erstes Unterspektrum. ValueError mit deutscher Meldung bei kaputten oder nicht unterstützten Dateien."""
+def read(path: Path, index: int = 0) -> Spc:
+    """Unterspektrum ``index`` (ab 0). ValueError mit deutscher Meldung bei kaputten oder nicht unterstützten Dateien."""
     b = Path(path).read_bytes()
     f = _fields(b)
     o, flags, _, exper, fexp, npts, first, last, nsub, xt, yt = f
@@ -93,14 +93,18 @@ def read(path: Path) -> Spc:
     if txvals and not txyxys:
         x = _arr(b, o + "f4", npts, pos)
         pos += 4 * npts
-    if pos + 32 > len(b):
-        raise ValueError("SPC-Datei abgeschnitten (Unterdateikopf fehlt).")
-    # Unterdateikopf: subflgs, subexp, subindx, subtime, subnext, subnois, subnpts, subscan
-    sub = struct.unpack(o + "BbHfffII", b[pos:pos + 24])
-    pos += 32
-    n = sub[6] if txyxys else npts
-    if not 0 < n < 10_000_000:
-        raise ValueError("Die SPC-Datei enthält keine Punkte.")
+    for i in range(index + 1):
+        if pos + 32 > len(b):
+            raise ValueError("SPC-Datei abgeschnitten (Unterdateikopf fehlt).")
+        # Unterdateikopf: subflgs, subexp, subindx, subtime, subnext, subnois, subnpts, subscan
+        sub = struct.unpack(o + "BbHfffII", b[pos:pos + 24])
+        pos += 32
+        n = sub[6] if txyxys else npts
+        if not 0 < n < 10_000_000:
+            raise ValueError("Die SPC-Datei enthält keine Punkte.")
+        if i < index:  # überspringen: (x je Unterdatei) und y
+            wide = fexp == -128 or sub[1] == -128 or not tsprec
+            pos += (4 * n if txyxys else 0) + n * (4 if wide else 2)
     if txyxys:
         x = _arr(b, o + "f4", n, pos)
         pos += 4 * n

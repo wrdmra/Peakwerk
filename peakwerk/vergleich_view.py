@@ -496,11 +496,14 @@ class CompareView(QtWidgets.QWidget):
     def samples(self) -> list[dict]:
         return self.state["samples"]
 
-    def add(self, paths: list[Path]) -> None:
+    def add(self, paths: list[Path], only: list[str] | None = None) -> None:
+        """``only``: schon gewählte Messungen (aus „Messung wählen“), dann ohne Rückfrage."""
         for p in paths:
             try:
                 names = vergleich.spectrum_names(self.method, p)
-                if self.method == "chrom" and names:  # Kanäle: einmal wählen, Vorgabe der erste wie im Reiter
+                if only is not None:
+                    chosen = only
+                elif self.method == "chrom" and names:  # Kanäle: einmal wählen, Vorgabe der erste wie im Reiter
                     chosen = choose_spectra(self, p, names, names[:1])
                 else:
                     chosen = choose_spectra(self, p, names) if names else [""]
@@ -1207,9 +1210,9 @@ class CompareDialog(QtWidgets.QDialog):
         self.tabs.addTab(v, tr(vergleich.METHODS[method]))
         return v
 
-    def add(self, method: str, paths: list[Path]) -> None:
+    def add(self, method: str, paths: list[Path], only: list[str] | None = None) -> None:
         v = self.view(method)
-        v.add(paths)
+        v.add(paths, only)
         if v.samples:
             self.tabs.setCurrentWidget(v)
         else:
