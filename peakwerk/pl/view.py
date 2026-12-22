@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ..baseline_dialog import BaselineMixin
+from ..verrechnen_view import CorrectionMixin
 from ..i18n import tr, KeyComboBox
 
 from collections.abc import Callable
@@ -12,7 +12,7 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
-from .. import tabelle, ui
+from .. import tabelle, ui, verrechnen
 from ..nmr.view import BLUE, PEAK_C, _fill, _table
 from ..plot import make_plot
 from ..uv import core as uvc
@@ -21,8 +21,9 @@ from . import core
 REF_C = "#d9822b"
 
 
-class PlView(QtWidgets.QWidget, BaselineMixin):
+class PlView(QtWidgets.QWidget, CorrectionMixin):
     title = "Fluoreszenz"
+    calc_kind = "pl"
 
     def __init__(self) -> None:
         super().__init__()
@@ -38,6 +39,7 @@ class PlView(QtWidgets.QWidget, BaselineMixin):
         self.phi: float | None = None
         self.absorption: Callable[[], tuple[np.ndarray, np.ndarray] | None] = lambda: None  # setzt das Hauptfenster
         self._marks: list[pg.GraphicsObject] = []
+        self.absorption_info: Callable[[], tuple[str, float, bool]] = lambda: ("", 1.0, False)  # Name, d, Reflexion
         self.axes_by_user = False  # True: Achsen selbst gewählt, keine Vorauswahl mehr aus der Datei
         self._scale = 1.0  # Teiler der angezeigten Intensität (1 oder Maximum)
         self._unit = "int"  # angezeigte y-Größe (Überlagerungen erzwingen „normiert“)
@@ -57,6 +59,8 @@ class PlView(QtWidgets.QWidget, BaselineMixin):
         self.ref_curve = self.plot.plot([], [], pen=pg.mkPen(REF_C, width=1, style=QtCore.Qt.PenStyle.DashLine))
         self.abs_curve = self.plot.plot([], [], pen=pg.mkPen("#888888", width=1))
         self.ex_curve = self.plot.plot([], [], pen=pg.mkPen("#2a9d5c", width=1.2, style=QtCore.Qt.PenStyle.DotLine))
+        self.init_calc()
+        self._raman: list = []
 
         self.name = QtWidgets.QLabel("Kein Emissionsspektrum geladen.")
         self.name.setObjectName("infoCard")
@@ -82,6 +86,13 @@ class PlView(QtWidgets.QWidget, BaselineMixin):
         f.addRow("Prominenz", self.rel)
         f.addRow(ui.button("Peakanpassung …", self.open_peakfit, "Emissionsbanden mit Voigt/Gauß/Lorentz anpassen"))
         f.addRow(self.baseline_buttons())
+        f.addRow(ui.button("Verrechnen …", self.open_calc,
+                           "Leerprobe abziehen und inneren Filter korrigieren; die Datei bleibt unverändert"))
+        self.raman = QtWidgets.QCheckBox("Raman-Lage des Lösungsmittels")
+        self.raman.setChecked(True)
+        self.raman.setToolTip(tr("Zeigt, wo Raman-Streuung des Lösungsmittels bei λex liegt (nichts wird abgezogen)"))
+        self.raman.toggled.connect(lambda _: self.analyse())
+        f.addRow(self.raman)
         f.addRow("λabs", self.lam_abs)
         f.addRow("A(λex)", self.a)
         f.addRow(ui.button("λabs und A(λex) aus UV/Vis-Reiter", self.take_uv,
@@ -123,6 +134,8 @@ class PlView(QtWidgets.QWidget, BaselineMixin):
         for w in (self.n, self.lam_ex, self.lo, self.rel, self.lam_abs, self.a, self.phi_ref, self.n_ref, self.a_ref,
                   self.f_ref):
             w.valueChanged.connect(lambda _: self.analyse())
+        self.lam_ex.valueChanged.connect(lambda _: self.calc and self.calc.get("ife") and self.recompute())
+        self.solvent.currentTextChanged.connect(lambda _: self.analyse())
 
         self.table = _table(["λem / nm", "I rel. %", "FWHM / nm"])
         self.info = ui.Hint()
@@ -130,7 +143,7 @@ class PlView(QtWidgets.QWidget, BaselineMixin):
         self.metrics = ui.Metrics()
         self.cie_xy: tuple[float, float] | None = None
         self.line_edit = ui.exp_text()
-        bottom = ui.column(self.metrics, self.table, self.axis_note, self.info, ui.exp_card(self.line_edit, self.exp_line),
+        bottom = ui.column(self.metrics, self.table, self.axis_note, self.info, self.calc_hint, ui.exp_card(self.line_edit, self.exp_line),
             margins=(0, 6, 0, 0))
         vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
         vsplit.addWidget(self.plot)
@@ -236,6 +249,24 @@ class PlView(QtWidgets.QWidget, BaselineMixin):
 
     # ------------------------------------------------------------ Auswertung
 
+    def load_reference(self, path: Path, name: str):
+        return core.load(path)
+
+    def calc_params(self, calc: dict) -> None:
+        if calc.get("ife"):
+            calc["ife"]["lam_ex"] = self.lam_ex.value()
+
+    def ife_recipe(self, stored: dict | None = None) -> dict:
+        """Absorption für den inneren Filter: aus dem UV/Vis-Reiter, sonst die im Rezept gespeicherte."""
+        xy = self.absorption()
+        name, d, reflectance = self.absorption_info()
+        if xy is not None and not reflectance:
+            return {"x": [float(v) for v in xy[0]], "y": [float(v) for v in xy[1]], "d": d, "uv": name,
+                    "lam_ex": self.lam_ex.value()}
+        if stored:
+            return {**stored, "lam_ex": self.lam_ex.value()}
+        raise ValueError("Im UV/Vis-Reiter ist kein Absorptionsspektrum geöffnet.")
+
     def open_peakfit(self) -> None:
         from ..peakfit_view import open_peakfit
 
@@ -309,9 +340,12 @@ class PlView(QtWidgets.QWidget, BaselineMixin):
         else:
             self.abs_curve.setData([], [])
         self._excitation(xy)
+        self._draw_raman(xunit)
+        self.draw_calc()
         ok = all(v > 0 for v in (self.a.value(), self.a_ref.value(), self.f_ref.value(), self.phi_ref.value(), f))
+        corrected = "ife" in self.calc_info
         self.phi = core.quantum_yield(f, self.a.value(), self.n.value(), self.f_ref.value(), self.a_ref.value(),
-                                      self.n_ref.value(), self.phi_ref.value()) if ok else None
+                                      self.n_ref.value(), self.phi_ref.value(), corrected) if ok else None
         self.cie_xy = core.cie(self.x, self.y) if self.em else None
         w = core.fwhm(self.x, self.y, self.em[0].nm) if self.em else None
         tiles = [("λem", ", ".join(f"{b.nm:.0f}" for b in self.em[:3]) + " nm" if self.em else "–"),
@@ -327,7 +361,10 @@ class PlView(QtWidgets.QWidget, BaselineMixin):
             hints.append("Stokes-Verschiebung: λabs eintragen oder aus dem UV/Vis-Reiter übernehmen")
         if max(self.a.value(), self.a_ref.value()) > 0.1:
             hints.insert(0, "Achtung: A > 0,1 – Innerer-Filter-Effekt, verdünnen")
-        self.info.setText(" · ".join(tr(h) for h in hints))
+        if corrected and self.phi is not None:
+            hints.append("ΦF aus innerfilterkorrigiertem F: Probe mit A statt 1−10⁻ᴬ (keine Doppelkorrektur); "
+                         "Standard unkorrigiert, verdünnt halten")
+        self.info.setText(" · ".join([tr(h) for h in hints] + ([line] if (line := self._raman_line()) else [])))
         self.line_edit.setText(self.exp_line())
         axes = (xunit, self._unit)
         if axes != self._axes:
@@ -336,6 +373,33 @@ class PlView(QtWidgets.QWidget, BaselineMixin):
                 if dlg is not None:
                     dlg._clear_items()  # Fitkurven lägen noch in den alten Achsen
             self.vb.autoRange(padding=0.08)
+
+    def _raman_line(self) -> str:
+        """Raman-Lage des Lösungsmittels als Text (auch im Bericht)."""
+        if not self.raman.isChecked():
+            return ""
+        found = verrechnen.solvent_raman(self.lam_ex.value(), self.solvent.currentText())
+        where = "; ".join(f"{text} → {lo:.0f}" + ("" if lo == hi else f"–{hi:.0f}") + " nm" for lo, hi, text in found)
+        return tr("Raman-Streuung des Lösungsmittels (nur Anzeige): {w}").format(w=where) if found else ""
+
+    def _draw_raman(self, xunit: str) -> None:
+        for item in self._raman:
+            self.plot.removeItem(item)
+        self._raman = []
+        if not self.raman.isChecked():
+            return
+        for lo, hi, text in verrechnen.solvent_raman(self.lam_ex.value(), self.solvent.currentText()):
+            ends = sorted(uvc.x_from_nm([lo, hi], xunit))
+            pen = pg.mkPen("#a05ab4", style=QtCore.Qt.PenStyle.DotLine)
+            label = "Raman " + text.split()[0]
+            if ends[0] == ends[1]:
+                item = pg.InfiniteLine(ends[0], angle=90, pen=pen, label=label,
+                                       labelOpts={"position": 0.55, "color": "#a05ab4", "rotateAxis": (1, 0)})
+            else:
+                item = pg.LinearRegionItem(ends, movable=False, brush=pg.mkBrush(160, 90, 180, 25), pen=pen)
+                pg.InfLineLabel(item.lines[0], label, position=0.55, color="#a05ab4", rotateAxis=(1, 0))
+            self.plot.addItem(item, ignoreBounds=True)
+            self._raman.append(item)
 
     def _excitation(self, absorption: tuple[np.ndarray, np.ndarray] | None) -> None:
         self.ex = []
@@ -364,8 +428,9 @@ class PlView(QtWidgets.QWidget, BaselineMixin):
     def exp_line(self) -> str:
         i = self.standard.currentIndex()
         std = core.STANDARDS[i - 1].name if i > 0 else ""
-        return core.exp_line(self.em, self.solvent.currentText().strip(), self.lam_ex.value(), self._stokes(),
+        line = core.exp_line(self.em, self.solvent.currentText().strip(), self.lam_ex.value(), self._stokes(),
                              self.phi, std, self.cie_xy, self.ex)
+        return line + " (inner-filter corrected)" if line and "ife" in self.calc_info else line
 
     def write_pdf(self, path: Path) -> None:
         import html
@@ -374,6 +439,7 @@ class PlView(QtWidgets.QWidget, BaselineMixin):
             f"<h3>{tr('Experimentalteil')}</h3><p>{html.escape(self.exp_line())}</p>" if self.em else "",
             "<p>" + html.escape(self.metrics.text()) + "</p>",
             f"<p>{html.escape(tr(self.info.text()))}</p>" if self.info.text() else "",
+            "".join(f"<p>{html.escape(line)}</p>" for line in self.calc_lines()),
             f"<p>Standard: {html.escape(tr(self.standard.currentText()))}"
             + (f", {tr('Spektrum')} {html.escape(self.ref_path.name)}" if self.ref_path else "") + "</p>"
             if self.standard.currentIndex() > 0 else "",
@@ -390,9 +456,12 @@ class PlView(QtWidgets.QWidget, BaselineMixin):
                 "x_axis": self.x_axis.currentData(), "y_axis": self.y_axis.currentData(),
                 "axes_by_user": self.axes_by_user,
                 "solvent": self.solvent.currentText(), "standard": self.standard.currentIndex(),
-                **{k: getattr(self, k).value() for k in self._NUM}}
+                **{k: getattr(self, k).value() for k in self._NUM},
+                "raman": self.raman.isChecked(), **self.calc_state()}
 
-    def restore(self, s: dict, path: Path | None, ref: Path | None = None, ex: Path | None = None) -> None:
+    def restore(self, s: dict, path: Path | None, ref: Path | None = None, ex: Path | None = None,
+                blank: Path | None = None) -> None:
+        self.raman.setChecked(s.get("raman", False))  # alte Sitzungen sehen aus wie gespeichert
         ui.pick(self.x_axis, s.get("x_axis", "nm"))
         ui.pick(self.y_axis, s.get("y_axis", "int"))
         widgets = [self.solvent, self.standard] + [getattr(self, k) for k in self._NUM]
@@ -413,6 +482,7 @@ class PlView(QtWidgets.QWidget, BaselineMixin):
             self.path = None  # die gespeicherten λabs und A(λex) behalten
             self.open_path(path)
         ui.set_by_user(self, s.get("axes_by_user", False))
+        self.restore_calc(s, blank)
         self.restore_baseline(s)
         if ref:
             self.set_reference(ref)

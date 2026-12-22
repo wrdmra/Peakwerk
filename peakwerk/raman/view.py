@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ..baseline_dialog import BaselineMixin
+from ..verrechnen_view import CorrectionMixin
 from ..i18n import tr, KeyComboBox
 
 from collections.abc import Callable
@@ -18,8 +18,9 @@ from ..plot import make_plot
 from . import core
 
 
-class RamanView(QtWidgets.QWidget, BaselineMixin):
+class RamanView(QtWidgets.QWidget, CorrectionMixin):
     title = "Raman"
+    calc_kind = "raman"
 
     def __init__(self) -> None:
         super().__init__()
@@ -48,6 +49,7 @@ class RamanView(QtWidgets.QWidget, BaselineMixin):
         self.raw = self.plot.plot([], [], pen=pg.mkPen("#b8c4d6", width=1))
         self.base = self.plot.plot([], [], pen=pg.mkPen("#9aa5b5", width=1, style=QtCore.Qt.PenStyle.DashLine))
         self.curve = self.plot.plot([], [], pen=pg.mkPen(BLUE, width=1.4))
+        self.init_calc()
 
         self.name = QtWidgets.QLabel("Kein Raman-Spektrum geladen.")
         self.name.setObjectName("infoCard")
@@ -77,6 +79,8 @@ class RamanView(QtWidgets.QWidget, BaselineMixin):
         f.addRow("Prominenz", self.rel)
         f.addRow(ui.button("Peakanpassung …", self.open_peakfit, "Banden mit Voigt/Gauß/Lorentz anpassen"))
         f.addRow(self.baseline_buttons())
+        f.addRow(ui.button("Verrechnen …", self.open_calc,
+                           "Lösungsmittel oder Leerprobe abziehen; die Datei bleibt unverändert"))
         f.addRow(ui.button(tr('Entfalten …'), self.open_deconvolution))
         g = QtWidgets.QFormLayout()
         g.addRow("y-Achse", self.y_axis)
@@ -92,7 +96,7 @@ class RamanView(QtWidgets.QWidget, BaselineMixin):
         self.info = ui.Hint()
         self.line_edit = ui.exp_text()
         self.metrics = ui.Metrics()
-        bottom = ui.column(self.metrics, self.table, self.info, ui.exp_card(self.line_edit, self.exp_line),
+        bottom = ui.column(self.metrics, self.table, self.info, self.calc_hint, ui.exp_card(self.line_edit, self.exp_line),
             margins=(0, 6, 0, 0))
         vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
         vsplit.addWidget(self.plot)
@@ -154,6 +158,9 @@ class RamanView(QtWidgets.QWidget, BaselineMixin):
         """(Verschiebung cm⁻¹, Intensität) → Koordinaten der gewählten Achsen, auch für Peakanpassung."""
         return self._x(x), np.asarray(y, float) / self._scale
 
+    def load_reference(self, path: Path, name: str):
+        return core.load(path, self._laser())
+
     def open_peakfit(self) -> None:
         from ..peakfit_view import open_peakfit
 
@@ -162,7 +169,10 @@ class RamanView(QtWidgets.QWidget, BaselineMixin):
 
     def _laser_changed(self) -> None:
         if self._from_nm and self.path and self._laser() > 0:  # Verschiebung hängt am eingestellten Laser
+            calc, blank = self.calc, self.blank  # das Rezept gehört weiter zu dieser Messung
             self.open_path(self.path)
+            self.calc, self.blank = calc, blank
+            self.recompute()
         else:
             self.analyse()
 
@@ -219,6 +229,7 @@ class RamanView(QtWidgets.QWidget, BaselineMixin):
         self.metrics.set(tiles)
         self.info.setText(tr(self.ir_note) + ("." if self.ir_note else ""))
         self.line_edit.setText(self.exp_line())
+        self.draw_calc()
         axes = (unit, yunit, self._laser() if unit == "nm" else 0)
         if axes != self._axes:
             self._axes = axes
@@ -244,6 +255,7 @@ class RamanView(QtWidgets.QWidget, BaselineMixin):
             f"<h3>{tr('Experimentalteil')}</h3><p>{html.escape(self.exp_line())}</p>" if self.bs else "",
             f"<p>{html.escape(self.metrics.text())}</p>",
             f"<p>{html.escape(tr(self.info.text()))}</p>" if self.info.text() else "",
+            "".join(f"<p>{html.escape(line)}</p>" for line in self.calc_lines()),
             f"<h3>{tr('Banden')}</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
         ]), self.path.name if self.path else "Raman")
 
@@ -252,9 +264,9 @@ class RamanView(QtWidgets.QWidget, BaselineMixin):
                 "conditions": self.conditions.text(), "base": self.use_base.isChecked(), "width": self.width.value(),
                 "lo": self.lo.value(), "rel": self.rel.value(),
                 "x_axis": self.x_axis.currentData(), "y_axis": self.y_axis.currentData(),
-                "axes_by_user": self.axes_by_user}
+                "axes_by_user": self.axes_by_user, **self.calc_state()}
 
-    def restore(self, s: dict, path: Path | None) -> None:
+    def restore(self, s: dict, path: Path | None, blank: Path | None = None) -> None:
         for w, k, d in ((self.width, "width", 150.0), (self.lo, "lo", 100.0), (self.rel, "rel", 0.05)):
             w.blockSignals(True)
             w.setValue(s.get(k, d))
@@ -272,5 +284,6 @@ class RamanView(QtWidgets.QWidget, BaselineMixin):
         if path:
             self.open_path(path)
         ui.set_by_user(self, s.get("axes_by_user", False))
+        self.restore_calc(s, blank)
         self.restore_baseline(s)
         self.analyse()
