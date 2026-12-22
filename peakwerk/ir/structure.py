@@ -4,6 +4,7 @@ from __future__ import annotations
 
 
 from ..chem import parse_smiles
+from .status import OPEN, YES, state
 
 # Gruppen in der Reihenfolge der Tabelle
 KEYS = ["C=O", "O–H", "N–H", "C≡N", "C≡C", "Aromat", "C–O", "NO2"]
@@ -53,15 +54,19 @@ def expected(smiles: str) -> dict[str, str]:
 
 def compare(smiles: str, groups: list[dict], pmin: float = 0.5) -> list[dict]:
     """Je grobe Gruppe: ``{"group", "detail", "status"}`` mit Status ``erwartet + gefunden``,
-    ``erwartet, aber fehlt`` oder ``unerwartet`` (gefunden, aber nicht im SMILES). Gruppen ohne Erwartung
-    und ohne Fund fehlen in der Liste."""
+    ``erwartet, aber fehlt``, ``erwartet, nicht entscheidbar`` oder ``unerwartet`` (gefunden, aber nicht im
+    SMILES). Gruppen ohne Erwartung und ohne Fund fehlen in der Liste. ``pmin`` gilt für Gruppen ohne ``status``."""
     exp = expected(smiles)
-    found = {k for g in groups if g["p"] >= pmin for k in _FOUND.get(g["group"], [])}
+    found = {k for g in groups if (state(g) == YES if "status" in g else g["p"] >= pmin) for k in _FOUND.get(g["group"], [])}
+    unsure = {k for g in groups if state(g) == OPEN for k in _FOUND.get(g["group"], [])}
     xh = "X–H" in found  # unspezifische O–H/N–H-Bande: belegt eine erwartete O–H oder N–H, meldet aber nichts Unerwartetes
     rows = []
     for k in KEYS:
         if k in exp:
-            rows.append({"group": k, "detail": exp[k], "status": "erwartet + gefunden" if k in found or (xh and k in ("O–H", "N–H")) else "erwartet, aber fehlt"})
+            status = ("erwartet + gefunden" if k in found or (xh and k in ("O–H", "N–H"))
+                      else "erwartet, nicht entscheidbar" if k in unsure or ("X–H" in unsure and k in ("O–H", "N–H"))
+                      else "erwartet, aber fehlt")
+            rows.append({"group": k, "detail": exp[k], "status": status})
         elif k in found:
             # C≡N und C≡C liegen beide bei 2100–2260 cm⁻¹: das Modell meldet bei Nitrilen oft auch ein Alkin
             # (echtes Benzonitril-Spektrum: Alkin p = 0,98); ist der Partner erwartet und gefunden, ist das kein Befund

@@ -36,14 +36,16 @@ def check(mults: list | None = None, c_ppms: list[float] | None = None, ir_group
     ``tga``: Stufen (Onset °C, Massenverlust %); ``dsc_melt``: Onset des ersten Endotherms; ``mp``: Smp. „75-77“."""
     out: list[Finding] = []
     add = lambda t, ok, text: out.append(Finding(t, OK if ok is True else BAD if ok is False else HINT, text))  # noqa: E731
-    found = {k for g in ir_groups or [] if g["p"] >= pmin for k in irs._FOUND.get(g["group"], [])}
+    seen = [g for g in ir_groups or [] if (irs.state(g) == irs.YES if "status" in g else g["p"] >= pmin)]
+    found = {k for g in seen for k in irs._FOUND.get(g["group"], [])}
+    unsure = {k for g in ir_groups or [] if irs.state(g) == irs.OPEN for k in irs._FOUND.get(g["group"], [])}
     h = [m.center for m in mults] if mults is not None else None
 
     if ir_groups is not None and c_ppms is not None:
         co = any(160 <= x <= 220 for x in c_ppms)
         if "C=O" in found:
             add("C=O", co, tr("IR C=O und 13C 160–220 ppm") if co else tr("IR zeigt C=O, aber 13C hat nichts bei 160–220 ppm"))
-        elif co:
+        elif co and "C=O" not in unsure:
             add("C=O", False, tr("13C hat ein Signal bei 160–220 ppm, aber IR zeigt keine C=O-Bande"))
         if "C≡N" in found:
             cn = any(115 <= x <= 125 for x in c_ppms)
@@ -56,7 +58,7 @@ def check(mults: list | None = None, c_ppms: list[float] | None = None, ir_group
         ar = any(6.5 <= x <= 8.5 for x in h)
         if "Aromat" in found:
             add(tr("Aromat"), ar, tr("IR Aromat und 1H 6,5–8,5 ppm") if ar else tr("IR zeigt Aromat, aber 1H hat nichts bei 6,5–8,5 ppm"))
-        elif ar:
+        elif ar and "Aromat" not in unsure:
             add(tr("Aromat"), None, tr("1H hat Signale bei 6,5–8,5 ppm, IR erkennt keinen Aromaten (Banden schwach oder nicht erfasst)"))
 
     if smiles.strip():
@@ -81,9 +83,9 @@ def check(mults: list | None = None, c_ppms: list[float] | None = None, ir_group
                     # fehlende Bande: Hinweis (schwach/verdeckt); unerwartete Gruppe: das Modell schätzt nur
                     # Wahrscheinlichkeiten, Widerspruch erst ab p ≥ 0,9
                     p = pmax.get(r["group"], 0.0)
-                    bad = "fehlt" not in r["status"] and p >= P_SURE
-                    add(f"IR {tr(r['group'])}", False if bad else None,
-                        f"IR {tr(r['group'])} {tr(r['status'])}" + (f" (p = {p:.2f})" if "fehlt" not in r["status"] else ""))
+                    extra = r["status"] == "unerwartet"
+                    add(f"IR {tr(r['group'])}", False if extra and p >= P_SURE else None,
+                        f"IR {tr(r['group'])} {tr(r['status'])}" + (f" (p = {p:.2f})" if extra else ""))
     if hrms:
         out += _hrms(*hrms, smiles, hrms_tol)
     if ea and ea[1]:

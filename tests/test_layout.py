@@ -125,7 +125,12 @@ DEVICE_FILES = [("ms/tiny.pwiz.1.1.mzML", "MsView"), ("ms/test.mgf", "MsView"), 
                 ("epr/130406SB_CaWO4_Er_CW_5K_20.DSC", "EprView"), ("epr/CuSO4_001.spc", "EprView")]
 
 
-def test_drop_device_files_open_in_matching_tab():
+def test_drop_device_files_open_in_matching_tab(monkeypatch):
+    from peakwerk import ui
+
+    asked = []  # Dateien mit mehreren Messungen fragen nach; hier: die erste öffnen
+    monkeypatch.setattr(ui, "choose_measurement",
+                        lambda view, path, entries, *a, **k: asked.append(path.name) or entries[0][0])
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()
     w.show()
@@ -135,8 +140,9 @@ def test_drop_device_files_open_in_matching_tab():
         v = w.tabs.currentWidget()
         assert type(v).__name__ == cls, rel
         assert v.path == (DATA / rel).resolve(), rel
-        if rel.endswith(".mgf"):  # Hinweis aus dem Leser steht in der Infokarte
-            assert "nur das erste gelesen" in v.name.text()
+        if rel.endswith(".mgf"):  # wie viele Messungen übergangen sind, steht in der Infokarte
+            assert "nicht ausgewertet" in v.name.text()
+    assert asked == ["test.mgf"]
 
 
 def test_drop_jeol_file_from_other_tab_opens_nmr():

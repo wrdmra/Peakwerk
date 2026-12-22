@@ -542,6 +542,9 @@ CSV (auch deutsches Excel mit `;` und Dezimalkomma) oder JCAMP-DX öffnen, optio
 Basislinie → Peaks mit Zuordnung und funktionelle Gruppen mit Wahrscheinlichkeit (Modell aus wrdmra/ir, 10343 Spektren,
 35 Gruppen; Summenformel wird eingerechnet, schräge Grundlinie und Luft-CO₂ werden berücksichtigt). Spalte „Präzision / Trefferquote“:
 Präzision und Trefferquote je Gruppe im Test, seltene oder kaum erkannte Gruppen sind „schwach belegt“.
+Je Gruppe drei Antworten: vorhanden, nicht vorhanden oder **nicht entscheidbar** (mit Grund, z. B. p zwischen 0,2 und 0,5).
+**Bekannte Proben:** eigene Spektren mit SMILES hinterlegen (oder Ordner mit JCAMP + Molfile) und Trefferquote/Präzision des
+Modells darauf sehen; gespeichert in `ir_proben.json`, das Modell bleibt unverändert.
 Originaldateien: Bruker OPUS (`.0`, `.1`, …, Absorbanzspektrum) und Thermo/Galactic SPC (`.spc`, erstes Unterspektrum), auch per Drag & Drop.
 Dateien mit mehreren Messungen (PXRD-Scans, MGF/JCAMP, EPR-Spuren, OPUS-Blöcke) fragen beim Öffnen, welche gemeint
 ist; Übergangenes wird genannt (`docs/FORMATE.md`).

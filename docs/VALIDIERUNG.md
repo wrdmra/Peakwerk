@@ -911,3 +911,31 @@ Vorher/Nachher mit dem Standardaufruf aller betroffenen Leser über `tests/data`
 auf denselben Dateien, 458 davon lesbar; einzige Abweichung ist σ der echten `.brml` an den 29 Punkten mit Abschwächer 8,3
 (jetzt √(N)·8,3 statt √(y), also um √8,3 größer; x und y unverändert). Mehrfachdateien sind nach den
 Formatbeschreibungen gebaut, nur die `.brml` aus der echten Datei abgeleitet. Kein echtes Mehrfach-Exemplar geprüft.
+## Y2: IR-Antworten „vorhanden / nicht vorhanden / nicht entscheidbar“ (23. Dezember 2026)
+
+Modell unverändert (wrdmra/ir c267124, 10343 Spektren). Testspektren: ATR-/Transmissionsspektren mit Struktur aus
+freien Sammlungen, erst nach dem letzten Training importiert. Die Trainingsliste wurde vollständig rekonstruiert (Anzahl
+stimmt mit `trained_on` überein); ausgeschlossen sind Stoffe mit gleichem InChIKey-Block 1 und Spektren mit r ≥ 0,995 zu
+einem Trainingsspektrum (höchstes r der übrigen 0,94). Grenze des Nachweises: die Reihenfolge Training/Import stützt sich
+auf Dateizeiten; die Strukturen der Testspektren sind nicht einzeln nachgeprüft. 492 Stoffe: 232 zum Wählen der
+Schwellen, 260 nur zum Messen. Unsicherheit: 95-%-Bereich aus 2000 Bootstrap-Ziehungen über Stoffe.
+
+| Messteil, 260 Stoffe | vorher (p ≥ 0,5) | nachher |
+|---|---:|---:|
+| falsch gemeldete Gruppen | 269 [237, 300] | 258 [227, 288], Differenz −11 [−19, −4] |
+| richtig gemeldete Gruppen | 848 | 848 |
+| Präzision | 75,9 % [73,5, 78,4] | 76,7 % [74,2, 79,1] |
+| Trefferquote | 61,8 % [59,3, 64,2] | 61,8 % |
+| Anteil „nicht entscheidbar“ | – | 17,2 % [16,7, 17,8] |
+| davon tatsächlich vorhanden | – | 16,0 % [14,4, 17,8] |
+| unter „nicht vorhanden“ tatsächlich vorhanden | 6,8 % | 4,5 % [4,0, 5,1] |
+
+- Der Gewinn bei den Fehlmeldungen ist klein und kommt nur von der Bandenprüfung (C=O, O–H/N–H, Nitril, Alkin). Auf den
+  53 Spektren des früheren Vergleichs (Teilmenge des Messteils) ist es eine Fehlmeldung weniger (103 → 102), nicht belegbar.
+- Rund zwei Drittel der „nicht entscheidbar“ (977 von 1522) sind Amin tertiär, C–Cl, C–Br und C–I: deren Fehlen belegt
+  das Modell nicht.
+- Streuung der fünf Netze trennte richtige und falsche Meldungen nicht besser als p selbst, nicht verwendet. „Spektrum dem
+  Training unähnlich“ ist ohne Trainingsspektren nicht begründbar und fehlt.
+- Fall „Säure und C=O verschwunden, primäres Amin 0,80“: Ursache ist das Modell, nicht Messart, Grundlinie oder Auflösung
+  (2, 4, 8 cm⁻¹ gleich). Das Spektrum eines Zwitterions hat keine C=O-Bande bei 1650–1850 cm⁻¹ (Carboxylat); Säure und
+  C=O stehen jetzt als „nicht entscheidbar“.

@@ -4765,4 +4765,40 @@ EN.update({
         "Attenuation factors up to {a}: the intensities in the file are already corrected, σ accounts for the factor.",
     "Achtung: Die Datei nennt Abschwächerfaktoren bis {a}. Sie sind nicht angewendet, weil unklar ist, ob die Intensitäten schon korrigiert sind.":
         "Caution: the file gives attenuation factors up to {a}. They are not applied because it is unclear whether the intensities are already corrected.",
+
+})
+
+
+EN.update({  # Y2: IR-Antworten und bekannte Proben
+    "Ergebnis": "Result", "vorhanden": "present", "nicht vorhanden": "absent", "nicht entscheidbar": "undecidable",
+    "p unsicher": "p uncertain",
+    "nötige Bande fehlt": "required band missing",
+    "C=O-Bande ohne passende Gruppe": "C=O band without matching group",
+    "Fehlen aus dem IR allein nicht belegbar": "absence cannot be shown by IR alone",
+    "Fehlen aus dem IR allein nicht belegbar: {x}": "Absence cannot be shown by IR alone: {x}",
+    "erwartet, nicht entscheidbar": "expected, undecidable",
+    "IR  {p} ({n} Gruppen vorhanden)": "IR  {p} ({n} groups present)",
+    "Bekannte Proben": "Known samples", "Bekannte Proben …": "Known samples …",
+    "Eigene Spektren mit bekannter Struktur: Trefferquote und Präzision des Modells darauf":
+        "Your spectra with known structure: the model's recall and precision on them",
+    "SMILES der bekannten Struktur": "SMILES of the known structure", "Struktur": "Structure",
+    "Aus Molekül-Reiter": "From molecule tab", "Geladenes Spektrum hinzufügen": "Add loaded spectrum",
+    "Ordner importieren …": "Import folder …",
+    "Je JCAMP-Datei ein Molfile gleichen Namens, auch in Unterordnern":
+        "For each JCAMP file a molfile of the same name, subfolders included",
+    "Eintrag entfernen": "Remove entry", "vorhanden (n)": "present (n)", "richtig": "correct",
+    "falsch gemeldet": "false positives", "übersehen": "missed", "Präzision": "Precision", "Trefferquote": "Recall",
+    "Probe": "Sample",
+    "Nur diese Proben, Grundeinstellungen ohne Summenformel. Wenige Proben ergeben unsichere Quoten. Das Modell wird dadurch nicht verändert.":
+        "These samples only, default settings without molecular formula. Few samples give uncertain rates. The model is not changed.",
+    "Proben: {n} · Gruppen richtig {tp} von {all} · falsch gemeldet {fp} · nicht entscheidbar {o}":
+        "Samples: {n} · groups correct {tp} of {all} · false positives {fp} · undecidable {o}",
+    "{n} ohne Datei, nicht mitgezählt": "{n} without file, not counted",
+    "Im Molekül-Reiter ist nichts geladen.": "Nothing is loaded in the molecule tab.",
+    "Zuerst ein IR-Spektrum öffnen.": "Open an IR spectrum first.",
+    "Ordner mit JCAMP- und Molfiles": "Folder with JCAMP and molfiles", "Spektren auswerten …": "Analysing spectra …",
+    "Abbrechen": "Cancel", "Keine JCAMP-Datei mit Molfile gleichen Namens gefunden.":
+        "No JCAMP file with a molfile of the same name found.",
+    "Nicht übernommen:": "Not imported:", "SMILES nicht lesbar": "SMILES not readable",
+    "Molfile nicht lesbar": "Molfile not readable",
 })
