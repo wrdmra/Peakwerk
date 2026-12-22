@@ -62,7 +62,7 @@ aber keinen Schluss daraus.
   Carboxylat asymmetrisch/symmetrisch und deren Abstand Δν, N–H, Reste des alten Liganden (C–H, Oleat).
 - Die S–H-Bande ist schwach: Ihr Fehlen gilt nur als Hinweis, wenn sie im freien Liganden über dem Rauschen liegt.
   Δν ist eine Regel aus Metallcarboxylaten (Deacon und Phillips) und wird auch so bezeichnet.
-- **Abnahme:** die echten IR-Dateien vor und nach dem Austausch; dazu publizierte Bandenlagen eines Thiols und eines
+- **Abnahme:** die echten IR-Dateien (freier Ligand, beladene Partikel); dazu publizierte Bandenlagen eines Thiols und eines
   Carboxylat. Kein Text schneidet die Kurve im Standardfenster.
 
 ## W4 · Ordner hineinziehen
