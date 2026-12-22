@@ -254,11 +254,11 @@ def dsc(t: np.ndarray, q: np.ndarray, rate: float = 10.0, mass_mg: float = 0.0, 
     sign = 1 if endo_up else -1  # endotherm nach oben bzw. unten: als positive Peaks suchen
     base = np.percentile(y, 50)
     events = []
+    least = max(rel * np.abs(y - base).max(), 1.4826 * np.median(np.abs(np.diff(y))) * 10 + 1e-12)
+    found = {s: find_peaks(s * (y - base), prominence=least)[0] for s in (sign, -sign)}
     for s, kind in ((sign, "endo"), (-sign, "exo")):
         z = s * (y - base)
-        noise = 1.4826 * np.median(np.abs(np.diff(z))) * 10 + 1e-12
-        idx, _ = find_peaks(z, prominence=max(rel * np.abs(y - base).max(), noise))
-        for i in idx:
+        for i in found[s]:
             # Grenzen: vom Maximum nach außen, bis die Flanke flach wird (< 2 % ihrer steilsten Stelle; eine schräge
             # Grundlinie zählt so nicht zum Peak) oder wieder ansteigt (Nachbarpeak)
             lo, steep = i, 0.0
@@ -270,6 +270,10 @@ def dsc(t: np.ndarray, q: np.ndarray, rate: float = 10.0, mass_mg: float = 0.0, 
                 steep = max(steep, z[hi] - z[hi + 1])
                 hi += 1
             bl = np.interp(g[lo:hi + 1], [g[lo], g[hi]], [z[lo], z[hi]])
+            # Rückkehr zur Grundlinie zwischen zwei Gegenpeaks ist kein eigenes Ereignis
+            between = all(np.any(np.abs(found[-s] - end) <= 5) for end in (lo, hi))
+            if z[i] < least and (between or z[i] - bl[i - lo] < least):
+                continue
             area = float(np.trapezoid(z[lo:hi + 1] - bl, g[lo:hi + 1]))  # Signal·K
             d = np.gradient(z[lo:i + 1], g[lo:i + 1])
             j = lo + int(np.argmax(d))
