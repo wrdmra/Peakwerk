@@ -1,6 +1,6 @@
 # Peakwerk-Roadmap: vom Spektrum zum fertigen Ergebnis
 
-Planungsstand 22. Dezember 2026 · Ausgangspunkt Release v2.11.1 · umgesetzt mit v2.12.0.
+Planungsstand 22. Dezember 2026 · Ausgangspunkt Release v2.11.1 · umgesetzt mit v2.12.1.
 Abgeschlossen: [Molekül-Arbeitsplatz M1–M7](ROADMAP_MOLEKUEL.md), [Planung bis 3.21.0](ROADMAP_2026.md).
 
 **Ziel:** Peakwerk liest und zeigt inzwischen viele Methoden. Jetzt sollen die Auswertungen bis zum Ergebnis reichen,

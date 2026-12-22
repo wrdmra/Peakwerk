@@ -20,6 +20,7 @@ from .lattice import cell_volume
 
 NAMES = ("a", "b", "c", "α", "β", "γ")
 MAX_REFLECTIONS = 2500
+CUT = 10  # Reichweite eines Reflexes in Halbwertsbreiten
 
 
 class Cancelled(Exception):
@@ -127,10 +128,11 @@ def reflections(cell, sg, wavelength: float, tt_lo: float, tt_hi: float) -> np.n
 
 
 def _profile(x: np.ndarray, x0: float, fwhm: float, eta: float) -> np.ndarray:
-    """Flächennormiertes Pseudo-Voigt-Profil."""
+    """Pseudo-Voigt-Profil, das bei ±CUT Halbwertsbreiten stetig auf 0 ausläuft. Ein harter Schnitt ließe das Modell
+    springen, sobald ein Messpunkt das Fenster verlässt; die numerische Ableitung und damit die Unsicherheiten wären falsch."""
     t = ((x - x0) / fwhm) ** 2
     gauss = np.sqrt(4 * np.log(2) / np.pi) / fwhm * np.exp(-4 * np.log(2) * t)
-    lorentz = 2 / (np.pi * fwhm) / (1 + 4 * t)
+    lorentz = 2 / (np.pi * fwhm) * (1 / (1 + 4 * t) - 1 / (1 + 4 * CUT ** 2))
     return eta * lorentz + (1 - eta) * gauss
 
 
@@ -160,8 +162,8 @@ class _Model:
         for pos, rel in lines:
             th = np.tan(np.radians(np.clip(pos, 0.1, 179) / 2))
             fwhm = np.sqrt(np.maximum(u * th * th + v * th + w, (0.5 * self.step) ** 2))
-            lo = np.searchsorted(self.tt, pos - 10 * fwhm)
-            hi = np.searchsorted(self.tt, pos + 10 * fwhm)
+            lo = np.searchsorted(self.tt, pos - CUT * fwhm)
+            hi = np.searchsorted(self.tt, pos + CUT * fwhm)
             for j in range(m):
                 if hi[j] > lo[j]:
                     a[lo[j]:hi[j], j] += rel * _profile(self.tt[lo[j]:hi[j]], pos[j], fwhm[j], eta)
