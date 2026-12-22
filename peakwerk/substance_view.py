@@ -24,9 +24,9 @@ class SubstanceDialog(W.QDialog):
             setattr(self.current, "solvent_h" if key == "1H" else "solvent_c", spec.solvent or "")
         self.peak_notes = db.solvent_peaks(self.data.spectra["1H"]) if "1H" in self.data.spectra else []
         if self.ir.path:
-            xs, ys = self.ir.curve.getOriginalDataset()
+            xs, ys = self.ir.shown_cm()
             if xs is not None and len(xs) >= 2:
-                self.current.grid = irlib.to_grid(xs.tolist(), (1-ys/100 if self.ir.trans.isChecked() else ys).tolist())
+                self.current.grid = irlib.to_grid(xs.tolist(), (1-ys/100 if self.ir.transmission() else ys).tolist())
         layout = W.QVBoxLayout(self)
         sources = W.QHBoxLayout()
         self.use_nmr = W.QCheckBox(f"NMR  {self.current.name}  ·  {len(self.current.h)} × ¹H, {len(self.current.c)} × ¹³C")

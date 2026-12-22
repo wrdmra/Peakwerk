@@ -38,11 +38,21 @@ class PlView(QtWidgets.QWidget, BaselineMixin):
         self.phi: float | None = None
         self.absorption: Callable[[], tuple[np.ndarray, np.ndarray] | None] = lambda: None  # setzt das Hauptfenster
         self._marks: list[pg.GraphicsObject] = []
+        self.axes_by_user = False  # True: Achsen selbst gewählt, keine Vorauswahl mehr aus der Datei
+        self._scale = 1.0  # Teiler der angezeigten Intensität (1 oder Maximum)
+        self._unit = "int"  # angezeigte y-Größe (Überlagerungen erzwingen „normiert“)
+        self._axes: tuple = ()
+        self.y_axis = ui.axis_combo(self, {"int": "Intensität a. u.", "norm": "normiert"}, self.analyse)
+        self.x_axis = ui.axis_combo(
+            self, {"nm": "Wellenlänge / nm", "eV": "Energie / eV", "cm-1": "Wellenzahl / cm⁻¹"}, self.analyse,
+            "Bei eV und cm⁻¹ wird die Emission mit dem Jacobi-Faktor λ²/(h·c) bzw. λ²/10⁷ umgerechnet "
+            "(Intensität je Energie- bzw. Wellenzahlintervall). Maximum, Halbwertsbreite und Quantenausbeute "
+            "werden weiter in nm bestimmt.")
 
         self.plot, self.vb = make_plot("λ / nm")
         self.vb.invertX(False)
         self.plot.getPlotItem().showAxis("left")
-        self.plot.setLabel("left", tr("Emission (normiert)"))
+        self.plot.setLabel("left", tr("Intensität / a. u."))
         self.curve = self.plot.plot([], [], pen=pg.mkPen(BLUE, width=1.4))
         self.ref_curve = self.plot.plot([], [], pen=pg.mkPen(REF_C, width=1, style=QtCore.Qt.PenStyle.DashLine))
         self.abs_curve = self.plot.plot([], [], pen=pg.mkPen("#888888", width=1))
@@ -63,7 +73,7 @@ class PlView(QtWidgets.QWidget, BaselineMixin):
         self.lam_abs = QtWidgets.QDoubleSpinBox(decimals=0, minimum=0, maximum=1500, value=0, suffix=" nm")
         self.lam_abs.setToolTip(tr("Absorptionsmaximum für die Stokes-Verschiebung (0 = keine)"))
         self.a = QtWidgets.QDoubleSpinBox(decimals=4, minimum=0, maximum=3, singleStep=0.01, value=0)
-        self.a.setToolTip(tr("Extinktion der Probe bei λex (für die Quantenausbeute; ideal ≤ 0,1)"))
+        self.a.setToolTip(tr("Absorption der Probe bei λex (für die Quantenausbeute; ideal ≤ 0,1)"))
         f = QtWidgets.QFormLayout()
         f.addRow("Lösungsmittel", self.solvent)
         f.addRow("n", self.n)
@@ -75,7 +85,7 @@ class PlView(QtWidgets.QWidget, BaselineMixin):
         f.addRow("λabs", self.lam_abs)
         f.addRow("A(λex)", self.a)
         f.addRow(ui.button("λabs und A(λex) aus UV/Vis-Reiter", self.take_uv,
-                           "Längstwellige Bande und Extinktion bei λex aus dem geöffneten UV/Vis-Spektrum"))
+                           "Längstwellige Bande und Absorption bei λex aus dem geöffneten UV/Vis-Spektrum"))
 
         self.standard = KeyComboBox()
         self.standard.addItems(["– keine –"] + [f"{s.name} ({s.solvent}), Φ = {s.phi}" for s in core.STANDARDS])
@@ -95,10 +105,13 @@ class PlView(QtWidgets.QWidget, BaselineMixin):
         g.addRow("F Standard", self.f_ref)
         g.addRow(ui.button("Emission des Standards laden …", self.open_ref_dialog))
         g.addRow(self.ref_name)
+        h = QtWidgets.QFormLayout()
+        h.addRow("y-Achse", self.y_axis)
+        h.addRow("x-Achse", self.x_axis)
         side = ui.inspector(
             ui.column(ui.button("Emissionsspektrum öffnen …", self.open_dialog, "CSV/TXT: Wellenlänge (nm), Intensität",
                                 primary=True), self.name),
-            ui.Section("Probe & Auswertung", f), ui.Section("Anregungsspektrum", ui.column(
+            ui.Section("Probe & Auswertung", f), ui.Section("Darstellung", h), ui.Section("Anregungsspektrum", ui.column(
                 ui.button("Anregungsspektrum öffnen …", self.open_ex_dialog,
                           "Bei fester λem gemessenes Anregungsspektrum (CSV/TXT: Wellenlänge, Intensität)"),
                 ui.button("λex = stärkstes Anregungsmaximum", self.take_ex), self.ex_name)),
@@ -112,10 +125,11 @@ class PlView(QtWidgets.QWidget, BaselineMixin):
 
         self.table = _table(["λem / nm", "I rel. %", "FWHM / nm"])
         self.info = ui.Hint()
+        self.axis_note = ui.Hint()
         self.metrics = ui.Metrics()
         self.cie_xy: tuple[float, float] | None = None
         self.line_edit = ui.exp_text()
-        bottom = ui.column(self.metrics, self.table, self.info, ui.exp_card(self.line_edit, self.exp_line),
+        bottom = ui.column(self.metrics, self.table, self.axis_note, self.info, ui.exp_card(self.line_edit, self.exp_line),
             margins=(0, 6, 0, 0))
         vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
         vsplit.addWidget(self.plot)
@@ -175,9 +189,9 @@ class PlView(QtWidgets.QWidget, BaselineMixin):
                 w.setValue(0)
                 w.blockSignals(False)
         self.path = path
+        self._axes = ()
         self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.x.min():.0f}–{self.x.max():.0f} nm, {len(self.x)} Punkte") + ui.column_note(path))
         self.analyse()
-        self.vb.autoRange()
 
     def set_reference(self, path: Path | None) -> None:
         from_file = self.ref_xy is not None
@@ -228,7 +242,20 @@ class PlView(QtWidgets.QWidget, BaselineMixin):
         top = (float(self.y[self.x >= lo].max()) if (self.x >= lo).any() else float(self.y.max())) or 1.0
         # Anpassung wie die Darstellung auf das Maximum normiert
         open_peakfit(self, self.x, self.y / top, [
-            {"x0": b.nm, "height": b.a / top, "width": core.fwhm(self.x, self.y, b.nm) or 20.0} for b in self.em])
+            {"x0": b.nm, "height": b.a / top, "width": core.fwhm(self.x, self.y, b.nm) or 20.0} for b in self.em],
+            lambda a: a * top)
+
+    def set_axes(self, x: str | None = None, y: str | None = None) -> None:
+        ui.select_axes(self, x, y)
+
+    def plot_xy(self, x, y):
+        """(Wellenlänge nm, Intensität je nm) → Koordinaten der gewählten Achsen, auch für Peakanpassung."""
+        unit = self.x_axis.currentData()
+        return uvc.x_from_nm(x, unit), np.asarray(y, float) * uvc.jacobian(x, unit) / self._scale
+
+    def _top(self, x, y) -> float:
+        lo = self._start()
+        return (float(y[x >= lo].max()) if (x >= lo).any() else float(y.max())) or 1.0
 
     def _start(self) -> float:
         return self.lo.value() or (self.lam_ex.value() + 10 if self.lam_ex.value() else 0.0)
@@ -240,15 +267,27 @@ class PlView(QtWidgets.QWidget, BaselineMixin):
         if not len(self.x):
             return
         lo = self._start()
-        top = (float(self.y[self.x >= lo].max()) if (self.x >= lo).any() else float(self.y.max())) or 1.0
-        self.curve.setData(self.x, self.y / top)
+        top = self._top(self.x, self.y)
+        xunit = self.x_axis.currentData()
+        xy = self.absorption()
+        overlay = self.ref_xy is not None or self.ex_xy is not None or (
+            xy is not None and ((xy[0] >= self.x.min()) & (xy[0] <= self.x.max())).any())
+        self._unit = "norm" if overlay else self.y_axis.currentData()
+        self._scale = 1.0
+        self._scale = self._top(self.x, self.plot_xy(self.x, self.y)[1]) if self._unit == "norm" else 1.0
+        shown = self.plot_xy(self.x, self.y)
+        self.curve.setData(*shown)
+        self.plot.setLabel("left", tr("Intensität / a. u." if self._unit == "int" else "Intensität (normiert)"))
+        self.plot.setLabel("bottom", tr(uvc.X_UNITS[xunit]))
+        self.axis_note.setText(tr("Referenz, Anregung oder Absorption überlagert: Darstellung normiert.")
+                               if overlay and self.y_axis.currentData() == "int" else "")
         self.em = core.maxima(self.x, self.y, lo, self.rel.value())
         _fill(self.table, [[f"{b.nm:.1f}", f"{100 * b.a / top:.0f}",
                             "–" if (w := core.fwhm(self.x, self.y, b.nm)) is None else f"{w:.0f}"] for b in self.em])
         for b in self.em:
-            t = pg.TextItem(f"{b.nm:.0f}", color=PEAK_C, anchor=(0.5, 1.2))
-            t.setPos(b.nm, b.a / top)
-            self.plot.addItem(t)
+            t = pg.TextItem(f"{b.nm:.0f}" + ("" if xunit == "nm" else " nm"), color=PEAK_C, anchor=(0.5, 1.2))
+            t.setPos(float(uvc.x_from_nm(b.nm, xunit)), float(np.interp(b.nm, self.x, shown[1])))
+            self.plot.addItem(t, ignoreBounds=True)
             self._marks.append(t)
         f = core.integral(self.x, self.y, lo)
         if self.ref_xy is not None:
@@ -256,14 +295,14 @@ class PlView(QtWidgets.QWidget, BaselineMixin):
             self.f_ref.blockSignals(True)
             self.f_ref.setValue(core.integral(rx, ry, lo))
             self.f_ref.blockSignals(False)
-            self.ref_curve.setData(rx, ry / (ry[rx >= lo].max() if (rx >= lo).any() else ry.max() or 1))  # nur die Form
+            dense = ry * uvc.jacobian(rx, xunit)
+            self.ref_curve.setData(uvc.x_from_nm(rx, xunit), dense / self._top(rx, dense))  # nur die Form
         else:
             self.ref_curve.setData([], [])
-        xy = self.absorption()
         if xy is not None:
             m = (xy[0] >= self.x.min()) & (xy[0] <= self.x.max())
             ax, ay = xy[0][m], xy[1][m]
-            self.abs_curve.setData(ax, ay / (ay.max() or 1) if len(ay) else ay)
+            self.abs_curve.setData(uvc.x_from_nm(ax, xunit), ay / (ay.max() or 1) if len(ay) else ay)
         else:
             self.abs_curve.setData([], [])
         self._excitation(xy)
@@ -287,6 +326,13 @@ class PlView(QtWidgets.QWidget, BaselineMixin):
             hints.insert(0, "Achtung: A > 0,1 – Innerer-Filter-Effekt, verdünnen")
         self.info.setText(" · ".join(tr(h) for h in hints))
         self.line_edit.setText(self.exp_line())
+        axes = (xunit, self._unit)
+        if axes != self._axes:
+            self._axes = axes
+            for dlg in (getattr(self, "_peakfit", None), getattr(self, "_deconvolution", None)):
+                if dlg is not None:
+                    dlg._clear_items()  # Fitkurven lägen noch in den alten Achsen
+            self.vb.autoRange(padding=0.08)
 
     def _excitation(self, absorption: tuple[np.ndarray, np.ndarray] | None) -> None:
         self.ex = []
@@ -296,7 +342,8 @@ class PlView(QtWidgets.QWidget, BaselineMixin):
             self.ex_name.setVisible(False)
             return
         ex_x, ex_y = self.ex_xy
-        self.ex_curve.setData(ex_x, ex_y / (ex_y.max() or 1))
+        # Anregungsspektrum ist keine Dichte über die Emission: kein Jacobi-Faktor
+        self.ex_curve.setData(uvc.x_from_nm(ex_x, self.x_axis.currentData()), ex_y / (ex_y.max() or 1))
         self.ex = core.maxima(ex_x, ex_y, float(ex_x.min()), self.rel.value())
         text = f"<b>{self.ex_path.name}</b><br>Maxima: " + (", ".join(f"{b.nm:.0f}" for b in self.ex) or "–") + " nm"
         if absorption is not None and self.ex:
@@ -337,10 +384,15 @@ class PlView(QtWidgets.QWidget, BaselineMixin):
     def state(self) -> dict:
         return {"baseline_config": self.baseline_config, "deconvolution": self.deconvolution_config, "path": str(self.path) if self.path else None, "ref": str(self.ref_path) if self.ref_path else None,
                 "ex": str(self.ex_path) if self.ex_path else None,
+                "x_axis": self.x_axis.currentData(), "y_axis": self.y_axis.currentData(),
+                "axes_by_user": self.axes_by_user,
                 "solvent": self.solvent.currentText(), "standard": self.standard.currentIndex(),
                 **{k: getattr(self, k).value() for k in self._NUM}}
 
     def restore(self, s: dict, path: Path | None, ref: Path | None = None, ex: Path | None = None) -> None:
+        ui.pick(self.x_axis, s.get("x_axis", "nm"))
+        ui.pick(self.y_axis, s.get("y_axis", "int"))
+        self.axes_by_user = s.get("axes_by_user", False)
         widgets = [self.solvent, self.standard] + [getattr(self, k) for k in self._NUM]
         for w in widgets:
             w.blockSignals(True)

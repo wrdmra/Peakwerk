@@ -135,6 +135,9 @@ Mehrere Dateien zusammen hineinziehen (oder **Menü → Probe → Proben verglei
 darunter die Werte aus den Methodenreitern mit Differenz zur ersten Probe (IR: Bandenzuordnung mit „neu“/„fehlt“). Bild und Tabelle exportierbar, Teil der Sitzung.
 Direkt aus einem Archiv (Temp-Ordner) geöffnete Dateien: beim Speichern wird angeboten, sie neben die Sitzung zu kopieren.
 
+Unter „Darstellung“ lassen sich die Achsen wählen (UV/Vis: A, %T, nm, eV, cm⁻¹; Fluoreszenz: nm, eV, cm⁻¹; IR:
+Transmission/Absorption, cm⁻¹/µm; DLS: Kurve, Histogramm mit angepasster Kurve oder beides). Die Tabelle bleibt in nm bzw. cm⁻¹.
+
 ## Nanopartikel-Blatt
 
 **Menü → Probe → Nanopartikel-Blatt:** DLS-Größe, Tauc-Kante, Emission, Quantenausbeute und IR-Banden vor/nach dem Ligandenaustausch einer Probe auf einer Seite (aus den Reitern übernommen oder Datei), Export als PDF und CSV.
@@ -175,8 +178,8 @@ Lösungsmittel meist CDCl3; für Ladungen, Metalle und seltene Umgebungen unsich
   einfügen; mit δ, Δ, Temperatur und Viskosität ergibt sich D (± Fehler) und der Radius nach Stokes-Einstein, dazu das Diagramm ln I gegen b.
   Bei Bruker-Pseudo-2D mit ser und difflist übernimmt der Dialog das ausgewählte Signal oder Integral, Gradienten in T/m (bzw. G/cm) und D20/P30.
   Nur ausdrücklich dokumentierte Einheiten und einfache rechteckige Gradienten werden für Stejskal–Tanner verwendet; echte DOSY-Daten sind noch nicht validiert.
-- **Kalibriergerade (UV/Vis) …:** Konzentration und Extinktion; Steigung, R², Nachweis- (3,3·s/m) und Bestimmungsgrenze (10·s/m),
-  auf Wunsch die Konzentration einer Probe aus ihrer Extinktion. Im UV-Reiter lassen sich Konzentration und Absorbanz bei gewählter
+- **Kalibriergerade (UV/Vis) …:** Konzentration und Absorption; Steigung, R², Nachweis- (3,3·s/m) und Bestimmungsgrenze (10·s/m),
+  auf Wunsch die Konzentration einer Probe aus ihrer Absorption. Im UV-Reiter lassen sich Konzentration und Absorption bei gewählter
   Wellenlänge sammeln; alle Punkte verwenden dieselbe Einheit und Wellenlänge und werden in der Sitzung gespeichert.
 - **Ansatzrechner …** (Menü Probe): Edukte, Reagenzien, Katalysatoren, Lösungsmittel und Produkte per SMILES, Formel
   (auch Hydrate: `CuSO4·5H2O`), CAS-Nummer oder Name (PubChem nur beim Klick) oder von Hand. Je Zeile eine Vorgabe
@@ -488,6 +491,8 @@ Die Entfaltung setzt ein Gauß-Rauschmodell und eine gemeinsame Profilform vorau
 
 ## IR
 
+Achsen (Abschnitt „Einstellungen“): Transmission oder Absorption gegen cm⁻¹ oder µm.
+
 CSV (auch deutsches Excel mit `;` und Dezimalkomma) oder JCAMP-DX öffnen, optional Summenformel, ATR-Korrektur und
 Basislinie → Peaks mit Zuordnung und funktionelle Gruppen mit Wahrscheinlichkeit (Modell aus wrdmra/ir).
 Originaldateien: Bruker OPUS (`.0`, `.1`, …, Absorbanzspektrum) und Thermo/Galactic SPC (`.spc`, erstes Unterspektrum), auch per Drag & Drop.
@@ -564,11 +569,15 @@ Rf-Werte sind nicht vorhersagbar; alle Vorschläge sind experimentell zu prüfen
 
 ## UV/Vis
 
-Reiter **UV/Vis** (`peakwerk/uv/`): Spektrum als CSV/TXT (Wellenlänge in nm oder Wellenzahl in cm⁻¹, Extinktion oder
+Reiter **UV/Vis** (`peakwerk/uv/`): Spektrum als CSV/TXT (Wellenlänge in nm oder Wellenzahl in cm⁻¹, Absorption oder
 %T – wird erkannt und umgerechnet; Tab, `;` oder `,`, auch Dezimalkomma). Auch Thermo/Galactic SPC (`.spc`) und
 JCAMP-DX (`##DATA TYPE=UV/VIS SPECTRUM`) lassen sich öffnen.
+
+Achsen unter „Darstellung“: Absorption A, Transmission %T, ε (nur mit Konzentration und Schichtdicke) oder normiert gegen
+nm, eV oder cm⁻¹. Ausgewertet wird immer in nm und A.
+
 - **Cary-WinUV-CSV** mit mehreren Spektren: Auswahl nach Namen (vorgewählt das erste, das keine Basislinie ist),
-  weitere Spektren der Datei überlagerbar; Extinktion über 3 wird als gesättigt markiert (ohne ε). Andere Leser melden
+  weitere Spektren der Datei überlagerbar; Absorption über 3 wird als gesättigt markiert (ohne ε). Andere Leser melden
   Dateien mit mehr als zwei Zahlenspalten.
 - **λmax** ab einer wählbaren Wellenlänge (Vorgabe 200 nm: darunter absorbieren Lösungsmittel und Küvette), mit
   Mindest-Prominenz; Werte im Spektrum beschriftet, Doppelklick in der Tabelle zoomt zur Bande.
@@ -584,11 +593,13 @@ JCAMP-DX (`##DATA TYPE=UV/VIS SPECTRUM`) lassen sich öffnen.
 
 ## Fluoreszenz
 
+Achsen: Intensität a. u. (Vorgabe) oder normiert gegen nm, eV oder cm⁻¹ (bei eV/cm⁻¹ mit Jacobi-Faktor λ²).
+
 - **Öffnen:** Emissionsspektrum als CSV/TXT (Wellenlänge, Intensität); Streulicht der Anregung wird über „Auswerten
   ab“ (Vorgabe λex + 10 nm) ausgeschlossen.
 - **Auswertung:** Emissionsmaxima mit relativer Intensität und Halbwertsbreite; das UV/Vis-Spektrum aus dem
   UV/Vis-Reiter wird grau mitgezeichnet. „λabs und A(λex) aus UV/Vis-Reiter“ übernimmt die längstwellige Bande
-  (→ Stokes-Verschiebung in cm⁻¹) und die Extinktion bei λex.
+  (→ Stokes-Verschiebung in cm⁻¹) und die Absorption bei λex.
 - **Quantenausbeute (relativ):** Φ = Φref · (F/Fref) · (fref/f) · (n²/nref²) mit Absorptanz f = 1 − 10⁻ᴬ; Standards
   nach Brouwer 2011 (Chininsulfat, Fluorescein, Rhodamin 6G/101, 9,10-Diphenylanthracen, Cumarin 153,
   Kresylviolett) mit Φ und Brechungsindex; Brechungsindex der Probe aus dem Lösungsmittel. Die Emission des
@@ -735,6 +746,9 @@ aus dem Kopf.
 
 Reiter **Raman** (`peakwerk/raman/`): Spektrum als CSV/TXT (Raman-Verschiebung in cm⁻¹, Intensität), Thermo/Galactic SPC (`.spc`) oder
 JCAMP-DX (`##DATA TYPE=RAMAN SPECTRUM`).
+
+Achsen: Intensität oder normiert gegen Verschiebung (cm⁻¹) oder, mit Laserwellenlänge, Wellenlänge (nm).
+
 - **Basislinie** (SNIP, gegen Fluoreszenzuntergrund; Fensterbreite einstellbar), Rohspektrum und Basislinie blass.
 - **Banden** mit relativer Intensität (vs/s/m/w), Halbwertsbreite und typischer Zuordnung (S–S, C–S, C≡C/C≡N, C=C,
   Ringatmung, M–O/M–N, Gitterschwingungen …); Doppelklick zoomt.
@@ -747,6 +761,9 @@ JCAMP-DX (`##DATA TYPE=RAMAN SPECTRUM`).
 ## CD
 
 Reiter **CD** (`peakwerk/cd/`): Circulardichroismus als CSV/TXT (nm, CD in mdeg, ΔA oder Δε).
+
+Achse wählbar: mdeg (Vorgabe), Δε oder molare Elliptizität [θ]; die letzten beiden brauchen Konzentration und Schichtdicke.
+
 - **Umrechnung** in Δε = θ/(32 980·c·d) bzw. ΔA/(c·d) mit Konzentration (µmol/L) und Schichtdicke; molare
   Elliptizität [θ] = 3298,2·Δε.
 - **Cotton-Effekte** (positive und negative Extrema) und **Nulldurchgänge** (Exziton-Couplet).
@@ -758,6 +775,10 @@ Reiter **CD** (`peakwerk/cd/`): Circulardichroismus als CSV/TXT (nm, CD in mdeg,
 Reiter **DLS** (`peakwerk/dls/`): Export der dynamischen Lichtstreuung als CSV/TXT mit Spaltenköpfen wie beim
 Malvern Zetasizer (`Size Classes (d.nm)`, `Intensity (Percent)`, `Volume (Percent)`, `Number (Percent)`,
 `Correlation Delay Times (µs)`, `Correlation Data`); Verteilung und Korrelogramm dürfen in einer Datei stehen.
+
+Darstellung als Histogramm (Fehlerbalken aus „Std Dev“), Kurve oder beides, dazu angepasste Gauß- (linear in d) oder
+Lognormalkurve mit R², Beschriftung „d = … nm“ (Mittelwert Σ d·p / Σ p) und Summenkurve.
+
 - **Histogramm** der Größenverteilung über logarithmischer Durchmesserachse, wählbar nach Intensität, Volumen oder
   Anzahl (soweit in der Datei); D10/D50/D90 als Linien.
 - **Kennzahlen:** gewichteter Mittelwert, Modus, D10/D50/D90 (Summenkurve über logarithmische Klassengrenzen) und

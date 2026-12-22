@@ -246,7 +246,8 @@ class TableDialog(QtWidgets.QDialog):
         for combo, options, value in ((self.xunit, tabelle.X_UNITS, r["xunit"]), (self.yunit, tabelle.Y_UNITS, r["yunit"])):
             combo.clear()
             for u in options.get(r["method"], ()):
-                combo.addItem(tr("automatisch") if u == "auto" else tr(u), u)
+                # „Extinktion“ bleibt Schlüssel gespeicherter Leseregeln, angezeigt wird „Absorption“
+                combo.addItem(tr({"auto": "automatisch", "Extinktion": "Absorption"}.get(u, u)), u)
             combo.setEnabled(combo.count() > 0)
             combo.setCurrentIndex(max(combo.findData(value), 0) if combo.count() else -1)
         for w in widgets:

@@ -32,10 +32,18 @@ class RamanView(QtWidgets.QWidget, BaselineMixin):
         self._marks: list[pg.TextItem] = []
         self.ir_bands: Callable[[], list[float]] = lambda: []  # setzt das Hauptfenster (Peaks aus dem IR-Reiter)
 
+        self.axes_by_user = False  # True: Achsen selbst gewählt, keine Vorauswahl mehr aus der Datei
+        self._scale = 1.0
+        self._axes: tuple = ()
+        self.y_axis = ui.axis_combo(self, {"int": "Intensität a. u.", "norm": "normiert"}, self.analyse)
+        self.x_axis = ui.axis_combo(self, {"cm-1": "Verschiebung / cm⁻¹", "nm": "Wellenlänge / nm"}, self.analyse,
+                                    "Wellenlänge des Streulichts aus der Laserwellenlänge; nur die Achse wird "
+                                    "umgerechnet, die Intensitäten bleiben unverändert")
+
         self.plot, self.vb = make_plot("Raman-Verschiebung / cm⁻¹")
         self.vb.invertX(False)
         self.plot.getPlotItem().showAxis("left")
-        self.plot.setLabel("left", tr("Intensität"))
+        self.plot.setLabel("left", tr("Intensität / a. u."))
         self.raw = self.plot.plot([], [], pen=pg.mkPen("#b8c4d6", width=1))
         self.base = self.plot.plot([], [], pen=pg.mkPen("#9aa5b5", width=1, style=QtCore.Qt.PenStyle.DashLine))
         self.curve = self.plot.plot([], [], pen=pg.mkPen(BLUE, width=1.4))
@@ -69,10 +77,13 @@ class RamanView(QtWidgets.QWidget, BaselineMixin):
         f.addRow(ui.button("Peakanpassung …", self.open_peakfit, "Banden mit Voigt/Gauß/Lorentz anpassen"))
         f.addRow(self.baseline_buttons())
         f.addRow(ui.button(tr('Entfalten …'), self.open_deconvolution))
+        g = QtWidgets.QFormLayout()
+        g.addRow("y-Achse", self.y_axis)
+        g.addRow("x-Achse", self.x_axis)
         side = ui.inspector(
             ui.column(ui.button("Raman-Spektrum öffnen …", self.open_dialog,
                                 "CSV/TXT: Raman-Verschiebung (cm⁻¹), Intensität", primary=True), self.name),
-            ui.Section("Messung & Auswertung", f))
+            ui.Section("Messung & Auswertung", f), ui.Section("Darstellung", g))
 
         self.table = _table(["ν̃ / cm⁻¹", "I rel.", "", "FWHM / cm⁻¹", "IR / cm⁻¹", "typische Zuordnung"])
         self.table.cellDoubleClicked.connect(self._zoom)
@@ -108,14 +119,32 @@ class RamanView(QtWidgets.QWidget, BaselineMixin):
             return
         self.reset_baseline()
         self.path = path
+        self._axes = ()
         self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.x.min():.0f}–{self.x.max():.0f} cm⁻¹, {len(self.x)} Punkte"
                           + (f"<br>{h}" if (h := core.hint(path)) else "")) + ui.column_note(path))
         self.analyse()
-        self.vb.autoRange(padding=0.05)
 
     def _zoom(self, row: int, _col: int = 0) -> None:
         nu = self.bs[row].nu
-        self.vb.setXRange(nu - 80, nu + 80, padding=0)
+        ends = self._x([nu - 80, nu + 80])
+        self.vb.setXRange(float(ends.min()), float(ends.max()), padding=0)
+
+    def set_axes(self, x: str | None = None, y: str | None = None) -> None:
+        ui.select_axes(self, x, y)
+
+    def _x_unit(self) -> str:
+        """„nm“ nur mit Laserwellenlänge, deren Wellenzahl über der größten Verschiebung liegt."""
+        laser = self._laser()
+        ok = laser > 0 and 1e7 / laser > (float(self.x.max()) if len(self.x) else 0.0)
+        ui.set_available(self.x_axis, {"nm": "" if ok else "Braucht die Laserwellenlänge"})
+        return self.x_axis.currentData()
+
+    def _x(self, shift):
+        return core.scattered_nm(shift, self._laser()) if self._x_unit() == "nm" else np.asarray(shift, float)
+
+    def plot_xy(self, x, y):
+        """(Verschiebung cm⁻¹, Intensität) → Koordinaten der gewählten Achsen, auch für Peakanpassung."""
+        return self._x(x), np.asarray(y, float) / self._scale
 
     def open_peakfit(self) -> None:
         from ..peakfit_view import open_peakfit
@@ -141,26 +170,30 @@ class RamanView(QtWidgets.QWidget, BaselineMixin):
         if self.baseline_config:
             from .. import baseline
             self.yc, b = baseline.subtract(self.x,self.y,**self.baseline_config)
-            self.raw.setData(self.x,self.y)
-            self.base.setData(self.x,b)
+            back = (self.y, b)
         elif self.use_base.isChecked():
             b = core.baseline(self.x, self.y, self.width.value())
             self.yc = self.y - b
-            self.raw.setData(self.x, self.y)
-            self.base.setData(self.x, b)
+            back = (self.y, b)
         else:
             self.yc = self.y
-            self.raw.setData([], [])
-            self.base.setData([], [])
-        self.curve.setData(self.x, self.yc)
+            back = None
+        unit, yunit = self._x_unit(), self.y_axis.currentData()
+        inside = self.yc[self.x >= self.lo.value()]
+        self._scale = (float(inside.max(initial=0.0)) or 1.0) if yunit == "norm" else 1.0
+        for item, values in zip((self.raw, self.base), back or (None, None)):
+            item.setData(*(([], []) if values is None else self.plot_xy(self.x, values)))
+        self.curve.setData(*self.plot_xy(self.x, self.yc))
+        self.plot.setLabel("left", tr("Intensität (normiert)" if yunit == "norm" else "Intensität / a. u."))
+        self.plot.setLabel("bottom", tr(core.X_UNITS[unit]))
         self.bs = core.bands(self.x, self.yc, self.lo.value(), self.rel.value())
         ir, self.ir_note = core.ir_compare(self.bs, self.ir_bands())
         _fill(self.table, [[f"{b.nu:.0f}", f"{100 * b.rel:.0f}", b.label, "–" if b.fwhm is None else f"{b.fwhm:.0f}",
                             "–" if i is None else f"{i:.0f}", core.assign(b.nu)] for b, i in zip(self.bs, ir)])
         for b in self.bs:
-            t = pg.TextItem(f"{b.nu:.0f}", color=PEAK_C, anchor=(0.5, 1.2))
-            t.setPos(b.nu, float(np.interp(b.nu, self.x, self.yc)))
-            self.plot.addItem(t)
+            t = pg.TextItem(f"{b.nu:.0f}" + ("" if unit == "cm-1" else " cm⁻¹"), color=PEAK_C, anchor=(0.5, 1.2))
+            t.setPos(*map(float, self.plot_xy(b.nu, np.interp(b.nu, self.x, self.yc))))
+            self.plot.addItem(t, ignoreBounds=True)
             self._marks.append(t)
         self.c = core.carbon(self.x, self.yc)
         tiles = [("Stärkste Banden", ", ".join(f"{b.nu:.0f}" for b in sorted(self.bs, key=lambda b: -b.rel)[:4])
@@ -172,6 +205,13 @@ class RamanView(QtWidgets.QWidget, BaselineMixin):
         self.metrics.set(tiles)
         self.info.setText(tr(self.ir_note) + ("." if self.ir_note else ""))
         self.line_edit.setText(self.exp_line())
+        axes = (unit, yunit, self._laser() if unit == "nm" else 0)
+        if axes != self._axes:
+            self._axes = axes
+            for dlg in (getattr(self, "_peakfit", None), getattr(self, "_deconvolution", None)):
+                if dlg is not None:
+                    dlg._clear_items()  # Fitkurven lägen noch in den alten Achsen
+            self.vb.autoRange(padding=0.08)
 
     def showEvent(self, e) -> None:  # IR kann inzwischen ausgewertet sein
         super().showEvent(e)
@@ -196,7 +236,9 @@ class RamanView(QtWidgets.QWidget, BaselineMixin):
     def state(self) -> dict:
         return {"baseline_config": self.baseline_config, "deconvolution": self.deconvolution_config, "path": str(self.path) if self.path else None, "laser": self.laser.currentText(),
                 "conditions": self.conditions.text(), "base": self.use_base.isChecked(), "width": self.width.value(),
-                "lo": self.lo.value(), "rel": self.rel.value()}
+                "lo": self.lo.value(), "rel": self.rel.value(),
+                "x_axis": self.x_axis.currentData(), "y_axis": self.y_axis.currentData(),
+                "axes_by_user": self.axes_by_user}
 
     def restore(self, s: dict, path: Path | None) -> None:
         for w, k, d in ((self.width, "width", 150.0), (self.lo, "lo", 100.0), (self.rel, "rel", 0.05)):
@@ -210,6 +252,9 @@ class RamanView(QtWidgets.QWidget, BaselineMixin):
         for w in (self.use_base, self.laser):
             w.blockSignals(False)
         self.conditions.setText(s.get("conditions", ""))
+        ui.pick(self.x_axis, s.get("x_axis", "cm-1"))
+        ui.pick(self.y_axis, s.get("y_axis", "int"))
+        self.axes_by_user = s.get("axes_by_user", False)
         if path:
             self.open_path(path)
         self.restore_baseline(s)

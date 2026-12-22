@@ -64,11 +64,11 @@ def collect(window):
         sections.append(Section(label, s.path.name, text, ds, warning))
     if ir.path and window.belongs(ir):
         text = ir.exp_line() if ir.res else ""
-        x, y = ir.curve.getOriginalDataset()
+        x, y = ir.shown_cm()
         if x is not None and len(x) > 1:
             if x[0] < x[-1]:
                 x, y = x[::-1], y[::-1]
-            trace = Trace(x, y, "ν̃ / cm⁻¹", "T (norm.) / %" if ir.trans.isChecked() else "A (norm.)")
+            trace = Trace(x, y, "ν̃ / cm⁻¹", "T (norm.) / %" if ir.transmission() else "A (norm.)")
             sections.append(Section("IR", ir.path.name, text, trace, "" if text else "IR nicht ausgewertet"))
     own_ms = window.belongs(ms)
     value = ms._found() if own_ms else None

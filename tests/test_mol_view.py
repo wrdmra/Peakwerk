@@ -249,7 +249,7 @@ def test_ir_mit_messung_vergleichen(monkeypatch):
     v.compare()
     assert "kein vergleichbares IR-Spektrum" in v.status.text()
     ir.open_path(Path(__file__).parent / "data" / "ir" / "aceton.jdx")
-    ir.trans.setChecked(True)
+    ir.set_axes(y="T")
     x, y = ir.measurement_absorbance()
     v.compare()
     assert "Messung überlagert: IR" == v.status.text()
@@ -259,7 +259,7 @@ def test_ir_mit_messung_vergleichen(monkeypatch):
     expected_absorbance = measured.yData.copy()
     v.spectra.ir_trans.setChecked(True)
     assert np.allclose(measured.yData, 100 * (1 - expected_absorbance))
-    ir.trans.setChecked(False)
+    ir.set_axes(y="A")
     v.compare()
     overlays = [i for i in page.plot.listDataItems() if i.name() == "messung"]
     assert len(overlays) == 1

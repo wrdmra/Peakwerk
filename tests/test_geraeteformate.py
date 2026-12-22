@@ -224,7 +224,7 @@ def test_dls_fehlerbalken_weg_beim_naechsten_export(tmp_path):
     g = tmp_path / "b.csv"
     g.write_text("10,20\n20,30\n30,50\n", encoding="utf-8")
     v.open_path(g)
-    assert not len(v.errors.opts["x"]) and not len(v.errors.opts["height"])
+    assert not len(v.errors.opts["x"]) and not len(v.errors.opts["top"])
     v.errors.boundingRect()
 
 

@@ -18,6 +18,9 @@ from ..plot import make_plot
 from . import core
 
 
+EPS_NEEDS = "ε braucht Konzentration und Schichtdicke (bei diffuser Reflexion nicht bestimmbar)"
+
+
 class UvView(QtWidgets.QWidget, BaselineMixin):
     title = "UV/Vis"
 
@@ -31,12 +34,21 @@ class UvView(QtWidgets.QWidget, BaselineMixin):
         self.calibration_unit = 'µmol/L'
         self.calibration_nm = None
         self._marks: list[pg.TextItem] = []
+        self._X = self._Y = np.zeros(0)  # Messkurve in Achsengrößen der Darstellung
+        self._axes: tuple = ()
+        self.axes_by_user = False  # True: Achsen selbst gewählt, keine Vorauswahl mehr aus der Datei
+        self.y_axis = ui.axis_combo(self, {"A": "Absorption A", "T": "Transmission %T", "eps": "ε / L mol⁻¹ cm⁻¹",
+                                           "norm": "normiert"}, self.analyse,
+                                    "Absorption, Absorbanz und Extinktion meinen hier dieselbe Größe A = lg(I₀/I)")
+        self.x_axis = ui.axis_combo(self, {"nm": "Wellenlänge / nm", "eV": "Energie / eV", "cm-1": "Wellenzahl / cm⁻¹"},
+                                    self.analyse, "Nur die Darstellung; Banden und Tabellen bleiben in nm")
+        ui.set_available(self.y_axis, {"eps": EPS_NEEDS})
 
         self.plot, self.vb = make_plot("λ / nm")
         self.vb.invertX(False)
         self.vb.fit_y = self._fit_y
         self.plot.getPlotItem().showAxis("left")
-        self.plot.setLabel("left", tr("Extinktion"))
+        self.plot.setLabel("left", tr("Absorption A"))
         self.curve = self.plot.plot([], [], pen=pg.mkPen(BLUE, width=1.4))
 
         self.name = QtWidgets.QLabel("Kein Spektrum geladen.")
@@ -62,14 +74,14 @@ class UvView(QtWidgets.QWidget, BaselineMixin):
         self.lo = QtWidgets.QDoubleSpinBox(decimals=0, minimum=150, maximum=1000, value=200, suffix=" nm")
         self.lo.setToolTip(tr("Maxima erst ab dieser Wellenlänge (darunter absorbieren Lösungsmittel und Küvette)"))
         self.rel = QtWidgets.QDoubleSpinBox(decimals=2, minimum=0.01, maximum=0.5, singleStep=0.01, value=0.05)
-        self.rel.setToolTip(tr("Mindest-Prominenz eines Maximums (Anteil der stärksten Extinktion)"))
+        self.rel.setToolTip(tr("Mindest-Prominenz eines Maximums (Anteil der stärksten Absorption)"))
         self.mw = ui.muted("")
         self.gap_mode = KeyComboBox()
         self.gap_mode.addItems(["Wendetangente", "Tauc direkt", "Tauc indirekt"])
         self.gap_mode.setToolTip(tr("Optische Bandlücke: Tangente an die Absorptionskante oder Tauc-Auftragung "
                                  "(F·hν)² bzw. (F·hν)^½ gegen hν"))
         self.km = QtWidgets.QCheckBox("Diffuse Reflexion (%R, Kubelka-Munk)")
-        self.km.setToolTip(tr("Festkörper: Datei enthält Reflexion in %; F(R) = (1−R)²/2R statt Extinktion"))
+        self.km.setToolTip(tr("Festkörper: Datei enthält Reflexion in %; F(R) = (1−R)²/2R statt Absorption"))
         self.gap_mode.currentIndexChanged.connect(lambda _: self._tauc_reset())
         self.km.toggled.connect(lambda _: self._tauc_reset())
         self._tauc_range: tuple[float, float] | None = None  # None = automatisch
@@ -106,17 +118,21 @@ class UvView(QtWidgets.QWidget, BaselineMixin):
         f.addRow("Bandlücke", self.gap_mode)
         f.addRow(self.km)
         f.addRow(ui.button("Tauc-Bereich automatisch", self._tauc_reset, "Gezogenen Fitbereich verwerfen"))
+        g = QtWidgets.QFormLayout()
+        g.addRow("y-Achse", self.y_axis)
+        g.addRow("x-Achse", self.x_axis)
         side = ui.inspector(
             ui.column(ui.button("UV/Vis-Spektrum öffnen …", self.open_dialog,
-                                "CSV/TXT: Wellenlänge (nm), Extinktion oder %T", primary=True), self.name),
-            ui.Section("Probe & Auswertung", f))
+                                "CSV/TXT: Wellenlänge (nm), Absorption oder %T", primary=True), self.name),
+            ui.Section("Darstellung", g), ui.Section("Probe & Auswertung", f))
 
         self.table = _table(["λmax / nm", "A", "ε / L mol⁻¹ cm⁻¹", "lg ε"])
         self.table.cellDoubleClicked.connect(self._zoom)
         self.line_edit = ui.exp_text()
         self.gap = ui.Hint()
+        self.axis_note = ui.Hint()
         self.metrics = ui.Metrics()
-        bottom = ui.column(self.metrics, self.table, self.sat, self.gap, ui.exp_card(self.line_edit, self.exp_line),
+        bottom = ui.column(self.metrics, self.table, self.axis_note, self.sat, self.gap, ui.exp_card(self.line_edit, self.exp_line),
             margins=(0, 6, 0, 0))
 
         self.vsplit = vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
@@ -163,7 +179,48 @@ class UvView(QtWidgets.QWidget, BaselineMixin):
         for i in range(self.overlay_list.count()):
             it = self.overlay_list.item(i)
             if it.checkState() == QtCore.Qt.CheckState.Checked and it.text() in by and it.text() != self._spectrum():
-                self._overlay_curves.append(self.plot.plot(*by[it.text()], pen=pg.mkPen(it.foreground().color(), width=1)))
+                if self._y_unit() == "eps":  # ε gälte mit der Konzentration der ausgewählten Probe: nicht zeigen
+                    continue
+                x, a = by[it.text()]
+                self._overlay_curves.append(self.plot.plot(*self.plot_xy(x, a, a[x >= self.lo.value()]),
+                                                           pen=pg.mkPen(it.foreground().color(), width=1)))
+
+    def set_axes(self, x: str | None = None, y: str | None = None) -> None:
+        ui.select_axes(self, x, y)
+
+    def _conc(self) -> float:
+        """Konzentration in mol/L; 0, wenn ε nicht bestimmbar ist."""
+        if self.km.isChecked():
+            return 0.0
+        return core.molar(self.conc.value(), self.molar_mass(), self.conc_m.value() * 1e-6) or 0.0
+
+    def _y_unit(self) -> str:
+        ui.set_available(self.y_axis, {"eps": "" if self._conc() else EPS_NEEDS})  # gesperrt → Vorgabe A
+        return self.y_axis.currentData()
+
+    def plot_xy(self, x, a, ref=None):
+        """(Wellenlänge nm, A) → Koordinaten der gewählten Achsen; auch für Peakanpassung und Entfaltung.
+        ``ref``: Werte, auf deren Maximum „normiert“ sich bezieht (sonst die Messkurve)."""
+        if ref is None:
+            ref = self.y[self.x >= self.lo.value()]
+        unit = self._y_unit()
+        return (core.x_from_nm(x, self.x_axis.currentData()),
+                core.y_from_a(a, unit, self._conc() if unit == "eps" else 0.0, self.d.value(),
+                              float(np.max(ref, initial=0.0))))
+
+    def _draw(self) -> None:
+        """Kurven und Achsenbeschriftung in der gewählten Darstellung; bei neuer Achsenwahl ganzes Spektrum."""
+        km, unit, xunit = self.km.isChecked(), self._y_unit(), self.x_axis.currentData()
+        label = ({"A": "−lg R", "T": "Reflexion %R", "norm": "−lg R (normiert)"} if km else core.Y_UNITS)[unit]
+        self.plot.setLabel("left", tr(label))
+        self.plot.setLabel("bottom", tr(core.X_UNITS[xunit]))
+        note = ""
+        if unit == "eps" and self._checked():
+            note = "Überlagerte Spektren sind bei ε ausgeblendet: ihre Konzentration ist nicht bekannt."
+        self.axis_note.setText(tr(note))
+        self._X, self._Y = self.plot_xy(self.x, self.y)
+        self.curve.setData(self._X, self._Y)
+        self._draw_overlays()
 
     def _fill_multi(self, path: Path, name: str | None) -> str | None:
         """Auswahl- und Überlagerungsliste für ``path`` füllen; liefert den Namen des gewählten Spektrums."""
@@ -204,21 +261,20 @@ class UvView(QtWidgets.QWidget, BaselineMixin):
         if self._spectrum():
             self.name.setText(self.name.text() + "<br>" + tr("Spektrum {a} ({b} in der Datei)")
                               .format(a=ui.breakable(name), b=len(self._spectra)))
-        self._draw_overlays()
-        self.curve.setData(self.x, self.y)
-        self.vb.autoRange()
+        self._axes = ()
         self.analyse()
 
     def _fit_y(self) -> None:
         (a, b), _ = self.vb.viewRange()
-        m = (self.x >= a) & (self.x <= b)
+        m = (self._X >= a) & (self._X <= b)
         if m.any():
-            lo, hi = float(self.y[m].min()), float(self.y[m].max())
+            lo, hi = float(self._Y[m].min()), float(self._Y[m].max())
             self.vb.setYRange(min(0.0, lo), hi * 1.12 or 1.0, padding=0)
 
     def _zoom(self, row: int, _col: int = 0) -> None:
         nm = self.bands[row].nm
-        self.vb.setXRange(nm - 40, nm + 40, padding=0)
+        ends = core.x_from_nm([nm - 40, nm + 40], self.x_axis.currentData())
+        self.vb.setXRange(float(ends.min()), float(ends.max()), padding=0)
         self._fit_y()
 
     def open_peakfit(self) -> None:
@@ -245,17 +301,17 @@ class UvView(QtWidgets.QWidget, BaselineMixin):
         self.mw.setText(f"M = {mw:.2f} g/mol" if mw else "")
         if not len(self.x):
             return
+        self._draw()
         self.bands = core.bands(self.x, self.y, self.lo.value(), self.rel.value())
         c = core.molar(self.conc.value(), mw, self.conc_m.value() * 1e-6)
         for b in self.bands:
             b.eps = core.epsilon(b.a, c, self.d.value()) if c and b.a <= core.SATURATION else None
         top = float(self.y[self.x >= self.lo.value()].max(initial=0.0))
-        self.sat.setText(tr("Extinktion über {a}: Detektor gesättigt, Werte dort und ε nicht verlässlich (verdünnen "
+        self.sat.setText(tr("Absorption über {a}: Detektor gesättigt, Werte dort und ε nicht verlässlich (verdünnen "
                             "oder kürzere Küvette).").format(a=f"{core.SATURATION:g}")
                          if top > core.SATURATION and not self.km.isChecked() else "")
         _fill(self.table, [[f"{b.nm:.1f}", f"{b.a:.3f}" + (" (!)" if b.a > core.SATURATION else ""), f"{b.eps:,.0f}".replace(",", " ") if b.eps else "–",
                             f"{b.lg_eps:.2f}" if b.lg_eps else "–"] for b in self.bands])
-        self.plot.setLabel("left", tr("−lg R" if self.km.isChecked() else "Extinktion"))
         self.tauc_res = None
         if self.gap_mode.currentIndex():
             self._tauc()
@@ -271,10 +327,23 @@ class UvView(QtWidgets.QWidget, BaselineMixin):
             self.plot.removeItem(t)
         self._marks = []
         for b in self.bands:
-            t = pg.TextItem(f"{b.nm:.0f}", color=PEAK_C, anchor=(0.5, 1.2))
-            t.setPos(b.nm, b.a)
-            self.plot.addItem(t)
+            t = pg.TextItem(f"{b.nm:.0f}" + ("" if self.x_axis.currentData() == "nm" else " nm"), color=PEAK_C,
+                            anchor=(0.5, 1.2))
+            t.setPos(*map(float, self.plot_xy(b.nm, b.a)))
+            self.plot.addItem(t, ignoreBounds=True)
             self._marks.append(t)
+        self._fit_axes()
+
+    def _fit_axes(self) -> None:
+        """Nach neuer Achsenwahl (oder neuem Spektrum): alte Fitkurven entfernen, ganzes Spektrum zeigen."""
+        unit = self._y_unit()
+        axes = (unit, self.x_axis.currentData(), self._conc() * self.d.value() if unit == "eps" else 0)
+        if axes != self._axes:
+            self._axes = axes
+            for dlg in (getattr(self, "_peakfit", None), getattr(self, "_deconvolution", None)):
+                if dlg is not None:
+                    dlg._clear_items()
+            self.vb.autoRange()
 
     def _tauc(self) -> None:
         direct = self.gap_mode.currentIndex() == 1
@@ -352,7 +421,7 @@ class UvView(QtWidgets.QWidget, BaselineMixin):
         if not np.isfinite(concentration) or concentration < 0:
             raise ValueError("Konzentration muss nicht negativ sein.")
         if self.km.isChecked():
-            raise ValueError("Kalibrierung erfordert Absorbanz.")
+            raise ValueError("Kalibrierung erfordert Absorption.")
         if self.calibration_points and (unit != self.calibration_unit or abs(wavelength - self.calibration_nm) > 1e-6):
             raise ValueError("Alle Punkte müssen dieselbe Einheit und Wellenlänge verwenden.")
         self.calibration_unit, self.calibration_nm = unit, wavelength
@@ -395,7 +464,9 @@ class UvView(QtWidgets.QWidget, BaselineMixin):
                 "gap_mode": self.gap_mode.currentIndex(), "km": self.km.isChecked(),
                 "tauc_range": list(self._tauc_range) if self._tauc_range else None,
                 "calibration_points": self.calibration_points, "calibration_unit": self.calibration_unit,
-                "calibration_nm": self.calibration_nm}
+                "calibration_nm": self.calibration_nm,
+                "x_axis": self.x_axis.currentData(), "y_axis": self.y_axis.currentData(),
+                "axes_by_user": self.axes_by_user}
 
     def restore(self, s: dict, path: Path | None) -> None:
         self.calibration_points = s.get('calibration_points', [])
@@ -406,6 +477,8 @@ class UvView(QtWidgets.QWidget, BaselineMixin):
             w.blockSignals(True)
             w.setValue(s.get(k, default))
             w.blockSignals(False)
+        ui.pick(self.x_axis, s.get("x_axis", "nm"))
+        ui.pick(self.y_axis, s.get("y_axis", "A"))
         for w in (self.gap_mode, self.km):
             w.blockSignals(True)
         self.gap_mode.setCurrentIndex(s.get("gap_mode", 0))
@@ -420,6 +493,7 @@ class UvView(QtWidgets.QWidget, BaselineMixin):
                 it = self.overlay_list.item(i)
                 it.setCheckState(QtCore.Qt.CheckState.Checked if it.text() in s.get("overlay", [])
                                  else QtCore.Qt.CheckState.Unchecked)
+        self.axes_by_user = s.get("axes_by_user", False)  # nach open_path: die Sitzung hat das letzte Wort
         self._tauc_range = tuple(s["tauc_range"]) if s.get("tauc_range") else None
         self.restore_baseline(s)
         self.analyse()

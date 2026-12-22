@@ -14,7 +14,7 @@ from . import titration, ui
 from .i18n import KeyComboBox, tr, translated_items
 from .reaction_view import _number
 
-KINDS = ["NMR (δ, schneller Austausch)", "UV/Vis (Absorbanz)", "Fluoreszenz (Intensität)"]
+KINDS = ["NMR (δ, schneller Austausch)", "UV/Vis (Absorption)", "Fluoreszenz (Intensität)"]
 INPUTS = ["Konzentrationen [H]0 und [G]0", "Volumina und Stammlösungen"]
 UNITS = {"M": 1.0, "mM": 1e-3, "µM": 1e-6}
 NMR, UV = 0, 1
@@ -144,7 +144,7 @@ class TitrationDialog(QtWidgets.QDialog):
         else:
             self.where.setPlaceholderText(tr("Wellenlängen in nm, z. B. 350; 420"))
             self.import_button.setText(tr("Punkt aus UV/Vis-Spektrum hinzufügen"))
-            self.import_button.setToolTip(tr("Absorbanz des geöffneten Spektrums in die erste freie Zeile"))
+            self.import_button.setToolTip(tr("Absorption des geöffneten Spektrums in die erste freie Zeile"))
 
     def rows(self) -> list[list[str]]:
         return [[self.table.item(r, c).text() if self.table.item(r, c) else "" for c in range(self.table.columnCount())]
@@ -238,7 +238,7 @@ class TitrationDialog(QtWidgets.QDialog):
         if uv is None or not len(uv.x):
             raise ValueError("Zuerst im UV/Vis-Reiter ein Spektrum öffnen.")
         if uv.km.isChecked():
-            raise ValueError("Die Titration braucht Absorbanz (Kubelka-Munk ausschalten).")
+            raise ValueError("Die Titration braucht Absorption (Kubelka-Munk ausschalten).")
         try:
             waves = [_number(v) for v in self.where.text().split(";") if v.strip()]
         except ValueError:
@@ -324,7 +324,7 @@ class TitrationDialog(QtWidgets.QDialog):
             parts = [h - hg, hg] + ([dense * h - hg] if len(res.names) == 3 else [])
             curve = res.coef[j] @ np.array(parts)
         axis = "[G]0 / [H]0"
-        self.plot.setLabel("left", ["δ / ppm", tr("Absorbanz"), tr("Intensität")][self.kind.currentIndex()])
+        self.plot.setLabel("left", ["δ / ppm", tr("Absorption"), tr("Intensität")][self.kind.currentIndex()])
         self.plot.plot(eq, self.data[j], pen=None, symbol="o", symbolSize=7, symbolBrush=COLORS[0])
         self.plot.plot(dense, curve, pen=pg.mkPen(COLORS[1], width=1.5))
         self.residual_plot.setLabel("left", tr("Residuum"))

@@ -15,7 +15,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 from . import blatt, i18n, ui, vergleich
 from .dls import core as dls
-from .dls.view import DlsView
+from .dls.view import BAR_C, BAR_EDGE, FIT_C, DlsView
 from .i18n import tr, KeyComboBox
 from .ir import irlib
 from .ir.view import IrView
@@ -31,7 +31,7 @@ from .vergleich_view import COLORS
 SLOTS = {"dls": ("DLS", DlsView, 14), "uv": ("UV/Vis", UvView, 3), "pl": ("Fluoreszenz", PlView, 7),
          "ir_vor": ("IR vor dem Ligandenaustausch", IrView, 1),
          "ir_nach": ("IR nach dem Ligandenaustausch", IrView, 1)}
-PLOTS = (("dls", "DLS", "d / nm"), ("uv", "UV/Vis", "λ / nm"), ("tauc", "Tauc", "hν / eV"),
+PLOTS = (("dls", "DLS", "Partikeldurchmesser / nm"), ("uv", "UV/Vis", "λ / nm"), ("tauc", "Tauc", "hν / eV"),
          ("pl", "Fluoreszenz", "λ / nm"), ("ir", "IR", "Wellenzahl / cm⁻¹"))
 
 
@@ -136,6 +136,9 @@ class SheetDialog(QtWidgets.QDialog):
             plot.setMinimumSize(180, 140)
             if key == "dls":
                 plot.getPlotItem().getAxis("bottom").setLogMode(True)
+            if key in ("dls", "uv"):
+                plot.getPlotItem().showAxis("left")
+                plot.setLabel("left", tr("Anteil / %" if key == "dls" else "Absorption A"))  # DLS: je Gewichtung in _draw
             self.plots[key] = plot
             grid.addWidget(plot, i // 2, i % 2, 1, 2 if key == "ir" else 1)
 
@@ -293,11 +296,27 @@ class SheetDialog(QtWidgets.QDialog):
         if d := self.views.get("dls"):
             k = d.basis.currentData()
             if k in d.data.dist:
-                lx = np.log10(d.data.d)
-                w = 0.9 * np.abs(np.gradient(lx)) if len(lx) > 1 else np.full(1, 0.05)
+                lo, hi = dls.bins(d.data.d)
+                gap = 0.05 * (hi - lo)
                 m = d.data.dist[k] > 0
-                self.plots["dls"].addItem(pg.BarGraphItem(x=lx[m], height=d.data.dist[k][m], width=w[m],
-                                                          brush="#9fb8dd", pen=pen))
+                self.plots["dls"].addItem(pg.BarGraphItem(x0=(lo + gap)[m], x1=(hi - gap)[m], height=d.data.dist[k][m],
+                                                          brush=BAR_C, pen=pg.mkPen(BAR_EDGE, width=0.8)))
+                plot, p = self.plots["dls"], d.data.dist[k]
+                plot.setLabel("left", tr(dls.SHARE[k]))
+                top = float(p.max())
+                if k in d.data.std and d.err.isChecked():
+                    s = d.data.std[k]
+                    plot.addItem(pg.ErrorBarItem(x=np.log10(d.data.d)[m], y=p[m], top=s[m],
+                                                 bottom=np.minimum(s[m], p[m]), beam=0.3 * float(np.median((hi - lo)[m])),
+                                                 pen=pg.mkPen("#333333", width=1)))
+                    top = float((p + s).max())
+                if d.fitted:
+                    plot.plot(*dls.fit_curve(d.fitted, d.data.d), pen=pg.mkPen(FIT_C, width=2))
+                    top = max(top, d.fitted.height)
+                if d.st and d.label.isChecked():
+                    t = pg.TextItem(dls.mean_text(d.st.mean, i18n.LANG == "en"), color="#222222", anchor=(1, 0))
+                    t.setPos(float(hi[m].max()), top)
+                    plot.addItem(t, ignoreBounds=True)
         if u := self.views.get("uv"):
             self.plots["uv"].plot(u.x, u.y, pen=pen)
             if t := u.tauc_res:
@@ -328,17 +347,25 @@ class SheetDialog(QtWidgets.QDialog):
         import pyqtgraph.exporters as ex
 
         doc = QtGui.QTextDocument()
-        cells = []
+        cells, wide = [], ""
         for i, (key, plot) in enumerate(self.plots.items()):
             if not plot.getPlotItem().listDataItems() and not any(
                     isinstance(it, pg.BarGraphItem) for it in plot.getPlotItem().items):
                 continue
+            size = plot.size()
+            if key == "ir":  # für die volle Seitenbreite zeichnen, sonst würde die Schrift mitvergrößert
+                plot.resize(990, 340)
+                QtWidgets.QApplication.sendPostedEvents()
             e = ex.ImageExporter(plot.getPlotItem())
             e.parameters()["width"] = 1500
             doc.addResource(QtGui.QTextDocument.ResourceType.ImageResource, QtCore.QUrl(f"plot{i}.png"),
                             e.export(toBytes=True))
-            cells.append(f"<td><img src='plot{i}.png' width='330'></td>")
-        images = "".join("<tr>" + "".join(cells[i:i + 3]) + "</tr>" for i in range(0, len(cells), 3))
+            plot.resize(size)
+            if key == "ir":  # eigene Zeile über die volle Breite: Banden bleiben lesbar
+                wide = f"<tr><td colspan='3'><img src='plot{i}.png' width='990'></td></tr>"
+            else:
+                cells.append(f"<td><img src='plot{i}.png' width='330'></td>")
+        images = "".join("<tr>" + "".join(cells[i:i + 3]) + "</tr>" for i in range(0, len(cells), 3)) + wide
         title = self.name.text() or tr("Nanopartikel-Blatt")
         files = "; ".join(f"{html.escape(a)}: {html.escape(b)}" for a, b in self._files())
         doc.setHtml(

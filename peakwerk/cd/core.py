@@ -29,6 +29,21 @@ def molar_ellipticity(delta_eps: np.ndarray) -> np.ndarray:
     return 3298.2 * delta_eps
 
 
+Y_UNITS = {"mdeg": "CD / mdeg", "delta_eps": "Δε / L mol⁻¹ cm⁻¹", "theta": "[θ] / deg cm² dmol⁻¹"}
+
+
+def shown(y: np.ndarray, unit: str, target: str, c_mol_l: float, d_cm: float) -> np.ndarray | None:
+    """Messwerte in der Einheit ``unit`` der Datei als mdeg, Δε oder [θ]; None, wenn c bzw. d dafür fehlen."""
+    if target == "mdeg" and unit != "Δε":
+        return y * MDEG_PER_DA if unit == "ΔA" else y
+    de = to_delta_eps(y, unit, c_mol_l, d_cm)
+    if de is None:
+        return None
+    if target == "mdeg":
+        return de * c_mol_l * d_cm * MDEG_PER_DA if c_mol_l and d_cm else None
+    return molar_ellipticity(de) if target == "theta" else de
+
+
 @dataclass
 class Band:
     nm: float
