@@ -2,9 +2,12 @@
 Rechnung in ``spectra.py``; hier nur Plot und Tabellen. Keine Netzaufrufe, RDKit und scipy werden nicht importiert."""
 from __future__ import annotations
 
+import re
+from pathlib import Path
+
 import numpy as np
 import pyqtgraph as pg
-from PySide6 import QtCore, QtSvgWidgets, QtWidgets
+from PySide6 import QtCore, QtGui, QtSvg, QtSvgWidgets, QtWidgets
 
 from .. import ui
 from ..i18n import tr
@@ -16,6 +19,69 @@ from .check import NMR_TOL
 _PEAK = {"1H": dict(rel=0.05, merge=0.05), "13C": dict(rel=0.08, merge=0.0)}  # Peaksuche in der Messung
 _COLORS = ("#d1495b", "#2e86ab", "#3a7d44")
 _MEASURED = "#9a9892"
+_PALE = "#7590a3"  # unsichere Zahl: blasser als depict.COLOR, auf Weiß noch 3,3:1
+_EXPORT_WIDTH = 1800  # Pixel für 12 cm Breite (381 dpi)
+
+
+def uncertain(s: spectra.Signal, nucleus: str) -> bool:
+    """Unsicherheit unbekannt oder größer als die Zuordnungstoleranz des Kerns."""
+    return s.sd is None or s.sd > NMR_TOL[nucleus]
+
+
+class _Structure(QtSvgWidgets.QSvgWidget):
+    """Strukturbild; meldet das angeklickte Atom (Zahl oder Atom), ``None`` für die freie Fläche."""
+
+    picked = QtCore.Signal(object)
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.positions: dict[int, tuple[float, float]] = {}
+        self.boxes: dict[int, tuple[float, float, float, float]] = {}  # Zahlen, SVG-Koordinaten
+        self.tips: dict[int, str] = {}  # nur Atome mit Zahl sind anklickbar
+        self.setMouseTracking(True)
+        self.setFocusPolicy(QtCore.Qt.FocusPolicy.ClickFocus)  # damit Esc ankommt
+
+    def _transform(self) -> tuple[float, float, float] | None:
+        """(Faktor, x-Rand, y-Rand) von SVG- zu Widgetkoordinaten bei KeepAspectRatio."""
+        view = self.renderer().viewBoxF()
+        if view.isEmpty():
+            return None
+        f = min(self.width() / view.width(), self.height() / view.height())
+        return f, (self.width() - view.width() * f) / 2 - view.x() * f, (self.height() - view.height() * f) / 2 - view.y() * f
+
+    def widget_point(self, x: float, y: float) -> QtCore.QPointF:
+        f, dx, dy = self._transform()
+        return QtCore.QPointF(x * f + dx, y * f + dy)
+
+    def atom_at(self, point: QtCore.QPointF) -> int | None:
+        t = self._transform()
+        if t is None:
+            return None
+        x, y = (point.x() - t[1]) / t[0], (point.y() - t[2]) / t[0]
+        for atom, (left, top, right, bottom) in self.boxes.items():
+            if left - 3 <= x <= right + 3 and top - 3 <= y <= bottom + 3:
+                return atom
+        near = [(np.hypot(x - p[0], y - p[1]), a) for a, p in self.positions.items() if a in self.tips]
+        best = min(near, default=None)
+        return best[1] if best and best[0] <= 13 else None
+
+    def mousePressEvent(self, ev) -> None:  # noqa: N802
+        if ev.button() == QtCore.Qt.MouseButton.LeftButton:
+            self.picked.emit(self.atom_at(ev.position()))
+
+    def mouseMoveEvent(self, ev) -> None:  # noqa: N802
+        hit = self.atom_at(ev.position()) is not None
+        self.setCursor(QtCore.Qt.CursorShape.PointingHandCursor if hit else QtCore.Qt.CursorShape.ArrowCursor)
+
+    def event(self, ev) -> bool:
+        if ev.type() == QtCore.QEvent.Type.ToolTip:
+            atom = self.atom_at(QtCore.QPointF(ev.pos()))
+            if atom is None:
+                QtWidgets.QToolTip.hideText()
+            else:
+                QtWidgets.QToolTip.showText(ev.globalPos(), self.tips[atom], self)
+            return True
+        return super().event(ev)
 
 
 def _sticks(xs: list[float], ys: list[float]) -> tuple[np.ndarray, np.ndarray]:
@@ -33,7 +99,7 @@ class _Page(QtWidgets.QWidget):
         super().__init__()
         self.plot, self.vb = make_plot(xlabel)
         self.vb.invertX(invert)
-        self.plot.setMinimumHeight(180)
+        self.plot.setMinimumHeight(172 if annotate else 180)  # die Werkzeugzeile über dem Bild braucht 8 px
         self.table = QtWidgets.QTableWidget(0, len(columns))
         self.table.setMinimumHeight(115)
         self.table.setHorizontalHeaderLabels([tr(c) for c in columns])
@@ -43,15 +109,29 @@ class _Page(QtWidgets.QWidget):
         lay = QtWidgets.QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         self.structure = None
-        self.annotation_svg = ""
+        self.annotation_svg = ""  # ohne Hervorhebung, so wird sie auch exportiert
+        self.selected: set[int] = set()  # Signalindizes
+        self.marked: list[int] = []  # am Molekül hinterlegte Atome
+        self.marks: list[pg.InfiniteLine] = []
         if annotate:
-            title = QtWidgets.QLabel(tr("Vorhergesagte Verschiebungen am Molekül (ppm)"))
-            self.structure = QtSvgWidgets.QSvgWidget()
+            self.table.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
+            title = QtWidgets.QLabel(tr("Verschiebungen am Molekül (ppm)"))
+            self.source = QtWidgets.QComboBox()
+            self.source.addItems([tr("vorhergesagt"), tr("gemessen")])
+            legend = QtWidgets.QLabel(tr("blass = unsicher"))
+            legend.setStyleSheet(f"color: {_PALE}")
+            legend.setToolTip(tr("Blasse Zahl: Unsicherheit unbekannt oder größer als die Zuordnungstoleranz (¹H 0,3 ppm, ¹³C 5 ppm)."))
+            self.copy_button = ui.button(tr("Bild kopieren"), self.copy_image, "Struktur mit Verschiebungen in die Zwischenablage")
+            self.save_button = ui.button(tr("Bild speichern …"), lambda: self.save_dialog(), "Als SVG oder PNG speichern")
+            self.structure = _Structure()
             self.structure.setFixedHeight(200)
             self.structure.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding,
                                          QtWidgets.QSizePolicy.Policy.Fixed)
-            lay.addWidget(title)
+            lay.addLayout(ui.row(title, legend, self.source, self.copy_button, self.save_button))
             lay.addWidget(self.structure)
+            esc = QtGui.QShortcut(QtGui.QKeySequence(QtCore.Qt.Key.Key_Escape), self)
+            esc.setContext(QtCore.Qt.ShortcutContext.WidgetWithChildrenShortcut)
+            self.escape = esc
         splitter = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
         splitter.setChildrenCollapsible(False)
         splitter.addWidget(self.plot)
@@ -73,14 +153,55 @@ class _Page(QtWidgets.QWidget):
 
     def clear_plot(self) -> None:
         self.plot.clear()
+        self.marks = []
 
-    def set_annotation(self, svg: str) -> None:
-        self.annotation_svg = svg
-        if self.structure is not None:
-            self.structure.load(QtCore.QByteArray(svg.encode("utf-8")) if svg else QtCore.QByteArray())
-            self.structure.renderer().setAspectRatioMode(QtCore.Qt.AspectRatioMode.KeepAspectRatio)
-            # große Moleküle bekommen mehr Höhe, damit die Zahlen lesbar bleiben
-            self.structure.setFixedHeight(max(200, min(280, self.structure.sizeHint().height())))
+    def show_svg(self, svg: str) -> None:
+        self.structure.load(QtCore.QByteArray(svg.encode("utf-8")) if svg else QtCore.QByteArray())
+        self.structure.renderer().setAspectRatioMode(QtCore.Qt.AspectRatioMode.KeepAspectRatio)
+        # große Moleküle bekommen mehr Höhe, damit die Zahlen lesbar bleiben
+        self.structure.setFixedHeight(max(200, min(280, self.structure.sizeHint().height())))
+        self.structure.update()
+
+    def image(self) -> QtGui.QImage:
+        """Struktur mit Verschiebungen, weiß hinterlegt, 12 cm breit bei 381 dpi."""
+        renderer = QtSvg.QSvgRenderer(QtCore.QByteArray(self.annotation_svg.encode("utf-8")))
+        size = renderer.defaultSize()
+        img = QtGui.QImage(_EXPORT_WIDTH, round(_EXPORT_WIDTH * size.height() / size.width()),
+                           QtGui.QImage.Format.Format_ARGB32)
+        img.fill(QtGui.QColor("white"))
+        painter = QtGui.QPainter(img)
+        renderer.render(painter)
+        painter.end()
+        img.setDotsPerMeterX(round(_EXPORT_WIDTH / 0.12))
+        img.setDotsPerMeterY(round(_EXPORT_WIDTH / 0.12))
+        return img
+
+    def copy_image(self) -> None:
+        if self.annotation_svg:
+            QtWidgets.QApplication.clipboard().setImage(self.image())
+
+    def save_image(self, path: Path) -> bool:
+        """PNG oder SVG nach Endung schreiben."""
+        if path.suffix.lower() != ".svg":
+            return self.image().save(str(path), "PNG")
+        try:
+            path.write_text(self.annotation_svg, encoding="utf-8")
+        except OSError:
+            return False
+        return True
+
+    def save_dialog(self) -> None:
+        if not self.annotation_svg:
+            return
+        name, chosen = QtWidgets.QFileDialog.getSaveFileName(self, tr("Bild speichern …"), "verschiebungen.png",
+                                                             "PNG (*.png);;SVG (*.svg)")
+        if not name:
+            return
+        if not name.lower().endswith((".png", ".svg")):
+            name += ".svg" if chosen.startswith("SVG") else ".png"
+        if not self.save_image(Path(name)):
+            QtWidgets.QMessageBox.warning(self, tr("Bild speichern …"),
+                                          tr("Datei konnte nicht gespeichert werden: {x}").format(x=name))
 
 
 class SpectraPanel(QtWidgets.QWidget):
@@ -122,6 +243,11 @@ class SpectraPanel(QtWidgets.QWidget):
             page.plot.showAxis("left")
             page.plot.getAxis("left").enableAutoSIPrefix(False)
             page.vb.fit_y = lambda p=page: self._fit_nmr_y(p)
+            page.structure.picked.connect(lambda atom, k=key: self._pick_atom(k, atom))
+            page.table.itemSelectionChanged.connect(lambda k=key: self._pick_rows(k))
+            page.plot.scene().sigMouseClicked.connect(lambda ev, k=key: self._pick_plot(k, ev))
+            page.escape.activated.connect(lambda k=key: self.select(k, set()))
+            page.source.currentIndexChanged.connect(lambda _, k=key: self._annotate(k))
             controls = QtWidgets.QWidget()
             row = QtWidgets.QHBoxLayout(controls)
             row.setContentsMargins(0, 0, 0, 0)
@@ -140,6 +266,7 @@ class SpectraPanel(QtWidgets.QWidget):
             row.addStretch()
             controls.setToolTip(tr("Linienbreite der Darstellung, keine gemessene Linienbreite"))
             page.layout().insertWidget(2, controls)
+            self._update_source(key)
         self.tabs = QtWidgets.QTabWidget()
         for key, name in (("1H", "¹H"), ("13C", "¹³C"), ("MS", "MS"), ("IR", "IR")):
             self.tabs.addTab(self.pages[key], name)
@@ -165,13 +292,13 @@ class SpectraPanel(QtWidgets.QWidget):
             p.clear_plot()
             p.fill([])
             p.plot.hint = tr("Kein Molekül") if m is None else ""
-            if p.structure is not None:
-                p.set_annotation("")
+            p.selected = set()
         self.signals = {"1H": [], "13C": []}
         self.compared = {"1H": [], "13C": []}
+        for key in self.signals:
+            self._update_source(key)
+            self._annotate(key)
         if m is None:
-            self.pages["1H"].set_annotation("")
-            self.pages["13C"].set_annotation("")
             return
         errors = []
         for key, fn in (("1H", self._show_1h), ("13C", self._show_13c), ("MS", self._show_ms), ("IR", self._show_ir)):
@@ -226,37 +353,166 @@ class SpectraPanel(QtWidgets.QWidget):
     def _show_1h(self, m) -> None:
         sigs = spectra.predict_1h(m, self.mhz)
         self.signals["1H"] = sigs
-        self.pages["1H"].set_annotation(self._annotated_structure(m, sigs, 2))
+        self._annotate("1H")
         self._draw_nmr("1H", sigs)
         self._fill_nmr("1H")
 
     def _show_13c(self, m) -> None:
         sigs = spectra.predict_13c(m)
         self.signals["13C"] = sigs
-        self.pages["13C"].set_annotation(self._annotated_structure(m, sigs, 1))
+        self._annotate("13C")
         self._draw_nmr("13C", sigs)
         self._fill_nmr("13C")
 
-    @staticmethod
-    def _annotated_structure(m, sigs: list[spectra.Signal], decimals: int) -> str:
-        """2D-Struktur mit der berechneten Verschiebung an jedem zugeordneten Schweratom."""
-        from .depict import labelled
+    # --- Molekül, Auswahl --------------------------------------------------------------------------------------------
 
-        mol = core.mol(m)
+    def _update_source(self, key: str) -> None:
+        """„gemessen“ geht erst, wenn der Vergleich mindestens ein Signal zugeordnet hat."""
+        combo = self.pages[key].source
+        ok = any(c["peak"] is not None for c in self.compared[key])
+        if not ok:
+            combo.setCurrentIndex(0)
+        combo.setEnabled(ok)
+        combo.setToolTip(tr("Vorhergesagte oder zugeordnete gemessene Verschiebungen zeigen") if ok else
+                         tr("Erst mit „Mit Messung vergleichen“ ein Spektrum mit zugeordneten Peaks laden."))
+
+    def _values(self, key: str) -> list[float | None]:
+        """Je Signal die am Molekül gezeigte Verschiebung; ``None`` = keine Zahl."""
+        if self.pages[key].source.currentIndex():
+            peaks = {c["index"]: c["peak"] for c in self.compared[key]}
+            return [peaks.get(i) for i in range(len(self.signals[key]))]
+        return [s.delta for s in self.signals[key]]
+
+    def _annotate(self, key: str) -> None:
+        """2D-Struktur mit der Verschiebung an jedem zugeordneten Schweratom neu zeichnen."""
+        from .depict import _text_box, labelled
+
+        page, sigs = self.pages[key], self.signals[key]
+        mol = core.mol(self.molecule) if self.molecule is not None and sigs else None
+        page.annotation_svg = ""
+        widget = page.structure
+        widget.positions, widget.boxes, widget.tips = {}, {}, {}
         if mol is None:
-            return ""
-        values: dict[int, list[str]] = {}
-        for signal in sigs:
-            shift = f"{signal.delta:.{decimals}f}".replace(".", ",")
-            if signal.source == BREIT:  # OH/NH: kein genauer Wert
-                shift = "≈" + f"{signal.delta:.1f}".replace(".", ",")
-            for atom in signal.atoms:
+            page.show_svg("")
+            return
+        measured, decimals = bool(page.source.currentIndex()), 2 if key == "1H" else 1
+        texts: dict[int, list[str]] = {}
+        tips: dict[int, list[str]] = {}
+        pale: set[int] = set()
+        for s, value in zip(sigs, self._values(key)):
+            if value is None:
+                continue
+            text = self._fmt(value, decimals)
+            if not measured and s.source == BREIT:  # OH/NH: kein genauer Wert
+                text = "≈" + self._fmt(value, 1)
+            sd = tr("unbekannt") if s.sd is None else f"±{self._fmt(s.sd)} ppm"
+            tip = (f"{tr(s.label)}\nδ {text} ppm ({tr('gemessen' if measured else 'vorhergesagt')})\n"
+                   f"{tr('Unsicherheit der Vorhersage')}: {sd}\n{tr('Quelle')}: {tr(s.source)}")
+            for atom in s.atoms:
                 if 0 <= atom < mol.GetNumAtoms():
-                    if shift not in values.setdefault(atom, []):
-                        values[atom].append(shift)
-        svg = labelled(mol, {atom: " / ".join(shifts) for atom, shifts in values.items()})
+                    if text not in texts.setdefault(atom, []):
+                        texts[atom].append(text)
+                    tips.setdefault(atom, []).append(tip)
+                    if not measured and uncertain(s, key):
+                        pale.add(atom)
+        positions: dict[int, tuple[float, float]] = {}
+        svg = labelled(mol, {a: " / ".join(t) for a, t in texts.items()}, positions=positions)
         # RDKit deklariert ISO-8859-1, geladen wird UTF-8 („≈“)
-        return svg.replace("encoding='iso-8859-1'", "encoding='utf-8'")
+        svg = svg.replace("encoding='iso-8859-1'", "encoding='utf-8'")
+        for atom in pale:
+            svg = re.sub(rf"(<text class='label-{atom}' [^>]*fill=')[^']*'", rf"\g<1>{_PALE}'", svg)
+        page.annotation_svg = svg
+        widget.positions, widget.tips = positions, {a: "\n\n".join(t) for a, t in tips.items()}
+        for atom, x, y, text in re.findall(r"<text class='label-(\d+)' x='([^']*)' y='([^']*)'[^>]*>([^<]*)</text>", svg):
+            atom = int(atom)
+            x0, y0 = float(x), float(y)
+            box = _text_box(text, x0, y0)
+            shift = (box[3] - box[1]) / 2  # y ist die Grundlinie, die Box soll um die Textmitte liegen
+            widget.boxes[atom] = (box[0], box[1] - shift, box[2], box[3] - shift)
+        self._highlight(key)
+
+    def _highlight(self, key: str) -> None:
+        """Auswahl am Molekül (hinterlegt), im Spektrum (Balken an den Linien) und in der Tabelle zeigen."""
+        page, sigs = self.pages[key], self.signals[key]
+        chosen = [sigs[i] for i in sorted(page.selected)]
+        widget = page.structure
+        marks = []
+        page.marked = sorted({a for s in chosen for a in s.atoms} & widget.positions.keys())
+        for atom in page.marked:
+            x, y = widget.positions[atom]
+            marks.append(f"<circle class='mark-{atom}' cx='{x:.1f}' cy='{y:.1f}' r='10' fill='#fff4c2' stroke='#b7791f'/>")
+            if atom in widget.boxes:
+                left, top, right, bottom = widget.boxes[atom]
+                marks.append(f"<rect x='{left - 3:.1f}' y='{top - 2:.1f}' width='{right - left + 6:.1f}' "
+                             f"height='{bottom - top + 4:.1f}' rx='4' fill='#fff4c2' stroke='#b7791f'/>")
+        svg = page.annotation_svg
+        if marks and "<path" in svg:  # hinter Bindungen und Zahlen
+            svg = svg.replace("<path", "".join(marks) + "<path", 1)
+        elif marks:
+            svg = svg.replace("<text", "".join(marks) + "<text", 1)
+        page.show_svg(svg)
+
+        for line in page.marks:
+            page.plot.removeItem(line)
+        page.marks = []
+        peaks = {c["index"]: c["peak"] for c in self.compared[key]}
+        for i in sorted(page.selected):
+            s = sigs[i]
+            where = [(p, (183, 121, 31, 120)) for p, _ in (s.lines or [(s.delta, 1.0)])]
+            if peaks.get(i) is not None:
+                where.append((peaks[i], (46, 134, 171, 150)))
+            for ppm, color in where:
+                line = pg.InfiniteLine(ppm, angle=90, movable=False, pen=pg.mkPen(color, width=5))
+                line.setZValue(-5)
+                page.plot.addItem(line, ignoreBounds=True)
+                page.marks.append(line)
+
+        table = page.table
+        selection = QtCore.QItemSelection()
+        for i in page.selected:
+            index = table.model().index(i, 0)
+            selection.select(index, index)
+        table.blockSignals(True)
+        flags = QtCore.QItemSelectionModel.SelectionFlag
+        table.selectionModel().select(selection, flags.ClearAndSelect | flags.Rows)
+        table.blockSignals(False)
+        if page.selected and table.item(min(page.selected), 0) is not None:
+            table.scrollToItem(table.item(min(page.selected), 0))
+        table.viewport().update()
+
+    def select(self, key: str, indices: set[int]) -> None:
+        """Signale auswählen (leer = Auswahl aufheben)."""
+        self.pages[key].selected = {i for i in indices if 0 <= i < len(self.signals[key])}
+        self._highlight(key)
+
+    def _pick_atom(self, key: str, atom: int | None) -> None:
+        values = self._values(key)
+        self.select(key, {i for i, s in enumerate(self.signals[key]) if atom in s.atoms and values[i] is not None})
+
+    def _pick_rows(self, key: str) -> None:
+        self.select(key, {i.row() for i in self.pages[key].table.selectionModel().selectedRows()})
+
+    def _pick_plot(self, key: str, ev) -> None:
+        page = self.pages[key]
+        if (ev.button() != QtCore.Qt.MouseButton.LeftButton or ev.double()
+                or not page.vb.sceneBoundingRect().contains(ev.scenePos())):
+            return
+        self.pick_ppm(key, page.vb.mapSceneToView(ev.scenePos()).x())
+
+    def pick_ppm(self, key: str, x: float) -> None:
+        """Signale an der Stelle ``x`` wählen (bis 8 Pixel daneben), sonst Auswahl aufheben."""
+        px = abs(self.pages[key].vb.viewPixelSize()[0])
+        peaks = {c["index"]: c["peak"] for c in self.compared[key]}
+        dist = {}
+        for i, s in enumerate(self.signals[key]):
+            at = [p for p, _ in s.lines] or [s.delta]
+            d = 0.0 if min(at) <= x <= max(at) else min(abs(x - p) for p in at)
+            if peaks.get(i) is not None:
+                d = min(d, abs(x - peaks[i]))
+            if d <= 8 * px:
+                dist[i] = d
+        best = min(dist.values(), default=0.0)
+        self.select(key, {i for i, d in dist.items() if d <= best + px})
 
     def _fill_nmr(self, key: str) -> None:
         cmp = {c["index"]: c for c in self.compared[key]}
@@ -385,6 +641,7 @@ class SpectraPanel(QtWidgets.QWidget):
             self.mhz = proton
             self.set_molecule(self.molecule)
         page = self.pages[nucleus]
+        page.selected = set()
         for it in [i for i in page.plot.listDataItems() if i.name() == "messung"]:
             page.plot.removeItem(it)
         page.plot.addItem(pg.PlotDataItem(ppm, y / top, pen=pg.mkPen(_MEASURED, width=1), name="messung",
@@ -392,4 +649,6 @@ class SpectraPanel(QtWidgets.QWidget):
         peaks = spectra.pick_peaks(ppm, y, **_PEAK[nucleus])
         self.compared[nucleus] = spectra.compare(self.signals[nucleus], peaks, NMR_TOL[nucleus])
         self._fill_nmr(nucleus)
+        self._update_source(nucleus)
+        self._annotate(nucleus)
         page.vb.autoRange()

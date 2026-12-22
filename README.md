@@ -74,6 +74,9 @@ Vorhersage (δ im Mittel ±0,3 ppm, keine Spinsystem-Rechnung): bei Δν/J < 3 s
 Die ¹H-Tabelle am Molekül nennt je Signal Streuung und Quelle (Schalentabelle, Inkrementregel, Gruppenmedian,
 Bereichsmitte). Endständiges =CH2 mit zwei verschiedenen H ergibt zwei Signale (J trans 17, cis 10, geminal 1,5 Hz);
 OH/NH sind als breit und lösungsmittelabhängig mit „≈“ gekennzeichnet.
+Über ¹H- und ¹³C-Spektrum steht die Struktur mit Verschiebungen: Klick auf Zahl oder Atom, Signal oder Tabellenzeile hebt
+alle drei hervor (Esc oder Klick ins Leere hebt auf). Blasse Zahlen sind unsicher (Unsicherheit unbekannt oder über
+0,3 bzw. 5 ppm). Nach „Mit Messung vergleichen“ sind auch die gemessenen Werte wählbar; Bild kopieren oder als SVG/PNG speichern.
 
 ## Substanzdatenbank und Fremdsignale (Strg+Umschalt+D)
 

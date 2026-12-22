@@ -86,8 +86,9 @@ def _place(text: str, pos: tuple[float, float], own: Box, nbrs: list[tuple[float
     return pos[0] + 2 * GAP * math.cos(a), pos[1] + 2 * GAP * math.sin(a)
 
 
-def labelled(mol, labels: dict[int, str], color: str = COLOR) -> str:
-    """SVG der Struktur (RDKit-Molekül, Bindungen auf 30°-Raster) mit ``labels`` (Atomindex → Text)."""
+def labelled(mol, labels: dict[int, str], color: str = COLOR, positions: dict | None = None) -> str:
+    """SVG der Struktur (RDKit-Molekül, Bindungen auf 30°-Raster) mit ``labels`` (Atomindex → Text).
+    ``positions`` wird, falls übergeben, mit Atomindex → (x, y) in SVG-Koordinaten gefüllt (für Klicktreffer)."""
     from rdkit import Chem
     from rdkit.Chem import rdDepictor
     from rdkit.Chem.Draw import rdMolDraw2D
@@ -107,6 +108,8 @@ def labelled(mol, labels: dict[int, str], color: str = COLOR) -> str:
 
     symbols, bonds = _drawn(svg)
     pos = {i: (p.x, p.y) for i in range(mol.GetNumAtoms()) for p in [drawer.GetDrawCoords(i)]}
+    if positions is not None:
+        positions.update(pos)
     placed: dict[int, Box] = {}
     texts = []
     for i in sorted((i for i in labels if i in pos), key=lambda i: (-mol.GetAtomWithIdx(i).GetDegree(), i)):
