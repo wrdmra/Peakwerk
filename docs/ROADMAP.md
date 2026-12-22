@@ -112,6 +112,15 @@ Kinetik-Reihe, Titration, LC-MS2, Varian/Agilent. Bruker RAW4 bleibt ungelesen, 
 - Jede neue Zahl bekommt Einheit und Unsicherheit und wird gegen echte oder publizierte Daten geprüft.
 - Nichts wird in Messdatenordner geschrieben; private Messdaten kommen nicht ins Repository.
 
+## V8 · Darstellung und Achsen wählbar
+
+Nutzerwunsch vom 22. Dezember 2026.
+
+- DLS im Vergleich als Kurve oder Histogramm, auch mit mehreren Proben.
+- Achsengrößen und Einheiten in jeder Methode umschaltbar, Vorgabe ist die übliche Größe. UV/Vis heißt „Absorption“.
+- Umgeschaltet wird nur die Darstellung; Auswertung und Tabellen bleiben gleich.
+- **Abnahme:** jede Umrechnung an Zahlenwerten, Markierungen und ziehbare Bereiche in jeder Achse an der richtigen Stelle.
+
 ## Stand
 
-- [x] V1 · [x] V2 · [x] V3 · [x] V4 · [x] V5 · [x] V6 · [x] V7
+- [x] V1 · [x] V2 · [x] V3 · [x] V4 · [x] V5 · [x] V6 · [x] V7 · [ ] V8
