@@ -142,7 +142,8 @@ def test_drossel(monkeypatch):
     import time
     t = time.monotonic()
     pc.fetch_props(2519, fake())
-    assert time.monotonic() - t >= 0.05 * 7  # 8 Abfragen mit Mindestabstand
+    # 8 Abfragen mit Mindestabstand; 0,02 s Spielraum, da die Windows-Uhr bis Python 3.12 in 15,6-ms-Schritten läuft
+    assert time.monotonic() - t >= 0.05 * 7 - 0.02
 
 
 def test_roundtrip_dict():
