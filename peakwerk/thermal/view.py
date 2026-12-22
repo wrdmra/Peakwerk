@@ -131,7 +131,7 @@ class ThermalView(QtWidgets.QWidget):
         self.path, self._raw, self.segs = path, raw, segs
         self.segment.blockSignals(True)
         self.segment.clear()
-        self.segment.addItems([f"{k + 1}: {s.label()}" for k, s in enumerate(segs)])
+        self.segment.addItems([f"{k + 1}: {s.label().replace(s.kind, tr(s.kind), 1)}" for k, s in enumerate(segs)])
         self.segment.setCurrentIndex(i)
         self.segment.blockSignals(False)
         self.form.setRowVisible(self.segment, len(segs) > 1)

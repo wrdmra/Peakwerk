@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from .i18n import tr
+
 import math
 from typing import Callable
 
@@ -133,7 +135,7 @@ class SpectrumPlot(pg.PlotWidget):
 def make_plot(xlabel: str) -> tuple[SpectrumPlot, SpectrumViewBox]:
     vb = SpectrumViewBox()
     w = SpectrumPlot(viewBox=vb, axisItems={"left": ClippedAxis("left"), "bottom": ClippedAxis("bottom")})
-    w.setLabel("bottom", xlabel)
+    w.setLabel("bottom", tr(xlabel))
     for name in ("bottom", "left"):  # leise Achsen: helle Linie, graue Beschriftung
         ax = w.getAxis(name)
         ax.setPen(pg.mkPen("#d6d4cf"))

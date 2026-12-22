@@ -15,8 +15,34 @@ def settings() -> QtCore.QSettings:
     return QtCore.QSettings(QtCore.QSettings.defaultFormat(), QtCore.QSettings.Scope.UserScope, "peakwerk", "peakwerk")
 
 
-class _Relay(QtCore.QObject):
-    done = QtCore.Signal(object)
+_workers = 0  # laufende Hintergrundfäden (nur vom Oberflächen-Thread gezählt)
+
+
+def when_finished(alive, then=None) -> None:
+    """Vor dem Start jedes Hintergrundfadens aufrufen: solange ``alive()`` gilt, ruht die zyklische
+    Speicherbereinigung, danach folgt ``then()`` im Oberflächen-Thread. Liefe sie im Faden, gäbe sie Qt-Objekte
+    außerhalb des Oberflächen-Threads frei und das Programm bliebe stehen."""
+    import gc
+
+    global _workers
+
+    def poll() -> None:
+        global _workers
+        if alive():
+            return
+        timer.stop()
+        timer.deleteLater()
+        _workers -= 1
+        if not _workers:
+            gc.enable()
+        if then is not None:
+            then()
+
+    timer = QtCore.QTimer(QtCore.QCoreApplication.instance())
+    timer.timeout.connect(poll)
+    _workers += 1
+    gc.disable()
+    timer.start(20)
 
 
 def background(owner: QtCore.QObject, work, done) -> None:
@@ -24,21 +50,24 @@ def background(owner: QtCore.QObject, work, done) -> None:
     inzwischen geschlossen und gelöscht, verfällt das Ergebnis still (nichts wird mehr geschrieben)."""
     import threading
 
-    relay = _Relay(owner)
-    relay.done.connect(done)
-    relay.done.connect(relay.deleteLater)
+    from shiboken6 import isValid
+
+    result = []
 
     def run() -> None:
         try:
-            result = work()
+            result.append(work())
         except Exception as e:  # noqa: BLE001 – geht als Ergebnis an done
-            result = e
-        try:
-            relay.done.emit(result)
-        except RuntimeError:
-            pass  # owner samt Relais schon gelöscht
+            result.append(e)
 
-    threading.Thread(target=run, daemon=True).start()
+    def finish() -> None:
+        if result and isValid(owner):
+            done(result[0])
+        _ = work  # hier festgehalten, damit nie der Faden die letzte Referenz auf ein Widget fallen lässt
+
+    thread = threading.Thread(target=run, daemon=True)
+    when_finished(thread.is_alive, finish)
+    thread.start()
 
 
 def axis_combo(view, items: dict, slot, tip: str = "") -> QtWidgets.QComboBox:
@@ -439,7 +468,7 @@ def exp_card(text: QtWidgets.QLabel, copy_fn, *extra: QtWidgets.QWidget, title: 
     """Karte mit kleiner Überschrift, Kopieren-Knopf (und weiteren Knöpfen) und dem Text darunter."""
     card = QtWidgets.QFrame()
     card.setObjectName("expCard")
-    head = QtWidgets.QLabel(title.upper())
+    head = QtWidgets.QLabel(tr(title).upper())
     head.setObjectName("cardTitle")
     copy = button("Kopieren", lambda: QtWidgets.QApplication.clipboard().setText(copy_fn()), "In die Zwischenablage")
     for b in (copy, *extra):

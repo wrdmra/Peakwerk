@@ -1709,7 +1709,9 @@ class MainWindow(QtWidgets.QMainWindow):
             if found and version_newer(found[0], __version__):
                 self.update_found.emit(*found)
 
-        threading.Thread(target=work, daemon=True).start()
+        thread = threading.Thread(target=work, daemon=True)
+        ui.when_finished(thread.is_alive)
+        thread.start()
 
     def _show_update(self, tag: str, url: str) -> None:
         label = QtWidgets.QLabel(f'Neue Version {tag} verfügbar: <a href="{url}">Seite öffnen</a>')

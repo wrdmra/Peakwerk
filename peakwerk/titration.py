@@ -1,10 +1,13 @@
-"""Titration und Bindungskonstanten ohne GUI: 1:1-Komplex H + G ⇌ HG mit K = [HG]/([H][G]) in M⁻¹.
+"""Titration und Bindungskonstanten ohne GUI: 1:1-Komplex H + G ⇌ HG mit K = [HG]/([H][G]) in M⁻¹ und 1:2
+(Wirt:Gast) mit zusätzlich HG + G ⇌ HG2, K2 = [HG2]/([HG][G]).
 
 [HG] aus der exakten quadratischen Lösung, numerisch stabil als 2·H0·G0/(s + √((H0−G0)² + 2(H0+G0)/K + 1/K²)),
-s = H0 + G0 + 1/K (P. Thordarson, Chem. Soc. Rev. 2011, 40, 1305). Signale:
+s = H0 + G0 + 1/K (P. Thordarson, Chem. Soc. Rev. 2011, 40, 1305). 1:2: freies [G] aus der Massenbilanz (kubische
+Gleichung, Thordarson 2011), K1 und K2 unabhängig, ohne Annahme über Kooperativität. Signale:
 
 * NMR, schneller Austausch:  δ = δ_H + Δδ·[HG]/[H]0
 * UV/Vis, Fluoreszenz:       S = ε_H·[H] + ε_HG·[HG] (+ ε_G·[G])   (linear in c, also ohne Innenfiltereffekt)
+* 1:2 entsprechend mit Δδ1·[HG]/[H]0 + Δδ2·[HG2]/[H]0 bzw. ε_HG2·[HG2].
 
 Nur log K ist nichtlinear; die Koeffizienten werden je Signal linear gelöst (variable projection, Golub/Pereyra,
 SIAM J. Numer. Anal. 1973, 10, 413). Das 95-%-Intervall ist das Profil in log K (F-Test:
@@ -45,6 +48,13 @@ class Result:
     g0: np.ndarray
     hg: np.ndarray
     warnings: list[tuple[str, dict]] = field(default_factory=list)  # (Vorlage, Werte)
+    aicc: float = float("nan")  # wie reaction.py, Burnham/Anderson (2002); Streuung zählt als Parameter
+    # nur 1:2 (sonst None); Intervalle wie bei K1
+    log_k2: float | None = None
+    log_k2_se: float = float("nan")
+    log_k2_lo: float = float("nan")
+    log_k2_hi: float = float("nan")
+    hg2: np.ndarray | None = None
 
     @property
     def k(self) -> float:
@@ -64,6 +74,23 @@ def complex_conc(k: float, h0, g0) -> np.ndarray:
     h0, g0 = np.asarray(h0, float), np.asarray(g0, float)
     s = h0 + g0 + 1 / k
     return 2 * h0 * g0 / (s + np.sqrt((h0 - g0) ** 2 + 2 * (h0 + g0) / k + 1 / k**2))
+
+
+def species_12(k1: float, k2: float, h0, g0) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """[H], [HG], [HG2], [G] für H + G ⇌ HG (k1), HG + G ⇌ HG2 (k2); k in M⁻¹, Konzentrationen in mol/L. [G] ist die
+    einzige Wurzel in [0, G0] von k1k2·g³ + (k1 + k1k2(2H0 − G0))·g² + (1 + k1(H0 − G0))·g − G0 = 0."""
+    h0, g0 = np.asarray(h0, float), np.asarray(g0, float)
+    b2 = k1 * k2
+    a, b = k1 + b2 * (2 * h0 - g0), 1 + k1 * (h0 - g0)
+    lo, hi = np.zeros_like(g0), g0.copy()
+    for _ in range(100):  # Bisektion: immer stabil, anders als die Cardano-Formel
+        x = (lo + hi) / 2
+        above = ((b2 * x + a) * x + b) * x > g0
+        lo, hi = np.where(above, lo, x), np.where(above, x, hi)
+    g = (lo + hi) / 2
+    q = 1 + k1 * g + b2 * g * g
+    h = h0 / q
+    return h, h * k1 * g, h * b2 * g * g, g
 
 
 def dilution(volume, v0: float, host: float, guest: float, constant_host: bool = False):
@@ -207,6 +234,151 @@ def analyse(h0, g0, signals, mode: str = "nmr", guest_signal: bool = False, temp
                     mode, names, coef, np.array(se), model, res, r2, dof, float(temperature), h0, g0,
                     complex_conc(10.0**best, h0, g0))
     result.warnings = _warnings(result, y)
+    result.aicc = _aicc(total, y.size, 1 + p * len(y))
+    return result
+
+
+def _aicc(rss: float, n: int, parameters: int) -> float:
+    k = parameters + 1  # dazu die Streuung
+    return n * float(np.log(max(rss, 1e-300) / n)) + 2 * k + 2 * k * (k + 1) / (n - k - 1) if n > k + 1 else float("nan")
+
+
+_BOUNDS = ((-2.0, 11.0), (-3.0, 10.0))  # log10 K1, log10 K2
+
+
+def _design_12(lk1: float, lk2: float, h0, g0, mode: str, guest: bool) -> np.ndarray:
+    h, hg, hg2, g = species_12(10.0**lk1, 10.0**lk2, h0, g0)
+    if mode == "nmr":
+        return np.column_stack([np.ones_like(h0), hg / h0, hg2 / h0])
+    return np.column_stack([h, hg, hg2] + ([g] if guest else []))
+
+
+def analyse_12(h0, g0, signals, mode: str = "nmr", guest_signal: bool = False,
+               temperature: float = 298.15) -> Result:
+    """Wie ``analyse``, Modell 1:2. Globaler Fit von log K1 und log K2 aus mehreren Startwerten (Raster), Profilintervalle
+    je Konstante (die andere jeweils neu angepasst). Warnt, wenn eine Konstante offen ist oder verschiedene Startwerte
+    zu verschiedenen, statistisch gleichwertigen Lösungen führen."""
+    from scipy.optimize import brentq, least_squares, minimize_scalar
+    from scipy.stats import t as student
+
+    analyse(h0, g0, signals, mode, guest_signal, temperature)  # dieselben Eingabeprüfungen
+    h0, g0 = np.asarray(h0, float), np.asarray(g0, float)
+    y = np.atleast_2d(np.asarray(signals, float))
+    n = len(h0)
+    guest_signal = guest_signal and mode != "nmr"
+    p = 4 if guest_signal else 3
+    dof = y.size - 2 - p * len(y)
+    if n < p + 3 or dof < 1:
+        raise ValueError(f"Zu wenige Messpunkte: mindestens {p + 3} nötig")
+    if len(np.unique(np.round(g0 / h0, 9))) < p + 2:
+        raise ValueError("Zu wenige verschiedene Verhältnisse von Gast zu Wirt")
+
+    def rss(a: float, b: float) -> float:
+        return _solve(_design_12(a, b, h0, g0, mode, guest_signal), y)[1]
+
+    scale = np.ptp(y, axis=1).max()
+
+    def resid(q) -> np.ndarray:
+        x = _design_12(q[0], q[1], h0, g0, mode, guest_signal)
+        return ((y - _solve(x, y)[0] @ x.T) / scale).ravel()
+
+    axes = [np.arange(lo, hi + 0.1, 0.5) for lo, hi in _BOUNDS]
+    grid = np.array([[rss(a, b) for b in axes[1]] for a in axes[0]])
+    starts: list[tuple[float, float]] = []
+    for flat in np.argsort(grid, axis=None):  # die besten, voneinander entfernten Rasterpunkte
+        i, j = np.unravel_index(flat, grid.shape)
+        q = (float(axes[0][i]), float(axes[1][j]))
+        if all(max(abs(q[0] - s[0]), abs(q[1] - s[1])) > 1.5 for s in starts):
+            starts.append(q)
+        if len(starts) == 6:
+            break
+    bounds = tuple(zip(*_BOUNDS))
+    found = []
+    for q in starts:
+        sol = least_squares(resid, np.clip(q, *bounds), bounds=bounds, xtol=1e-12, ftol=1e-12, gtol=1e-12)
+        found.append((rss(*sol.x), float(sol.x[0]), float(sol.x[1])))
+    low, lk1, lk2 = min(found)
+    best = (lk1, lk2)
+    tq = float(student.ppf(0.975, dof))
+    spread = float(np.sum((y - y.mean(axis=1, keepdims=True)) ** 2))
+    limit = low * (1 + tq**2 / dof) + 1e-20 * spread
+
+    def profile(i: int, v: float) -> float:
+        def other(w: float) -> float:
+            return rss(v, w) if i == 0 else rss(w, v)
+
+        lo, hi = _BOUNDS[1 - i]
+        points = np.r_[np.arange(lo, hi + 0.1, 0.5), best[1 - i]]
+        values = [other(w) for w in points]
+        w = float(points[int(np.argmin(values))])
+        sol = minimize_scalar(other, bounds=(max(w - 0.5, lo), min(w + 0.5, hi)), method="bounded",
+                              options={"xatol": 1e-7})
+        return min(float(sol.fun), min(values))
+
+    def bound(i: int, side: int) -> float:
+        inner, step = best[i], 0.02
+        edge = _BOUNDS[i][1 if side > 0 else 0]
+        while inner != edge:
+            x = min(inner + step, edge) if side > 0 else max(inner - step, edge)
+            if profile(i, x) > limit:
+                return float(brentq(lambda v: profile(i, v) - limit, *sorted((inner, x)), xtol=1e-5))
+            inner, step = x, min(2 * step, 0.5)
+        return side * np.inf
+
+    intervals = [(bound(i, -1), bound(i, 1)) for i in (0, 1)]
+    x = _design_12(lk1, lk2, h0, g0, mode, guest_signal)
+    beta, total = _solve(x, y)
+    model = beta @ x.T
+    res = y - model
+
+    jac = np.zeros((y.size, 2 + p * len(y)))
+    for i in (0, 1):
+        d = np.zeros(2)
+        d[i] = 1e-5
+        dx = (_design_12(*(np.array(best) + d), h0, g0, mode, guest_signal)
+              - _design_12(*(np.array(best) - d), h0, g0, mode, guest_signal)) / 2e-5
+        jac[:, i] = (beta @ dx.T).ravel()
+    for j in range(len(y)):
+        jac[j * n:(j + 1) * n, 2 + j * p:2 + (j + 1) * p] = x
+    norm = np.linalg.norm(jac, axis=0)
+    cov = np.full((jac.shape[1],) * 2, np.nan)
+    if np.all(norm > 0):
+        _, sv, vt = np.linalg.svd(jac / norm, full_matrices=False)
+        if sv[-1] > 1e-9 * sv[0]:
+            cov = (vt.T / sv**2) @ vt / np.outer(norm, norm) * total / dof
+
+    blocks = [cov[2 + j * p:2 + (j + 1) * p, 2 + j * p:2 + (j + 1) * p] for j in range(len(y))]
+    if mode == "nmr":
+        names = ["δ_frei", "Δδ_HG", "Δδ_HG2"]
+    else:
+        names = ["ε_H·d", "ε_HG·d", "ε_HG2·d"] + (["ε_G·d"] if guest_signal else [])
+    se = [np.sqrt(np.clip(np.diag(b), 0, None)) for b in blocks]
+    ss = np.sum((y - y.mean(axis=1, keepdims=True)) ** 2, axis=1)
+    r2 = [float(1 - np.sum(r**2) / s) if s > 0 else float("nan") for r, s in zip(res, ss)]
+
+    def error(i: int) -> float:
+        return float(np.sqrt(max(cov[i, i], 0))) if np.isfinite(cov[i, i]) else float("nan")
+
+    _, hg, hg2, _ = species_12(10.0**lk1, 10.0**lk2, h0, g0)
+    result = Result(lk1, error(0), *intervals[0], mode, names, beta, np.array(se), model, res, r2, dof,
+                    float(temperature), h0, g0, hg, aicc=_aicc(total, y.size, 2 + p * len(y)), log_k2=lk2,
+                    log_k2_se=error(1), log_k2_lo=intervals[1][0], log_k2_hi=intervals[1][1], hg2=hg2)
+    out = result.warnings
+    for name, (lo, hi) in zip(("K1", "K2"), intervals):
+        if not (np.isfinite(lo) and np.isfinite(hi)) or hi - lo > 1:
+            out.append(("{k} ist mit diesen Daten nicht bestimmt (95-%-Intervall offen oder breiter als eine "
+                        "Größenordnung). 1:1 prüfen oder über einen größeren Konzentrationsbereich messen.", {"k": name}))
+    if any(r <= limit and max(abs(a - lk1), abs(b - lk2)) > 0.3 for r, a, b in found):
+        out.append(("Verschiedene Startwerte führen zu verschiedenen Lösungen, die die Daten gleich gut beschreiben: "
+                    "K1 und K2 nicht als eindeutig angeben.", {}))
+    if len(h0) < 12:
+        out.append(("Wenige Messpunkte für zwei Konstanten ({n}); üblich sind 15 bis 30.", {"n": len(h0)}))
+    order = np.argsort(g0 / h0, kind="stable")
+    bad = [j + 1 for j, r in enumerate(res)
+           if np.std(r) > 1e-6 * np.ptp(y[j]) and runs_p(r[order]) < 0.05 / len(res)]
+    if bad:
+        out.append(("Residuen von Signal {s} verlaufen auch mit 1:2 systematisch (Runs-Test): Modell oder "
+                    "Konzentrationen prüfen.", {"s": ", ".join(map(str, bad))}))
     return result
 
 

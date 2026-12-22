@@ -655,8 +655,8 @@ class NmrView(QtWidgets.QWidget):
             return
         s = self.ds.spec
         self.info.setText(f"<b>{ui.breakable(s.path.parent.name + " / " + s.path.name)}</b><br>{s.nucleus}, {s.mhz:.2f} MHz, "
-                          f"{s.solvent or 'Lösungsmittel unbekannt'}, Pulsprogramm {s.pulprog}<br>"
-                          f"Quelle: {'aus FID verarbeitet' if s.from_fid else 'pdata/1 (TopSpin)'}"
+                          f"{s.solvent or tr('Lösungsmittel unbekannt')}, {tr('Pulsprogramm')} {s.pulprog}<br>"
+                          f"{tr('Quelle')}: {tr('aus FID verarbeitet') if s.from_fid else 'pdata/1 (TopSpin)'}"
                           + (f"<br>{s.title}" if s.title else ""))
         if s.pulprog.lower().startswith(("jmod", "apt")) and s.nucleus == "13C":
             sign = core.jmod_sign(s)

@@ -301,3 +301,17 @@ def test_achsenzahlen_ohne_vorsatz(app):
     app.processEvents()
     assert "x0.001" not in w.getAxis("bottom").label.toPlainText()
     w.close()
+
+
+@pytest.mark.parametrize("gespiegelt", [False, True])
+def test_letzte_achsenzahl_am_rand(plot, gespiegelt):
+    """Endet der Bereich genau an einer Zahl, ragt sie in den Rand, statt zu entfallen."""
+    item = plot.getPlotItem()
+    item.getViewBox().invertX(gespiegelt)
+    item.setLogMode(x=True, y=False)
+    plot.plot(np.logspace(0, 3, 50), np.ones(50), name="d")
+    item.getViewBox().setXRange(0, 3, padding=0)
+    meldungen = []
+    doc = minidom.parseString(ab.rendern([item], ab.Stil(breite=85, hoehe=60), "svg", meldungen=meldungen))
+    texte = [t.firstChild.nodeValue.strip() for t in doc.getElementsByTagName("text") if t.firstChild]
+    assert "1000" in texte and not meldungen

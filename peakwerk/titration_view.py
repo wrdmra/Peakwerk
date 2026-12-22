@@ -16,6 +16,7 @@ from .reaction_view import _number
 
 KINDS = ["NMR (δ, schneller Austausch)", "UV/Vis (Absorption)", "Fluoreszenz (Intensität)"]
 INPUTS = ["Konzentrationen [H]0 und [G]0", "Volumina und Stammlösungen"]
+MODELS = ["1:1", "1:2 (Wirt:Gast)"]
 UNITS = {"M": 1.0, "mM": 1e-3, "µM": 1e-6}
 NMR, UV = 0, 1
 MAX_SIGNALS = 12
@@ -30,7 +31,10 @@ class TitrationDialog(QtWidgets.QDialog):
         self.resize(1180, 780)
         self.result: titration.Result | None = None
         self.data: np.ndarray | None = None  # Signale × Punkte der letzten Rechnung
+        self.single: titration.Result | None = None  # 1:1 zum Vergleich, wenn 1:2 gerechnet ist
 
+        self.model = KeyComboBox()
+        self.model.addItems(MODELS)
         self.kind, self.input = KeyComboBox(), KeyComboBox()
         self.kind.addItems(KINDS)
         self.input.addItems(INPUTS)
@@ -45,6 +49,7 @@ class TitrationDialog(QtWidgets.QDialog):
         self.constant = QtWidgets.QCheckBox("Gastlösung enthält den Wirt (konstant)")
         self.temperature = QtWidgets.QDoubleSpinBox(minimum=1, maximum=2000, decimals=2, value=298.15, suffix=" K")
         form = QtWidgets.QFormLayout()
+        form.addRow(tr("Modell"), self.model)
         form.addRow(tr("Messgröße"), self.kind)
         form.addRow(tr("Eingabe"), self.input)
         form.addRow(tr("Konzentrationseinheit"), self.unit)
@@ -285,13 +290,18 @@ class TitrationDialog(QtWidgets.QDialog):
         return titration.dilution(a[:, 0], v0, host * scale, stock * scale, self.constant.isChecked())
 
     def calculate(self) -> None:
-        self.result = self.data = None
+        self.result = self.data = self.single = None
         try:
             a = self.values()
             h0, g0 = self.concentrations(a)
             y = a[:, -self.signals.value():].T
-            self.result = titration.analyse(h0, g0, y, "nmr" if self.kind.currentIndex() == NMR else "optisch",
-                                            self.guest.isChecked(), self.temperature.value())
+            args = (h0, g0, y, "nmr" if self.kind.currentIndex() == NMR else "optisch", self.guest.isChecked(),
+                    self.temperature.value())
+            if self.model.currentIndex():
+                self.result = titration.analyse_12(*args)
+                self.single = titration.analyse(*args)
+            else:
+                self.result = titration.analyse(*args)
             self.data = y
             self.status.clear()
         except ValueError as e:
@@ -317,12 +327,21 @@ class TitrationDialog(QtWidgets.QDialog):
         order = np.argsort(eq, kind="stable")
         dense = np.linspace(eq.min(), eq.max(), 400)
         h = np.interp(dense, eq[order], res.h0[order])
-        hg = titration.complex_conc(res.k, h, dense * h)
-        if res.mode == "nmr":
-            curve = res.coef[j, 0] + res.coef[j, 1] * hg / h
+        if res.log_k2 is None:
+            hg = titration.complex_conc(res.k, h, dense * h)
+            fractions = (1 - hg / h, hg / h)
+            if res.mode == "nmr":
+                curve = res.coef[j, 0] + res.coef[j, 1] * hg / h
+            else:
+                parts = [h - hg, hg] + ([dense * h - hg] if len(res.names) == 3 else [])
+                curve = res.coef[j] @ np.array(parts)
         else:
-            parts = [h - hg, hg] + ([dense * h - hg] if len(res.names) == 3 else [])
-            curve = res.coef[j] @ np.array(parts)
+            free, hg, hg2, g = titration.species_12(res.k, 10.0**res.log_k2, h, dense * h)
+            fractions = (free / h, hg / h, hg2 / h)
+            if res.mode == "nmr":
+                curve = res.coef[j, 0] + res.coef[j, 1] * hg / h + res.coef[j, 2] * hg2 / h
+            else:
+                curve = res.coef[j] @ np.array([free, hg, hg2] + ([g] if len(res.names) == 4 else []))
         axis = "[G]0 / [H]0"
         self.plot.setLabel("left", ["δ / ppm", tr("Absorption"), tr("Intensität")][self.kind.currentIndex()])
         self.plot.plot(eq, self.data[j], pen=None, symbol="o", symbolSize=7, symbolBrush=COLORS[0])
@@ -331,26 +350,25 @@ class TitrationDialog(QtWidgets.QDialog):
         self.residual_plot.setLabel("bottom", axis)
         self.residual_plot.addLine(y=0, pen=pg.mkPen("#888888"))
         self.residual_plot.plot(eq, res.residuals[j], pen=None, symbol="o", symbolSize=6, symbolBrush=COLORS[0])
-        self.species_plot.setLabel("left", tr("Anteil am Wirt (blau H, orange HG)"))
+        if self.single is not None:  # offene Kreise: Residuen des 1:1-Modells
+            self.residual_plot.plot(eq, self.single.residuals[j], pen=None, symbol="s", symbolSize=6,
+                                    symbolBrush=None, symbolPen=COLORS[1])
+        self.species_plot.setLabel("left", tr("Anteil am Wirt (blau H, orange HG)") if res.log_k2 is None
+                                   else tr("Wirtanteil"))
+        self.species_plot.setTitle(None if res.log_k2 is None else tr("H blau · HG orange · HG2 grün"))
         self.species_plot.setLabel("bottom", axis)
-        for frac, color in zip((1 - hg / h, hg / h), COLORS):
+        for frac, color in zip(fractions, (*COLORS, "#2e8b57")):
             self.species_plot.plot(dense, frac, pen=pg.mkPen(color, width=1.5))
 
     def report(self) -> str:
         res = self.result
         if res is None:
             return ""
-        lo, hi = res.k_interval
-        low, high = np.isfinite(res.log_k_lo), np.isfinite(res.log_k_hi)
-        if low and high:
-            main = (f"K_a = {_sig(res.k)} M⁻¹ (95 %: {_sig(lo)} – {_sig(hi)} M⁻¹)<br>"
-                    f"log K_a = {res.log_k:.3f} (+{res.log_k_hi - res.log_k:.3f} / −{res.log_k - res.log_k_lo:.3f})"
-                    + (f", {tr('Standardfehler')} {res.log_k_se:.2g}" if np.isfinite(res.log_k_se) else "")
-                    + f"<br>ΔG = {res.dg():.2f} kJ/mol (95 %: {res.dg(res.log_k_hi):.2f} … "
-                      f"{res.dg(res.log_k_lo):.2f} kJ/mol)")
-        else:  # offene Seite: kein Punktwert
-            sign, value, log_k = ("≥", lo, res.log_k_lo) if low else ("≤", hi, res.log_k_hi)
-            main = (f"K_a {sign} {_sig(value)} M⁻¹ (95 %)<br>ΔG {'≤' if low else '≥'} {res.dg(log_k):.2f} kJ/mol")
+        if res.log_k2 is None:
+            main = _constant(res, "K_a", res.log_k, res.log_k_se, res.log_k_lo, res.log_k_hi)
+        else:
+            main = "<br>".join([_constant(res, "K1", res.log_k, res.log_k_se, res.log_k_lo, res.log_k_hi),
+                                _constant(res, "K2", res.log_k2, res.log_k2_se, res.log_k2_lo, res.log_k2_hi)])
         parts = [f"<p><b>{main}</b><br>" + tr("T = {t} K, Standardzustand 1 M").format(t=f"{res.temperature:.2f}")
                  + "</p>"]
         parts += [f"<p><b>{html.escape(tr(t).format(**v))}</b></p>" for t, v in res.warnings]
@@ -362,9 +380,19 @@ class TitrationDialog(QtWidgets.QDialog):
         parts.append("<table border='1' cellspacing='0' cellpadding='3'>" + "".join(
             "<tr>" + "".join(f"<td>{html.escape(c)}</td>" for c in r) + "</tr>" for r in [head] + rows) + "</table>")
         unit = "ppm" if res.mode == "nmr" else tr("Signal je mol/L (Schichtdicke eingerechnet)")
-        parts.append("<p>" + tr("1:1-Modell, {n} Punkte, {s} Signale, {f} Freiheitsgrade; Koeffizienten in {u}, "
-                                "± Standardfehler. Intervall: Profil (F-Test) in log K.").format(
-            n=len(res.h0), s=len(res.coef), f=res.dof, u=unit) + "</p>")
+        if self.single is not None:
+            better = "1:2" if res.aicc < self.single.aicc else "1:1"
+            parts.append("<p>" + tr("Vergleich: AICc 1:2 = {a}, 1:1 = {b}; das kleinere ({m}) ist sparsamer, beweist "
+                                    "aber keine Stöchiometrie. Residuen 1:1 als Quadrate im Bild.").format(
+                a=f"{res.aicc:.1f}", b=f"{self.single.aicc:.1f}", m=better) + "<br>"
+                + f"RMS 1:2 = {np.sqrt(np.mean(res.residuals**2)):.3g}, 1:1 = "
+                  f"{np.sqrt(np.mean(self.single.residuals**2)):.3g}</p>")
+        model = (tr("1:1-Modell, {n} Punkte, {s} Signale, {f} Freiheitsgrade; Koeffizienten in {u}, ± Standardfehler. "
+                    "Intervall: Profil (F-Test) in log K.") if res.log_k2 is None else
+                 tr("1:2-Modell (Wirt:Gast; Thordarson, Chem. Soc. Rev. 2011), {n} Punkte, {s} Signale, {f} "
+                    "Freiheitsgrade; Koeffizienten in {u}, ± Standardfehler. Intervalle: Profil (F-Test) in log K."))
+        parts.append("<p>" + model.format(n=len(res.h0), s=len(res.coef), f=res.dof, u=unit)
+                     + ("" if res.log_k2 is not None else f" AICc = {res.aicc:.1f}") + "</p>")
         return "".join(parts)
 
     def copy_result(self) -> None:
@@ -373,12 +401,12 @@ class TitrationDialog(QtWidgets.QDialog):
 
     def csv_rows(self) -> tuple[list[str], list[list[str]]]:
         res = self.result
-        head = ["[H]0 / M", "[G]0 / M", "[HG] / M"]
+        head = ["[H]0 / M", "[G]0 / M", "[HG] / M"] + (["[HG2] / M"] if res.hg2 is not None else [])
         for j in range(len(self.data)):
             head += [f"{tr('Signal')} {j + 1}", f"Fit {j + 1}", f"{tr('Residuum')} {j + 1}"]
         rows = []
         for i in range(len(res.h0)):
-            row = [f"{v[i]:.8g}" for v in (res.h0, res.g0, res.hg)]
+            row = [f"{v[i]:.8g}" for v in (res.h0, res.g0, res.hg, res.hg2) if v is not None]
             for j in range(len(self.data)):
                 row += [f"{self.data[j, i]:.8g}", f"{res.fit[j, i]:.8g}", f"{res.residuals[j, i]:.4g}"]
             rows.append(row)
@@ -404,7 +432,7 @@ class TitrationDialog(QtWidgets.QDialog):
 
     # ------------------------------------------------------------- Sitzung
     def state(self) -> dict:
-        return {"kind": self.kind.currentIndex(), "input": self.input.currentIndex(), "unit": self.unit.currentText(),
+        return {"model": "1:2" if self.model.currentIndex() else "1:1", "kind": self.kind.currentIndex(), "input": self.input.currentIndex(), "unit": self.unit.currentText(),
                 "signals": self.signals.value(), "guest": self.guest.isChecked(),
                 "rows": [r for r in self.rows() if any(r)], "v0": self.v0.text(), "host": self.host.text(),
                 "stock": self.stock.text(), "constant": self.constant.isChecked(), "where": self.where.text(),
@@ -414,6 +442,7 @@ class TitrationDialog(QtWidgets.QDialog):
     def restore(self, state: dict) -> None:
         if not state:
             return
+        self.model.setCurrentIndex(int(state.get("model") == "1:2"))
         self.kind.setCurrentIndex(state.get("kind", 0))
         self.input.setCurrentIndex(state.get("input", 0))
         self.unit.setCurrentText(state.get("unit", "mM"))
@@ -427,6 +456,20 @@ class TitrationDialog(QtWidgets.QDialog):
         self.species.setChecked(state.get("species", False))
         if state.get("computed"):
             self.calculate()
+
+
+def _constant(res, name: str, log_k: float, se: float, lo: float, hi: float) -> str:
+    """Eine Bindungskonstante samt Intervall und ΔG für den Bericht; offene Seite ohne Punktwert."""
+    low, high = np.isfinite(lo), np.isfinite(hi)
+    if low and high:
+        return (f"{name} = {_sig(10**log_k)} M⁻¹ (95 %: {_sig(10**lo)} – {_sig(10**hi)} M⁻¹)<br>"
+                f"log {name} = {log_k:.3f} (+{hi - log_k:.3f} / −{log_k - lo:.3f})"
+                + (f", {tr('Standardfehler')} {se:.2g}" if np.isfinite(se) else "")
+                + f"<br>ΔG = {res.dg(log_k):.2f} kJ/mol (95 %: {res.dg(hi):.2f} … {res.dg(lo):.2f} kJ/mol)")
+    if not low and not high:
+        return f"{name}: " + tr("nicht bestimmbar")
+    sign, value = ("≥", lo) if low else ("≤", hi)
+    return f"{name} {sign} {_sig(10**value)} M⁻¹ (95 %)<br>ΔG {'≤' if low else '≥'} {res.dg(value):.2f} kJ/mol"
 
 
 def peak_position(spec, a: float, b: float) -> float:

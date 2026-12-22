@@ -2,6 +2,7 @@
 import queue
 import threading
 from PySide6 import QtCore as C, QtWidgets as W
+from .. import ui
 from ..i18n import tr, translated_items
 from . import core
 
@@ -84,7 +85,9 @@ class AutoIndexDialog(W.QDialog):
                 out.put((autoindex(tt,wavelength,systems=systems,tol_deg=tolerance),None))
             except Exception as exc:
                 out.put(([],str(exc)))
-        threading.Thread(target=work,daemon=True).start()
+        thread = threading.Thread(target=work,daemon=True)
+        ui.when_finished(thread.is_alive)
+        thread.start()
         self._timer.start()
 
     def _poll(self):

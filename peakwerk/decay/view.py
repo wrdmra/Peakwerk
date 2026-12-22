@@ -1,4 +1,4 @@
-"""Lebensdauer-Modul: Abklingkurve (logarithmisch) mit IRF, Fit mit 1–3 Termen, Residuen, kr/knr, PDF."""
+"""Lebensdauer-Modul: Abklingkurve (logarithmisch) mit IRF, Fit mit 1–3 Termen oder gestreckt, Residuen, kr/knr, PDF."""
 
 from __future__ import annotations
 
@@ -60,6 +60,9 @@ class DecayView(QtWidgets.QWidget):
         self.unit.setToolTip(tr("Zeiteinheit der Datei (Sekunden werden beim Laden in ns umgerechnet)"))
         self.n = QtWidgets.QSpinBox(minimum=1, maximum=3, value=1)
         self.n.setToolTip(tr("Zahl der Exponentialterme"))
+        self.model = KeyComboBox()
+        self.model.addItems(["Exponentialterme", "Gestreckt (β)"])
+        self.model.setToolTip(tr("Gestreckt: I = I0·exp(−(t/τ)^β) für breit verteilte Lebensdauern"))
         self.lo = QtWidgets.QDoubleSpinBox(decimals=3, minimum=-1e6, maximum=1e9)
         self.hi = QtWidgets.QDoubleSpinBox(decimals=3, minimum=-1e6, maximum=1e9)
         for w in (self.lo, self.hi):
@@ -73,11 +76,15 @@ class DecayView(QtWidgets.QWidget):
             w.valueChanged.connect(lambda _: self.analyse())
         self.unit.currentTextChanged.connect(lambda _: self.analyse())
         self.solvent.editingFinished.connect(self.analyse)
+        self.model.currentIndexChanged.connect(lambda _: self.analyse())
         f = QtWidgets.QFormLayout()
         f.addRow("Zeiteinheit", self.unit)
+        f.addRow("Modell", self.model)
         f.addRow("Terme", self.n)
         f.addRow("Fit von", self.lo)
         f.addRow("bis", self.hi)
+        f.addRow(ui.button("Modelle vergleichen", self.compare_models,
+                           "1–3 Terme und gestreckt auf denselben Punkten: χ², AICc, BIC"))
         g = QtWidgets.QFormLayout()
         g.addRow("λex", self.lam_ex)
         g.addRow("λem", self.lam_em)
@@ -108,9 +115,15 @@ class DecayView(QtWidgets.QWidget):
 
         self.table = _table(["Term", "τ", "Amplitude", "Anteil (Intensität)"])
         self.info = ui.Hint()
+        self.cmp_table = _table(["Modell", "χ² (red.)", "ΔAICc", "ΔBIC", "⟨τ⟩ / τ"])
+        self.cmp_note = ui.muted("Kleinere Werte sprechen für das sparsamere Modell; das macht es nicht richtig.")
+        self.cmp_note.setWordWrap(True)
+        self.cmp_table.setMinimumHeight(150)
+        self.cmp_table.hide()
+        self.cmp_note.hide()
         self.line_edit = ui.exp_text()
         self.metrics = ui.Metrics()
-        bottom = ui.column(self.metrics, self.table, self.info, ui.exp_card(self.line_edit, self.exp_line),
+        bottom = ui.column(self.metrics, self.table, self.cmp_table, self.cmp_note, self.info, ui.exp_card(self.line_edit, self.exp_line),
             margins=(0, 6, 0, 0))
         vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
         for w in (self.plot, self.res_plot, bottom):
@@ -226,15 +239,34 @@ class DecayView(QtWidgets.QWidget):
             w.blockSignals(False)
         self.analyse()
 
+    def compare_models(self) -> None:
+        if not len(self.t):
+            return
+        irf = self.irf if len(self.irf) else None
+        fits = core.compare(self.t, self.y, irf, self.lo.value(), self.hi.value())
+        if not fits:
+            return
+        u = self.unit.currentText()
+        best_a, best_b = np.nanmin([f.aicc for _, f in fits]), min(f.bic for _, f in fits)
+        names = {"stretched": tr("Gestreckt (β)")}
+        _fill(self.cmp_table, [[names.get(k, k), f"{f.chi2:.3f}", f"{f.aicc - best_a:.1f}", f"{f.bic - best_b:.1f}",
+                                f"{f.tau_amp:.4g} {u}"] for k, f in fits])
+        self.cmp_table.show()
+        self.cmp_note.show()
+
     def analyse(self) -> None:
         self.region.blockSignals(True)
         self.region.setRegion((self.lo.value(), self.hi.value()))
         self.region.blockSignals(False)
+        self.n.setEnabled(self.model.currentIndex() == 0)
+        self.cmp_table.hide()  # gilt nur für die Daten und den Bereich des Vergleichs
+        self.cmp_note.hide()
         self._axes()
         if not len(self.t):
             return
         irf = self.irf if len(self.irf) else None
-        self.res = r = core.fit(self.t, self.y, self.n.value(), irf, self.lo.value(), self.hi.value())
+        self.res = r = core.fit(self.t, self.y, self.n.value(), irf, self.lo.value(), self.hi.value(),
+                                     stretched=self.model.currentIndex() == 1)
         u = self.unit.currentText()
         if r is None:
             self.fit_curve.setData([], [])
@@ -251,10 +283,15 @@ class DecayView(QtWidgets.QWidget):
         tiles = [("τ", ", ".join(f"{t:.4g}" for t in r.taus) + f" {u}")]
         if len(r.taus) > 1:
             tiles += [("τ Amplitudenmittel", f"{r.tau_amp:.4g} {u}"), ("τ Intensitätsmittel", f"{r.tau_int:.4g} {u}")]
+        if r.beta is not None:
+            tiles += [("β", f"{r.beta:.3f}"), ("⟨τ⟩", f"{r.tau_amp:.4g} ± {r.mean_err:.2g} {u}")]
         tiles.append(("χ² (red.)", f"{r.chi2:.3f}", "#346538" if 0.8 <= r.chi2 <= 1.3 else "#956400"))
+        tiles += [("AICc", f"{r.aicc:.1f}"), ("BIC", f"{r.bic:.1f}")]
         if self.phi.value():
             kr, knr = core.rates(r.tau_amp, self.phi.value(), u)
             tiles += [("kr", f"{core._sci(kr)} s⁻¹"), ("knr", f"{core._sci(knr)} s⁻¹")]
+            if r.beta is not None:
+                r.warnings.append("kr und knr aus ⟨τ⟩ sind bei verteilten Lebensdauern nur eine Näherung")
         self.metrics.set(tiles)
         info = [f"Untergrund {r.bg:.1f}"] + ([] if r.tail else [f"IRF-Verschiebung {r.shift:.3g} {u}"])
         self.info.setText(" · ".join(map(tr, info + r.warnings)))
@@ -344,21 +381,25 @@ class DecayView(QtWidgets.QWidget):
             f"<p>{html.escape(self.metrics.text())}</p>",
             f"<p>{html.escape(tr(self.info.text()))}</p>",
             f"<h3>{tr('Komponenten')}</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
+            f"<h3>{tr('Modellvergleich')}</h3>" + ui.html_table(self.cmp_table)
+            + f"<p>{html.escape(tr(self.cmp_note.text()))}</p>" if not self.cmp_table.isHidden() else "",
         ]), self.path.name if self.path else tr("Lebensdauer"))
 
     def state(self) -> dict:
         return {"path": str(self.path) if self.path else None, "irf": str(self.irf_path) if self.irf_path else None,
-                "unit": self.unit.currentText(), "n": self.n.value(), "lo": self.lo.value(), "hi": self.hi.value(),
+                "unit": self.unit.currentText(), "n": self.n.value(),
+                "model": "kww" if self.model.currentIndex() else "exp", "lo": self.lo.value(), "hi": self.hi.value(),
                 "solvent": self.solvent.text(), "lam_ex": self.lam_ex.value(), "lam_em": self.lam_em.value(),
                 "phi": self.phi.value(), "sv": self.sv_data, "x_axis": self.x_axis.currentData(),
                 "y_axis": self.y_axis.currentData(), "axes_by_user": self.axes_by_user}
 
     def restore(self, s: dict, path: Path | None, irf: Path | None = None) -> None:
-        widgets = (self.n, self.lam_ex, self.lam_em, self.phi, self.lo, self.hi)
+        widgets = (self.model, self.n, self.lam_ex, self.lam_em, self.phi, self.lo, self.hi)
         for w in (*widgets, self.unit):
             w.blockSignals(True)
         self.unit.setCurrentText(s.get("unit", "ns"))
         self.n.setValue(s.get("n", 1))
+        self.model.setCurrentIndex(int(s.get("model") == "kww"))
         for w, k in ((self.lam_ex, "lam_ex"), (self.lam_em, "lam_em"), (self.phi, "phi")):
             w.setValue(s.get(k, 0.0))
         self.solvent.setText(s.get("solvent", ""))

@@ -676,3 +676,17 @@ nachgestellt) und laufende Geräteaufnahmen beim Beobachten.
   nachher 75 ms; PXRD 106, Raman 111, CD 91, TGA 118, DSC 79, HPLC/GC 70, CV 94 ms (versetzt 92 bis 128 ms). Vor der
   Umstellung auf 1-px-Stifte bei vielen Punkten: 180 bis 755 ms (Zeit fast ganz in `QPainter.drawPath`).
   Erstes Laden der 20 Dateien: 1,5 bis 3,9 s.
+## W8 Gestreckte Exponentialfunktion (22. Dezember 2026)
+
+Künstliche Kurven (2000 Kanäle à 25 ps, Poisson-Rauschen, 20 000 Counts im Maximum, τ = 3 ns, je ein Lauf, Seed 1):
+ohne IRF β = 0,5 und 0,8 auf 3 %, τ auf 5 % zurückgewonnen; mit IRF (β = 0,7, auf achtfach feinerem Raster gefaltet) β auf
+4 %, τ auf 8 %; bei β = 1 gleich monoexponentiell (τ auf 1 %). Formel ⟨τ⟩ nach Lindsey und Patterson, J. Chem. Phys. 73,
+3348 (1980). **Ungeprüft:** keine echte Messung; der Standardfehler von ⟨τ⟩ stammt aus der linearisierten Kovarianz und
+wurde nicht durch wiederholtes Rauschen geprüft.
+
+## W8 Titration 1:2 (22. Dezember 2026)
+
+Künstliche NMR-Daten (25 Punkte, [H]0 = 1 mM, [G]0 bis 8 mM, zwei Signale, Rauschen 0,0005 ppm, je ein Lauf):
+K1 = 10⁴ M⁻¹, K2 = 800 M⁻¹ werden im 95-%-Intervall getroffen (log K auf 0,08) und 1:2 hat ein viel kleineres AICc als
+1:1; 1:1-Daten (K = 10³ M⁻¹) bevorzugen 1:1 und melden K2 als nicht bestimmt. Massenbilanz gegen unabhängige Bisektion
+auf 1·10⁻⁸. **Ungeprüft:** kein publizierter oder echter 1:2-Datensatz; Überdeckung der Intervalle nicht simuliert.

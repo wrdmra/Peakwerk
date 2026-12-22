@@ -1,3 +1,5 @@
+import math
+
 import numpy as np
 import pytest
 
@@ -147,3 +149,62 @@ def test_einheit_irf_und_stern_volmer(tmp_path, monkeypatch):
     v.open_path(s)
     assert v.irf_path is None and "Ohne IRF" in v.irf_label.text()
     assert core.stern_volmer([1, 1, 1], [1, 2, 3]) is None
+
+
+def _kww(tau, beta, irf=False, seed=1, peak=20000, bg=5.0):
+    """Gestreckte Kurve mit Poisson-Rauschen; mit IRF auf 8-fach feinerem Raster gefaltet und dann gebinnt."""
+    if irf:
+        fine = np.arange(len(T) * 8) * 0.025 / 8
+        y = np.convolve(np.exp(-0.5 * ((fine - 5.0) / 0.15) ** 2), np.exp(-(fine / tau) ** beta))[: len(fine)]
+        y = y.reshape(-1, 8).mean(axis=1)
+    else:
+        y = np.exp(-(T / tau) ** beta)
+    return np.random.default_rng(seed).poisson(bg + peak * y / y.max()).astype(float)
+
+
+@pytest.mark.parametrize("beta", [0.5, 0.8])
+def test_gestreckt_findet_bekannte_werte(beta):
+    r = core.fit(T, _kww(3.0, beta), stretched=True)
+    assert r.beta == pytest.approx(beta, rel=0.03) and r.taus[0] == pytest.approx(3.0, rel=0.05)
+    true = 3.0 / beta * math.gamma(1 / beta)
+    assert abs(r.tau_amp - true) < 4 * r.mean_err and 0 < r.mean_err < 0.1 * true and 0.8 < r.chi2 < 1.3
+    assert core.fit(T, _kww(3.0, beta), 1).aicc > r.aicc + 10
+    line = core.exp_line(r, phi=0.4)
+    assert "β = " in line and "⟨τ⟩ = " in line and "approximate" in line
+
+
+def test_gestreckt_mit_irf():
+    r = core.fit(T, _kww(3.0, 0.7, irf=True), irf=_irf(), lo=3.0, stretched=True)
+    assert r.beta == pytest.approx(0.7, rel=0.04) and r.taus[0] == pytest.approx(3.0, rel=0.08) and r.chi2 < 1.3
+    assert r.tau_amp == pytest.approx(3.0 / 0.7 * math.gamma(1 / 0.7), rel=0.05)
+
+
+def test_beta_eins_ist_monoexponentiell_und_wird_gemeldet():
+    y = _kww(3.0, 1.0)
+    r, mono = core.fit(T, y, stretched=True), core.fit(T, y, 1)
+    assert r.beta > 0.98 and r.tau_amp == pytest.approx(mono.taus[0], rel=0.01)
+    if r.beta > 0.995:
+        assert any("obere" in w for w in r.warnings)
+    fits = dict(core.compare(T, y))
+    assert set(fits) == {"1 exp", "2 exp", "3 exp", "stretched"} and fits["1 exp"].bic <= fits["stretched"].bic
+
+
+def test_gestreckt_ansicht_und_sitzung(tmp_path):
+    from PySide6 import QtWidgets
+
+    from peakwerk.decay.view import DecayView
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    f = tmp_path / "d.txt"
+    f.write_text("\n".join(f"{a}\t{b:.0f}" for a, b in zip(T, _kww(3.0, 0.6))))
+    v = DecayView()
+    v.open_path(f)
+    v.model.setCurrentIndex(1)
+    assert not v.n.isEnabled() and v.res.beta == pytest.approx(0.6, rel=0.05)
+    v.compare_models()
+    assert v.cmp_table.rowCount() == 4
+    w = DecayView()
+    w.restore(v.state(), f)
+    assert w.exp_line() == v.exp_line() and w.model.currentIndex() == 1
+    w.restore({"n": 2}, f)  # alte Sitzung ohne Modellangabe
+    assert w.model.currentIndex() == 0 and len(w.res.taus) == 2
