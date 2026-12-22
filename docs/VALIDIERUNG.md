@@ -793,3 +793,4 @@ para 77/71 → 83/86; neu dazu ortho 98/51, meta 92/71, Keton 86/90, Ester 83/24
 **Schwach:** Pyrrol/Indol 15/6, Nitril 15/91 (nur „möglich“), Alken 44/52 (sichere Treffer 93/48), Furan 50/25 (n=8),
 COOH-Trefferquote 31 % (alt 40 %, dafür Präzision 74 statt 49). Die Rangfolge in `candidates.rank` bleibt unverändert
 (keine Messung, die einen Gewinn zeigt). Heterokern-Tabelle: siehe `peakwerk/nmr/data/QUELLEN.md`.
+Nach dieser Messung geändert: Pyrrol/Indol wird nicht mehr gemeldet, Nitril nur ohne IR (offen) oder mit IR-Beleg.

@@ -142,3 +142,13 @@ def test_dialog_and_report_from_the_main_window(monkeypatch):
     finally:
         w.close()
         qt.processEvents()
+
+
+def test_schwache_bausteine_nur_mit_beleg():
+    """Nitril aus dem 13C allein ist zu oft falsch: neben einem IR ohne Nitril erscheint es nicht."""
+    res = gruppen.analyse([], [gruppen.CPeak(118.8), gruppen.CPeak(132.0)], "C7H5N")
+    name = gruppen.text("nitrile C≡N possible")
+    ir = lambda p: {"groups": [{"group": "Nitril", "p": p, "evidence": []}]}  # noqa: E731
+    assert name in [r.name for r in fragmente.build(res)]
+    assert name not in [r.name for r in fragmente.build(res, ir(0.02))]
+    assert next(r for r in fragmente.build(res, ir(0.9)) if r.name == name).verdict == fragmente.AGREE

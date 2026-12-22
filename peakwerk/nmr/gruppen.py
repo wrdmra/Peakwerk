@@ -148,7 +148,8 @@ class Result:
 def analyse(hs: list, cs: list, formula: str = "", calibrated: bool = True) -> Result:
     """Regeln anwenden; bei unkalibrierten H-Zahlen ist nichts „sicher“."""
     counts = parse_formula(formula) if formula else {}
-    found = groups.find(hs, cs, counts)
+    # Pyrrol/Indol entfällt: an 1000 Stoffen nur 15 % Präzision (docs/VALIDIERUNG.md)
+    found = [g for g in groups.find(hs, cs, counts) if not g.name.startswith("pyrrole")]
     if not calibrated:
         for g in found:
             g.confidence = "likely" if g.confidence == "certain" else g.confidence
