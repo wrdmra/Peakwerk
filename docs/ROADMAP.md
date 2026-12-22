@@ -114,4 +114,4 @@ Kinetik-Reihe, Titration, LC-MS2, Varian/Agilent. Bruker RAW4 bleibt ungelesen, 
 
 ## Stand
 
-- [x] V1 · [x] V2 · [x] V3 · [x] V4 · [ ] V5 · [x] V6 · [x] V7
+- [x] V1 · [x] V2 · [x] V3 · [x] V4 · [x] V5 · [x] V6 · [x] V7

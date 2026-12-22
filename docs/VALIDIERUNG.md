@@ -548,3 +548,25 @@ Alle Berichtsarten der Tests (PDF, HTML, CSV) bei englischer Oberfläche erzeugt
 Umlauten durchsucht: vorher 729 Zeilen mit Treffern (132 verschiedene), nachher 22 (11 verschiedene). Verblieben: Eingaben der Testdaten
 (Probennamen, Pfade, Berichtskopf), einzelne Zeilen aus dem Hauptfenster (Vergleichsdaten), freie
 IR-Hinweise und Bandentexte aus `ir/vendor`. Zahlen stehen in beiden Sprachen mit Dezimalpunkt wie bisher.
+## V5 Nanopartikel-Blatt (22. Dezember 2026)
+
+Werte gleich denen der Reiter DLS, UV/Vis, Fluoreszenz und IR (`tests/test_blatt.py`, künstliche Dateien).
+
+**Eichkurven** (Durchmesser d in nm, λ erstes Exzitonenmaximum in nm). CdSe, CdS, CdTe: Polynome aus Yu, Qu, Guo, Peng,
+Chem. Mater. 2003, 15, 2854 (Original gelesen). PbS: E = 0,41 + 1/(0,0252 d² + 0,283 d), Moreels et al., ACS Nano 2009,
+3, 3023 (nicht im Original gelesen, aus zwei Sekundärquellen). Gegengelesen: CdSe arXiv:1905.13385; CdS PMC10631473;
+CdTe PMC3674940 und J. Chil. Chem. Soc. 2009, 54, 274; PbS PMC6641286. Gültigkeitsbereiche (CdSe 0,74–8,6, CdS 1,31–5,60,
+CdTe 3,43–9,13, PbS 3,9–13,3 nm) aus der Übersichtsarbeit J. Phys. Chem. C 2022, DOI 10.1021/acs.jpcc.2c04734
+(OSTI 1909227), deren eigene Anpassungen Eg(d) die Polynome auf höchstens 0,07 eV wiedergeben.
+
+| Material | Publiziertes Paar | Peakwerk | Quelle des Paars |
+|---|---|---|---|
+| CdSe | 526 nm → 2,64 nm | 2,64 | Edinburgh Instruments, Application Note |
+| CdSe | 579 nm → 3,8 nm | 3,79 | arXiv:1610.03026 |
+| CdS | 410 nm → 3,73 nm | 3,72 | PMC10631473 |
+| PbS | 1,07 eV → 3,96 nm | 3,96 | PMC6641286 |
+| CdTe | 540 nm → 3,2 nm (gerundet) | 3,12 (unter dem Bereich, kein Wert) | SCIRP, DOI-Seite 1-1820070 |
+
+**Grenzen:** Die Kurven haben keine angegebene Unsicherheit; verschiedene Arbeiten weichen bei CdS bis etwa 46 % ab.
+Für CdTe kein exaktes publiziertes Paar im Bereich. Für Ag2S keine belegte Eichkurve gefunden, kein Eintrag.
+Lokal mit echten DLS-, UV/Vis- und IR-Dateien angesehen (nicht im Repo).

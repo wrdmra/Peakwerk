@@ -135,6 +135,11 @@ Mehrere Dateien zusammen hineinziehen (oder **Menü → Probe → Proben verglei
 darunter die Werte aus den Methodenreitern mit Differenz zur ersten Probe (IR: Bandenzuordnung mit „neu“/„fehlt“). Bild und Tabelle exportierbar, Teil der Sitzung.
 Direkt aus einem Archiv (Temp-Ordner) geöffnete Dateien: beim Speichern wird angeboten, sie neben die Sitzung zu kopieren.
 
+## Nanopartikel-Blatt
+
+**Menü → Probe → Nanopartikel-Blatt:** DLS-Größe, Tauc-Kante, Emission, Quantenausbeute und IR-Banden vor/nach dem Ligandenaustausch einer Probe auf einer Seite (aus den Reitern übernommen oder Datei), Export als PDF und CSV.
+Kerndurchmesser nur für CdSe, CdS, CdTe (Yu et al. 2003) und PbS (Moreels et al. 2009) aus dem ersten Exzitonenmaximum, nur im belegten Bereich.
+
 ## Messreihe (mehrere Proben)
 
 **Menü → Probe → Messreihe** wertet Reaktionsreihen und Chargen gemeinsam aus. Zuerst **Ordner einlesen …** wählen.
