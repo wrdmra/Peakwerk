@@ -60,7 +60,7 @@ NAV = [
 ]
 def sniffed(p: Path):
     """Reiter, dessen Kernmodul die Datei bzw. den Ordner am Inhalt als eigenes Geräteformat erkennt (sniff), sonst
-    None. CSV/TXT erkennt keiner: die gehen weiter nach Endung bzw. in den offenen Reiter."""
+    None. CSV/TXT ohne eindeutigen Inhalt gehen weiter nach Endung bzw. in den offenen Reiter."""
     import importlib
 
     for cls in MODULES:
@@ -597,11 +597,12 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def open_path(self, p: Path) -> None:
         p = p.resolve()  # relativ (Kommandozeile) fänden Sitzung und Startseite die Daten später nicht wieder
+        start = self.pages.currentIndex() == 0
         self._leave_start()
         if p.suffix.lower() == SESSION:
             return self.load(p)
         self._remember(p)
-        cur = self.tabs.currentWidget()
+        cur = None if start else self.tabs.currentWidget()  # auf der Startseite ist kein Reiter gewählt, nur einer verdeckt
         if (owner := sniffed(p)) is not None:  # Gerätedatei, am Inhalt eindeutig erkannt (Ablegen wie Öffnen)
             self._show(owner).open_path(p)
         elif p.is_file() and isinstance(cur, DcView) and p.suffix.lower() in (".csv", ".txt"):
