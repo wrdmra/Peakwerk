@@ -10,6 +10,7 @@ import pytest  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 from PySide6.QtCore import Qt  # noqa: E402
 
+from peakwerk.nmr import simulate
 from peakwerk.mol import core, spectra  # noqa: E402
 from peakwerk.mol.spectra_view import SpectraPanel  # noqa: E402
 from peakwerk.nmr import core as nmr_core  # noqa: E402
@@ -226,7 +227,7 @@ def test_ibuprofen_panel_mit_echter_messung():
     assert panel.pages["1H"].table.rowCount() == len(panel.signals["1H"]) == 8
     assert panel.pages["13C"].table.rowCount() == len(panel.signals["13C"])
     assert panel.pages["MS"].table.rowCount() > 3 and panel.pages["IR"].table.rowCount() >= 2
-    assert panel.pages["1H"].table.item(0, 5).text() == ""  # noch keine Messung
+    assert panel.pages["1H"].table.item(0, 6).text() == ""  # noch keine Messung
 
     s = nmr_core.load(DATA / "ibuprofen_1h")
     panel.overlay(s.ppm, s.real, "1H")
@@ -269,6 +270,8 @@ def test_spektren_zeigen_zugeordnete_verschiebungen_am_molekuel():
         captured = dict(re.findall(r"<text class='label-(\d+)'[^>]*>([^<]*)</text>", panel.pages[nucleus].annotation_svg))
         for signal in panel.signals[nucleus]:
             expected = f"{signal.delta:.{decimals}f}".replace(".", ",")
+            if signal.source == simulate.BREIT:  # OH/NH: nur eine Nachkommastelle mit „≈“
+                expected = "≈" + f"{signal.delta:.1f}".replace(".", ",")
             assert all(expected in captured[str(atom)].split(" / ") for atom in signal.atoms)
         # Ein erneutes Laden darf die proportionale Darstellung nicht zurücksetzen.
         assert panel.pages[nucleus].structure.renderer().aspectRatioMode() == Qt.AspectRatioMode.KeepAspectRatio

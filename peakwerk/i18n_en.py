@@ -2045,4 +2045,6 @@ EN.update({
     'Mit dieser Wahl gibt es keine zwei Datenpunkte.': 'This choice does not give two data points.',
     'Tabellen (*.csv *.txt *.dat *.asc *.xy *.dpt *.xlsx);;Alle Dateien (*)':
         'Tables (*.csv *.txt *.dat *.asc *.xy *.dpt *.xlsx);;All files (*)',
+    'Streuung (ppm)': 'Spread (ppm)', 'Inkrementregel': 'Increment rule', 'Gruppenmedian': 'Group median',
+    'breit, lösungsmittelabhängig': 'broad, solvent-dependent',
 })

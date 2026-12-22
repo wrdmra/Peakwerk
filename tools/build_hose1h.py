@@ -1,11 +1,12 @@
 """Baut ``peakwerk/nmr/data/hose1h.json.gz`` aus der NMRShiftDB2-SDF (gemessene 1H-Spektren, Felder „Spectrum 1H n“).
 
 Je Kohlenstoff mit H: ein Wert = Median aller gemessenen Signale, die im SDF diesem Schweratom zugeordnet sind
-(diastereotope H und mehrere Spektren zusammengefasst). Schlüssel wie ``hose.keys`` (Atom + Schalen 1…4).
+(diastereotope H und mehrere Spektren zusammengefasst). Schlüssel wie ``hose.keys`` (Atom + Schalen 1…4); gleiche Schlüssel
+eines Moleküls zählen als eine Beobachtung, Einzelwerte bleiben erhalten (``hose.predict_h`` wägt sie ab).
 Berechnete Spektren (Felder „Program“/„NMRProgram“) sind ausgeschlossen, wie in ``nmr_bereiche_ableiten.py``.
 
 Aufruf (RDKit nur hier nötig, nicht im Programm):
-    python tools/build_hose1h.py nmrshiftdb2withsignals.sd.gz [--holdout 0.1 | --holdout-key] [--min-n 2]
+    python tools/build_hose1h.py nmrshiftdb2withsignals.sd.gz [--holdout 0.1 | --holdout-key] [--min-n 1]
 ``--holdout`` (zufällig, Random(1) wie ``build_hose.py``) und ``--holdout-key`` (dieselben 20 % der Strukturen wie die
 Teststrukturen von ``bereiche.json``, nach InChIKey) schreiben nichts, sondern vergleichen den mittleren Fehler gegen
 die heutige δ-Quelle von ``simulate.py`` (``bereiche.json``) auf denselben Atomen.
@@ -67,10 +68,13 @@ def records(path):
 def build(recs, min_n):
     obs = defaultdict(list)
     for mol, sig, *_ in recs:
+        per = defaultdict(list)  # n zählt Moleküle, nicht Atome: gleiche Schlüssel eines Moleküls sind eine Beobachtung
         for i, v in sig.items():
             d = st.median(v)
             for k in hose.keys(mol, i):
-                obs[k].append(d)
+                per[k].append(d)
+        for k, v in per.items():
+            obs[k].append(st.median(v))
     return {k: [round(st.median(v), 2), round(st.pstdev(v), 2), len(v)] for k, v in obs.items() if len(v) >= min_n}
 
 
@@ -92,7 +96,6 @@ def baseline(mol) -> dict[int, float]:
 def holdout(train, test, min_n):
     tab = build(train, min_n)
     hose.table_h = lambda: tab  # type: ignore[assignment]
-    hose.MIN_N = min_n
     new, old, by, miss = [], [], defaultdict(list), 0
     bysol = defaultdict(lambda: ([], []))
     for mol, sig, _, sol in test:
@@ -126,7 +129,7 @@ def main():
     ap.add_argument("sdf")
     ap.add_argument("--holdout", type=float, default=0.0)
     ap.add_argument("--holdout-key", action="store_true")
-    ap.add_argument("--min-n", type=int, default=hose.MIN_N)
+    ap.add_argument("--min-n", type=int, default=1)
     a = ap.parse_args()
     recs = list(records(a.sdf))
     print(len(recs), "Moleküle mit Zuordnung")

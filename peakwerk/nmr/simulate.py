@@ -7,11 +7,10 @@ Klassen, deren Kopplung Δν/J < 10 hat, bilden zusammenhängend ein Spinsystem 
 werden mit ``spinsys.lines`` gerechnet (AB, ABX, AA'BB': Dacheffekt); schwächer gekoppelte Partner spalten die Linien
 danach in 1. Ordnung auf. Größere Gruppen bleiben 1. Ordnung mit Hinweis „höhere Ordnung“.
 
-shortcut: Klassen sind magnetisch äquivalent (keine Kopplung innerhalb, keine geminale), Spinsystem je Gruppe ohne
-Zuordnung der Linien je Spin (nächste Verschiebung); δ = Schalentabelle ``hose1h.json.gz`` (nmrshiftdb2), ohne Treffer Median aus ``bereiche.json`` (fein, grob, sonst Bereichsmitte) (Umgebungen mit
-gleichem Median fallen zusammen); J sind Mittelwerte
-(Vinyl: Ring cis 10 Hz, sonst trans 16 Hz, ohne Stereo-Auswertung; geminale H gleicher Klasse und Fernkopplungen
-außer aromatisch meta fehlen; Heteroaromaten wie Benzol); austauschbare H (OH, NH, SH) breites Singulett ohne
+shortcut: Klassen sind magnetisch äquivalent (keine Kopplung innerhalb; geminale nur bei endständigem =CH2 mit verschiedenen H), Spinsystem je Gruppe ohne
+Zuordnung der Linien je Spin (nächste Verschiebung); δ = ``hose.predict_h`` (Schalentabelle ``hose1h.json.gz`` aus nmrshiftdb2 und Inkrementregeln), sonst Median aus ``bereiche.json`` (fein, grob), sonst Bereichsmitte; J sind Mittelwerte
+(Alken: Ring cis 10 Hz, sonst trans 16 Hz, ohne Stereo-Auswertung; endständiges =CH2: trans 17, cis 10, geminal 1,5 Hz;
+übrige geminale H und Fernkopplungen außer aromatisch meta fehlen; Heteroaromaten wie Benzol); austauschbare H (OH, NH, SH) breites Singulett ohne
 Kopplung; nachrüsten mit einer Spin-Hamilton-Rechnung, wenn Dacheffekte stören.
 """
 from __future__ import annotations
@@ -22,9 +21,11 @@ from math import comb
 import numpy as np
 
 from .. import chem
-from . import bereiche, core, hose
+from . import bereiche, core, hose, increments
 
 J_ALIPH, J_ORTHO, J_META, J_CIS, J_TRANS, J_ALDEHYD = 7.0, 7.8, 1.8, 10.0, 16.0, 2.5
+J_TRANS_VINYL, J_GEM = 17.0, 1.5  # endständiges =CH2
+BREIT = "breit, lösungsmittelabhängig"  # Quelle/Hinweis austauschbarer H
 BREIT_HZ = 25.0  # Halbwertsbreite austauschbarer H
 _NAMEN = {1: "d", 2: "t", 3: "q", 4: "quint", 5: "sext", 6: "sept"}
 
@@ -40,6 +41,8 @@ class SimEnv:
     lines: list[tuple[float, float]] = field(default_factory=list)  # (ppm, relative Höhe, Summe 1)
     exchangeable: bool = False
     note: str = ""
+    sd: float | None = None  # ppm, ohne Angabe None
+    source: str = ""  # "Schalentabelle", "Inkrementregel", "Gruppenmedian", "Bereichsmitte" oder ``BREIT``
 
     def span(self) -> tuple[float, float]:
         xs = [x for x, _ in self.lines]
@@ -104,11 +107,31 @@ def _pairs(mol: chem.Mol, c: int) -> list[tuple[int, int, float]]:
     return out
 
 
-def _couplings(mol: chem.Mol, c: int) -> list[tuple[int, int, float]]:
-    """(Klasse des Partners, Zahl H, J) für das H-tragende Atom c (Partner atomweise aus ``_pairs``, je Klasse und J summiert)."""
-    agg: dict[tuple[int, float], int] = {}
+def _unit_pairs(mol: chem.Mol, u: int, split: set[int]) -> list[tuple[int, int, float]]:
+    """Wie ``_pairs`` für die H-Gruppe ``u``. Ein Atom in ``split`` (=CH2 mit zwei verschiedenen H) hat zwei Gruppen:
+    ``c`` (cis zum Rest, also trans zum H des Partner-C) und ``c + len(mol.atoms)``."""
+    n = len(mol.atoms)
+    part, c = divmod(u, n)
+    out, done = [], set()
     for j, nh, J in _pairs(mol, c):
-        agg[mol.classes[j], J] = agg.get((mol.classes[j], J), 0) + nh
+        if c in split:
+            out.append((j, nh, J_CIS if part else J_TRANS_VINYL))
+        elif j in split:
+            if j not in done:  # ``_pairs`` nennt j für CH=CH2 zweimal
+                out += [(j, 1, J_TRANS_VINYL), (j + n, 1, J_CIS)]
+                done.add(j)
+        else:
+            out.append((j, nh, J))
+    if c in split:
+        out.append((c + (1 - part) * n, 1, J_GEM))
+    return out
+
+
+def _couplings(pairs: list[tuple[int, int, float]], cls: dict[int, int]) -> list[tuple[int, int, float]]:
+    """(Klasse des Partners, Zahl H, J): Partner gruppenweise aus ``_unit_pairs``, je Klasse und J summiert."""
+    agg: dict[tuple[int, float], int] = {}
+    for j, nh, J in pairs:
+        agg[cls[j], J] = agg.get((cls[j], J), 0) + nh
     return [(k, n, J) for (k, J), n in agg.items()]
 
 
@@ -168,8 +191,8 @@ def _strong_groups(raw: dict[int, list[tuple[int, int, float]]], delta: dict[int
     return out
 
 
-def _group_lines(mol: chem.Mol, ks: set[int], live: dict[int, SimEnv], delta: dict[int, float],
-                 mhz: float) -> dict[int, list[tuple[float, float]]] | None:
+def _group_lines(ks: set[int], units: dict[int, list[int]], nh_of: dict[int, int], cls: dict[int, int],
+                 upairs: dict[int, list[tuple[int, int, float]]], delta: dict[int, float], mhz: float) -> dict[int, list[tuple[float, float]]] | None:
     """Spinsystem aus allen H der Klassen ``ks`` (je H ein Spin) mit ``spinsys.lines`` rechnen; je Klasse
     Linien (Versatz in ppm von δ der Klasse, Summe 1) oder None bei mehr als ``MAX_SPINS`` Spins.
 
@@ -177,27 +200,27 @@ def _group_lines(mol: chem.Mol, ks: set[int], live: dict[int, SimEnv], delta: di
     bei stark gemischten Linien (z. B. AB2 bei kleinem Δν) ist die Zuordnung ungefähr; nachrüsten mit Intensitäten je Spin.
     Geminale und gleichklassige Kopplungen fehlen wie in der 1. Ordnung."""
     from . import spinsys
-    atoms = sorted(a for k in ks for a in live[k].atoms if mol.atoms[a].h)
+    atoms = sorted(a for k in ks for a in units[k] if nh_of[a])
     base, n = {}, 0
     for a in atoms:
         base[a] = n
-        n += mol.atoms[a].h
+        n += nh_of[a]
     if n > MAX_SPINS:
         return None
     d0 = float(np.mean([delta[k] for k in ks]))
     nu, J = np.zeros(n), np.zeros((n, n))
     for a in atoms:
-        nu[base[a]:base[a] + mol.atoms[a].h] = (delta[mol.classes[a]] - d0) * mhz
+        nu[base[a]:base[a] + nh_of[a]] = (delta[cls[a]] - d0) * mhz
     done: set[frozenset[int]] = set()  # Paar von der H-ärmeren Seite aus setzen (CH=CH2: cis/trans nur dort getrennt)
-    for c in sorted(atoms, key=lambda a: (mol.atoms[a].h, a)):
-        pairs, used = _pairs(mol, c), {}
+    for c in sorted(atoms, key=lambda a: (nh_of[a], a)):
+        pairs, used = upairs[c], {}
         for j, nh, v in pairs:
             if j not in base or frozenset((c, j)) in done:
                 continue
             s0 = used.get(j, 0)
             used[j] = s0 + nh
-            for x in range(base[c], base[c] + mol.atoms[c].h):
-                for y in range(base[j] + s0, base[j] + min(s0 + nh, mol.atoms[j].h)):
+            for x in range(base[c], base[c] + nh_of[c]):
+                for y in range(base[j] + s0, base[j] + min(s0 + nh, nh_of[j])):
                     J[x, y] = J[y, x] = v
         done.update(frozenset((c, j)) for j, _, _ in pairs)
     try:
@@ -206,7 +229,7 @@ def _group_lines(mol: chem.Mol, ks: set[int], live: dict[int, SimEnv], delta: di
         return None
     cen = {k: (delta[k] - d0) * mhz for k in ks}
     acc: dict[int, dict[float, float]] = {k: {} for k in ks}
-    nspin = {k: sum(mol.atoms[a].h for a in live[k].atoms) for k in ks}
+    nspin = {k: sum(nh_of[a] for a in units[k]) for k in ks}
     for x, w in lines:
         dm = min(abs(x - cen[q]) for q in ks)
         near = [q for q in ks if abs(x - cen[q]) < dm + 1e-6]  # gleiche Verschiebung: nach Spinzahl teilen
@@ -224,35 +247,56 @@ def _group_lines(mol: chem.Mol, ks: set[int], live: dict[int, SimEnv], delta: di
 def environments(mol: chem.Mol, mhz: float, exchange: bool = False) -> list[SimEnv]:
     """Simulierte Umgebungen (nach δ absteigend). ``exchange``: OH/NH/SH weglassen (D2O, CD3OD)."""
     envs = [e for e in chem.environments(mol, "1H") if not (exchange and e.exchangeable)]
-    delta: dict[int, float] = {}  # Klasse -> δ
-    hs = {p["atom"]: p["shift"] for p in hose.predict_h(mol)} if any(not e.exchangeable for e in envs) else {}
+    n = len(mol.atoms)
+    pred = {p["atom"]: p for p in hose.predict_h(mol)} if any(not e.exchangeable for e in envs) else {}
+    delta: dict[int, float] = {}  # Klasse -> δ (zweite Gruppe eines =CH2: Klasse + Atomzahl)
+    units: dict[int, list[int]] = {}  # Klasse -> H-Gruppen (Atomindex, zweite Gruppe + Atomzahl)
+    env_of: dict[int, chem.Env] = {}
+    info: dict[int, tuple[float | None, str]] = {}  # Klasse -> (Streuung, Quelle)
+    nh_of: dict[int, int] = {}  # H je Gruppe
+    split: set[int] = set()
+    rest: list[SimEnv] = []  # austauschbare H
     for e in envs:
         c = e.atoms[0]
-        d = None
-        if not e.exchangeable:  # Schalentabelle (Holdout-MAE 0,24 statt 0,35 ppm), dann Median aus nmrshiftdb2: fein, grob; sonst Mitte des Bereichs
-            d = hs.get(c) or (bereiche.median("1H", chem._fkey(mol, c) + chem._flag(mol, c), True)
+        if e.exchangeable:
+            d = (e.lo + e.hi) / 2
+            rest.append(SimEnv(e.atoms, e.label, d, e.n, "s (breit)", [], [(d, 1.0)], True, BREIT, None, BREIT))
+            continue
+        p = pred.get(c)
+        if p and p["shift"] is not None:
+            d, sd, source = p["shift"], p["sd"], p["source"]
+        else:  # Median aus nmrshiftdb2 (fein, grob), sonst Mitte des Bereichs
+            d = (bereiche.median("1H", chem._fkey(mol, c) + chem._flag(mol, c), True)
                  or bereiche.median("1H", chem._skey(mol, c) + chem._flag(mol, c)))
-        delta[mol.classes[c]] = (e.lo + e.hi) / 2 if d is None else d
-    live = {mol.classes[e.atoms[0]]: e for e in envs if not e.exchangeable}
-    raw = {k: _couplings(mol, e.atoms[0]) for k, e in live.items()}
+            sd, source = hose.H_FLOOR[-1], "Gruppenmedian"
+            if d is None:
+                d, sd, source = (e.lo + e.hi) / 2, (e.hi - e.lo) / 2, "Bereichsmitte"
+        two = increments.terminal(mol, c)
+        half = (two[0] - two[1]) / 2 if two else 0.0
+        if two:
+            split.update(e.atoms)
+        for part in range(2 if two else 1):
+            k = mol.classes[c] + part * n
+            delta[k], env_of[k], info[k] = d - half if part else d + half, e, (sd, source)
+            units[k] = [a + part * n for a in e.atoms]
+            nh_of.update({a + part * n: 1 if two else mol.atoms[a].h for a in e.atoms})
+    cls = {u: k for k, us in units.items() for u in us}
+    upairs = {u: _unit_pairs(mol, u, split) for u in cls}
+    cls_all = dict(enumerate(mol.classes)) | cls  # Partner ohne eigene Umgebung behalten ihre Klasse
+    raw = {k: _couplings(upairs[us[0]], cls_all) for k, us in units.items()}
     glines: dict[int, list[tuple[float, float]]] = {}  # Klasse -> Linien (ppm, Summe 1) aus dem Spinsystem
     too_big: set[int] = set()
     gof: dict[int, set[int]] = {}
     for ks in _strong_groups(raw, delta, mhz):
-        res = _group_lines(mol, ks, live, delta, mhz)
+        res = _group_lines(ks, units, nh_of, cls, upairs, delta, mhz)
         if res is None:
             too_big |= ks
         else:
             glines.update(res)
             gof.update({k: ks for k in ks})
-    out = []
-    for e in envs:
-        c = e.atoms[0]
-        k0 = mol.classes[c]
+    out = rest
+    for k0, e in env_of.items():
         d = delta[k0]
-        if e.exchangeable:
-            out.append(SimEnv(e.atoms, e.label, d, e.n, "s (breit)", [], [(d, 1.0)], True))
-            continue
         groups = _merge([(n, J) for _, n, J in raw[k0] if n])
         lines = [(d + x / mhz, w) for x, w in _lines(groups)]
         if k0 in glines:  # schwach gekoppelte Partner außerhalb des Spinsystems 1. Ordnung aufspalten
@@ -263,8 +307,8 @@ def environments(mol: chem.Mol, mhz: float, exchange: bool = False) -> list[SimE
                     p = round(d + x + o / mhz, 6)
                     acc[p] = acc.get(p, 0.0) + w * wo
             lines = sorted(acc.items())
-        out.append(SimEnv(e.atoms, e.label, d, e.n, _text(groups), groups, lines, False,
-                          "höhere Ordnung, Darstellung ungefähr" if k0 in too_big else ""))
+        out.append(SimEnv(e.atoms, e.label, d, sum(nh_of[u] for u in units[k0]), _text(groups), groups, lines, False,
+                          "höhere Ordnung, Darstellung ungefähr" if k0 in too_big else "", *info[k0]))
     return sorted(out, key=lambda x: -x.delta)
 
 
@@ -282,7 +326,7 @@ def simulate(mol: chem.Mol, mhz: float, fwhm_hz: float = 1.0, ppm: np.ndarray | 
         hw = (BREIT_HZ if e.exchangeable else fwhm_hz) / 2
         for x, w in e.lines:
             y += e.n * w * mhz * hw / np.pi / ((hz - x * mhz) ** 2 + hw ** 2)
-    hints = sorted({f"{e.label}: {e.note}" for e in envs if e.note})
+    hints = sorted({f"{e.label}: {e.note}" for e in envs if e.note and not e.exchangeable})
     return Simulation(ppm, y, envs, mhz, hints)
 
 

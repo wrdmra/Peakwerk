@@ -4,7 +4,8 @@ Je Kohlenstoff entsteht ein Schlüssel aus dem Atom selbst und den Schalen 1…4
 Element + Zustand (``3`` = nur Einfachbindungen, ``2`` = Doppel-/aromatische Bindung, ``1`` = Dreifachbindung); beim
 Zentrum und in Schale 1 kommt die H-Zahl dazu. Die Tabelle ``data/hose13c.json.gz`` (gemessene Werte aus NMRShiftDB2,
 gebaut mit ``tools/build_hose.py``) bildet jeden Schlüssel auf Median, Streuung und Zahl der Beobachtungen ab.
-Vorhersage: größte Schale mit mindestens ``MIN_N`` Beobachtungen.
+Vorhersage ¹³C: größte Schale mit mindestens ``MIN_N`` Beobachtungen. ¹H (``predict_h``): Inkrementregel als Vorwert,
+dann Schale 1…4 nach n und Streuung dagegen abgewogen; Schale 0 (nur das Atom selbst) wird nie verwendet.
 """
 
 from __future__ import annotations
@@ -15,11 +16,18 @@ from functools import lru_cache
 from pathlib import Path
 
 from ..chem import Mol
+from . import increments
 
 DATA = Path(__file__).parent / "data" / "hose13c.json.gz"
 DATA_H = Path(__file__).parent / "data" / "hose1h.json.gz"
 MAX_SPHERE = 4
-MIN_N = 2
+MIN_N = 2  # ¹³C; die ¹H-Tabelle behält auch Einzelwerte (kleine Moleküle kommen nur einmal vor)
+# ¹H-Abwägung, per Kreuzvalidierung an ganzen Molekülen gewählt (docs/VALIDIERUNG.md): Gewicht n/(n + (s² + a)/b),
+# n = Zahl der Moleküle. Ausreißerschutz: bei n = 2 der Wert zwischen beiden, der dem Vorwert am nächsten liegt; ein
+# Einzelwert zieht höchstens um H_CLIP × Streuung der letzten Schale mit n ≥ 3
+H_A, H_B = 0.02, 0.1
+H_CLIP = 1.5
+H_FLOOR = {-1: 0.5, 1: 0.8, 2: 0.45, 3: 0.27, 4: 0.15}  # ppm, 68-%-Fehler derselben Kreuzvalidierung je größter Schale
 
 # shortcut: Schlüssel ohne Stereochemie, Ladung und Ringgröße; Lösungsmittel/Temperatur der Messwerte gemischt (meist CDCl3), bei Bedarf nachrüsten
 
@@ -71,10 +79,11 @@ def table_h() -> dict[str, list]:
     return _load(DATA_H)
 
 
-def _predict(mol: Mol, tab: dict[str, list], only_h: bool) -> list[dict]:
-    res = []
+def predict(mol: Mol) -> list[dict]:
+    """Je Kohlenstoff ``{"atom", "shift", "sd", "n", "sphere"}``; ``shift`` ist ``None`` ohne Treffer."""
+    tab, res = table(), []
     for i, a in enumerate(mol.atoms):
-        if a.el != "C" or (only_h and not a.h + a.d):
+        if a.el != "C":
             continue
         hit = None
         for sphere, key in reversed(list(enumerate(keys(mol, i)))):
@@ -87,11 +96,33 @@ def _predict(mol: Mol, tab: dict[str, list], only_h: bool) -> list[dict]:
     return res
 
 
-def predict(mol: Mol) -> list[dict]:
-    """Je Kohlenstoff ``{"atom", "shift", "sd", "n", "sphere"}``; ``shift`` ist ``None`` ohne Treffer."""
-    return _predict(mol, table(), False)
-
-
 def predict_h(mol: Mol) -> list[dict]:
-    """Wie ``predict`` für die H-Verschiebung je Kohlenstoff mit H (ein Wert je Kohlenstoff, Mittel seiner H)."""
-    return _predict(mol, table_h(), True)
+    """Wie ``predict`` für die H-Verschiebung je Kohlenstoff mit H (ein Wert je Kohlenstoff, Mittel seiner H), dazu
+    ``source`` ("Schalentabelle", "Inkrementregel" oder ``None`` ohne Treffer). ``sd``: Streuung, mindestens ``H_FLOOR``."""
+    tab, res = table_h(), []
+    for i, a in enumerate(mol.atoms):
+        if a.el != "C" or not a.h + a.d:
+            continue
+        est = increments.estimate(mol, i)
+        source = None if est is None else "Inkrementregel"
+        sphere, n, spread, parent, seen = -1, 0, 0.0, None, None
+        for s, key in enumerate(keys(mol, i)[1:], 1):
+            row = tab.get(key)
+            if row and row != seen:  # gleiche Zeile wie die Schale davor: dieselben Beobachtungen, nicht zweimal zählen
+                med, spread, n = seen = row
+                if est is None:
+                    est = med
+                elif n == 2:  # med ± spread sind die beiden Beobachtungen
+                    est = min(max(est, med - spread), med + spread)
+                else:
+                    d = med - est
+                    if n == 1 and parent is not None:
+                        lim = H_CLIP * max(parent, 0.15)
+                        d = max(-lim, min(lim, d))
+                    est += n / (n + (spread ** 2 + H_A) / H_B) * d
+                if n >= 3:
+                    parent = spread
+                sphere, source = s, "Schalentabelle"
+        sd = None if est is None else max(spread, H_FLOOR[sphere])
+        res.append({"atom": i, "shift": est, "sd": sd, "n": n, "sphere": sphere, "source": source})
+    return res

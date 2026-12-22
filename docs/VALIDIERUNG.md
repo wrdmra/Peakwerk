@@ -487,3 +487,32 @@ negative Fläche, nicht die Linienform; kleine Phasenfehler unter der Schwelle b
 - Sechs echte Gerätedateien (DLS-TXT, IR-CSV, UV/Vis-CSV) öffnen beim Ablegen ohne Rückfrage.
 - IR/Raman-Vorschlag und Methodenerkennung sind Faustregeln aus dem Zahlenbereich, nur an synthetischen Daten geprüft.
 - `.xlsx` (nur erstes Blatt) nur an einer selbst erzeugten Mappe geprüft, nicht an einer echten Excel-Datei.
+## V1 ¹H-Vorhersage (22. Dezember 2026)
+
+Schale 0 (nur das Atom) wird nicht mehr verwendet; Vorwert ist eine Inkrementregel (`nmr/increments.py`), die Schalen
+1–4 werden dagegen abgewogen. Die Tabelle behält Einzelwerte, `n` zählt Moleküle (81 496 Schlüssel, 0,65 MB).
+
+**Kreuzvalidierung** an ganzen Molekülen (NMRShiftDB2, 17 256 Moleküle, 5 Teile nach InChIKey, 114 285 C mit H;
+Referenz je C: Median aller gemessenen Werte, Lösungsmittel gemischt). Schale = größte, die das alte Verfahren traf:
+
+| Schale (alt) | n | MAE vorher → nachher (ppm) | Median | Anteil > 0,5 ppm |
+|---|---|---|---|---|
+| 0 | 586 | 1,359 → 0,879 | 1,25 → 0,68 | 78,3 → 57,0 % |
+| 1 | 5 820 | 0,643 → 0,549 | 0,48 → 0,38 | 48,5 → 40,6 % |
+| 2 | 21 446 | 0,384 → 0,345 | 0,25 → 0,21 | 25,4 → 22,4 % |
+| 3 | 26 744 | 0,264 → 0,239 | 0,15 → 0,13 | 14,0 → 12,2 % |
+| 4 | 59 689 | 0,140 → 0,139 | 0,06 → 0,07 | 5,5 → 5,3 % |
+| alle | 114 285 | **0,246 → 0,226** | 0,111 → 0,106 | **13,8 → 12,2 %** |
+
+Gewählt wurde aus verglichenen Varianten (Gewicht n/(n+k), streuungsabhängig, Mindestzahl 1 oder 2, Begrenzung von
+Einzelwerten). Die Inkrementregeln allein sind schlechter als der Gruppenmedian aus `bereiche.json` (MAE 0,46 gegen
+0,28 ppm); als Vorwert der Abwägung macht die Wahl keinen messbaren Unterschied. Die angegebene Streuung ist mindestens
+der 68-%-Fehler je Schale (1: 0,8; 2: 0,45; 3: 0,27; 4: 0,15; ohne Tabelle 0,5 ppm).
+
+**Publizierte Lagen in CDCl3** (`tests/test_h_predict.py`, Fulmer 2010 und übliche Literaturwerte): 69 Lagen, MAE
+0,09 ppm, größter Fehler 0,43 ppm. Nicht unabhängig: die meisten dieser Stoffe stehen auch in NMRShiftDB2.
+**Grenze:** Chloroform 7,82 statt 7,26 ppm (keine Messung in der Tabelle, Shoolery bei drei Halogenen nicht additiv).
+
+**Strukturprüfung wie R3** (10 Stoffe, gemessene ¹H/¹³C, je 4 neu gewählte Isomere, vorher und nachher gleich):
+richtige Struktur vor zwei Isomeren 9/10 → 9/10 (nur Abweichung 10/10 → 10/10), Paare 39/40 → 39/40, Widersprüche der
+richtigen Strukturen unverändert.

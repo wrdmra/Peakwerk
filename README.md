@@ -71,6 +71,9 @@ orange über das gemessene. Je H-Umgebung ein Multiplett 1. Ordnung bei der Mess
 und meta 1,8 Hz, Vinyl, Aldehyd); OH/NH/SH sind breite Singuletts ohne Kopplung. Die Höhe folgt dem gemessenen
 Integral je H. Die Maus über einem Multiplett zeigt Umgebung, δ, H-Zahl und Aufspaltung. Es ist eine grobe
 Vorhersage (δ im Mittel ±0,3 ppm, keine Spinsystem-Rechnung): bei Δν/J < 3 steht der Hinweis „höhere Ordnung“.
+Die ¹H-Tabelle am Molekül nennt je Signal Streuung und Quelle (Schalentabelle, Inkrementregel, Gruppenmedian,
+Bereichsmitte). Endständiges =CH2 mit zwei verschiedenen H ergibt zwei Signale (J trans 17, cis 10, geminal 1,5 Hz);
+OH/NH sind als breit und lösungsmittelabhängig mit „≈“ gekennzeichnet.
 
 ## Substanzdatenbank und Fremdsignale (Strg+Umschalt+D)
 
