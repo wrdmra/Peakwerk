@@ -249,10 +249,6 @@ def test_calibration_survives_reevaluation(tmp_path):
 LANGER_NAME = "Ibuprofen_HRMS_ESI_positiv_2026-12-17_Messung_Nr_0042_final"
 
 
-def _passt(area):
-    return area.widget().minimumSizeHint().width() <= area.viewport().width()
-
-
 def test_langer_dateiname_sprengt_seitenleiste_nicht(tmp_path):
     """Ein langer Dateiname ohne Leerzeichen darf die rechte Spalte nie breiter machen (MS-Reiter und alle Infokarten)."""
     from peakwerk import ui
