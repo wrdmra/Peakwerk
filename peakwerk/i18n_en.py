@@ -2059,12 +2059,12 @@ EN.update({
 
 # Proben vergleichen, Dateien aus Archiven (V3)
 EN.update({
-    'Proben vergleichen (DLS, UV/Vis, IR, Fluoreszenz) …': 'Compare samples (DLS, UV/Vis, IR, fluorescence) …',
+    'Proben vergleichen (alle Methoden) …': 'Compare samples (all methods) …',
     'Proben vergleichen': 'Compare samples', 'Spektren wählen': 'Choose spectra', 'Mehrere Proben': 'Several samples',
     'Mehrere Dateien derselben Methode: {a}. Vergleichen oder einzeln öffnen?':
         'Several files of the same method: {a}. Compare them or open one by one?',
     'Vergleichen': 'Compare', 'Einzeln öffnen': 'Open one by one',
-    'Keine DLS-, UV/Vis-, IR- oder Fluoreszenzdatei erkannt.': 'No DLS, UV/Vis, IR or fluorescence file recognised.',
+    'Keine vergleichbare Datei sicher erkannt.': 'No comparable file recognised with certainty.',
     'Doppelklick: umbenennen; Haken: einblenden. Die erste Probe ist die Vergleichsbasis.':
         'Double-click: rename; tick: show. The first sample is the reference.',
     'keine': 'none', 'Wert an einer Stelle': 'value at a position', 'Normieren': 'Normalise', 'bei': 'at',
@@ -2850,3 +2850,52 @@ EN.update({
     'Rurack, Spieles, Anal. Chem. 2011, 83, 1232: verdünnt in Ethanol, relativ zu Chininsulfat (SRM 936a) über Transferstandards. Nur die Zusammenfassung eingesehen; Anregungswellenlänge dort nicht genannt (innerhalb der Absorptionsbande anregen). Emission spektral korrigieren.': 'Rurack, Spieles, Anal. Chem. 2011, 83, 1232: dilute solution in ethanol, relative to quinine sulfate (SRM 936a) via transfer standards. Only the abstract was seen; it states no excitation wavelength (excite within the absorption band). Correct the emission spectrally.',
     'Umstritten: 0,048 ± 0,002 % (Semonin et al., J. Phys. Chem. Lett. 2010, 1, 2445, absolut), 0,11 % (Hatami et al., Nanoscale 2015, 7, 133, absolut), ältere Angaben bis 0,5 %. Gewählt: Semonin. Nur Zusammenfassungen eingesehen, Anregungswellenlänge nicht geprüft. Φ damit um mindestens den Faktor 2 unsicher.': 'Disputed: 0.048 ± 0.002 % (Semonin et al., J. Phys. Chem. Lett. 2010, 1, 2445, absolute), 0.11 % (Hatami et al., Nanoscale 2015, 7, 133, absolute), older reports up to 0.5 %. Chosen: Semonin. Only abstracts were seen, excitation wavelength not checked. Φ is therefore uncertain by at least a factor of 2.',
 })
+
+
+# Vergleich für alle Methoden (W6)
+EN.update({
+    'Kurven': 'Curves', 'Kennwert gegen Größe': 'Value against quantity', 'Kennwert': 'Value',
+    'Größe je Probe': 'Quantity per sample', 'Größe': 'Quantity', 'Name der Größe': 'Name of the quantity',
+    'Frei': 'Custom', 'Zeit': 'Time', 'Temperatur': 'Temperature', 'Konzentration': 'Concentration',
+    'Werte eintragen …': 'Enter values …', 'Aus Dateinamen vorschlagen …': 'Suggest from file names …',
+    'Zahl mit Einheit aus dem Namen vorbelegen; übernommen wird erst nach OK':
+        'Prefill number with unit from the name; applied only after OK',
+    'Aus den Namen ist kein Wert mit passender Einheit zu erkennen. Bitte selbst eintragen.':
+        'No value with a matching unit found in the names. Please enter the values yourself.',
+    'Vorschlag aus den Dateinamen: bitte prüfen, übernommen wird erst mit OK.':
+        'Suggestion from the file names: please check; applied only with OK.',
+    'Keine Zahl: {a}': 'Not a number: {a}',
+    'keine Gerade': 'no line', 'Gerade, ungewichtet': 'Line, unweighted',
+    'Gerade, gewichtet (1/SEM²)': 'Line, weighted (1/SEM²)', 'gewichtet (1/SEM²)': 'weighted (1/SEM²)',
+    'ungewichtet': 'unweighted', '1/SEM²': '1/SEM²',
+    'Gerade {kind}, n = {n}: Steigung = {a}; Achsenabschnitt = {b}; R² = {r}. ± Standardfehler aus der Streuung um die Gerade.':
+        'Line {kind}, n = {n}: slope = {a}; intercept = {b}; R² = {r}. ± standard error from the scatter about the line.',
+    'Ausgleichsgerade erst ab 3 Punkten.': 'Fit line needs at least 3 points.',
+    'Ausgleichsgerade braucht verschiedene Werte der Größe.': 'Fit line needs different values of the quantity.',
+    'Gewichtet nur, wenn jeder Punkt eine Standardabweichung hat (Gruppen mit n ≥ 2).':
+        'Weighted fit only if every point has a standard deviation (groups with n ≥ 2).',
+    'Fehlerbalken: Standardabweichung der Gruppe.': 'Error bars: standard deviation of the group.',
+    'Ohne Punkt (keine oder uneinheitliche Größe, Kennwert nicht bestimmbar): {a}':
+        'No point (quantity missing or differing, value not determinable): {a}',
+    'Größe je Probe eintragen (rechts), dann erscheinen hier die Punkte.':
+        'Enter the quantity per sample (right); the points then appear here.',
+    'Bei verschiedener Strahlung nicht vergleichbar: d auftragen.': 'Not comparable with different radiation: plot d.',
+    'Steigung': 'Slope', 'Achsenabschnitt': 'Intercept', 'Gewichtung': 'Weighting',
+    'Auswertung': 'Analysis', 'Strahlung (falls nicht in der Datei)': 'Radiation (if not in the file)',
+    'Laser (falls nicht in der Datei)': 'Laser (if not in the file)',
+    'Einheit (falls nicht in der Datei)': 'Unit (if not in the file)',
+    'Einwaage der gewählten Proben (ohne Auswahl: aller); 0 = unbekannt bzw. Signal schon in W/g':
+        'Sample mass of the selected samples (none selected: all); 0 = unknown or signal already in W/g',
+    'Datei ist eine {a}-Messung: TGA und DSC werden getrennt verglichen.':
+        'This file is a {a} measurement: TGA and DSC are compared separately.',
+    'Verschiedene Signaleinheiten auf einer Achse: normiert vergleichen.':
+        'Different signal units on one axis: compare normalised.',
+    'Verschiedene Strahlung: 2θ-Werte nicht vergleichbar, in d oder Q vergleichen.':
+        'Different radiation: 2θ values are not comparable; compare in d or Q.',
+    'CV: keine Mittelkurve (Strom ist keine Funktion von E); Kennwerte werden gemittelt.':
+        'CV: no mean curve (current is not a function of E); values are averaged.',
+    'Stärkste Bande / cm⁻¹': 'Strongest band / cm⁻¹', 'Rest / %': 'Residue / %', 'Fläche / %': 'Area / %',
+    'DTG-Max / °C': 'DTG max / °C', 'Kristallit / nm': 'Crystallite / nm',
+    'Wärmestrom / W/g': 'Heat flow / W/g', 'Wärmestrom / mW': 'Heat flow / mW',
+})
+EN.update({'Δ ' + a: 'Δ ' + EN.get(a, a) for a in ('Stärkste Bande / cm⁻¹', 'Kristallit / nm', 'Rest / %', 'Fläche / %', 'DTG-Max / °C')})

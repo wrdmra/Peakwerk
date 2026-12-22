@@ -666,3 +666,13 @@ Gemessen mit `tests/test_ordner.py` (offscreen, Windows 11, lokale SSD): 5000 JC
 und Fundliste aufbauen 7 s, Rückkehr zur Oberfläche nach 0,5 s, größte Pause der Ereignisschleife 0,3 s. Inhalt und
 Änderungszeiten bleiben gleich. Nicht geprüft: Netzlaufwerke, echte OneDrive-Platzhalter (nur das Dateiattribut
 nachgestellt) und laufende Geräteaufnahmen beim Beobachten.
+
+## W6 Vergleich für alle Methoden (22. Dezember 2026)
+
+- Kennwerte: je Methode (PXRD, Raman, CD, TGA, DSC, HPLC/GC, CV) an künstlichen Dateien gleich den Werten des
+  Einzelreiters (`tests/test_vergleich_methoden.py`). Nicht an echten Messreihen geprüft.
+- Ausgleichsgerade ungewichtet und gewichtet (1/SEM²) gegen `numpy.polyfit(..., cov=True)` (gleiche Gewichte).
+- Neuzeichnen mit 20 Proben zu je 5000 Punkten (offscreen, Fenster 1280×760, Median aus 5): UV/Vis vorher 176 ms,
+  nachher 75 ms; PXRD 106, Raman 111, CD 91, TGA 118, DSC 79, HPLC/GC 70, CV 94 ms (versetzt 92 bis 128 ms). Vor der
+  Umstellung auf 1-px-Stifte bei vielen Punkten: 180 bis 755 ms (Zeit fast ganz in `QPainter.drawPath`).
+  Erstes Laden der 20 Dateien: 1,5 bis 3,9 s.

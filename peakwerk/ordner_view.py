@@ -15,6 +15,7 @@ WAIT_MS = 500  # so lange darf der Suchlauf wie ein normales Öffnen wirken, dan
 POLL_MS = 10_000
 # shortcut: so viele Dateien je vergleichbarer Methode werden vorangehakt (Vergleich bleibt lesbar), bei Bedarf einstellbar
 MAX_COMPARE = 12
+COMPARABLE = {*vergleich.METHODS, "thermal"}  # TGA/DSC ist ein Reiter, im Vergleich aber zwei Methoden
 
 
 def classes() -> dict:
@@ -120,9 +121,12 @@ def open_chosen(window, chosen: list[tuple[Path, str]]) -> None:
         groups.setdefault(method, []).append(path)
     for path in groups.pop("session", [])[:1]:  # zuerst: Laden ersetzt alle Reiter (fragt vorher)
         window.load(path)
+    if len(groups.get("thermal", [])) > 1:
+        for path in groups.pop("thermal"):
+            groups.setdefault(_thermal_kind(path), []).append(path)
     with tabelle_view.batch():
         for method, paths in groups.items():
-            if len(paths) > 1 and method in vergleich.METHODS:
+            if method in ("tga", "dsc") or len(paths) > 1 and method in vergleich.METHODS:
                 window.compare(method, paths)
                 if method in window.vergleich:
                     view = window._compare_window().view(method)
@@ -131,6 +135,14 @@ def open_chosen(window, chosen: list[tuple[Path, str]]) -> None:
                 continue
             for path in paths:
                 _open_one(window, path, method)
+
+
+def _thermal_kind(path: Path) -> str:
+    try:
+        vergleich.load("dsc", path)
+        return "dsc"
+    except (OSError, ValueError):
+        return "tga"  # auch Unlesbares: der Vergleich meldet es
 
 
 def _open_one(window, path: Path, method: str) -> None:
@@ -160,7 +172,7 @@ class FolderDialog(QtWidgets.QDialog):
         taken: dict[str, int] = {}
         self.on = []
         for f in self.funde:  # vorangehakt: sicher erkannt, je nicht vergleichbarer Methode nur die erste
-            limit = MAX_COMPARE if f.method in vergleich.METHODS else 1
+            limit = MAX_COMPARE if f.method in COMPARABLE else 1
             on = f.sure and f.method is not None and taken.get(f.method, 0) < limit
             self.on.append(on)
             if on:
@@ -226,9 +238,9 @@ class FolderDialog(QtWidgets.QDialog):
         if method is None or method == "session":
             return text
         checked = sum(self.on[i] for i in rows)
-        if checked > 1 and method in vergleich.METHODS:
+        if checked > 1 and method in COMPARABLE:
             text += " · " + tr("{a} werden verglichen").format(a=checked)
-        elif len(rows) > 1 and method not in vergleich.METHODS:
+        elif len(rows) > 1 and method not in COMPARABLE:
             text += " · " + tr("eine auswählen")
         view = next(v for v in self.window_.views if isinstance(v, classes()[method]))
         source = self.window_._source(view)
@@ -279,7 +291,7 @@ class FolderDialog(QtWidgets.QDialog):
 
     def _check(self, i: int, on: bool) -> None:
         self.on[i] = on and self.methods[i] is not None
-        if self.on[i] and self.methods[i] not in vergleich.METHODS:
+        if self.on[i] and self.methods[i] not in COMPARABLE:
             for j, m in enumerate(self.methods):
                 if j != i and m == self.methods[i]:
                     self.on[j] = False

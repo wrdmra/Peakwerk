@@ -1,0 +1,136 @@
+"""Kennwert gegen eine Größe je Probe (Zeit, Temperatur, Konzentration, pH) ohne GUI: Vorschlag aus dem Dateinamen,
+Punkte je Probe bzw. Gruppe und eine Ausgleichsgerade mit Unsicherheit."""
+
+from __future__ import annotations
+
+import math
+import re
+from typing import NamedTuple
+
+import numpy as np
+
+from . import vergleich
+from .i18n import tr
+
+# Art → (Beschriftung, Einheiten mit Faktor zur ersten); Einheiten einer Familie lassen sich umrechnen
+KINDS = {"time": ("Zeit", ({"min": 1.0, "s": 1 / 60, "h": 60.0, "d": 1440.0},)),
+         "temp": ("Temperatur", ({"°C": 1.0, "K": 1.0},)),
+         "conc": ("Konzentration", ({"mM": 1.0, "M": 1000.0, "µM": 1e-3, "nM": 1e-6},
+                                    {"mg/mL": 1.0, "µg/mL": 1e-3, "g/L": 1.0})),
+         "ph": ("pH", ({"": 1.0},)),
+         "free": ("Frei", ())}
+MIN_FIT = 3
+_NUMBER = r"(\d+(?:[.,]\d+)?)"
+
+
+def units(kind: str) -> list[str]:
+    return [u for family in KINDS[kind][1] for u in family]
+
+
+def axis_label(q: dict) -> str:
+    kind = q.get("kind", "time")
+    name = q.get("name") if kind == "free" else KINDS.get(kind, KINDS["time"])[0]
+    unit = q.get("unit", "")
+    return (name if kind == "free" and name else tr(name or "Größe")) + (f" / {unit}" if unit else "")
+
+
+def suggest(name: str, kind: str, unit: str) -> float | None:
+    """Zahl mit passender Einheit aus dem Namen, umgerechnet in ``unit``; None, wenn nichts Eindeutiges dasteht."""
+    name = name.replace("uM", "µM").replace("ug/", "µg/").replace("μ", "µ")
+    if kind == "ph":
+        found = [float(m[1].replace(",", ".")) for m in re.finditer(rf"(?i)(?<![a-z])ph[ _-]?{_NUMBER}", name)]
+    else:
+        family = next((f for f in KINDS[kind][1] if unit in f), {unit: 1.0} if unit else {})
+        if not family:
+            return None
+        alt = "|".join(re.escape(u) for u in sorted(family, key=len, reverse=True))
+        found = []
+        for m in re.finditer(rf"(?<![\d.,]){_NUMBER}[ _]?({alt})(?![A-Za-z0-9/])", name):
+            v, u = float(m[1].replace(",", ".")), m[2]
+            if kind == "temp":
+                v += {("K", "°C"): -273.15, ("°C", "K"): 273.15}.get((u, unit), 0.0)
+                found.append(v)
+            else:
+                found.append(v * family[u] / family[unit])
+    return found[0] if len(found) == 1 else None
+
+
+def convert(value: float, kind: str, old: str, new: str) -> float | None:
+    """Wert beim Einheitenwechsel umrechnen; None, wenn die Einheiten nicht zusammenpassen."""
+    if kind == "temp" and {old, new} <= {"°C", "K"}:
+        return value + (273.15 if (old, new) == ("°C", "K") else -273.15 if (old, new) == ("K", "°C") else 0.0)
+    family = next((f for f in KINDS[kind][1] if old in f and new in f), None)
+    return value * family[old] / family[new] if family else None if KINDS[kind][1] else value
+
+
+class Point(NamedTuple):
+    name: str
+    x: float
+    y: float
+    sd: float | None
+    n: int
+
+
+def points(method: str, entries: list[dict], column: int, lo: float = 0.0,
+           apart: set[int] = frozenset()) -> tuple[list[Point], list[str]]:
+    """Je Gruppe (Mittelwert ± SD) bzw. einzelner Probe ein Punkt, nach der Größe geordnet. ``entries`` tragen ``q``.
+    Zweiter Wert: Namen, die fehlen (keine Größe, Größe in der Gruppe uneinheitlich, Kennwert nicht bestimmbar)."""
+    out, skipped = [], []
+    for group, members in vergleich.grouped(entries):
+        used = [e for e in members if e["on"]]
+        if not used:
+            continue
+        label = group or used[0]["name"]
+        qs = {e.get("q") for e in used}
+        stat = vergleich.group_stats(method, members, lo, apart)[1][column]
+        if len(qs) != 1 or None in qs or stat.mean is None:
+            skipped.append(label)
+            continue
+        out.append(Point(label, float(qs.pop()), stat.mean, stat.sd, stat.n))
+    return sorted(out, key=lambda p: p.x), skipped
+
+
+class Line(NamedTuple):
+    slope: float
+    slope_sd: float
+    intercept: float
+    intercept_sd: float
+    r2: float | None  # None, wenn alle y gleich sind
+    n: int
+    weighted: bool
+
+
+def line(pts: list[Point], weighted: bool = False) -> Line | str:
+    """Ausgleichsgerade y = a·x + b; ein Text, wenn keine angegeben werden kann. Gewichtet mit 1/s², s = SD/√n des
+    Mittelwerts (nur wenn jeder Punkt eine SD > 0 hat). Unsicherheiten aus der Streuung um die Gerade (n − 2)."""
+    n = len(pts)
+    if n < MIN_FIT:
+        return "Ausgleichsgerade erst ab 3 Punkten."
+    x, y = np.array([p.x for p in pts]), np.array([p.y for p in pts])
+    if len(set(x.tolist())) < 2:
+        return "Ausgleichsgerade braucht verschiedene Werte der Größe."
+    if weighted:
+        if any(not p.sd for p in pts):
+            return "Gewichtet nur, wenn jeder Punkt eine Standardabweichung hat (Gruppen mit n ≥ 2)."
+        w = np.array([p.n / p.sd ** 2 for p in pts])
+    else:
+        w = np.ones(n)
+    xm, ym = np.average(x, weights=w), np.average(y, weights=w)
+    sxx = float(np.sum(w * (x - xm) ** 2))
+    a = float(np.sum(w * (x - xm) * (y - ym))) / sxx
+    b = float(ym - a * xm)
+    res = float(np.sum(w * (y - a * x - b) ** 2))
+    syy = float(np.sum(w * (y - ym) ** 2))
+    s2 = res / (n - 2)
+    return Line(a, math.sqrt(s2 / sxx), b, math.sqrt(s2 * (1 / float(w.sum()) + xm ** 2 / sxx)),
+                1 - res / syy if syy > 0 else None, n, weighted)
+
+
+def line_values(fit: Line) -> tuple[str, str, str]:
+    """(Steigung ± u, Achsenabschnitt ± u, R²) als Text."""
+    from .wiederholung import Stat, fmt
+
+    def one(v: float, u: float) -> str:
+        return fmt(Stat(v, u, 2), ".4g", count=False) if u else f"{v:.4g} ± 0"
+
+    return one(fit.slope, fit.slope_sd), one(fit.intercept, fit.intercept_sd), "–" if fit.r2 is None else f"{fit.r2:.4f}"

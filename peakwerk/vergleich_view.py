@@ -1,34 +1,74 @@
-"""Fenster „Proben vergleichen“: je Methode (DLS, UV/Vis, IR, Fluoreszenz) Kurven übereinander und eine
-Wertetabelle mit Differenz zur ersten Probe. Der Zustand liegt in ``window.vergleich`` und wandert in die Sitzung."""
+"""Fenster „Proben vergleichen“: je Methode Kurven übereinander oder versetzt, eine Wertetabelle mit Differenz zur
+ersten Probe und ein Kennwert gegen eine Größe je Probe. Der Zustand liegt in ``window.vergleich`` (Sitzung)."""
 
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 
 import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
-from . import i18n, tabelle, ui, vergleich, wiederholung
+from . import i18n, tabelle, trend, ui, vergleich, wiederholung
 from .i18n import tr, KeyComboBox
 from .ir import core as irc
 from .nmr.view import _fill, _table
 from .plot import make_plot
+from .trend_view import TrendPanel, enter_values
 
 # Okabe-Ito: auch bei Farbfehlsichtigkeit unterscheidbar (Gelb wäre auf Weiß zu blass). Ab der achten Probe
 # zusätzlich gestrichelt.
 COLORS = ("#0072b2", "#d55e00", "#009e73", "#cc79a7", "#e69f00", "#56b4e9", "#000000")
-XLABEL = {"dls": "Partikeldurchmesser / nm", "uv": "λ / nm", "ir": "Wellenzahl / cm⁻¹", "pl": "λ / nm"}
+XLABEL = {"dls": "Partikeldurchmesser / nm", "uv": "λ / nm", "ir": "Wellenzahl / cm⁻¹", "pl": "λ / nm",
+          "xrd": "2θ / °", "raman": "Raman-Verschiebung / cm⁻¹", "cd": "λ / nm", "tga": "T / °C", "dsc": "T / °C",
+          "chrom": "t / min", "cv": "E / V"}
 # Achsenwahl je Methode: (Schlüssel, Beschriftung); der erste ist die Vorgabe
 _NM_AXIS = (("nm", "Wellenlänge / nm"), ("eV", "Energie / eV"), ("cm-1", "Wellenzahl / cm⁻¹"))
-X_AXES = {"uv": _NM_AXIS, "pl": _NM_AXIS, "ir": (("cm-1", "Wellenzahl / cm⁻¹"), ("um", "Wellenlänge / µm"))}
+_TEMP_AXIS = (("C", "T / °C"), ("K", "T / K"), ("time", "Zeit / min"))
+X_AXES = {"uv": _NM_AXIS, "pl": _NM_AXIS, "ir": (("cm-1", "Wellenzahl / cm⁻¹"), ("um", "Wellenlänge / µm")),
+          "xrd": (("2theta", "2θ / °"), ("d", "d / Å"), ("Q", "Q / Å⁻¹")),
+          "raman": (("cm-1", "Raman-Verschiebung / cm⁻¹"), ("nm", "Wellenlänge / nm")),
+          "tga": _TEMP_AXIS, "dsc": _TEMP_AXIS, "chrom": (("min", "t / min"), ("s", "t / s")),
+          "cv": (("V", "E / V"), ("mV", "E / mV"))}
 Y_AXES = {"uv": (("A", "Absorption A"), ("T", "Transmission %T"), ("eps", "ε / L mol⁻¹ cm⁻¹")),
-          "ir": (("T", "Transmission %"), ("A", "Absorption A"))}
-UNITS = {"dls": "nm", "uv": "nm", "ir": "cm⁻¹", "pl": "nm"}
+          "ir": (("T", "Transmission %"), ("A", "Absorption A")),
+          "xrd": (("int", "Counts"), ("norm", "normiert (max = 100)"), ("sqrt", "√Counts"), ("log", "logarithmisch")),
+          "raman": (("int", "Intensität a. u."), ("norm", "normiert")),
+          "cd": tuple(vergleich.cd.Y_UNITS.items()),
+          "tga": (("percent", "Masse / %"), ("mg", "Masse / mg")),
+          "dsc": (("W/g", "Wärmestrom / W/g"), ("mW", "Wärmestrom / mW")),
+          "chrom": (("int", "Signal (wie Datei)"), ("norm", "normiert (max = 100)")),
+          "cv": (("auto", "I (automatisch)"), ("A", "I / A"), ("mA", "I / mA"), ("uA", "I / µA"), ("nA", "I / nA"),
+                 ("mA/cm2", "Stromdichte / mA cm⁻²"))}
+UNITS = {"dls": "nm", "uv": "nm", "ir": "cm⁻¹", "pl": "nm", "xrd": "°", "raman": "cm⁻¹", "cd": "nm", "tga": "°C",
+         "dsc": "°C", "chrom": "min", "cv": "V"}
 TABLE_WORDS = {"neu", "fehlt", "Mittelwert ± SD", vergleich.OUT, vergleich.OUTLIER, "Wiederholt",
                *wiederholung.REPEAT.values()}
-AT = {"dls": 100.0, "uv": 400.0, "ir": 1700.0, "pl": 500.0}
+AT = {"dls": 100.0, "uv": 400.0, "ir": 1700.0, "pl": 500.0, "xrd": 30.0, "raman": 1000.0, "cd": 220.0, "tga": 100.0,
+      "dsc": 100.0, "chrom": 5.0, "cv": 0.0}
+# Einstellungen, die Werte ändern: (Schlüssel, Beschriftung, Art). Art: Liste = Auswahl, "text" = frei wählbar,
+# bool = Haken, (Stellen, Min, Max, Einheit) = Zahl. Vorgaben in ``vergleich.DEFAULTS``.
+SETTINGS = {
+    "xrd": (("anode", "Strahlung (falls nicht in der Datei)", list(vergleich.xrd.ANODES)),
+            ("min_rel", "min. Intensität", (1, 0.1, 50, " %")), ("instr", "Gerätebreite", (3, 0, 1, " °")),
+            ("k", "Scherrer K", (2, 0.5, 1.5, ""))),
+    "raman": (("laser", "Laser (falls nicht in der Datei)", (1, 0, 2000, " nm")),
+              ("use_base", "Basislinie abziehen (Fluoreszenz)", bool), ("width", "Fensterbreite", (0, 20, 2000, " cm⁻¹")),
+              ("lo", "Banden ab", (0, 0, 4000, " cm⁻¹")), ("rel", "Prominenz", (2, 0.01, 0.9, ""))),
+    "cd": (("unit", "Einheit (falls nicht in der Datei)", vergleich.cd.UNITS),
+           ("conc", "Konzentration", (3, 0, 1e6, " µmol/L")), ("d", "Schichtdicke", (3, 0.001, 10, " cm")),
+           ("lo", "Auswerten ab", (0, 150, 1000, " nm")), ("rel", "Prominenz", (2, 0.01, 0.9, ""))),
+    "tga": (("min_loss", "min. Stufe", (1, 0.1, 50, " %")),),
+    "dsc": (("rate", "Heizrate", (1, 0.1, 200, " K/min")), ("endo_up", "endotherm nach oben", bool),
+            ("rel", "Peakhöhe", (2, 0.01, 0.9, ""))),
+    "chrom": (("t_from", "Peaks ab", (2, 0, 1000, " min")), ("t_to", "bis", (2, 0, 1000, " min")),
+              ("min_pct", "min. Fläche", (2, 0, 10, " %")), ("snr", "S/N", (0, 3, 1000, ""))),
+    "cv": (("ref", "E1/2 (Fc)", (3, -5, 5, " V")), ("ref_name", "Bezug", "text"), ("cycle", "Zyklus", (0, 1, 100, "")),
+           ("rel", "Peakhöhe", (2, 0.01, 0.9, "")), ("area", "Elektrodenfläche", (4, 0, 1000, " cm²")),
+           ("conv", "Konvention", ["iupac", "us"])),
+}
 
 
 def classify(window, path: Path) -> str | None:
@@ -40,28 +80,39 @@ def classify(window, path: Path) -> str | None:
         return None
     views = tabelle_view.views()
     current = None if window.pages.currentIndex() == 0 else window.tabs.currentWidget()
+    sure = True  # die neu aufgenommenen Methoden nur bei sicherer Erkennung
     if rez := tabelle.lookup(path):
         method = rez["method"]
     elif path.suffix.lower() in tabelle.SUFFIXES and app.sniffed(path) is None and not (path.parent / "acqus").is_file():
         # nicht ``_target``: das schickt jede CSV ohne offenen Reiter zum IR, erst der Tabellendialog korrigiert das
         try:
             text = tabelle.lines(path)
-            rez = next((r for t in tabelle_view.templates() if (r := tabelle.from_template(text, t))), None) \
-                or tabelle.guess(text, next((m for m, cls in views.items() if isinstance(current, cls)), None))
+            rez = next((r for t in tabelle_view.templates() if (r := tabelle.from_template(text, t))), None)
+            if rez is None:
+                rez = tabelle.guess(text, next((m for m, cls in views.items() if isinstance(current, cls)), None))
+                sure = rez["named"] == rez["method"] or path.suffix.lower() == ".xy"
             method = rez["method"]
         except (OSError, ValueError, IndexError):
             return None
     else:
         target = window._target(path, current)
         method = next((m for m, cls in views.items() if cls is target), None)
+        sure = app.sniffed(path) is target or path.suffix.lower() == ".xy"
+    if method not in ("dls", "uv", "ir", "pl") and not sure:
+        return None
+    if method == "thermal":  # TGA oder DSC nach der Kopfzeile, sonst nicht anbieten
+        try:
+            method = vergleich.thermal.read(path)[1].lower()
+        except (OSError, ValueError):
+            return None
     return method if method in vergleich.METHODS else None
 
 
-def choose_spectra(parent, path: Path, names: list[str]) -> list[str] | None:
+def choose_spectra(parent, path: Path, names: list[str], on: list[str] | None = None) -> list[str] | None:
     """Welche Spektren einer Datei mit mehreren? ``None`` bei Abbruch."""
     d = QtWidgets.QDialog(parent, windowTitle=tr("Spektren wählen"))
     lst = QtWidgets.QListWidget()
-    on = vergleich.preselected(names)
+    on = vergleich.preselected(names) if on is None else on
     for n in names:
         it = QtWidgets.QListWidgetItem(n)
         it.setFlags(it.flags() | QtCore.Qt.ItemFlag.ItemIsUserCheckable)
@@ -118,10 +169,14 @@ class CompareView(QtWidgets.QWidget):
         super().__init__()
         self.dialog, self.method, self.state = dialog, method, state
         self._cache: dict[tuple, tuple] = {}
+        self._vals: dict[tuple, list] = {}
+        self._labels: list[tuple] = []  # Namen an den Kurven (Versatz)
         self.curves: list[tuple[str, np.ndarray, np.ndarray]] = []  # sichtbare Proben (Name, x, y) wie geladen
 
         self.plot, self.vb = make_plot(tr(XLABEL[method]))
         self.vb.invertX(method == "ir")
+        self.vb.sigRangeChanged.connect(lambda *_: self._place_labels())
+        self.vb.sigResized.connect(lambda *_: self._place_labels())
         item = self.plot.getPlotItem()
         item.showAxis("left")
         if method == "dls":
@@ -162,7 +217,7 @@ class CompareView(QtWidgets.QWidget):
             combo.activated.connect(lambda _: self._by_user())
             setattr(self, attr, combo)
             form.addRow(label, combo)
-        if method in X_AXES:
+        if method in X_AXES or method in Y_AXES:
             form.addRow(ui.auto_button(self))
             self.auto_axes_button.clicked.connect(lambda: self.state.__setitem__("axes_by_user", False))
         if method == "uv":
@@ -209,6 +264,8 @@ class CompareView(QtWidgets.QWidget):
         self.at.valueChanged.connect(lambda v: self._set("at", v))
         self.offset.valueChanged.connect(lambda v: self._set("offset", v))
 
+        settings = self._settings_form() if method in SETTINGS else None
+
         self.repeat = ui.choice(tuple(wiederholung.REPEAT.items()),
                                 "Was in der Gruppe der gewählten Probe wiederholt wurde")
         self.repeat.activated.connect(lambda _: self._set_repeat())
@@ -229,28 +286,38 @@ class CompareView(QtWidgets.QWidget):
         move = QtWidgets.QHBoxLayout()
         move.addWidget(ui.button("Nach oben", lambda: self.move_sample(-1)))
         move.addWidget(ui.button("Nach unten", lambda: self.move_sample(1)))
-        side = ui.inspector(
-            ui.column(ui.button("Dateien hinzufügen …", self.dialog.add_dialog, primary=True), self.list, move,
-                      ui.button("Entfernen", self.remove_sample)),
-            ui.Section("Wiederholmessungen", groups),
-            ui.Section("Darstellung", form),
-            ui.Section("Export", ui.column(ui.button("Bild exportieren …", self.export_image),
-                                           ui.button("Tabelle exportieren (CSV) …", self.export_table))))
+        sections = [ui.column(ui.button("Dateien hinzufügen …", self.dialog.add_dialog, primary=True), self.list, move,
+                              ui.button("Entfernen", self.remove_sample))]
+        if settings:
+            sections.append(ui.Section("Auswertung", settings))
+        if method in vergleich.COLUMNS:
+            sections.append(ui.Section("Größe je Probe", self._quantity_form()))
+        sections += [ui.Section("Wiederholmessungen", groups), ui.Section("Darstellung", form),
+                     ui.Section("Export", ui.column(ui.button("Bild exportieren …", self.export_image),
+                                                    ui.button("Tabelle exportieren (CSV) …", self.export_table)))]
+        side = ui.inspector(*sections)
         self.table = _table([""])
         self.info = ui.Hint()
         vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
         vsplit.addWidget(self.plot)
         vsplit.addWidget(ui.column(self.table, self.info))
         vsplit.setSizes([460, 230])
+        left, self.trend = vsplit, None
+        if method in vergleich.COLUMNS:  # IR hat Banden statt Kennwerten je Probe
+            self.trend = TrendPanel(self)
+            left = QtWidgets.QTabWidget()
+            left.addTab(vsplit, tr("Kurven"))
+            left.addTab(self.trend, tr("Kennwert gegen Größe"))
+            self.pages = left
         split = QtWidgets.QSplitter()
-        split.addWidget(vsplit)
+        split.addWidget(left)
         split.addWidget(side)
         split.setStretchFactor(0, 1)
         lay = QtWidgets.QHBoxLayout(self)
         lay.setContentsMargins(8, 6, 0, 0)
         lay.addWidget(split)
         if method in X_AXES and self.samples:  # nur merken: gespeicherte Achsen (Sitzung) bleiben stehen
-            self.file_axes_keys = tabelle.axes(method, tabelle.kopf(Path(self.samples[0]["path"])))
+            self.file_axes_keys = self._file_keys()
         self.rebuild()
 
     def open_ligand(self):
@@ -265,11 +332,144 @@ class CompareView(QtWidgets.QWidget):
         self.state["axes_by_user"] = True
         ui.set_by_user(self, True)
 
+    def _file_keys(self) -> tuple:
+        spalten = tabelle.kopf(Path(self.samples[0]["path"]))
+        if self.method not in ("tga", "dsc"):
+            return tabelle.axes(self.method, spalten)
+        temp = next((c for c in spalten if c.q == "temperature"), None)
+        y = vergleich.thermal.signal_unit(Path(self.samples[0]["path"])) if self.method == "dsc" else None
+        return "K" if temp and temp.unit == "K" else None, y or None
+
     def _file_axes(self) -> None:
         """Achsen nach der ersten Probe; alle Proben werden beim Laden in dieselbe Größe umgerechnet."""
         if self.method in X_AXES and self.samples:
-            keys = tabelle.axes(self.method, tabelle.kopf(Path(self.samples[0]["path"])))
-            ui.file_axes(self, *keys)
+            ui.file_axes(self, *self._file_keys())
+
+    # ------------------------------------------------------------ Einstellungen und Größe je Probe
+
+    def _settings_form(self) -> QtWidgets.QFormLayout:
+        f = QtWidgets.QFormLayout()
+        cfg = vergleich.config(self.method, self.state)
+        self.setting_widgets: dict[str, QtWidgets.QWidget] = {}
+        for key, label, kind in SETTINGS[self.method]:
+            if kind is bool:
+                w = QtWidgets.QCheckBox(label)
+                w.setChecked(bool(cfg[key]))
+                w.toggled.connect(lambda v, k=key: self._set(k, v))
+                f.addRow(w)
+            elif kind == "text":
+                w = KeyComboBox(editable=True)
+                w.addItems(["Fc/Fc⁺", "Ag/AgCl", "SCE", "Ag/Ag⁺", "NHE"])
+                w.setCurrentText(cfg[key])
+                w.currentTextChanged.connect(lambda v, k=key: self._set(k, v.strip()))
+                f.addRow(label, w)
+            elif isinstance(kind, list):
+                w = ui.choice(tuple((v, {"iupac": "IUPAC (anodisch positiv)", "us": "US (kathodisch positiv)"}.get(v, v))
+                                    for v in kind))
+                ui.pick(w, cfg[key])
+                w.currentIndexChanged.connect(lambda _, k=key, c=w: self._set(k, c.currentData()))
+                f.addRow(label, w)
+            else:
+                decimals, lo, hi, suffix = kind
+                w = QtWidgets.QDoubleSpinBox(decimals=decimals, minimum=lo, maximum=hi, suffix=suffix)
+                w.setSingleStep(10 ** -min(decimals, 2))
+                w.setValue(cfg[key])
+                w.valueChanged.connect(lambda v, k=key: self._set(k, v))
+                f.addRow(label, w)
+            self.setting_widgets[key] = w
+        if self.method in ("tga", "dsc"):
+            self.mass = QtWidgets.QDoubleSpinBox(decimals=3, minimum=0, maximum=1000, suffix=" mg")
+            self.mass.setToolTip(tr("Einwaage der gewählten Proben (ohne Auswahl: aller); 0 = unbekannt bzw. Signal "
+                                    "schon in W/g"))
+            self.mass.editingFinished.connect(self._set_mass)
+            f.addRow("Einwaage", self.mass)
+            self.list.currentRowChanged.connect(lambda _: self._show_mass())
+        return f
+
+    def _set_mass(self) -> None:
+        chosen = self._selected() or self.samples
+        if all(abs(s.get("mass", 0.0) - self.mass.value()) < 1e-9 for s in chosen):
+            return
+        for s in chosen:
+            s["mass"] = self.mass.value()
+        self.refresh()
+
+    def _show_mass(self) -> None:
+        i = self.list.currentRow()
+        if 0 <= i < len(self.samples):
+            self.mass.setValue(self.samples[i].get("mass", 0.0))
+
+    def _quantity_form(self) -> QtWidgets.QFormLayout:
+        q = self.state.get("quantity")
+        q = q if isinstance(q, dict) else {}
+        self.q_kind = ui.choice(tuple((k, label) for k, (label, _) in trend.KINDS.items()))
+        ui.pick(self.q_kind, q.get("kind", "time"))
+        self.q_name = QtWidgets.QLineEdit(str(q.get("name", "")), placeholderText=tr("Name der Größe"))
+        self.q_unit = KeyComboBox(editable=True)
+        f = QtWidgets.QFormLayout()
+        f.addRow("Größe", self.q_kind)
+        f.addRow("Name", self.q_name)
+        f.addRow("Einheit", self.q_unit)
+        f.addRow(ui.button("Werte eintragen …", lambda: self.enter_quantity(False)))
+        f.addRow(ui.button("Aus Dateinamen vorschlagen …", lambda: self.enter_quantity(True),
+                           "Zahl mit Einheit aus dem Namen vorbelegen; übernommen wird erst nach OK"))
+        self._quantity_form_layout = f
+        self._fill_units(q.get("unit"))
+        self.q_kind.currentIndexChanged.connect(lambda _: self._quantity_changed(True))
+        self.q_name.editingFinished.connect(self._quantity_changed)
+        self.q_unit.currentTextChanged.connect(lambda _: self._quantity_changed())
+        return f
+
+    def _fill_units(self, unit: str | None = None) -> None:
+        kind = self.q_kind.currentData()
+        self.q_unit.blockSignals(True)
+        self.q_unit.clear()
+        self.q_unit.addItems(trend.units(kind))
+        if unit is not None:
+            self.q_unit.setCurrentText(unit)
+        self.q_unit.blockSignals(False)
+        self._quantity_form_layout.setRowVisible(self.q_name, kind == "free")
+
+    def quantity(self) -> dict:
+        return {"kind": self.q_kind.currentData(), "name": self.q_name.text().strip(),
+                "unit": self.q_unit.currentText().strip()}
+
+    def _quantity_changed(self, new_kind: bool = False) -> None:
+        if new_kind:  # andere Größe: die alten Zahlen gehören nicht dazu
+            self._fill_units()
+            for s in self.samples:
+                s.pop("q", None)
+        old = self.state.get("quantity") or {}
+        unit = self.q_unit.currentText().strip()
+        if not new_kind and old.get("unit") and old["unit"] != unit:  # Werte in die neue Einheit umrechnen
+            kind = self.q_kind.currentData()
+            for s in self.samples:
+                if isinstance(s.get("q"), (int, float)):
+                    s["q"] = trend.convert(s["q"], kind, old["unit"], unit)
+                    if s["q"] is None:
+                        del s["q"]
+        self.state["quantity"] = self.quantity()
+        self.refresh()
+
+    def enter_quantity(self, suggest: bool) -> None:
+        q = self.quantity()
+        current = [s.get("q") for s in self.samples]
+        if suggest:
+            found = [trend.suggest(s["name"], q["kind"], q["unit"]) for s in self.samples]
+            if all(v is None for v in found):
+                self.info.setText(tr("Aus den Namen ist kein Wert mit passender Einheit zu erkennen. Bitte selbst "
+                                     "eintragen."))
+                return
+            current = [v if v is not None else old for v, old in zip(found, current)]
+        values = enter_values(self, [s["name"] for s in self.samples], current, trend.axis_label(q), suggest)
+        if values is None:
+            return
+        for s, v in zip(self.samples, values):
+            s.pop("q", None)
+            if v is not None:
+                s["q"] = v
+        self.state["quantity"] = q
+        self.refresh()
 
     # ------------------------------------------------------------ Proben
 
@@ -281,7 +481,10 @@ class CompareView(QtWidgets.QWidget):
         for p in paths:
             try:
                 names = vergleich.spectrum_names(self.method, p)
-                chosen = choose_spectra(self, p, names) if names else [""]
+                if self.method == "chrom" and names:  # Kanäle: einmal wählen, Vorgabe der erste wie im Reiter
+                    chosen = choose_spectra(self, p, names, names[:1])
+                else:
+                    chosen = choose_spectra(self, p, names) if names else [""]
                 if chosen is None:
                     continue
                 basis = self.state.get("basis", "")
@@ -290,7 +493,7 @@ class CompareView(QtWidgets.QWidget):
                 for s in chosen:
                     if any(x["path"] == str(p) and x["spectrum"] == s for x in self.samples):
                         continue
-                    vergleich.load(self.method, p, s, basis)  # erst prüfen, ob lesbar
+                    vergleich.load(self.method, p, s, basis, self.state)  # erst prüfen, ob lesbar
                     self.samples.append({"path": str(p), "spectrum": s, "on": True, "color": self._free_color(),
                                          "name": self._unique(f"{p.stem} · {s}" if s else p.stem)})
                     if self.method == "dls":
@@ -424,13 +627,24 @@ class CompareView(QtWidgets.QWidget):
     # ------------------------------------------------------------ Zeichnen und Tabelle
 
     def _raw(self, s: dict):
+        """(x, y, Angaben der Datei) oder der Fehlertext."""
         key = (s["path"], s["spectrum"], self.state.get("basis", "") if self.method == "dls" else "")
-        if key not in self._cache:
+        cfg = vergleich.config(self.method, self.state)
+        full = key + tuple(cfg.get(k) for k in ("anode", "laser"))
+        if full not in self._cache:
             try:
-                self._cache[key] = vergleich.load(self.method, *key)
+                self._cache[full] = vergleich.read(self.method, *key, self.state)
             except (OSError, ValueError) as e:
-                self._cache[key] = str(e)
-        return self._cache[key]
+                self._cache[full] = str(e)
+        return self._cache[full]
+
+    def _values(self, s: dict, x: np.ndarray, y: np.ndarray, cfg: dict) -> list:
+        key = (s["path"], s["spectrum"], self.state.get("basis", ""),
+               json.dumps({k: v for k, v in cfg.items() if k in vergleich.DEFAULTS.get(self.method, {})
+                           or k in ("lam", "mass", "unit_w")}, sort_keys=True), self.state.get("lo", 0.0))
+        if key not in self._vals:
+            self._vals[key] = vergleich.values(self.method, x, y, self.state.get("lo", 0.0), cfg)
+        return self._vals[key]
 
     def refresh(self) -> None:
         norm, at = self.state.get("norm", "none"), self.at.value()
@@ -442,6 +656,9 @@ class CompareView(QtWidgets.QWidget):
             norm = "none"
         self.at.setEnabled(norm == "at")
         self.curves, shown, problems, saturated = [], [], [], []
+        new = self.method in vergleich.DEFAULTS
+        self.cfgs: list[dict] = []  # je sichtbarer Probe
+        self._labels = []
         self.entries: list[dict] = []  # auch ausgeschlossene Gruppenmitglieder (Tabelle)
         for s in self.samples:
             if not s["on"] and not s.get("group"):
@@ -450,30 +667,45 @@ class CompareView(QtWidgets.QWidget):
             if isinstance(raw, str):
                 problems.append(f"{s['name']}: {tr(raw)}")
                 continue
-            x, y = raw
-            self.entries.append({"name": s["name"], "x": x, "y": y, "group": s.get("group", ""), "on": s["on"]})
+            x, y, meta = raw
+            cfg = vergleich.config(self.method, {**self.state, "mass": s.get("mass", 0.0)}, meta) if new else {}
+            entry = {"name": s["name"], "x": x, "y": y, "group": s.get("group", ""), "on": s["on"], "cfg": cfg,
+                     "q": s["q"] if isinstance(s.get("q"), (int, float)) else None}
+            if self.method in vergleich.COLUMNS:
+                entry["v"] = self._values(s, x, y, cfg)
+            self.entries.append(entry)
             if not s["on"]:
                 continue
             self.curves.append((s["name"], x, y))
+            self.cfgs.append(cfg)
             if self.method == "uv" and float(np.max(y[x >= 200], initial=0.0)) > vergleich.uv.SATURATION:
                 saturated.append(s["name"])
+            if self.method == "raman":  # wie im Reiter vor dem Normieren
+                y = vergleich.raman_y(x, y, cfg)
+            elif self.method == "tga":
+                y = 100 * y / y[: max(1, len(y) // 200)].mean()
             if self.method == "pl":  # Dichte je eV bzw. cm⁻¹ (Jacobi-Faktor), erst danach normieren
                 y = y * vergleich.uv.jacobian(x, xunit)
             f = vergleich.factor(x, y, norm, at)
             if f is None:
                 problems.append(tr("{a}: bei {b} nicht normierbar, unverändert").format(a=s["name"],
                                                                                         b=f"{at:g} {UNITS[self.method]}"))
+            if new:
+                shown.append((s, x, y, f or 1.0, cfg))
+                continue
             y = y * (f or 1.0)
             if percent:
                 y = vergleich.uv.y_from_a(y, "T")
             elif self.method == "ir" and yunit == "T":
                 y = 100 * (1 - y)
             shown.append((s, x, y))
+        if new:
+            shown = self._convert(shown, xunit, yunit, problems)
         self.problems = problems
-        means = self._group_curves(shown, problems) if self.means.isChecked() else {}
+        means = self._group_curves(shown, problems) if self.means.isChecked() and self.method != "cv" else {}
         step = self.offset.value() / 100 * max((float(np.max(np.abs(y))) for _, _, y in shown), default=0.0)
         grouped = any(s.get("group") for s in self.samples)
-        self.means.setEnabled(grouped)
+        self.means.setEnabled(grouped and self.method != "cv")
         self.singles.setEnabled(bool(means))
         if self.method == "dls":
             errors = self.state.get("err", len(shown) <= 1)
@@ -490,19 +722,35 @@ class CompareView(QtWidgets.QWidget):
                 if self.singles.isChecked():
                     self._draw_single(x, y + i * step, COLORS[first["color"] % len(COLORS)], xunit)
                 if s is first:
+                    self._label(f"{group} (n = {curve.n})", self._shown_x(curve.x, xunit), curve.mean + i * step,
+                                COLORS[first["color"] % len(COLORS)])
                     self._draw_mean(group, curve, i * step, COLORS[first["color"] % len(COLORS)], xunit,
                                     [e for e in shown if e[0].get("group") == group])
                 continue
-            pen = pg.mkPen(color, width=1.4, style=QtCore.Qt.PenStyle.DashLine if s["color"] >= len(COLORS)
+            # viele lange Kurven: Stifte über 1 px zeichnet Qt um ein Vielfaches langsamer
+            thin = sum(len(e[1]) for e in shown) > 30000
+            pen = pg.mkPen(color, width=1 if thin else 1.4, style=QtCore.Qt.PenStyle.DashLine if s["color"] >= len(COLORS)
                            else QtCore.Qt.PenStyle.SolidLine)
+            tag = s["name"]
+            if self.method == "dls" and self.label.isChecked() and (st := vergleich.dls.stats(x, y)):
+                tag += " · " + vergleich.dls.mean_text(st.mean, i18n.LANG == "en")  # die Legende ist dann verborgen
+            self._label(tag, self._shown_x(x, xunit), y + i * step, color)
             if self.method == "dls":
                 self._draw_dls(s, x, y, i * step, pen, color, norm)
                 continue
-            shown_x = (irc.x_from_cm if self.method == "ir" else vergleich.uv.x_from_nm)(x, xunit)
-            self.plot.plot(shown_x, y + i * step, pen=pen, name=s["name"])
-        if self.method in X_AXES:
+            self.plot.plot(self._shown_x(x, xunit), y + i * step, pen=pen, name=s["name"])
+        if new:
+            self.plot.setLabel("bottom", tr(dict(X_AXES[self.method])[xunit] if self.method in X_AXES
+                                            else XLABEL[self.method]))
+        elif self.method in X_AXES:
             self.plot.setLabel("bottom", tr((irc.X_UNITS if self.method == "ir" else vergleich.uv.X_UNITS)[xunit]))
-        if self.method == "ir":
+        if self.method == "cv":
+            us = vergleich.config("cv", self.state)["conv"] == "us"
+            self.vb.invertX(us)
+            self.vb.invertY(us)
+        if new:
+            unit = self._new_label
+        elif self.method == "ir":
             self.vb.invertX(xunit == "cm-1")
             unit = "T (normiert, %)" if yunit == "T" else "A (normiert)"
         elif self.method == "uv":
@@ -520,7 +768,9 @@ class CompareView(QtWidgets.QWidget):
         if percent:
             problems.append(tr("Transmission wird nicht normiert."))
         self.plot.setLabel("left", label)
+        self.legend.setVisible(not self._waterfall())
         self.vb.autoRange()
+        self._place_labels()
         self._fill_table()
         if self.method == "dls" and len(shown) < sum(s["on"] for s in self.samples):
             problems.append(tr("Proben ohne diese Gewichtung stehen nicht im Bild und in der Tabelle."))
@@ -535,6 +785,100 @@ class CompareView(QtWidgets.QWidget):
                                "oder kürzere Küvette).").format(a=f"{vergleich.uv.SATURATION:g}")
                             + " " + ", ".join(saturated))
         self.info.setText(" · ".join(problems))
+
+    def _convert(self, shown: list, xunit: str, yunit: str, problems: list[str]) -> list:
+        """Neue Methoden: Kurven in die gewählten Achsen; was nicht darstellbar ist, wird gemeldet."""
+        out, self._new_label = [], ""
+        if self.method == "cv":
+            factors = [c["factor"] for _, _, _, _, c in shown if c.get("factor") is not None]
+            top = max((c["factor"] * float(np.abs(y * f).max(initial=0)) for _, _, y, f, c in shown
+                       if c.get("factor") is not None), default=0.0)
+        for s, x, y, f, cfg in shown:
+            if self.method == "cv":
+                if cfg.get("factor") is None and factors:
+                    problems.append(f"{s['name']}: " + tr("Die Datei nennt keine Stromeinheit."))
+                    continue
+                cfg = {**cfg, "top_a": top}
+            res = vergleich.to_shown(self.method, x, y, cfg, xunit, yunit, f)
+            if isinstance(res, str):
+                problems.append(f"{s['name']}: {tr(res)}")
+                continue
+            self._new_label = res[2]
+            out.append((s, res[0], res[1]))
+        if self.method == "xrd" and self._mixed():
+            problems.append(tr("Verschiedene Strahlung: 2θ-Werte nicht vergleichbar, in d oder Q vergleichen."))
+        if self.method == "chrom" and yunit == "int" and len({c["sig"] for c in self.cfgs}) > 1:
+            problems.append(tr("Verschiedene Signaleinheiten auf einer Achse: normiert vergleichen."))
+        if self.method == "cv":
+            problems.append(tr("CV: keine Mittelkurve (Strom ist keine Funktion von E); Kennwerte werden gemittelt."))
+        return out
+
+    def _mixed(self) -> bool:
+        return self.method == "xrd" and len({c["lam"] for c in self.cfgs}) > 1
+
+    def apart(self) -> set[int]:
+        """Spalten, die zwischen den Proben nicht vergleichbar sind (2θ und FWHM bei verschiedener Strahlung)."""
+        return {0, 2} if self._mixed() else set()
+
+    # ------------------------------------------------------------ Namen an den Kurven (Wasserfall)
+
+    def _waterfall(self) -> bool:
+        return self.offset.value() > 0
+
+    def _label(self, name: str, x: np.ndarray, y: np.ndarray, color: str) -> None:
+        if self._waterfall():
+            self._labels.append((name if len(name) <= 48 else name[:47] + "…", np.asarray(x, float),
+                                 np.asarray(y, float), color, pg.TextItem(anchor=(1, 1))))
+
+    def _place_labels(self) -> None:
+        """Jeder Name am rechten sichtbaren Ende seiner Kurve; überlappende rücken nach oben bzw. unten."""
+        if not self._labels:
+            return
+        (x0, x1), (y0, y1) = self.vb.viewRange()
+        px = self.vb.viewPixelSize()[1]
+        height = self.vb.height()
+        if not px or height <= 0:
+            return
+        # Schrift verkleinern, bis alle Namen untereinander passen (Höhe des Textfelds in Pixeln)
+        for size in (9, 8, 7, 6):
+            item = self._labels[0][4]
+            font = item.textItem.font()
+            font.setPointSize(size)
+            item.setFont(font)
+            item.setText(self._labels[0][0])
+            line = item.boundingRect().height()
+            if len(self._labels) * line <= height:
+                break
+        right = x0 if self.vb.xInverted() else x1
+        span = x1 - x0
+        spots = []
+        for name, x, y, color, item in self._labels:
+            near = np.isfinite(x) & np.isfinite(y) & (x >= x0) & (x <= x1)
+            if not near.any():
+                item.setVisible(False)
+                continue
+            xs, ys = x[near], y[near]
+            end = xs[np.argmin(np.abs(xs - right))]
+            tail = ys[np.abs(xs - end) <= 0.08 * span]
+            spots.append([float(np.max(tail)), float(end), name, color, item])
+        spots.sort(key=lambda s: s[0])
+        step = line * px
+        flipped = self.vb.yInverted()
+        for k, s in enumerate(spots):
+            s[0] = max(s[0], spots[k - 1][0] + step) if k else max(s[0], y0 + (0 if flipped else step))
+        upper = y1 - (step if not flipped else 0)
+        for s in reversed(spots):
+            s[0] = min(s[0], upper)
+            upper = s[0] - step
+        for y, x, name, color, item in spots:
+            font = item.textItem.font()
+            font.setPointSize(size)
+            item.setFont(font)
+            item.setText(name, color=color)
+            item.setVisible(True)
+            if item.scene() is None:
+                self.plot.addItem(item, ignoreBounds=True)
+            item.setPos(x, y)
 
     def _group_curves(self, shown: list, problems: list[str]) -> dict:
         """Gruppe → (Mittelkurve, erstes Mitglied); Gruppen ohne gemeinsamen Bereich bleiben Einzelkurven."""
@@ -557,6 +901,8 @@ class CompareView(QtWidgets.QWidget):
     def _shown_x(self, x: np.ndarray, xunit: str) -> np.ndarray:
         if self.method == "dls":
             return np.log10(x)
+        if self.method in vergleich.DEFAULTS:  # schon umgerechnet (``_convert``)
+            return x
         return (irc.x_from_cm if self.method == "ir" else vergleich.uv.x_from_nm)(x, xunit)
 
     def _draw_single(self, x, y, color: str, xunit: str) -> None:
@@ -599,12 +945,31 @@ class CompareView(QtWidgets.QWidget):
             if self.method == "ir":
                 return vergleich.ir_group_table(self.entries, self.state.get("tol", 10.0),
                                                 self.state.get("top", 10), repeat)
-            return vergleich.group_table(self.method, self.entries, self.state.get("lo", 0.0), repeat)
+            return self._with_quantity(*vergleich.group_table(self.method, self.entries, self.state.get("lo", 0.0),
+                                                              repeat, self.apart()))
         if not self.curves:
             return [""], []
         if self.method == "ir":
             return vergleich.ir_table(self.curves, self.state.get("tol", 10.0), self.state.get("top", 10))
-        return vergleich.table(self.method, self.curves, self.state.get("lo", 0.0))
+        vals = [e["v"] for e in self.entries if e["on"]]
+        return self._with_quantity(*vergleich.table(self.method, self.curves, self.state.get("lo", 0.0), vals,
+                                                    self.apart()))
+
+    def _with_quantity(self, head: list[str], rows: list[list[str]]) -> tuple[list[str], list[list[str]]]:
+        """Spalte mit der Größe je Probe hinter dem Namen, sobald eine eingetragen ist."""
+        if not any(e["q"] is not None for e in self.entries):
+            return head, rows
+        by_name = {e["name"]: f"{e['q']:g}" for e in self.entries if e["q"] is not None}
+        col = 2 if "Messung" in head else 1
+        out = []
+        for r in rows:  # Gruppenzeile: nur wenn alle Mitglieder denselben Wert haben
+            if col == 2 and r[1] == "Mittelwert ± SD":
+                same = {e["q"] for e in self.entries if e["group"] == r[0] and e["on"]}
+                value = f"{same.pop():g}" if len(same) == 1 and None not in same else "–"
+            else:
+                value = by_name.get(r[col - 1], "–")
+            out.append(r[:col] + [value] + r[col:])
+        return head[:col] + [trend.axis_label(self.quantity())] + head[col:], out
 
     def _fill_table(self) -> None:
         head, rows = self.table_data()
@@ -612,6 +977,8 @@ class CompareView(QtWidgets.QWidget):
         self.table.setHorizontalHeaderLabels([tr(h) for h in head])
         _fill(self.table, [[tr(c) if c in TABLE_WORDS else c for c in r] for r in rows])
         self.table.resizeColumnsToContents()
+        if self.trend:
+            self.trend.refresh()
 
     def _draw_dls(self, s: dict, d: np.ndarray, p: np.ndarray, base: float, pen, color: str, norm: str) -> None:
         """Histogramme liegen halbtransparent übereinander (eigene Umrandung je Probe), Kurven mit Klassenmitten."""
