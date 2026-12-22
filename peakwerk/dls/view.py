@@ -183,7 +183,7 @@ class DlsView(QtWidgets.QWidget):
             tiles += [("Z-Average", f"{cu.z:.1f} nm" if cu else "–"), ("PDI", f"{cu.pdi:.3f}" if cu else "–")]
         if st:
             tiles += [(f"Mittelwert ({self.basis.currentText()})", f"{st.mean:.1f} nm"), ("Modus", f"{st.mode:.1f} nm"),
-                      ("D10 / D50 / D90", f"{st.d10:.0f} / {st.d50:.0f} / {st.d90:.0f} nm"),
+                      ("D10 / D50 / D90", f"{core.nm(st.d10)} / {core.nm(st.d50)} / {core.nm(st.d90)} nm"),
                       ("Span (D90−D10)/D50", f"{st.span:.2f}")]
         self.metrics.set(tiles)
         hints = []

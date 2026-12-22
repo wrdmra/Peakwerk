@@ -300,16 +300,21 @@ def cumulants(tau: np.ndarray, g2: np.ndarray, t_c: float = 25.0, eta_mpas: floa
                      (float(c0), float(c1), float(c2)), float(t[-1]))
 
 
+def nm(d: float) -> str:
+    """Durchmesser mit einer Nachkommastelle unter 100 nm, darüber ganzzahlig."""
+    return f"{d:.1f}" if d < 99.95 else f"{d:.0f}"
+
+
 def exp_line(st: Stats | None, cu: Cumulants | None, basis: str = "intensity", t_c: float = 25.0,
              theta_deg: float = 173.0, lam_nm: float = 633.0) -> str:
     """'DLS (25 °C, 173°, 633 nm): Z-average 101 nm, PDI 0.08; intensity-weighted mean 105 nm, mode 100 nm,
     D10/D50/D90 = 68/100/147 nm, span 0.79.'"""
     parts = []
     if cu:
-        parts.append(f"Z-average {cu.z:.0f} nm, PDI {cu.pdi:.2f}")
+        parts.append(f"Z-average {nm(cu.z)} nm, PDI {cu.pdi:.2f}")
     if st:
-        parts.append(f"{basis}-weighted mean {st.mean:.0f} nm, mode {st.mode:.0f} nm, "
-                     f"D10/D50/D90 = {st.d10:.0f}/{st.d50:.0f}/{st.d90:.0f} nm, span {st.span:.2f}")
+        parts.append(f"{basis}-weighted mean {nm(st.mean)} nm, mode {nm(st.mode)} nm, "
+                     f"D10/D50/D90 = {nm(st.d10)}/{nm(st.d50)}/{nm(st.d90)} nm, span {st.span:.2f}")
     if not parts:
         return ""
     return f"DLS ({t_c:.0f} °C, {theta_deg:.0f}°, {lam_nm:.0f} nm): " + "; ".join(parts) + "."
