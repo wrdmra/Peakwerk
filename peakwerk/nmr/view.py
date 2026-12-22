@@ -500,6 +500,8 @@ class NmrView(QtWidgets.QWidget):
                  "Umsatz gegen Zeit aus der Serie: k, Halbwertszeit, Ordnung"),
                 ("T1/T2 aus der Serie", self._t1,
                  "T1 (vdlist): I0·(1 − 2A·exp(−t/T1)); T2 (vclist): I0·exp(−t/T2) – je Integralbereich"),
+                ("Liganden: frei/gebunden, Belegung …", self._ligands,
+                 "Breite und schmale Signale trennen; Liganden je Partikel und je nm² fürs Nanopartikel-Blatt"),
                 ("Restlösungsmittel quantifizieren", self._residuals,
                  "Erkannte Fremdsignale gegen das Produkt: mol-% und mit SMILES Gew.-%")):
             v.addWidget(ui.button(text, fn, tip))
@@ -1913,6 +1915,11 @@ class NmrView(QtWidgets.QWidget):
             QtWidgets.QMessageBox.information(self, tr("Linienzerlegung"), tr("Im sichtbaren Bereich keine Signale gefunden."))
             return
         self._set(decon=lines)
+
+    def _ligands(self) -> None:
+        from .. import liganden_view
+
+        liganden_view.show(self.window())
 
     def _peaks_from_topspin(self) -> None:
         if not self.ds:

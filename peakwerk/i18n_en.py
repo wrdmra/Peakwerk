@@ -4486,3 +4486,121 @@ EN.update({
     "Geschwindigkeitskonstanten bei mindestens drei Temperaturen. u(k) (Standardfehler) ist freiwillig.":
         "Rate constants at three or more temperatures. u(k) (standard error) is optional.",
 })
+
+# X6 · Liganden im NMR
+EN.update({
+    "Liganden: frei/gebunden, Belegung …": "Ligands: free/bound, coverage …",
+    "Breite und schmale Signale trennen; Liganden je Partikel und je nm² fürs Nanopartikel-Blatt":
+        "Separate broad and narrow signals; ligands per particle and per nm² for the nanoparticle sheet",
+    "Liganden (NMR)": "Ligands (NMR)",
+    "Aus dem NMR …": "From NMR …",
+    "Liganden im NMR": "Ligands in NMR",
+    "Zahl der schmalen Linien im Bereich (freier Ligand, Multiplett); dazu kommt eine breite":
+        "Number of narrow lines in the region (free ligand, multiplet); one broad line is added",
+    "Im NMR-Reiter auf das Ligandensignal zoomen, dann zerlegen.":
+        "Zoom to the ligand signal in the NMR tab, then decompose.",
+    "Zuerst ein 1H-Spektrum im NMR-Reiter öffnen.": "Open a 1H spectrum in the NMR tab first.",
+    "Zerlegung": "Decomposition",
+    "Schmale Linien": "Narrow lines",
+    "Sichtbaren Bereich zerlegen": "Decompose visible range",
+    "Gebundenen Anteil aus der Zerlegung": "Bound fraction from the decomposition",
+    "qNMR mit internem Standard": "qNMR with internal standard",
+    "Integral Nr. Ligand": "Integral no. ligand",
+    "H im Ligandensignal": "H in ligand signal",
+    "Integral Nr. Standard": "Integral no. standard",
+    "H im Standardsignal": "H in standard signal",
+    "c Standard": "c standard",
+    "u(c Standard)": "u(c standard)",
+    "u je Integral": "u per integral",
+    "Teilchenkonzentration": "Particle concentration",
+    "Quelle": "Source",
+    "Wert": "Value",
+    "u(Wert)": "u(value)",
+    "von Hand / µmol/L": "manual / µmol/L",
+    "UV/Vis des Blatts × Faktor": "UV/Vis of the sheet × factor",
+    "Kernmasse je Liter / g/L": "core mass per litre / g/L",
+    "Relative Unsicherheit der Teilchenkonzentration ohne den Durchmesser; 10 % ist eine Annahme":
+        "Relative uncertainty of the particle concentration without the diameter; 10 % is an assumption",
+    "d, ρ und Material: aus dem Nanopartikel-Blatt": "d, ρ and material: from the nanoparticle sheet",
+    "Die Zerlegung gehört zu einem anderen Spektrum oder Stand: neu zerlegen.":
+        "The decomposition belongs to another spectrum or state: decompose again.",
+    "DOSY (10⁻¹⁰ m²/s, 0 = keine)": "DOSY (10⁻¹⁰ m²/s, 0 = none)",
+    "D breit": "D broad",
+    "u(D breit)": "u(D broad)",
+    "D frei": "D free",
+    "u(D frei)": "u(D free)",
+    "Übernehmen": "Apply",
+    "Ins Nanopartikel-Blatt": "To nanoparticle sheet",
+    "Aus dem Blatt entfernen": "Remove from sheet",
+    "Zwei verschiedene Integrale aus der Tabelle wählen (Nr. = Zeile).":
+        "Choose two different integrals from the table (no. = row).",
+    "Konzentration des Standards und Teilchenkonzentration eintragen.":
+        "Enter the standard concentration and the particle concentration.",
+    "Zuerst zerlegen oder den Haken beim gebundenen Anteil entfernen.":
+        "Decompose first or untick the bound-fraction box.",
+    "Integrale müssen größer als 0 sein.": "Integrals must be greater than 0.",
+    "Bereich zu schmal oder leer": "Region too narrow or empty",
+    "Weniger Maxima als schmale Linien": "Fewer maxima than narrow lines",
+    "Anpassung fehlgeschlagen": "Fit failed",
+    "Signale nicht trennbar: eine zusätzliche breite Linie erklärt die Daten nicht besser":
+        "Signals not separable: an additional broad line does not explain the data better",
+    "Signale nicht trennbar: die breite Linie ist nur {r}-mal so breit wie die schmale":
+        "Signals not separable: the broad line is only {r} times as wide as the narrow one",
+    "Signale nicht trennbar: beide Linien liegen übereinander und sind ähnlich breit":
+        "Signals not separable: both lines coincide and have similar widths",
+    "Die breite Linie ist von der Basislinie nicht zu unterscheiden: Bereich breiter wählen":
+        "The broad line cannot be told from the baseline: choose a wider region",
+    "Die breite Linie liegt im Rauschen oder außerhalb des Bereichs":
+        "The broad line is within the noise or outside the region",
+    "Unsicherheit nicht bestimmbar": "Uncertainty cannot be determined",
+    "Anteil hängt zu stark von der Basislinie ab: {a} bis {b} %, keine Zahl":
+        "Fraction depends too strongly on the baseline: {a} to {b} %, no number",
+    "Breite Signale gebundener Liganden werden leicht unterschätzt (kurzes T2, Basislinie, "
+    "Empfangsverzögerung): der gebundene Anteil ist eher eine Untergrenze.":
+        "Broad signals of bound ligands are easily underestimated (short T2, baseline, acquisition delay): "
+        "the bound fraction is rather a lower limit.",
+    "Kein Ergebnis: {r}": "No result: {r}",
+    "Anteil der breiten Linie: {f} ± {u} % (Rauschen ± {s} %)":
+        "Fraction of the broad line: {f} ± {u} % (noise ± {s} %)",
+    "Je nach Grundlinie, Bereich und Linienform {a} bis {b} %":
+        "Depending on baseline, region and line shape {a} to {b} %",
+    "Breit: {x} ppm, FWHM {w} ppm; schmal: FWHM {n} ppm": "Broad: {x} ppm, FWHM {w} ppm; narrow: FWHM {n} ppm",
+    "Ohne DOSY: „breit = gebunden“ ist nur ein Hinweis aus der Linienbreite.":
+        "Without DOSY, “broad = bound” is only a hint from the line width.",
+    "DOSY: D breit {a} ± {ua}, D frei {b} ± {ub} (10⁻¹⁰ m²/s).":
+        "DOSY: D broad {a} ± {ua}, D free {b} ± {ub} (10⁻¹⁰ m²/s).",
+    "Der breite Anteil diffundiert deutlich langsamer: stützt „gebunden“.":
+        "The broad part diffuses clearly more slowly: supports “bound”.",
+    "Kein deutlich langsamerer breiter Anteil: „gebunden“ ist damit nicht belegt "
+    "(schneller Austausch oder freier Ligand).":
+        "No clearly slower broad part: “bound” is not shown by this (fast exchange or free ligand).",
+    "Integrale, H-Zahlen, Konzentration und Durchmesser müssen größer als 0 sein":
+        "Integrals, H numbers, concentration and diameter must be greater than 0",
+    "Teilchenkonzentration eintragen": "Enter the particle concentration",
+    "NMR gebundener Anteil / %": "NMR bound fraction / %",
+    "Liganden je Partikel (NMR)": "Ligands per particle (NMR)",
+    "Belegungsdichte NMR / nm⁻²": "Ligand density NMR / nm⁻²",
+    "Veraltet: das NMR-Spektrum oder seine Integrale haben sich geändert – neu übernehmen":
+        "Outdated: the NMR spectrum or its integrals have changed – apply again",
+    "Signale nicht trennbar": "Signals not separable",
+    "Nicht zerlegt: angenommen, dass der gesamte integrierte Ligand gebunden ist":
+        "Not decomposed: all integrated ligand is assumed to be bound",
+    "aus {m} g Kernmaterial je L, c ∝ 1/(ρ·d³)": "from {m} g core material per L, c ∝ 1/(ρ·d³)",
+    "Keine Teilchenkonzentration aus UV/Vis (Material, Spektrum, Exziton)":
+        "No particle concentration from UV/Vis (material, spectrum, exciton)",
+    "aus UV/Vis (Yu 2003) × {f} (NMR- zu UV-Lösung)": "from UV/Vis (Yu 2003) × {f} (NMR to UV solution)",
+    "Yu rechnet mit dem Durchmesser der Eichkurve, dessen Unsicherheit nur in u(c) steckt":
+        "Yu uses the calibration-curve diameter; its uncertainty is only contained in u(c)",
+    "c(Ligand) = {cl} mmol/L aus internem Standard ({cs} mmol/L); c(Teilchen) = {cp} µmol/L {src}":
+        "c(ligand) = {cl} mmol/L from internal standard ({cs} mmol/L); c(particles) = {cp} µmol/L {src}",
+    "σ = N/(π·d²), d = {d} ± {ud} nm ({q}); σ ∝ d^{m}: d ist in Konzentration und Oberfläche gemeinsam "
+    "fortgepflanzt. Gilt nur für kugelförmige, einheitliche Kerne":
+        "σ = N/(π·d²), d = {d} ± {ud} nm ({q}); σ ∝ d^{m}: d is propagated jointly through concentration and "
+        "surface area. Valid only for spherical, uniform cores",
+    "Widerspruch zur TGA: NMR/TGA = {r} (mehr als 2 u)": "Disagrees with TGA: NMR/TGA = {r} (more than 2 u)",
+    "TGA zählt auch freien Liganden, Lösungsmittelreste und Zersetzung; breite Signale werden im NMR unterschätzt":
+        "TGA also counts free ligand, residual solvent and decomposition; broad signals are underestimated in NMR",
+    "Teilchenkonzentration, Standard und freien Ligandenanteil prüfen":
+        "Check particle concentration, standard and free ligand fraction",
+    "verträglich mit der TGA (NMR/TGA = {r})": "consistent with TGA (NMR/TGA = {r})",
+})

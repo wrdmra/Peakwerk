@@ -219,8 +219,12 @@ def rows(views: dict, why: dict, state: dict) -> list[tuple[str, str, str]]:
     size = blatt.diameter(material, peak)[0]
     if material and u:
         out.append(_conc_row(material, u, peak, pnote, size, state.get("path_cm", 1.0)))
+    tga = None
     if "tga" in slots:
-        out += _tga_rows(views.get("tga"), why.get("tga", ""), state, d_tem, size)
+        rows_, tga = _tga_rows(views.get("tga"), why.get("tga", ""), state, d_tem, size)
+        out += rows_
+    if state.get("nmr"):
+        out += _nmr_rows(state, views.get("uv"), peak, d_tem, size, tga)
     return out
 
 
@@ -298,18 +302,106 @@ def _conc_row(material: str, u, peak, pnote: str, size, path_cm: float) -> tuple
     return label, format(c * 1e6, ".3g"), note
 
 
-def _tga_rows(view, why: str, state: dict, d_tem: np.ndarray, d_curve) -> list[tuple[str, str, str]]:
+def core_diameter(cfg: dict, d_tem: np.ndarray, d_curve) -> tuple[float, float, str, bool]:
+    """(d, u(d), Herkunft, aus Eichkurve) in nm – dieselbe Geometrie für TGA und NMR; d = 0: keiner bekannt."""
+    ud = cfg.get("u_d", 0.0)
+    if cfg.get("d"):
+        return cfg["d"], ud, tr("von Hand"), False
+    if d_tem.size:
+        ud = ud or (float(d_tem.std(ddof=1)) / math.sqrt(d_tem.size) if d_tem.size > 1 else 0.0)
+        return sauter(d_tem), ud, tr("TEM, d₃₂ = Σd³/Σd², u(d) = SD/√n ohne Kalibrierfehler"), False
+    if d_curve:
+        return d_curve, ud, tr("Eichkurve"), True
+    return 0.0, ud, "", False
+
+
+def _nmr_rows(state: dict, u, peak, d_tem: np.ndarray, d_curve, tga) -> list[tuple[str, str, str]]:
+    """Gebundener Anteil, Liganden je Partikel und je nm² aus den in ``liganden_view`` übernommenen NMR-Werten."""
+    from . import liganden
+
+    n = state["nmr"]
+    labels = (tr("NMR gebundener Anteil / %"), tr("Liganden je Partikel (NMR)"), tr("Belegungsdichte NMR / nm⁻²"))
+
+    def none(reason: str, start: int = 0):
+        return [(label, NONE, reason) for label in labels[start:]]
+
+    if state.get("nmr_stale"):
+        return none(tr("Veraltet: das NMR-Spektrum oder seine Integrale haben sich geändert – neu übernehmen"))
+    out = []
+    if n.get("from_fit"):
+        if n.get("f") is None:
+            return none(n.get("reason") or tr("Signale nicht trennbar"))
+        f, u_f = n["f"], n["u_f"]
+        out.append((labels[0], fmt(Stat(100 * f, 100 * u_f, 1), count=False), n.get("note", "")))
+    else:
+        f, u_f = 1.0, 0.0
+        out.append((labels[0], NONE, tr("Nicht zerlegt: angenommen, dass der gesamte integrierte Ligand gebunden ist")))
+    cfg = state.get("tga") or {}
+    d, ud, d_from, from_curve = core_diameter(cfg, d_tem, d_curve)
+    if not d:
+        return out + none(tr("Kein Kerndurchmesser: TEM-Liste laden oder d eintragen"), 1)
+    material = state.get("material", "")
+    rho = cfg.get("rho") or DENSITY.get(material) or 0.0
+    u_rho = cfg.get("u_rho", 0.0)
+    args: dict = {"c_particle": n.get("c_value", 0.0), "u_c": n.get("u_c", 0.0) / 100}
+    source = n.get("c_source", "hand")
+    if source == "mass":
+        args = {"mass_conc": n.get("c_value", 0.0), "u_c": args["u_c"]}
+        c_from = tr("aus {m} g Kernmaterial je L, c ∝ 1/(ρ·d³)").format(m=f"{n.get('c_value', 0.0):g}")
+    elif source == "uv":  # dieselbe Rechnung wie die Zeile „Teilchenkonzentration“, mal Verhältnis NMR- zu UV-Lösung
+        if material not in YU or u is None or peak is None or d_curve is None:
+            return out + none(tr("Keine Teilchenkonzentration aus UV/Vis (Material, Spektrum, Exziton)"), 1)
+        a = float(np.interp(peak, np.sort(u.x), u.y[np.argsort(u.x)]))
+        c, _ = concentration(material, d_curve, a, hwhm_long(u.x, u.y, peak), state.get("path_cm", 1.0))
+        args["c_particle"] = c * 1e6 * n.get("c_value", 0.0)
+        args["p"] = -YU[material][1] if from_curve else 0.0
+        c_from = tr("aus UV/Vis (Yu 2003) × {f} (NMR- zu UV-Lösung)").format(f=f"{n.get('c_value', 0.0):g}")
+        if not from_curve:
+            c_from += "; " + tr("Yu rechnet mit dem Durchmesser der Eichkurve, dessen Unsicherheit nur in u(c) steckt")
+    else:
+        c_from = tr("von Hand")
+    try:
+        c = liganden.coverage(n["i_l"], n["h_l"], n["i_s"], n["h_s"], n["c_s"], f, d, rho=rho, ud=ud, urho=u_rho,
+                              u_i=n.get("u_i", 0.0) / 100, u_cs=n.get("u_cs", 0.0) / 100, u_f=u_f, **args)
+    except (ValueError, KeyError) as e:
+        return out + none(str(e), 1)
+    note = tr("c(Ligand) = {cl} mmol/L aus internem Standard ({cs} mmol/L); c(Teilchen) = {cp} µmol/L {src}"
+              ).format(cl=_n(c.c_ligand, ".3g"), cs=f"{n['c_s']:g}", cp=_n(c.c_particle, ".3g"), src=c_from)
+    out.append((labels[1], fmt(Stat(c.n, c.u_n or None, 1), count=False), note))
+    note = tr("σ = N/(π·d²), d = {d} ± {ud} nm ({q}); σ ∝ d^{m}: d ist in Konzentration und Oberfläche gemeinsam "
+              "fortgepflanzt. Gilt nur für kugelförmige, einheitliche Kerne").format(
+        d=_n(d, ".2f"), ud=_n(ud, ".2f"), q=d_from, m=f"{c.m:+.3g}")
+    if not ud:
+        note += " · " + tr("u(d) nicht angegeben, Unsicherheit daher zu klein")
+    if tga:
+        sigma_t, rel_t = tga
+        z, uz = liganden.compare_tga(c, sigma_t, rel_t, d, ud, rho, u_rho)
+        if abs(z) > 2 * uz:
+            note += " · " + tr("Widerspruch zur TGA: NMR/TGA = {r} (mehr als 2 u)").format(r=_n(math.exp(z), ".2f"))
+            if z < 0:
+                note += " – " + tr("TGA zählt auch freien Liganden, Lösungsmittelreste und Zersetzung; breite "
+                                   "Signale werden im NMR unterschätzt")
+            else:
+                note += " – " + tr("Teilchenkonzentration, Standard und freien Ligandenanteil prüfen")
+        else:
+            note += " · " + tr("verträglich mit der TGA (NMR/TGA = {r})").format(r=_n(math.exp(z), ".2f"))
+    out.append((labels[2], fmt(Stat(c.sigma, c.u_sigma or None, 1), ".2f", count=False), note))
+    return out
+
+
+def _tga_rows(view, why: str, state: dict, d_tem: np.ndarray, d_curve) -> tuple[list, tuple | None]:
+    """(Zeilen, (σ, relative Unsicherheit ohne d und ρ) oder None)."""
     label_w, label_s = tr("TGA Ligandenanteil / %"), tr("Belegungsdichte / nm⁻²")
     if view is None:
-        return [(label_w, NONE, why), (label_s, NONE, why)]
+        return [(label_w, NONE, why), (label_s, NONE, why)], None
     if view.kind.currentText() != "TGA":
         why = tr("Keine TGA-Messung")
-        return [(label_w, NONE, why), (label_s, NONE, why)]
+        return [(label_w, NONE, why), (label_s, NONE, why)], None
     cfg = state.get("tga") or {}
     try:
         w, solvent, rest, lo, hi = ligand_share(view.t, view.y, cfg.get("lo", 150.0), cfg.get("hi", 0.0))
     except ValueError as e:
-        return [(label_w, NONE, tr(str(e))), (label_s, NONE, tr(str(e)))]
+        return [(label_w, NONE, tr(str(e))), (label_s, NONE, tr(str(e)))], None
     uw = cfg.get("u_w", 1.0) / 100
     note = tr("Verlust {a}–{b} °C, bezogen auf die Masse bei {a} °C; davor (Lösungsmittel) {s} %, Rest {r} %; "
               "Unsicherheit {u} %-Punkte angenommen").format(a=_n(lo, ".0f"), b=_n(hi, ".0f"), s=_n(100 * solvent),
@@ -317,7 +409,7 @@ def _tga_rows(view, why: str, state: dict, d_tem: np.ndarray, d_curve) -> list[t
     out = [(label_w, fmt(Stat(100 * w, 100 * uw or None, 1), count=False), note)]
 
     def fail(reason: str):
-        return out + [(label_s, NONE, reason)]
+        return out + [(label_s, NONE, reason)], None
 
     if not (cfg.get("ligand") or "").strip():
         return fail(tr("Ligand (SMILES oder Summenformel) eintragen"))
@@ -330,15 +422,8 @@ def _tga_rows(view, why: str, state: dict, d_tem: np.ndarray, d_curve) -> list[t
     if not rho:
         return fail(tr("Kerndichte eintragen oder Material wählen"))
     rho_from = tr("von Hand") if cfg.get("rho") else tr("Volumenkristall {m}, Wikipedia").format(m=material)
-    ud = cfg.get("u_d", 0.0)
-    if cfg.get("d"):
-        d, d_from = cfg["d"], tr("von Hand")
-    elif d_tem.size:
-        d, d_from = sauter(d_tem), tr("TEM, d₃₂ = Σd³/Σd², u(d) = SD/√n ohne Kalibrierfehler")
-        ud = ud or (float(d_tem.std(ddof=1)) / math.sqrt(d_tem.size) if d_tem.size > 1 else 0.0)
-    elif d_curve:
-        d, d_from = d_curve, tr("Eichkurve")
-    else:
+    d, ud, d_from, _ = core_diameter(cfg, d_tem, d_curve)
+    if not d:
         return fail(tr("Kein Kerndurchmesser: TEM-Liste laden oder d eintragen"))
     sigma, u = density_sigma(w, rho, d, molar, uw, cfg.get("u_rho", 0.0), ud)
     note = tr("d = {d} ± {ud} nm ({q}); ρ = {r} g/cm³ ({rq}); M = {m} g/mol ({f}). Annahmen: Kugel, einheitlicher "
@@ -347,4 +432,5 @@ def _tga_rows(view, why: str, state: dict, d_tem: np.ndarray, d_curve) -> list[t
                                                     rq=rho_from, m=_n(molar, ".2f"), f=formula)
     if not ud:
         note += " · " + tr("u(d) nicht angegeben, Unsicherheit daher zu klein")
-    return out + [(label_s, fmt(Stat(sigma, u or None, 1), ".2f", count=False), note)]
+    rel = uw / (w * (1 - w))  # ρ und d trägt der Vergleich mit dem NMR getrennt
+    return out + [(label_s, fmt(Stat(sigma, u or None, 1), ".2f", count=False), note)], (sigma, rel)

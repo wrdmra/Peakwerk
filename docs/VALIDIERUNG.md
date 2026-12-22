@@ -805,3 +805,38 @@ Nach dieser Messung geändert: Pyrrol/Indol wird nicht mehr gemeldet, Nitril nur
   wurde nicht geprüft.
 - Deckung der 95-%-Intervalle per Simulation: LSW (k, d0, Wert bei t) und Arrhenius gewichtet (Eₐ, ΔS‡), Grenzen im
   Test.
+
+## X6 Liganden im NMR (22. Dezember 2026) – vorläufig: keine eigene echte Messung
+
+**Zerlegung** (`liganden.split`), künstliche Spektren 4,8–5,9 ppm, schmale Lorentzlinie FWHM 0,012 ppm, breite 0,08 ppm
+daneben (soweit nicht anders), Anteil f = Fläche breit/gesamt. Deckung = |Abweichung| ≤ 1,96·u. 8–10 Läufe je Zeile,
+also grobe Deckungswerte.
+
+| Fall | Ergebnis |
+|---|---|
+| f 0,1–0,9; Breite 0,03/0,06/0,15 ppm; S/N 300 | Abweichung ≤ 0,018, Deckung meist 7/8–8/8 (f = 0,9 bei 0,03 ppm: 7 von 8 „nicht trennbar“) |
+| f 0,3–0,6; S/N 30; 0,03/0,06 ppm | Abweichung −0,006 … −0,032 (systematisch nach unten), Deckung 7/8–8/8 |
+| breite Linie Gauß statt Lorentz (0,05/0,15 ppm, S/N 300/50) | Abweichung ≤ 0,014, Deckung 10/10 |
+| schräge Grundlinie (±5–10 % der Peakhöhe je ppm) | Abweichung ≤ 0,012; bei f 0,3 und Steigung 0,05 4/10 verworfen |
+| gekrümmte Grundlinie, f 0,3–0,6 | Wert bis −0,22 zu klein; u wächst mit der Spanne (Deckung 10/10 bzw. 6/6), Extremfall (breit 0,15 ppm, starke Krümmung) verworfen |
+| nur eine Linie (schmal oder breit), S/N 30/300 | 0 von 80 fälschlich mit Ergebnis |
+
+**Versagt / verworfen:** f = 0,1 bei S/N 30 (alle verworfen); breite 0,15 ppm, f = 0,3, S/N 30 (verworfen); beide Linien am
+selben Ort mit Breitenverhältnis ≤ 2,5 (38 von 40 verworfen; die zwei Ergebnisse bei f = 0,3 lagen 0,06 und 0,16 zu tief –
+bei Verhältnis 6,7 dagegen 20/20 gedeckt); f = 0,9, 0,03 ppm, S/N 30: Mittel −0,08, SD 0,19. Die Unsicherheit enthält die Spanne über Grundlinie (konstant/linear/quadratisch), Bereich (80–125 %)
+und Linienform; eine Wellenlinie oder ein breites Fremdsignal darunter erkennt sie nicht.
+
+Nebenbefund: `peakfit` mit echtem Voigt liefert bei reinen Lorentzlinien oft keine Kovarianz (η an der Grenze, 6 von 8
+Läufen); die Zerlegung rechnet deshalb mit Pseudo-Voigt und nimmt Voigt nur als Gegenprobe.
+
+**Belegung, Handrechnung:** c(Standard) 10 mmol/L, Ligand 4,0 (2 H), Standard 9,0 (9 H) → c(Ligand) = 20 mmol/L; Anteil
+0,75 bei 100 µmol/L Teilchen → 150 je Teilchen; d = 4 nm → 2,98 nm⁻². 10 g/L CdSe (5,81 g/cm³), d = 4 nm → 85,29 µmol/L.
+
+**Veröffentlicht (nur Teile der Rechenkette):**
+- ACS Nano 2025, doi 10.1021/acsnano.5c03943, Volltext PMC12333426 (Ölsäure/Oleat auf PbS): 158 Oleat je Teilchen,
+  3,9 nm⁻²; Ferrocen als Standard, 150 µM Teilchen. Aus 158 und d = 3,6 nm (Diffusometrie) folgt 3,88 nm⁻². Im Text steht
+  auch 3,0 ± 0,2 nm (UV/Vis, TEM): damit wären es 5,6 nm⁻² – die Wahl des Durchmessers ändert σ also um 44 %. Tabelle 1:
+  D gebunden 1,3 ± 0,1, D frei 7,1 ± 0,2 (10⁻¹⁰ m²/s) → „stützt gebunden“.
+- Nat. Commun. 2017, 8, 15257 (PMC5440806): ~100 Oleat je PbS-Teilchen, d = 3,2 nm, 3,1 nm⁻²; nachgerechnet 3,11.
+- **Nicht geprüft:** die Kette vom Integral bis N. Keine der gelesenen Quellen nennt Integrale und Standardmenge
+  vollständig; die Unterlagen im Anhang (PDF) wurden nicht geladen.

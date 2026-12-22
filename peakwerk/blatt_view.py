@@ -166,6 +166,7 @@ class SheetDialog(QtWidgets.QDialog):
             ui.Section("Auswertung", form), *sources,
             ui.Section("TEM-Durchmesser", ui.column(self.tem_label, tem_buttons, tem_form)),
             ui.Section("Belegungsdichte (TGA)", tga_form),
+            ui.Section("Liganden (NMR)", ui.column(ui.button("Aus dem NMR …", self.open_ligands))),
             ui.Section("Export", ui.column(ui.button("Blatt als PDF …", self.export_pdf),
                                            ui.button("Tabelle exportieren (CSV) …", self.export_table),
                                            ui.button("Excel-Datei …", self.export_excel))))
@@ -226,6 +227,17 @@ class SheetDialog(QtWidgets.QDialog):
         w.setKeyboardTracking(False)
         w.valueChanged.connect(lambda v: (setter or self._set)(key, v))
         return w
+
+    def open_ligands(self) -> None:
+        from . import liganden_view
+
+        liganden_view.show(self.window_)
+
+    def changeEvent(self, event) -> None:
+        # Spektrum im NMR-Reiter geändert? Dann gelten die übernommenen Werte als veraltet.
+        if event.type() == QtCore.QEvent.Type.ActivationChange and self.isActiveWindow() and self.state.get("nmr"):
+            self.refresh()
+        super().changeEvent(event)
 
     def _tga_set(self, key: str, value) -> None:
         self.state["tga"] = {**(self.state.get("tga") or {}), key: value}
@@ -388,9 +400,14 @@ class SheetDialog(QtWidgets.QDialog):
         if d:
             self.basis.setCurrentIndex(self.basis.findData(d.basis.currentData()))
         self.basis.blockSignals(False)
+        state = self.state
+        if state.get("nmr"):
+            from . import liganden_view
+
+            state = {**state, "nmr_stale": liganden_view.is_stale(self.window_, state["nmr"])}
         _fill(self.table, [list(r) for r in blatt.rows(self.views, self.why, self.state.get("material", ""),
                                                        self.state.get("exciton", 0.0))]
-              + [list(r) for r in partikel.rows(self.views, self.why, self.state)] + self._ligand_rows())
+              + [list(r) for r in partikel.rows(self.views, self.why, state)] + self._ligand_rows())
         # Spalte „Anmerkung“ umbrechen statt aus dem Fenster laufen lassen
         h = self.table.horizontalHeader()
         for column in (0, 1):
