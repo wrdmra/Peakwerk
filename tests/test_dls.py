@@ -154,3 +154,42 @@ def test_zeilenexport_ohne_messzeile(tmp_path):
     f.write_text("Sample Name\tSizes[1] (d.nm)\tSizes[2] (d.nm)\tIntensity[1]\n")
     with pytest.raises(ValueError, match="keine Messzeile"):
         core.load(f)
+
+
+def test_dispersionsmittel_gegen_nist_zwischenwerte():
+    """Interpolation gegen NIST-WebBook-Werte bei Temperaturen, die nicht in der Stützstellentabelle stehen."""
+    from peakwerk.dls import solvents
+
+    nist = {"water": (0.94315, 0.68462), "toluene": (0.56924, 0.47817), "hexane": (0.30543, 0.26426),
+            "heptane": (0.40098, 0.34198), "cyclohexane": (0.9305, 0.72818), "methanol": (0.56396, 0.45662)}
+    for key, values in nist.items():
+        for t, eta in zip((22.5, 37.5), values):
+            assert solvents.properties(key, t)[0] == pytest.approx(eta, rel=1e-3), (key, t)
+    # Ethanol, Literaturwerte 25 °C rund 1,08 mPa·s, 20 °C rund 1,19 mPa·s
+    assert solvents.properties("ethanol", 25)[0] == pytest.approx(1.084, abs=0.002)
+    assert solvents.properties("ethanol", 20)[0] == pytest.approx(1.192, abs=0.002)
+    assert solvents.properties("water", 61) is None
+    # Lorentz–Lorenz gegen gemessene n: Wasser 24 °C (Daimon), Cyclohexan 40 °C (Kerl, Differenz zu 20 °C)
+    assert solvents.properties("water", 24)[1] == pytest.approx(1.33172, abs=1e-4)
+    d = solvents.properties("cyclohexane", 40)[1] - solvents.properties("cyclohexane", 20)[1]
+    assert d == pytest.approx(1.41357 - 1.42538, abs=1e-3)
+
+
+def test_dispersionsmittel_in_der_oberflaeche():
+    from PySide6 import QtWidgets
+    from peakwerk.dls.view import DlsView
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    v = DlsView()
+    assert v.solvent.currentData() == "" and v.eta.value() == 0.8872
+    v.solvent.setCurrentIndex(v.solvent.findData("toluene"))
+    assert v.eta.value() == pytest.approx(0.5522)
+    v.t.setValue(40)
+    assert v.eta.value() == pytest.approx(0.4653, abs=1e-4)
+    state = v.state()
+    v.eta.setValue(1.0)  # überschrieben: gilt als „von Hand“
+    assert v.solvent.currentData() == ""
+    v.restore(state, None)
+    assert v.solvent.currentData() == "toluene" and v.eta.value() == pytest.approx(0.4653, abs=1e-4)
+    v.restore({"t": 25.0, "eta": 0.8872, "n": 1.33}, None)  # alte Sitzung
+    assert v.solvent.currentData() == "" and v.eta.value() == 0.8872

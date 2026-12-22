@@ -92,22 +92,23 @@ def _fail(msg, n=0):
     return FitResult(message=msg, curve=np.full(n, np.nan), baseline_curve=np.zeros(n))
 
 
-# shortcut: eine Linienform für alle Peaks, keine gemeinsamen Parameter (z. B. Breite), ungewichtet; bei Bedarf nachrüsten.
-def fit_peaks(x, y, peaks, shape="voigt", baseline="linear", bounds=None) -> FitResult:
+# shortcut: eine Linienform für alle Peaks, keine gemeinsamen Parameter (z. B. Breite); bei Bedarf nachrüsten.
+def fit_peaks(x, y, peaks, shape="voigt", baseline="linear", bounds=None, sigma=None) -> FitResult:
     """Passt die Peaks an (x, y) an.
 
     peaks: Liste von Dicts {"x0", "height", "width"} (Startwerte, width = Halbwertsbreite).
     bounds (optional) überschreibt die Standardgrenzen: {"x0": (dlo, dhi)} relativ zum Startwert
     (Standard ± halbe Startbreite), {"height": (lo, hi)} (Standard 0..inf), {"fwhm": (lo, hi)}
     (Standard 1e-6·Spanne..inf), {"eta": (lo, hi)} (Standard 0..1; nur voigt/pseudovoigt).
+    sigma (optional): Unsicherheit je Punkt; dann wird mit 1/σ² gewichtet (χ² und R² bleiben ungewichtet).
     """
     try:
-        return _fit(x, y, peaks, shape, baseline, bounds)
+        return _fit(x, y, peaks, shape, baseline, bounds, sigma)
     except Exception as exc:  # Rückfall statt Abbruch der Oberfläche
         return _fail(f"Anpassung fehlgeschlagen: {exc}")
 
 
-def _fit(x, y, peaks, shape, baseline, bounds):
+def _fit(x, y, peaks, shape, baseline, bounds, sigma):
     if shape not in SHAPES:
         return _fail(f"Unbekannte Linienform: {shape}")
     if baseline not in BASELINES:
@@ -119,6 +120,12 @@ def _fit(x, y, peaks, shape, baseline, bounds):
     good = np.isfinite(x) & np.isfinite(y)
     if not good.all():
         return _fail("x/y enthalten NaN oder Unendlich.", x.size)
+    weight = np.ones_like(y)
+    if sigma is not None:
+        s = np.asarray(sigma, float).ravel()
+        if s.shape != y.shape or not np.all(np.isfinite(s) & (s > 0)):
+            return _fail("Unsicherheiten je Punkt müssen größer als 0 sein.", x.size)
+        weight = 1.0 / s
     if not peaks:
         return _fail("Keine Peaks vorgegeben.", x.size)
     nb = {"none": 0, "const": 1, "linear": 2}[baseline]
@@ -175,7 +182,7 @@ def _fit(x, y, peaks, shape, baseline, bounds):
         return base(b) + sum(h * _profile(xs, c, w, e, shape) for c, h, w, e in pk)
 
     from scipy.optimize import least_squares  # lazy
-    res = least_squares(lambda p: model(p) - y, p0, bounds=(lo, hi), x_scale="jac")
+    res = least_squares(lambda p: (model(p) - y) * weight, p0, bounds=(lo, hi), x_scale="jac")
     p = res.x
     pk, b = unpack(p)
     comps = [h * _profile(xs, c, w, e, shape) for c, h, w, e in pk]
@@ -192,7 +199,7 @@ def _fit(x, y, peaks, shape, baseline, bounds):
         try:
             jtj = res.jac.T @ res.jac
             if np.linalg.cond(jtj) < 1e14:
-                cov = chi2 / dof * np.linalg.inv(jtj)
+                cov = float(np.sum(((curve - y) * weight) ** 2)) / dof * np.linalg.inv(jtj)
         except np.linalg.LinAlgError:
             cov = None
     nan = float("nan")

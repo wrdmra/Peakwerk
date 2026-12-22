@@ -7,12 +7,19 @@ Chemistry, 6. Aufl. 2010, Gl. 5.9), ungewichtete lineare Regression y = a + b·x
     s_x0 = (s_y/x / b) · √(1/m + 1/n + (y0 − ȳ)² / (b² Σ(xᵢ − x̄)²))
 
 m Messungen der Probe, n Kalibrierpunkte; 95-%-Vertrauensbereich x0 ± t(0,975; n − 2) · s_x0. LOD = 3,3·s_y/x/b,
-LOQ = 10·s_y/x/b (ICH Q2). Nicht enthalten: Unsicherheit der Standardkonzentrationen, der Verdünnung und der
+LOQ = 10·s_y/x/b (ICH Q2).
+
+Gewichtet (``method["weighting"]`` = 1 oder 2, Gewichte w ∝ 1/x bzw. 1/x², auf Mittel 1 normiert; Miller & Miller,
+Abschn. 5.10): gewichtete Mittel x̄w, ȳw, s_y/x,w = √(Σwᵢ·eᵢ²/(n−2)) und
+
+    s_x0 = (s_y/x,w / b) · √(1/(m·w0) + 1/n + (y0 − ȳw)² / (b² Σwᵢ(xᵢ − x̄w)²)),   w0 = Gewicht bei x0
+
+(x0 unter dem kleinsten Standard: w0 dort). LOD/LOQ dann mit der Streuung am kleinsten Standard s_y/x,w/√w_min. Nicht enthalten: Unsicherheit der Standardkonzentrationen, der Verdünnung und der
 ISTD-Zugabe.
 
 Methode (JSON-fähig): ``{"unit": "mg/mL", "istd": Name oder "", "substances": [{"name", "rt" (min), "window"
 (± min), "points": [[c, Fläche] oder [c, Fläche, c_IS, Fläche_IS]]}]}``.
-shortcut: ungewichtet und linear; Wichtung 1/x bzw. quadratisch nachrüsten, wenn die Residuen es verlangen.
+shortcut: linear; quadratisch nachrüsten, wenn die Residuen es verlangen.
 """
 from __future__ import annotations
 
@@ -23,6 +30,7 @@ import numpy as np
 from ..uv.calibration import Calibration, calibrate
 
 UNITS = ("mg/mL", "µg/mL", "mmol/L")
+WEIGHTS = ("1", "1/x", "1/x²")  # Index = Exponent p in w ∝ 1/x^p
 WINDOW = 0.1  # ± min, Vorgabe für neue Substanzen
 
 
@@ -73,22 +81,72 @@ def points(substance: dict, istd: bool) -> tuple[np.ndarray, np.ndarray]:
     return a[:, 0] / a[:, 2], a[:, 1] / a[:, 3]
 
 
-def fit(substance: dict, istd: bool) -> tuple[Calibration, np.ndarray, np.ndarray]:
+def _weights(x: np.ndarray, p: int) -> np.ndarray:
+    if (x <= 0).any():
+        raise ValueError("Gewichtung 1/x und 1/x² braucht Konzentrationen größer als null (Nullpunkt entfernen)")
+    w = x ** -float(p)
+    return w / w.mean()
+
+
+def regress(x, y, p: int = 0) -> Calibration:
+    """Gerade y = a + b·x mit w ∝ 1/x^p; p = 0 ist genau ``calibrate``."""
+    cal = calibrate(x, y)  # dieselben Eingabeprüfungen
+    if not p:
+        return cal
+    w = _weights(x, p)
+    n = len(x)
+    xw, yw = np.average(x, weights=w), np.average(y, weights=w)
+    b = np.sum(w * (x - xw) * (y - yw)) / np.sum(w * (x - xw) ** 2)
+    a = yw - b * xw
+    rss = np.sum(w * (y - a - b * x) ** 2)
+    s = np.sqrt(rss / (n - 2))
+    low = s / np.sqrt(w[np.argmin(x)]) / abs(b)
+    return Calibration(float(b), float(a), float(1 - rss / np.sum(w * (y - yw) ** 2)), float(s), float(3.3 * low),
+                       float(10 * low), n)
+
+
+def relative(cal: Calibration, x, y) -> np.ndarray:
+    """Abweichung der zurückgerechneten von der eingesetzten Konzentration je Standard in % (x = 0: nan)."""
+    back = (y - cal.intercept) / cal.slope
+    return np.where(x > 0, (back - x) / np.where(x > 0, x, 1) * 100, np.nan)
+
+
+def compare(substance: dict, istd: bool) -> dict[int, float]:
+    """Exponent → Summe der Beträge der relativen Abweichungen in % (Almeida et al., J. Chromatogr. B 2002, 774, 215),
+    nur für Gewichtungen, die sich rechnen lassen."""
     x, y = points(substance, istd)
-    cal = calibrate(x, y)
+    out = {}
+    for p in range(len(WEIGHTS)):
+        try:
+            cal = regress(x, y, p)
+            if cal.slope > 0:
+                out[p] = float(np.nansum(np.abs(relative(cal, x, y))))
+        except ValueError:
+            pass
+    return out
+
+
+def fit(substance: dict, istd: bool, p: int = 0) -> tuple[Calibration, np.ndarray, np.ndarray]:
+    x, y = points(substance, istd)
+    cal = regress(x, y, p)
     if cal.slope <= 0:
         raise ValueError("Steigung der Kalibriergeraden ist nicht positiv")
     return cal, x, y
 
 
-def read_off(cal: Calibration, x, y, y0: float, m: int = 1) -> tuple[float, float, float]:
+def read_off(cal: Calibration, x, y, y0: float, m: int = 1, p: int = 0) -> tuple[float, float, float]:
     """(x0, s_x0, halbe Breite 95 %) zum Signal ``y0`` aus ``m`` Messungen (Formel im Modultext)."""
     from scipy.stats import t
 
     x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
     x0 = (y0 - cal.intercept) / cal.slope
-    sxx = float(np.sum((x - x.mean()) ** 2))
-    s = cal.s_y / cal.slope * np.sqrt(1 / m + 1 / cal.n + (y0 - y.mean()) ** 2 / (cal.slope ** 2 * sxx))
+    w, w0 = np.ones_like(x), 1.0
+    if p:
+        w = _weights(x, p)
+        w0 = max(x0, float(x.min())) ** -float(p) / np.mean(x ** -float(p))
+    sxx = float(np.sum(w * (x - np.average(x, weights=w)) ** 2))
+    s = cal.s_y / cal.slope * np.sqrt(1 / (m * w0) + 1 / cal.n
+                                      + (y0 - np.average(y, weights=w)) ** 2 / (cal.slope ** 2 * sxx))
     return float(x0), float(s), float(t.ppf(0.975, cal.n - 2) * s)
 
 
@@ -110,7 +168,8 @@ def quantify(method: dict, peaks: list, dilution: float = 1.0, istd_conc: float 
                 raise ValueError("Name ist doppelt vergeben")
             if not (np.isfinite(dilution) and dilution > 0):
                 raise ValueError("Verdünnungsfaktor muss größer als null sein")
-            cal, x, y = fit(s, bool(istd))
+            p = int(method.get("weighting") or 0)
+            cal, x, y = fit(s, bool(istd), p)
             if r.peak is None:
                 raise ValueError("kein Peak im Zeitfenster")
             y0, factor = r.peak.area, float(dilution)
@@ -121,7 +180,7 @@ def quantify(method: dict, peaks: list, dilution: float = 1.0, istd_conc: float 
                 if not (np.isfinite(istd_conc) and istd_conc > 0):
                     raise ValueError("ISTD-Konzentration der Probe fehlt")
                 y0, factor = y0 / std.area, factor * istd_conc
-            x0, _, half = read_off(cal, x, y, y0)
+            x0, _, half = read_off(cal, x, y, y0, p=p)
         except ValueError as exc:
             r.notes.append(str(exc))
             continue
@@ -156,4 +215,6 @@ def exp_part(results: list[Result], method: dict) -> str:
     if not ok:
         return ""
     kind = "internal" if method.get("istd") else "external"
+    if w := int(method.get("weighting") or 0):
+        kind = f"{WEIGHTS[w]} weighted {kind}"
     return f"; content: {', '.join(ok)} (95% CI, {kind} standard calibration)"

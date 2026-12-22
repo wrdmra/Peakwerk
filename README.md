@@ -186,7 +186,8 @@ Lösungsmittel meist CDCl3; für Ladungen, Metalle und seltene Umgebungen unsich
 - **Diffusion (DOSY) auswerten …:** Gradient (in % von g_max oder absolut) und Signalintensität eintragen oder aus der Zwischenablage
   einfügen; mit δ, Δ, Temperatur und Viskosität ergibt sich D (± Fehler) und der Radius nach Stokes-Einstein, dazu das Diagramm ln I gegen b.
   Bei Bruker-Pseudo-2D mit ser und difflist übernimmt der Dialog das ausgewählte Signal oder Integral, Gradienten in T/m (bzw. G/cm) und D20/P30.
-  Nur ausdrücklich dokumentierte Einheiten und einfache rechteckige Gradienten werden für Stejskal–Tanner verwendet; echte DOSY-Daten sind noch nicht validiert.
+  Der Integralfaktor geformter Gradienten steckt laut Bruker-AU-Programm `dosy` schon in der `difflist` und wird nicht noch einmal
+  angewendet. Die kleine Δ-Korrektur für Pulsform und bipolare Pause wird angezeigt und ist zuschaltbar (Vorgabe: aus). Echte DOSY-Daten sind noch nicht validiert.
 - **Kalibriergerade (UV/Vis) …:** Konzentration und Absorption; Steigung, R², Nachweis- (3,3·s/m) und Bestimmungsgrenze (10·s/m),
   auf Wunsch die Konzentration einer Probe aus ihrer Absorption. Im UV-Reiter lassen sich Konzentration und Absorption bei gewählter
   Wellenlänge sammeln; alle Punkte verwenden dieselbe Einheit und Wellenlänge und werden in der Sitzung gespeichert.
@@ -206,7 +207,7 @@ Lösungsmittel meist CDCl3; für Ladungen, Metalle und seltene Umgebungen unsich
 - **Titration …** (1:1-Bindungskonstante K_a aus NMR, UV/Vis oder Fluoreszenz): Tabelle mit [H]0, [G]0 (M, mM, µM) oder
   zugegebenen Volumina plus Startvolumen und Stammlösungen, bis 12 Signale, Einfügen aus Excel. Aus NMR: Lage (δ) je
   ppm-Fenster aus den markierten 1D-Spektren; aus UV/Vis: Absorbanz bei gewählten Wellenlängen, ein Punkt je Spektrum.
-  Exakte quadratische Lösung, globaler Fit (nur log K nichtlinear); K_a mit 95-%-Profilintervall, ΔG (1 M),
+  Exakte quadratische Lösung, globaler Fit (nur log K nichtlinear; optional Gewicht 1/σ² je Signal, σ eingegeben oder aus den Residuen; PXRD-Peakanpassung optional mit σ = √N); K_a mit 95-%-Profilintervall, ΔG (1 M),
   Grenzverschiebungen bzw. ε·d, R², Residuen, Speziesverteilung; Warnungen, wenn die Konzentrationen K_a nicht
   festlegen (dann nur Unter- oder Obergrenze) oder die Residuen gegen 1:1 sprechen. Modell **1:2 (Wirt:Gast)** mit K1, K2
   aus der exakten Massenbilanz (Thordarson 2011), mehreren Startwerten, Profilintervallen, Vergleich zu 1:1 (AICc,
@@ -669,7 +670,7 @@ Tab, `;` oder `,`, auch Dezimalkomma) oder AIA/ANDI-`.cdf` (netCDF-3, ASTM E1947
   dem geöffneten Standard übernehmen oder einfügen (Konz., Fläche; mit internem Standard zusätzlich Konz. und Fläche
   des ISTD). Gerade, Residuen, R², LOD 3,3·s/m, LOQ 10·s/m. Gehalt der Probe mit Verdünnungsfaktor und 95-%-Bereich
   (Miller & Miller, Gl. 5.9) in Peaktabelle und Kacheln; in die Experimentalzeile nur Werte ≥ LOQ im
-  Kalibrierbereich. Ungewichtete lineare Regression.
+  Kalibrierbereich. Lineare Regression, Gewichtung 1, 1/x oder 1/x² wählbar (relative Abweichung je Standard sichtbar).
 - **Überlagerung:** weitere Chromatogramme darüberlegen, ein-/ausblenden, optional normiert oder versetzt;
   ausgewertet wird nur das geöffnete.
 - **Messreihe:** „Vorlage aus den Reitern übernehmen“ nimmt die Kalibrierung mit; Gehalt je Probe steht in der
@@ -823,7 +824,8 @@ Lognormalkurve mit R², Beschriftung „d = … nm“ (Mittelwert Σ d·p / Σ p
 - **Kennzahlen:** gewichteter Mittelwert, Modus, D10/D50/D90 (Summenkurve über logarithmische Klassengrenzen) und
   Span = (D90 − D10)/D50, für jede Gewichtung in der Tabelle.
 - **Kumulantenanalyse** (ISO 22412) von g2(τ): Z-Average über Stokes-Einstein und PDI; Temperatur, Viskosität,
-  Brechungsindex, Wellenlänge und Streuwinkel einstellbar (Vorgabe Wasser, 25 °C, 633 nm, 173°).
+  Brechungsindex, Wellenlänge und Streuwinkel einstellbar (Vorgabe Wasser, 25 °C, 633 nm, 173°). Dispersionsmittel wählbar (Wasser, Toluol,
+  n-Hexan, n-Heptan, Cyclohexan, Methanol, Ethanol; η und n bei 10–60 °C aus Stoffdaten, überschreibbar, nur für die Kumulanten).
 - **Zetasizer-Tabellenexport** (Blöcke „Size | Mean | Std Dev“ nebeneinander, „Number %“ u. a.): wird zusammengesetzt und
   nach Größe sortiert, Standardabweichung als Fehlerbalken. Ohne Intensitätsverteilung kein Z-Average/PDI.
 - **Experimentalteil:** `DLS (25 °C, 173°, 633 nm): Z-average 100 nm, PDI 0.20; intensity-weighted mean 105 nm, mode 106 nm, D10/D50/D90 = 68/100/148 nm, span 0.80.` – steht nach der PXRD-Zeile.

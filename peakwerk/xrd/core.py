@@ -87,9 +87,12 @@ def _read_xrdml(path: Path):
     if len(tt) != len(y):
         raise ValueError("Zahl der 2θ-Werte und Intensitäten stimmt nicht überein.")
     t = _float(dp, "commonCountingTime", ns)
+    sigma = None
     if t and it.get("unit", "counts") == "counts":
+        # shortcut: σ = √N ohne Abschwächerfaktoren; nur wenn die Datei Zählwerte und Messzeit nennt
+        sigma = np.sqrt(np.maximum(y, 1)) / t
         y = y / t  # Impulse pro Sekunde, vergleichbar zwischen Messungen
-    return tt, y, _float(root, "kAlpha1", ns)
+    return tt, y, _float(root, "kAlpha1", ns), sigma
 
 
 def _read_brml(path: Path):
@@ -121,8 +124,10 @@ def _read_brml(path: Path):
         raise ValueError("Die Messpunkte der .brml-Datei sind nicht lesbar.") from e
     if len(a) < 2:
         raise ValueError("Zu wenige Messpunkte in der .brml-Datei.")
-    y = np.where(a[:, 0] > 0, a[:, 2] / np.where(a[:, 0] > 0, a[:, 0], 1), a[:, 2])  # Impulse pro Sekunde
-    return a[:, 1], y, lam
+    time = np.where(a[:, 0] > 0, a[:, 0], 1)
+    y = a[:, 2] / time  # Impulse pro Sekunde
+    sigma = np.sqrt(np.maximum(a[:, 2], 1)) / time if np.all(a[:, 0] > 0) else None
+    return a[:, 1], y, lam, sigma
 
 
 def _read_rasx(path: Path):
@@ -189,7 +194,7 @@ def read(path: Path, wavelength: float | None = None) -> tuple[np.ndarray, np.nd
         hx = tabelle.column(tabelle.kopf(path), 0)
         return (tt, y, {}) if hx.q not in ("d", "q") else _to_two_theta(path, tt, y, hx, wavelength)
     try:
-        tt, y, lam = reader(path)
+        tt, y, lam = reader(path)[:3]
     except (OSError, ValueError):
         raise
     except Exception as e:  # defektes XML/Zip/Zahlen: einheitlich als Dateifehler melden
@@ -197,6 +202,15 @@ def read(path: Path, wavelength: float | None = None) -> tuple[np.ndarray, np.nd
     o = np.argsort(tt)
     info = {"wavelength": lam, "anode": _nearest_anode(lam)}
     return tt[o], y[o], {k: v for k, v in info.items() if v}
+
+
+def counting_sigma(path: Path) -> np.ndarray | None:
+    """σ = √N/t je Punkt in der Reihenfolge von ``read``; None, wenn die Datei keine Zählwerte mit Messzeit nennt."""
+    reader = {".xrdml": _read_xrdml, ".brml": _read_brml}.get(Path(path).suffix.lower())
+    if reader is None:
+        return None
+    tt, _, _, sigma = reader(Path(path))
+    return None if sigma is None else sigma[np.argsort(tt)]
 
 
 def file_wavelength(path: Path) -> float | None:

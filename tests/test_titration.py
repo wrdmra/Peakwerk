@@ -272,3 +272,26 @@ def test_dialog_einfuegen_uebernahme_sitzung(tmp_path):
     d.signals.setValue(1)
     d.calculate()
     assert d.result is None and "Startvolumen" in d.status.text()
+
+
+def test_gewichte_je_signal():
+    rng = np.random.default_rng(3)
+    h0 = np.full(12, 1e-3)
+    g0 = np.linspace(0, 6e-3, 12)
+    hg = ti.complex_conc(1e3, h0, g0)
+    clean = np.vstack((7 + 0.3 * hg / h0, 2 + 0.3 * hg / h0))
+    y = clean + rng.normal(0, 1, clean.shape) * np.array([[2e-4], [2e-2]])
+    plain = ti.analyse(h0, g0, y)
+    same = ti.analyse(h0, g0, y, sigma=[5, 5])
+    assert same.log_k == pytest.approx(plain.log_k, abs=1e-8) and same.aicc == pytest.approx(plain.aicc)
+    assert np.allclose(same.coef, plain.coef) and np.allclose(same.residuals, plain.residuals)
+    # sehr große Unsicherheit für das verrauschte Signal: K wie aus dem guten Signal allein, Kurven in Originaleinheit
+    one = ti.analyse(h0, g0, y[:1])
+    weighted = ti.analyse(h0, g0, y, sigma=[1, 1e6])
+    assert weighted.log_k == pytest.approx(one.log_k, abs=1e-6)
+    assert np.allclose(weighted.fit[0], one.fit[0]) and abs(weighted.coef[1, 0] - 2) < 0.1
+    noise = ti.noise_sigma(ti.analyse, h0, g0, y)
+    assert noise[1] / noise[0] > 20
+    assert abs(ti.analyse(h0, g0, y, sigma=noise).log_k - 3) < abs(plain.log_k - 3) + 0.02
+    with pytest.raises(ValueError):
+        ti.analyse(h0, g0, y, sigma=[1])

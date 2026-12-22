@@ -28,6 +28,7 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
         self.path: Path | None = None
         self.ref_path: Path | None = None
         self.tt = self.y = np.zeros(0)
+        self.sigma = None
         self.refl: list[core.Reflex] = []
         self.wh_selection = None  # None: automatische Auswahl, sonst 2θ-Werte
         self.cell = None
@@ -140,7 +141,7 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
         from ..peakfit_view import open_peakfit
 
         open_peakfit(self, self.tt, self.y, [{"x0": r.two_theta, "height": r.height, "width": r.fwhm or 0.2}
-                                             for r in self.refl], self._y)
+                                             for r in self.refl], self._y, sigma=self.sigma)
 
     def open_deconvolution(self):
         from ..deconvolution_view import open_deconvolution
@@ -168,6 +169,7 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
             self.anode.setCurrentText(info["anode"])
             self.anode.blockSignals(False)
         self._lam_assumed = info.get("assumed", False)
+        self.sigma = core.counting_sigma(path)
         self.reset_baseline()
         self.path = path
         self.wh_selection = None
