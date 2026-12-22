@@ -138,7 +138,10 @@ def _ir(path: str, p: dict) -> dict:
     from .ir import analyze
 
     r = analyze(path, p.get("prom", 0.05), baseline=bool(p.get("baseline")), atr=bool(p.get("atr")))
-    return {"groups": [[g["group"], round(g["p"], 2)] for g in r["groups"] if g["p"] >= 0.5],
+    from .ir.status import OPEN, YES, state
+
+    return {"groups": [[g["group"], round(g["p"], 2)] for g in r["groups"] if state(g) == YES],
+            "open": [g["group"] for g in r["groups"] if state(g) == OPEN],
             "bands": [p["cm-1"] for p in sorted(r["peaks"], key=lambda q: -q["rel_int"])[:8]]}
 
 
@@ -442,10 +445,12 @@ def checks(series: dict, sample: dict) -> list[str]:
             out.append(tr("¹H: fehlende Signale " + ", ".join(f"{x:.2f}" for x in lost) + " ppm"))
     if "ir" in a and "ir" in b:
         ga, gb = {g for g, _ in a["ir"]["groups"]}, {g for g, _ in b["ir"]["groups"]}
-        if gb - ga:
-            out.append(tr("IR: zusätzlich " + ", ".join(map(tr, sorted(gb - ga)))))
-        if ga - gb:
-            out.append(tr("IR: fehlt " + ", ".join(map(tr, sorted(ga - gb)))))
+        # „nicht entscheidbar“ ist kein Fehlen: nur melden, was dem anderen Spektrum sicher fehlt
+        new, lost = gb - ga - set(a["ir"].get("open", [])), ga - gb - set(b["ir"].get("open", []))
+        if new:
+            out.append(tr("IR: zusätzlich " + ", ".join(map(tr, sorted(new)))))
+        if lost:
+            out.append(tr("IR: fehlt " + ", ".join(map(tr, sorted(lost)))))
     if "chrom" in a and "chrom" in b:
         new = [(rt, pct) for rt, pct in b["chrom"]["peaks"]
                if pct >= PCT_TOL and all(abs(rt - r) > RT_TOL for r, _ in a["chrom"]["peaks"])]

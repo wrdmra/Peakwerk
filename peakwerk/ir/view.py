@@ -20,7 +20,8 @@ from ..undo import UndoStack
 from ..baseline_dialog import BaselineMixin
 import copy
 from ..plot import label_font, make_plot, spread, text_px
-from . import AUSWERTUNG, analyze, core, irlib, library, measurement, opus, structure
+from . import AUSWERTUNG, analyze, core, irlib, library, measurement, opus, status, structure
+from .proben_view import ProbenDialog
 
 BANDS = [(3200, 3650, "O–H / N–H"), (2800, 3100, "C–H"), (2100, 2270, "Dreifachbindung"),
          (1650, 1820, "C=O"), (1450, 1650, "C=C / Aromat"), (400, 1500, "Fingerprint")]
@@ -38,6 +39,19 @@ def _quality(g: dict, formula: bool) -> str:
         return "—"
     pr = f"{100 * g['test_precision']:.0f} / {100 * g['test_recall']:.0f} %"
     return f"{pr}, {translate('schwach belegt')}" if _weak(g, formula) else pr
+
+
+ANSWERS = {status.YES: "vorhanden", status.NO: "nicht vorhanden", status.OPEN: "nicht entscheidbar"}
+
+
+def _answer(g: dict) -> str:
+    why = g.get("why")
+    return translate(ANSWERS[status.state(g)]) + (f": {translate(why)}" if why else "")
+
+
+def _listed(g: dict) -> bool:
+    """Zeile in der Tabelle: alles außer „nicht vorhanden“ und den Gruppen, deren Fehlen nie belegbar ist."""
+    return status.state(g) != status.NO and g.get("why") != status.WHY_BLIND
 
 
 def _quality_tip(g: dict, formula: bool) -> str:
@@ -140,7 +154,9 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
                                "Zweites Spektrum (z. B. Edukt oder Literatur) einblenden und vergleichen"),
                               ("In NIST-Bibliothek suchen", self.library_search, ""),
                               ("In eigener Bibliothek suchen", self.own_search, ""),
-                              ("Zur eigenen Bibliothek …", self.add_to_library, "")):
+                              ("Zur eigenen Bibliothek …", self.add_to_library, ""),
+                              ("Bekannte Proben …", self.known_samples,
+                               "Eigene Spektren mit bekannter Struktur: Trefferquote und Präzision des Modells darauf")):
             compare.addWidget(ui.button(text, fn, tip))
         compare.addWidget(self.compare)
         side = ui.inspector(
@@ -156,7 +172,7 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
         self.results = QtWidgets.QTabWidget()
         self.results.setDocumentMode(True)
         self.results.setObjectName("bottomTabs")
-        self.groups = _table(["Gruppe", "p", "Belegbanden (cm⁻¹)", "Präzision / Trefferquote"])
+        self.groups = _table(["Gruppe", "p", "Ergebnis", "Belegbanden (cm⁻¹)", "Präzision / Trefferquote"])
         self.struct_msg = ui.muted("")
         self.struct = _table(["Gruppe (SMILES)", "Art", "Abgleich"])
         self.peaks = _table(["cm⁻¹", "Int.", "Form", "wahrscheinlichste Zuordnung"])
@@ -636,6 +652,11 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
         self._own_dialog = d
         return hits
 
+    def known_samples(self) -> ProbenDialog:
+        self._proben = ProbenDialog(self, self.lib_path.with_name("ir_proben.json"))
+        self._proben.show()
+        return self._proben
+
     def overlay_entry(self, name: str) -> None:
         """Bibliothekseintrag als temporäre CSV (System-Temp) schreiben und als Referenz überlagern."""
         xs, ys = library.entry_xy(self.lib_path, name)
@@ -722,14 +743,14 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
             body = "".join("<tr>" + "".join(f"<td>{html.escape(translate(c))}</td>" for c in r) + "</tr>" for r in rows)
             return f"<table border='1' cellspacing='0' cellpadding='3' width='100%'><tr>{th}</tr>{body}</table>"
 
-        g = [[self.groups.item(r, c).text() for c in range(4)] for r in range(self.groups.rowCount())]
+        g = [[self.groups.item(r, c).text() for c in range(5)] for r in range(self.groups.rowCount())]
         notes = [html.escape(translate(n)) for n in (self.res or {}).get("absent", []) + (self.res or {}).get("notes", [])]
         doc.setHtml("".join([
             f"<h2>{html.escape(self.path.name if self.path else 'IR')}</h2>",
             f"<p>{html.escape(ui.created())}</p>",
             "<p><img src='spektrum.png' width='1000'></p>",
             f"<h3>{translate('Experimentalteil')}</h3><p>{html.escape(self.exp_line())}</p>" if self.res else "",
-            f"<h3>{translate('Funktionelle Gruppen')}</h3>" + table(["Gruppe", "p", "Belegbanden (cm⁻¹)", "Präzision / Trefferquote"], g) if g else "",
+            f"<h3>{translate('Funktionelle Gruppen')}</h3>" + table(["Gruppe", "p", "Ergebnis", "Belegbanden (cm⁻¹)", "Präzision / Trefferquote"], g) if g else "",
             f"<h3>{translate('Strukturabgleich')} ({html.escape(self.smiles.text())})</h3><p>{html.escape(translate(self.struct_msg.text()))}</p>"
             + table(["Gruppe", "Art", "Abgleich"], self.struct_rows) if self.struct_rows else "",
             f"<h3>{translate('Peaks')}</h3>" + table(["cm⁻¹", "Int.", "Form", "Zuordnung"], self._rows()) if self.peaks.rowCount() else "",
@@ -833,8 +854,8 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
 
     def _render_analysis(self):
         r = self.res
-        shown = [g for g in r["groups"] if g["p"] >= 0.2]
-        _fill(self.groups, [[translate(g["group"]), f"{g['p']:.2f}", ", ".join(f"{e['cm-1']} ({translate(e['band'])})" for e in g["evidence"]),
+        shown = [g for g in r["groups"] if _listed(g)]
+        _fill(self.groups, [[translate(g["group"]), f"{g['p']:.2f}", _answer(g), ", ".join(f"{e['cm-1']} ({translate(e['band'])})" for e in g["evidence"]),
                              _quality(g, "formula" in r)] for g in shown])
         for row, g in enumerate(shown):
             tip = _quality_tip(g, "formula" in r)
@@ -843,6 +864,8 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
         _fill(self.peaks, [[str(p["cm-1"]), f"{p['rel_int']:.2f}", p["shape"],
                             translate(p["candidates"][0]["group"]) if p["candidates"] else "—"] for p in r["peaks"]])
         extra = r.get("absent", []) + r.get("notes", [])
+        if blind := [translate(g["group"]) for g in r["groups"] if g.get("why") == status.WHY_BLIND]:
+            extra.append(translate("Fehlen aus dem IR allein nicht belegbar: {x}").format(x=", ".join(blind)))
         for x in measurement.xh_readings(r["peaks"], self.mode()):  # alle Deutungen, keine Auswahl
             extra.append(f"Breite Bande {x['range']}, möglich: {x['reading']}"
                          + (f" · dafür: {', '.join(x['support'])}" if x["support"] else "")
@@ -851,7 +874,7 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
             extra.insert(0, f"Doppelbindungsäquivalente (DBE): {r['DBE']:g}")
         self.notes.setText("<br>".join(f"• {translate(n)}" for n in extra))
         top = sorted(r["peaks"], key=lambda p: -p["rel_int"])[:4]
-        likely = [g["group"] for g in r["groups"] if g["p"] >= 0.8]
+        likely = [g["group"] for g in r["groups"] if g["p"] >= 0.8 and status.state(g) == status.YES]
         tiles = [("Banden", str(len(r["peaks"]))),
                  ("Stärkste", ", ".join(str(p["cm-1"]) for p in top) + " cm⁻¹" if top else "–"),
                  ("Wahrscheinliche Gruppen", ", ".join(map(translate, likely[:3])) + (" …" if len(likely) > 3 else "") if likely else "–")]

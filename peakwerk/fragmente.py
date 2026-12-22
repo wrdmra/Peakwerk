@@ -10,10 +10,11 @@ import re
 from dataclasses import dataclass
 
 from .i18n import tr
+from .ir import status
 from .nmr import gruppen
 
 AGREE, NMR, IR, CONTRA, OPEN = "NMR und IR stimmen überein", "nur NMR", "nur IR", "widerspricht", "offen"
-P_FOUND = 0.5  # ab dieser IR-Wahrscheinlichkeit gilt die Gruppe als gesehen
+# gesehen ist eine Gruppe mit der Antwort „vorhanden“ (ir/status.py); „nicht entscheidbar“ zählt weder so noch als fehlend
 P_ABSENT, RECALL_SURE = 0.1, 0.85  # IR-Fehlen widerspricht nur, wenn das Modell die Gruppe sonst fast immer findet
 
 _CO = ("Keton", "Aldehyd", "Ester/Lacton", "Carbonsäure", "Amid", "Anhydrid", "Säurehalogenid", "Carbonat",
@@ -85,13 +86,14 @@ def ir_entries(result: dict | None) -> dict[str, dict]:
     out = {}
     for g in result.get("groups", []):
         out[g["group"]] = {"p": g["p"], "bands": [e["cm-1"] for e in g.get("evidence", [])],
-                           "precision": None, "recall": None}
+                           "precision": None, "recall": None, "status": status.state(g)}
     from .ir import core as ircore
 
     fragment_entries = getattr(ircore, "fragment_entries", None)
     for e in fragment_entries(result) if fragment_entries else []:
         bands = [b["cm-1"] if isinstance(b, dict) else b for b in e.get("bands") or []]
-        out[e["group"]] = {"p": e["p"], "bands": bands, "precision": e.get("precision"), "recall": e.get("recall")}
+        out[e["group"]] = {"p": e["p"], "bands": bands, "precision": e.get("precision"), "recall": e.get("recall"),
+                           "status": status.state(e)}
     return out
 
 
@@ -148,7 +150,7 @@ def build(res: gruppen.Result | None, ir_result: dict | None = None, formula: st
         labels = [res.hs[i].label() for i in g.h] + [res.cs[i].label() + " ¹³C" for i in g.c]
         nmr = " · ".join(dict.fromkeys(labels)) + " — " + "; ".join(gruppen.text(e) for e in g.evidence)
         level = {"certain": tr("sicher"), "likely": tr("wahrscheinlich"), "possible": tr("möglich")}[g.confidence]
-        seen = [(n, ir[n]) for n in ir_names if n in ir and ir[n]["p"] >= P_FOUND]
+        seen = [(n, ir[n]) for n in ir_names if n in ir and ir[n]["status"] == status.YES]
         row = Row(gruppen.text(g.name), f"{level}: {nmr}", _ir_text(seen), block, NMR, _target(res, g),
                   next((b for _, e in seen for b in e["bands"]), None), g.confidence)
         missing = [el for el, n in _elements(block).items() if counts and n > counts.get(el, 0)]
@@ -159,7 +161,8 @@ def build(res: gruppen.Result | None, ir_result: dict | None = None, formula: st
             row.verdict = AGREE
             covered.update(n for n, _ in seen)
         elif strict and g.confidence == "certain" and ir_names and all(
-                n in ir and ir[n]["p"] < P_ABSENT and (ir[n]["recall"] or 0) >= RECALL_SURE for n in ir_names):
+                n in ir and ir[n]["status"] == status.NO and ir[n]["p"] < P_ABSENT
+                and (ir[n]["recall"] or 0) >= RECALL_SURE for n in ir_names):
             row.verdict = CONTRA
             row.ir = tr("fehlt") + ": " + _ir_text([(n, ir[n]) for n in ir_names])
         elif ir and g.name.startswith("nitrile"):  # im Bereich der Aromaten: allein nur 15 % Präzision, zählt nur mit IR
@@ -168,11 +171,11 @@ def build(res: gruppen.Result | None, ir_result: dict | None = None, formula: st
             row.verdict = OPEN
         rows.append(row)
 
-    specific_co = any(n in _CO[:-1] for n, e in ir.items() if e["p"] >= P_FOUND)
-    specific_oh = any(n in _OH and n != "O-H oder N-H" for n, e in ir.items() if e["p"] >= P_FOUND)
+    specific_co = any(n in _CO[:-1] for n, e in ir.items() if e["status"] == status.YES)
+    specific_oh = any(n in _OH and n != "O-H oder N-H" for n, e in ir.items() if e["status"] == status.YES)
     nmr_co = any(set(_block(g.name)[1]) & set(_CO) for g in res.found) if res else False
     for group, e in sorted(ir.items(), key=lambda kv: -kv[1]["p"]):
-        if e["p"] < P_FOUND or group in covered:
+        if e["status"] != status.YES or group in covered:
             continue
         if group == "Aldehyd/Keton/Ester/Säure (C=O)" and (specific_co or nmr_co):
             continue

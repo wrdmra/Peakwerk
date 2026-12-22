@@ -10,7 +10,7 @@ _spec.loader.exec_module(irlib)
 # Stand der Kopie in vendor/; steht in gespeicherten Sitzungen, damit neu gerechnete Ergebnisse erkennbar sind.
 AUSWERTUNG = "wrdmra/ir c267124"
 
-from . import core  # noqa: E402  (braucht irlib)
+from . import core, status  # noqa: E402  (core braucht irlib)
 
 core.install()
 
@@ -42,6 +42,8 @@ def _analyze(path, min_prom, formula, **pre):
     res["notes"] = [n for n in notes if n]
     corrected = pre["baseline"] or any(n.startswith("Schräge Grundlinie") for n in res["notes"])
     xs, ys, _ = irlib.load(path, baseline=bool(corrected))
-    if irlib.bridge_co2(xs, ys) is not ys:
+    bridged = irlib.bridge_co2(xs, ys)
+    if bridged is not ys:
         res["notes"].append(CO2_HINWEIS)
+    status.apply(res["groups"], xs, bridged)
     return res

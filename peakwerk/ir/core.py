@@ -192,7 +192,8 @@ def fragment_entries(result: dict) -> list[dict]:
     """Gruppen eines Analyse-Ergebnisses für die gemeinsame Fragmentliste, ohne Schwelle (die setzt der Aufrufer).
     ``precision``/``recall``: Testwerte des Modells ohne Summenformel, ``None``, wenn unbekannt."""
     return [{"group": g["group"], "p": g["p"], "bands": [e["cm-1"] for e in g.get("evidence", [])],
-             "precision": g.get("test_precision"), "recall": g.get("test_recall")} for g in result.get("groups", [])]
+             "precision": g.get("test_precision"), "recall": g.get("test_recall"),
+             **({"status": g["status"]} if "status" in g else {})} for g in result.get("groups", [])]
 
 
 def install() -> None:

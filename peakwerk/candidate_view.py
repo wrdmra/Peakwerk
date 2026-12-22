@@ -10,6 +10,7 @@ from PySide6 import QtCore, QtGui, QtWidgets as W
 
 from . import candidates, substances
 from .ir import library as ir_library
+from .ir.status import NO, YES, state
 from .marks import marked
 from .ms import core as mscore
 from .nmr import core, library as nmr_library
@@ -55,11 +56,12 @@ def measurements(nmr=None, ir=None, ms=None, cif=None):
     """(Messwerte, Hinweise) aus den übergebenen Reitern; ``None``: nicht verwenden."""
     data, notes = spectra(nmr) if nmr is not None else (candidates.Measurements(), [])
     if ir is not None:
-        data.groups = [g for g in ir.res["groups"] if g["p"] >= 0.5]
-        notes.append(tr("IR  {p} ({n} Gruppen ab p = 0,5)").format(p=ir.path, n=len(data.groups)))
+        data.groups = [g for g in ir.res["groups"] if state(g) != NO]
+        found = [g for g in data.groups if state(g) == YES]
+        notes.append(tr("IR  {p} ({n} Gruppen vorhanden)").format(p=ir.path, n=len(found)))
         if ir.formula.text().strip():
             notes.append(tr("IR wurde mit Formelvorgabe {f} ausgewertet.").format(f=ir.formula.text()))
-        for g in data.groups:
+        for g in found:
             bands = ", ".join(str(e["cm-1"]) for e in g.get("evidence", []))
             notes.append(f"{tr(g['group'])} (p = {g['p']:.2f})" + (f"  {bands} cm⁻¹" if bands else ""))
     if ms is not None:

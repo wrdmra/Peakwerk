@@ -303,10 +303,12 @@ def compare(smiles, name, data, mol):
         _cross(r, mol, data.contacts, h, c)
     if data.groups:
         rows = ir.compare(smiles, data.groups, 0.5)
-        r.evidence("IR", sum(row["status"] == "erwartet + gefunden" for row in rows), len(rows))
+        sure = [row for row in rows if row["status"] != "erwartet, nicht entscheidbar"]
+        r.evidence("IR", sum(row["status"] == "erwartet + gefunden" for row in sure), len(sure))
         r.details.extend(f"IR  {tr(row['group'])} – {tr(row['status'])}" for row in rows)
         for row in rows:
-            r.find("passt" if row["status"] == "erwartet + gefunden" else "widerspricht", "IR",
+            r.find("passt" if row["status"] == "erwartet + gefunden" else "offen"
+                   if row["status"] == "erwartet, nicht entscheidbar" else "widerspricht", "IR",
                    f"{tr(row['group'])} – {tr(row['status'])}")
     if data.crystal is not None:
         from .cif import molecules
