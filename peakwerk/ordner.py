@@ -168,7 +168,7 @@ def _table(path: Path, head: bytes, size: int, templates) -> Fund:
                 return Fund(path, rez["method"])
         rez = tabelle.guess(text)
         rows = [tabelle.split(line, rez["sep"]) for line in text[:rez["skip"] + 5]]
-        if sum(sum(map(_is_number, r, [rez["dec"]] * len(r))) >= 2 for r in rows[rez["skip"]:]) < 2:
+        if not rez["y"] or sum(sum(map(_is_number, r, [rez["dec"]] * len(r))) >= 2 for r in rows[rez["skip"]:]) < 2:
             return Fund(path, None, False, R_NOTABLE)
     except (OSError, ValueError, IndexError, KeyError):
         return Fund(path, None, False, R_NOTABLE)
