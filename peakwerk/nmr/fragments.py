@@ -184,7 +184,9 @@ def cosy_check(frags: list[Fragment], mults: list[Multiplet], peaks) -> list[Fra
         # Nachbarn in der Kette (Isobutyl: CH3 – CH – CH2); dicht beieinander liegt auf der Diagonale
         pairs = [(i, k) for i, k in zip(f.mult_indices, f.mult_indices[1:])
                  if abs(mults[i].center - mults[k].center) > 0.1]
-        if f.name.startswith(("Isopropyl (dia", "para", "Phenyl")) or not pairs:
+        # Ringsysteme: nicht jedes Paar ist gekoppelt, ein fehlender Kreuzpeak sagt nichts
+        if f.name.startswith(("Isopropyl (dia", "para", "Phenyl")) or any(x in f.name for x in ("Benzol", "benzene", "ring", "Ring")) \
+                or not pairs:
             out.append(f)
             continue
         ok = all(cross(mults[i], mults[k]) for i, k in pairs)

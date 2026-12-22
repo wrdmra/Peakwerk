@@ -248,6 +248,7 @@ class MainWindow(QtWidgets.QMainWindow):
         pr = m.addMenu("Probe")
         pr.addAction("Probe und Zuordnung …", self.sample_dialog)
         pr.addAction("Probe gesamt prüfen …", self.crosscheck)
+        pr.addAction("Fragmente aus NMR und IR …", self.fragment_dialog)
         # Programmweit, damit das Kürzel auch im Fenster „Messreihe“ und anderen eigenen Fenstern wirkt
         pr.addAction("Strukturaufklärung …", self.compare_candidates, QtGui.QKeySequence("Ctrl+Shift+K")
                      ).setShortcutContext(QtCore.Qt.ShortcutContext.ApplicationShortcut)
@@ -1177,6 +1178,11 @@ class MainWindow(QtWidgets.QMainWindow):
             if v.path and hasattr(v, "plot") and self.belongs(v):  # Molekül und DC-Laufmittel haben kein Spektrum
                 sections.append((v.title, v.plot, (f"<p>{html.escape(v.exp_line())}</p>" if v.exp_line() else "")
                                  + (ui.html_table(v.table, 30) if v.table.rowCount() else "")))
+        from . import fragmente, fragmente_view
+
+        rows, rest = fragmente_view.collect(self)
+        if rows:
+            sections.append((tr("Fragmente aus NMR und IR"), None, fragmente.to_html(rows, rest)))
         mol, props = self.probe_molecule()
         if mol and sections:  # Molekül steht vor den Messungen
             sections.insert(0, (tr("Molekül") + ": " + probe.label(mol), self.views[16].image_of(840, 640),
@@ -1433,6 +1439,13 @@ class MainWindow(QtWidgets.QMainWindow):
         self._series = SeriesDialog(self)
         self._series.show()
         return self._series
+
+    def fragment_dialog(self) -> None:
+        from .fragmente_view import FragmentDialog
+
+        dialog = FragmentDialog(self)  # nicht modal: der Sprung zum Signal bleibt sichtbar
+        dialog.setAttribute(QtCore.Qt.WidgetAttribute.WA_DeleteOnClose)
+        dialog.show()
 
     def crosscheck(self) -> None:
         QtWidgets.QMessageBox.information(self, tr("Probe gesamt prüfen"), self.crosscheck_text())

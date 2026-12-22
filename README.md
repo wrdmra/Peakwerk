@@ -443,9 +443,12 @@ erst mit gepickten Kreuzpeaks. Es sind Hinweise, kein Beweis und keine Prozentza
 - **Alles automatisch** (NMR-Werkzeugleiste): wertet 1H und 13C der Probe mit einem Klick aus (Phase aus FID,
   Basislinie, Referenz auf das Lösungsmittel, Multipletts, Integrale, Peaks), dazu Fragmente, Strukturabgleich (SMILES)
   und bester Treffer der eigenen Bibliothek als Übersicht. Der PDF-Bericht enthält Fragmente und Strukturabgleich.
-- **Fragmente (Tab Zuordnung):** Aus den 1H-Multipletts werden Kopplungspartner (gleiches J, n+1-Regel) und typische
-  Signale erkannt: Ethyl, Isopropyl, Isobutyl, CH3–CH, tert-Butyl, OCH3, Acetyl/Ar-CH3, para-Aromat, Phenyl, Vinyl,
-  Aldehyd, COOH/OH/NH. Doppelklick markiert die Signale, die Namen stehen an den Multiplett-Beschriftungen.
+- **Fragmente (Tab Zuordnung):** Bausteine aus den 1H-Multipletts (mit 13C/DEPT, wenn vorhanden): Ethyl, Isopropyl, Ketten,
+  Carbonylumfeld, Benzol-Substitutionsmuster, Heteroaromaten, Doppelbindungsgeometrie u. a. (Regeln aus AILSA, MIT).
+  Doppelklick markiert die Signale. Hinweise, keine Beweise.
+- **Fragmente aus NMR und IR (Menü Probe):** eine Liste je Probe mit Beleg 1H/13C und IR, Formel und Urteil
+  („stimmen überein“, „nur NMR“, „nur IR“, „widerspricht“, „offen“), ohne gemeinsame Wahrscheinlichkeit; offene H, C und
+  Doppelbindungsäquivalente; 31P/19F/11B mit häufigsten Klassen. Klick springt zum Signal bzw. zur Bande; auch im Probenbericht.
 - **Strukturabgleich (SMILES, Tab Zuordnung):** Summenformel, DBE und Gruppen gleichwertiger H/C aus dem SMILES
   (eigener Parser in `peakwerk/chem.py`, ohne RDKit). Multipletts bzw. 13C-Peaks werden den Umgebungen zugeordnet;
   Tabelle mit erwartetem Bereich, Messwert und „passt“, dazu die H-Bilanz. Das SMILES wird in der Auswertung gespeichert.
