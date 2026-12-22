@@ -460,6 +460,7 @@ class NmrView(QtWidgets.QWidget):
         f.addRow(self.ph0_slider)
         f.addRow("Phase 1 (°)", self.ph1)
         f.addRow(ui.button("Automatische Phase", self._autophase, "wie TopSpin apk"))
+        f.addRow(ui.button("TopSpin-Phase", self._topspin_phase, "Phase aus TopSpin wiederherstellen"))
         self.bl = QtWidgets.QCheckBox("Basislinienkorrektur")
         self.bl.toggled.connect(self._baseline)
         f.addRow(self.bl)
@@ -1515,10 +1516,33 @@ class NmrView(QtWidgets.QWidget):
         self.ph0_slider.setValue(int(round(self.ph0.value() * 10)) if abs(self.ph0.value()) <= 180 else 0)
         self.ph0_slider.blockSignals(False)
 
-    def _autophase(self) -> None:
-        if self.ds:
-            self.ds.spec.autophase()
-            self._select(self.list.currentRow())
+    def _autophase(self) -> str:
+        if not self.ds:
+            return ""
+        spec = copy.copy(self.ds.spec)  # das alte Objekt bleibt für „Rückgängig“ unverändert
+        if spec.autophase():
+            self._set_phase(spec, "Automatische Phase")
+            msg = "automatisch gephast"
+        elif spec.pulprog.lower().startswith(core.EDITED):
+            msg = "DEPT/APT: Phase nicht geändert"
+        else:
+            msg = "Phase war schon besser, nicht geändert"
+        self._say(msg)
+        return msg
+
+    def _topspin_phase(self) -> None:
+        if not self.ds:
+            return
+        spec = copy.copy(self.ds.spec)
+        if not spec.restore_topspin_phase():
+            return self._say("Keine TopSpin-Phase vorhanden")
+        self._set_phase(spec, "TopSpin-Phase")
+        self._say("TopSpin-Phase wiederhergestellt")
+
+    def _set_phase(self, spec: core.Spectrum, text: str) -> None:
+        with self._edit(text, spec=True):
+            self.ds.spec = spec
+            self._select(self.list.currentRow())  # Drehfelder nachführen
             self._refresh_values()
 
     def _baseline(self, on: bool) -> None:
@@ -1657,7 +1681,7 @@ class NmrView(QtWidgets.QWidget):
             "ph0": (num(self.ph0), "Phase 0. Ordnung (°)"), "ph1": (num(self.ph1), "Phase 1. Ordnung (°)"),
             "ef": (ft(False), "Fenster + FT"), "ft": (ft(False), "Fenster + FT"), "em": (ft(False), "Fenster + FT"),
             "efp": (ft(True), "Fenster + FT + Autophase"), "fp": (ft(True), "Fenster + FT + Autophase"),
-            "apk": (do(self._autophase, "automatisch gephast"), "automatische Phase"),
+            "apk": (lambda _: self._autophase(), "automatische Phase"),
             "abs": (do(lambda: self.bl.setChecked(True), "Basislinie korrigiert"), "Basislinienkorrektur"),
             "sref": (do(self._ref_solvent, "auf Lösungsmittel referenziert"), "Referenz auf Lösungsmittel"),
             "pp": (do(self._pick, "Peaks gepickt"), "Peakpicking im sichtbaren Bereich"),

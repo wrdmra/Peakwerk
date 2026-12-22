@@ -1,3 +1,4 @@
+import peakwerk  # noqa: F401 - zuerst: begrenzt die BLAS-Threads vor dem numpy-Import
 import pytest
 from PySide6 import QtCore, QtWidgets
 
