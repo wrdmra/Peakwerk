@@ -765,8 +765,11 @@ class CifView(QtWidgets.QWidget):
         self.label_mode.setCurrentText(mode if isinstance(mode, str) else ("automatisch" if mode else "keine"))
         self.label_mode.blockSignals(False)
         self._options()
+        loaded = path is not None and path == self.path  # Rückgängig: Datei ist gelesen, nur neu aufbauen
         if path:
             self.open_path(path, auto=False)
+            if loaded:
+                self._build()
             if self.path == path:
                 self.comparison.restore(s.get("comparison"))
             reflections = s.get("reflections")
@@ -799,6 +802,17 @@ class CifView(QtWidgets.QWidget):
             self.bond_width.setValue(width if type(width) is int and 50 <= width <= 250 else 100)
             self.png_scale.setCurrentText(str(s.get("png_scale", "3×")))
             self.transparent.setChecked(bool(s.get("transparent", True)))
+            network = s.get("network")
+            self.network.setCurrentIndex(network if type(network) is int and 0 < network < self.network.count() else 0)
+            filt = s.get("atom_filter")
+            if not (isinstance(filt, (list, tuple)) and len(filt) == 3 and isinstance(filt[0], str)
+                    and all(isinstance(v, (int, float)) and 0 <= v <= limit for v, limit in zip(filt[1:], (1, 100)))):
+                filt = None
+            if filt or self.plot.atom_filter:
+                self.plot.atom_filter = tuple(filt) if filt else None
+                self.filter_button.setText(tr("Atomfilter aktiv …" if filt else "Atomfilter …"))
+                self._options()
+                self.plot.fit()
             try:
                 rot = np.asarray(s.get("rotation"), float)
                 if rot.shape == (3, 3) and np.allclose(rot @ rot.T, np.eye(3)) and np.linalg.det(rot) > 0:
@@ -807,16 +821,6 @@ class CifView(QtWidgets.QWidget):
                 pass
             self.plot.redraw()
             self.plot.fit()
-            network = s.get("network")
-            if type(network) is int and 0 < network < self.network.count():
-                self.network.setCurrentIndex(network)
-            filt = s.get("atom_filter")
-            if (isinstance(filt, (list, tuple)) and len(filt) == 3 and isinstance(filt[0], str)
-                    and all(isinstance(v, (int, float)) and 0 <= v <= limit for v, limit in zip(filt[1:], (1, 100)))):
-                self.plot.atom_filter = tuple(filt)
-                self.filter_button.setText(tr("Atomfilter aktiv …"))
-                self._options()
-                self.plot.fit()
         _fill(self.measure_table, [[m] for m in s.get("measures", [])])
         self.analyse()
 

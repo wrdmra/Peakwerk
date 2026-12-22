@@ -4604,3 +4604,9 @@ EN.update({
         "Check particle concentration, standard and free ligand fraction",
     "verträglich mit der TGA (NMR/TGA = {r})": "consistent with TGA (NMR/TGA = {r})",
 })
+
+
+EN.update({  # X4: Rückgängig überall
+    "Bearbeiten": "Edit", "Änderung": "Change", "Bereich im Diagramm": "Range in plot", "IR-Analyse": "IR analysis",
+    "Kreuzsignale": "Cross peaks", "2D-Integrale": "2D integrals",
+})

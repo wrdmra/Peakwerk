@@ -840,3 +840,16 @@ Läufen); die Zerlegung rechnet deshalb mit Pseudo-Voigt und nimmt Voigt nur als
 - Nat. Commun. 2017, 8, 15257 (PMC5440806): ~100 Oleat je PbS-Teilchen, d = 3,2 nm, 3,1 nm⁻²; nachgerechnet 3,11.
 - **Nicht geprüft:** die Kette vom Integral bis N. Keine der gelesenen Quellen nennt Integrale und Standardmenge
   vollständig; die Unterlagen im Anhang (PDF) wurden nicht geladen.
+## X4 · Rückgängig (offscreen, Testdaten aus `tests/data` und künstliche Dateien)
+
+Abnahme `tests/test_rueckgaengig.py`: je Bereich zehn Änderungen, ganz zurück und wieder vor; Zustand, Tabellen,
+Kennwerte und sichtbare Kurven stimmen auf jedem Zwischenstand überein (auf 1e-9 gerundet).
+
+| Messung (Entwicklungsrechner) | ohne X4 | mit X4 |
+|---|---|---|
+| Fensteraufbau | 0,74–0,76 s | 0,76–0,81 s |
+| Start gesamt (Import und Fenster) | 2,24–2,32 s | 2,37–2,38 s |
+| Vergleich nach einer Eingabe (alle Bereiche) | – | 0,5–1 ms |
+| Ein Schritt zurück/vor, Median je Reiter | – | 4–76 ms (Maximum 331 ms, Molekül) |
+
+Die IR-Auswertung liegt im Schnappschuss; ohne diese Ausnahme dauerte ein IR-Schritt 0,9 s.
