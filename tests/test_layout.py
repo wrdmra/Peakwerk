@@ -263,12 +263,17 @@ def test_langer_dateiname_sprengt_seitenleiste_nicht(tmp_path):
     w.show()
     # echte Datei im MS-Reiter
     ms = next(v for v in w.views if type(v).__name__ == "MsView")
-    f = tmp_path / (LANGER_NAME + ".csv")
-    f.write_text("mz,intensity\n" + "\n".join(f"{100 + i},{(i * 7) % 100}" for i in range(200)) + "\n")
-    ms.open_path(f)
-    app.processEvents()
+    area = ms.findChild(QtWidgets.QScrollArea, "inspectorArea")
+    breite = []
+    for name in ("x.csv", LANGER_NAME + ".csv"):
+        f = tmp_path / name
+        f.write_text("mz,intensity\n" + "\n".join(f"{100 + i},{(i * 7) % 100}" for i in range(200)) + "\n")
+        ms.open_path(f)
+        app.processEvents()
+        breite.append(area.widget().minimumSizeHint().width())
     assert ms.name.text().count("\u200b") > 0
-    assert _passt(ms.findChild(QtWidgets.QScrollArea, "inspectorArea"))
+    # gegen den kurzen Namen: ob die Leiste an sich passt, hängt offscreen von der Ersatzschrift ab
+    assert breite[1] <= max(breite[0], area.viewport().width())
     # alle Reiter: der lange Name darf die Mindestbreite nicht über die mit kurzem Namen heben
     # (PL und CIF sind unabhängig vom Namen schon breiter als die Spalte)
     for v in w.views:

@@ -125,7 +125,8 @@ def read(path: Path) -> tuple[np.ndarray, str, list[Segment]]:
     a = np.array(rows)
     segs = segments(a[:, 0], a[:, 2] if np.isfinite(a[:, 2]).all() else None,
                     a[:, 3] if np.isfinite(a[:, 3]).all() else None, tpm)
-    return a[:, :2], kind, segs
+    a[:, 2] /= tpm  # Zeit in min
+    return a[:, :3], kind, segs
 
 
 def cut(a: np.ndarray, seg: Segment) -> tuple[np.ndarray, np.ndarray]:
@@ -133,6 +134,14 @@ def cut(a: np.ndarray, seg: Segment) -> tuple[np.ndarray, np.ndarray]:
     b = a[seg.start:seg.stop]
     b = b[np.argsort(b[:, 0], kind="stable")]
     return b[:, 0], b[:, 1]
+
+
+def cut_time(a: np.ndarray, seg: Segment) -> np.ndarray | None:
+    """Zeit (min) zu den Punkten von ``cut`` (gleiche Reihenfolge); None ohne vollständige Zeitspalte."""
+    b = a[seg.start:seg.stop]
+    if b.shape[1] < 3 or not np.isfinite(b[:, 2]).all():
+        return None
+    return b[np.argsort(b[:, 0], kind="stable"), 2]
 
 
 def load(path: Path, segment: int | None = None) -> tuple[np.ndarray, np.ndarray, str]:
@@ -283,3 +292,20 @@ def dsc_line(events: list[Event], rate: float = 10.0) -> str:
         dh = f", ΔH = {e.enthalpy:.0f} J/g" if e.enthalpy is not None else ""
         parts.append(f"{'endotherm' if e.kind == 'endo' else 'exotherm'} onset {e.onset:.1f} °C, peak {e.peak:.1f} °C{dh}")
     return f"DSC ({rate:g} K/min): " + "; ".join(parts)
+
+
+# ------------------------------------------------------------------ Achsen (nur Darstellung)
+
+KELVIN = 273.15
+
+
+def mass_mg(percent, initial_mg: float):
+    """TGA: Masse in % der Anfangsmasse → mg."""
+    return percent * initial_mg / 100
+
+
+def heat_flow(q, mass: float, unit: str):
+    """DSC-Signal in ``unit`` („W/g“ oder „mW“). Mit Einwaage (mg) liegt das Signal in mW vor, ohne in W/g."""
+    if unit == "mW":
+        return q  # nur mit Einwaage wählbar
+    return q / mass if mass > 0 else q  # mW/mg = W/g

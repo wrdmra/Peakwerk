@@ -570,3 +570,14 @@ CdTe 3,43–9,13, PbS 3,9–13,3 nm) aus der Übersichtsarbeit J. Phys. Chem. C 
 **Grenzen:** Die Kurven haben keine angegebene Unsicherheit; verschiedene Arbeiten weichen bei CdS bis etwa 46 % ab.
 Für CdTe kein exaktes publiziertes Paar im Bereich. Für Ag2S keine belegte Eichkurve gefunden, kein Eintrag.
 Lokal mit echten DLS-, UV/Vis- und IR-Dateien angesehen (nicht im Repo).
+
+## Achsenumrechnungen (V8b)
+
+Geprüft in `tests/test_achsen.py`; die Umrechnungen ändern nur die Darstellung.
+
+| Größe | Prüfwert |
+|---|---|
+| PXRD, Cu Kα1 (1,540598 Å) | Si (111): 2θ 28,44° = d 3,136 Å (a/√3 mit a = 5,4310 Å) = Q 2,004 Å⁻¹ |
+| EPR | g = 71,4477·ν[GHz]/B[mT] (h/μB, CODATA): 9,4 GHz, 335,39 mT → 2,0025 |
+| CV | 1 µA auf 0,5 cm² = 0,002 mA cm⁻² |
+| DSC/TGA | 10 mW bei 5 mg = 2 W/g; 50 % von 8 mg = 4 mg |

@@ -43,6 +43,8 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
         self.matches: list[core.Match] = []
         self.extra: list[core.Reflex] = []
         self._items: list[pg.GraphicsObject] = []
+        self.axes_by_user = False
+        self._x_key = None
 
         self.plot, self.vb = make_plot("2θ / °")
         self.vb.invertX(False)
@@ -89,10 +91,17 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
         g.addRow(ui.button("Referenz entfernen", lambda: self.set_reference(None)))
         g.addRow("Toleranz", self.tol)
         g.addRow(self.ref_name)
+        self.x_axis = ui.axis_combo(self, {"2theta": "2θ / °", "d": "d / Å", "Q": "Q / Å⁻¹"}, self._axes_changed,
+                                    "d = λ/(2 sin θ), Q = 4π sin θ/λ mit der eingestellten Strahlung")
+        self.y_axis = ui.axis_combo(self, {"int": "Counts", "norm": "normiert (max = 100)", "sqrt": "√Counts",
+                                           "log": "logarithmisch"}, self._axes_changed)
+        d = QtWidgets.QFormLayout()
+        d.addRow("x-Achse", self.x_axis)
+        d.addRow("y-Achse", self.y_axis)
         side = ui.inspector(
             ui.column(ui.button("Diffraktogramm öffnen …", self.open_dialog, "XY/CSV/TXT (2θ, Intensität), PANalytical .xrdml, Bruker .brml, Rigaku .rasx/.ras",
                                 primary=True), self.name),
-            ui.Section("Auswertung", f), ui.Section("Referenzvergleich", g))
+            ui.Section("Auswertung", f), ui.Section("Referenzvergleich", g), ui.Section("Darstellung", d))
 
         self.table = _table(["2θ / °", "d / Å", "I rel. %", "FWHM / °", "Kristallit / nm", "Referenz", "Williamson–Hall"])
         self.table.itemChanged.connect(self._wh_changed)
@@ -130,7 +139,12 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
         from ..peakfit_view import open_peakfit
 
         open_peakfit(self, self.tt, self.y, [{"x0": r.two_theta, "height": r.height, "width": r.fwhm or 0.2}
-                                             for r in self.refl])
+                                             for r in self.refl], self._y)
+
+    def open_deconvolution(self):
+        from ..deconvolution_view import open_deconvolution
+
+        return open_deconvolution(self, self.tt, self.y, self._y)
 
     def open_ref_dialog(self) -> None:
         start = ui.settings().value("last_dir", "")
@@ -158,7 +172,6 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
         self.pawley_state = {}
         self._refresh_fit_dialogs()
         self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>2θ {self.tt.min():.1f}–{self.tt.max():.1f}°, {len(self.tt)} Punkte"))
-        self.curve.setData(self.tt, self.y)
         if self._ref_is_cif():
             self.set_reference(self.ref_path)  # Rechenbereich folgt der Messung
         else:
@@ -305,28 +318,102 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
 
     # ------------------------------------------------------------ Auswertung
 
+    # ------------------------------------------------------------ Achsen (nur Darstellung; gerechnet wird in 2θ)
+
+    def set_axes(self, x: str | None = None, y: str | None = None) -> None:
+        ui.select_axes(self, x, y)
+
+    def _axes_changed(self) -> None:
+        for dialog in (getattr(self, "_peakfit", None), getattr(self, "_deconvolution", None)):
+            if dialog is not None:
+                dialog._clear_items()  # Kurven stünden in der alten Achse
+        self.analyse()
+        if self._refine_dialog is not None:
+            self._refine_dialog.show_state()
+
+    def x_unit(self) -> str:
+        return {"2theta": "2θ / °", "d": "d / Å", "Q": "Q / Å⁻¹"}[self.x_axis.currentData()]
+
+    def _x(self, two_theta):
+        return core.x_values(two_theta, self.x_unit(), core.ANODES[self.anode.currentText()])
+
+    def _floor(self) -> float:
+        """Untergrenze der logarithmischen Achse: 1 Count, bei normierten Dateien entsprechend kleiner."""
+        top = float(self.y.max()) if len(self.y) else 1.0
+        return 1.0 if top > 100 else max(top, 1e-12) * 1e-3
+
+    def _y(self, v):
+        mode = {"sqrt": "√Counts", "log": "logarithmisch"}.get(self.y_axis.currentData(), "Counts")
+        return core.y_values(v, mode, self._floor())
+
+    def apply_axes(self, plot) -> None:
+        """Achsenbeschriftung für ``plot`` (auch die Verfeinerung nutzt sie)."""
+        mode = self.y_axis.currentData()
+        top = float(self.y.max()) if len(self.y) else 0.0
+        plot.setLabel("bottom", self.x_unit())
+        left = plot.getAxis("left")
+        if left.logMode != (mode == "log"):
+            left.setRange(0, 1)  # sonst rechnet pyqtgraph 10**Countbereich aus (Überlauf); danach setzt der Plot neu
+        left.setLogMode(mode == "log")  # nur die Beschriftung: die Daten sind schon log10
+        left.affine(100 / top if mode == "norm" and top > 0 else 1.0)
+        if mode == "log":
+            left.enableAutoSIPrefix(False)  # sonst Überlauf bei 10**Bereich
+        left.limits = (float(np.log10(self._floor())), np.inf) if mode == "log" else None
+        plot.setLabel("left", tr({"int": "Intensität / Counts", "norm": "Intensität (normiert, max = 100)",
+                                  "sqrt": "√(Intensität / Counts)", "log": "Intensität / Counts (log)"}[mode]))
+
+    def _axes(self) -> None:
+        self.apply_axes(self.plot)
+        if self.ref:
+            self.plot.setLabel("left", self.plot.getAxis("left").labelText + tr(" – Referenz nach unten"))
+        self.plot.x_map = self._x  # für Peakanpassung und Entfaltung (peakfit_view)
+
+    def _sticks(self) -> tuple[np.ndarray, np.ndarray]:
+        """Referenzreflexe als Striche unter der Nulllinie (in Plotkoordinaten)."""
+        top = float(self.y.max())
+        rel = np.array([r.rel / 100 for r in self.ref])
+        xs = np.repeat(self._x(np.array([r.two_theta for r in self.ref])), 2)
+        if self.y_axis.currentData() == "log":
+            base = float(np.log10(self._floor()))
+            ends = base - 0.35 * (np.log10(max(top, self._floor())) - base) * rel
+        else:
+            base, ends = 0.0, -self._y(0.5 * top * rel)
+        return xs, np.ravel(np.column_stack([np.full(len(rel), base), ends]))
+
     def _fit_y(self) -> None:
         (a, b), _ = self.vb.viewRange()
-        m = (self.tt >= a) & (self.tt <= b)
-        if m.any():
-            hi = float(self.y[m].max())
-            self.vb.setYRange(-0.6 * hi if self.ref else 0.0, hi * 1.1, padding=0)
+        x = self._x(self.tt)
+        m = (x >= min(a, b)) & (x <= max(a, b))
+        if not m.any():
+            return
+        hi = float(self._y(float(self.y[m].max())))
+        mode = self.y_axis.currentData()
+        if mode == "log":
+            base = float(np.log10(self._floor()))
+            span = max(hi - base, 1.0)
+            self.vb.setYRange(base - (0.4 * span if self.ref else 0.0), base + 1.1 * span, padding=0)
+        else:
+            low = -(0.75 if mode == "sqrt" else 0.6) * hi if self.ref else 0.0
+            self.vb.setYRange(low, hi * 1.1, padding=0)
 
     def _zoom(self, row: int, _col: int = 0) -> None:
         x = self.refl[row].two_theta
-        self.vb.setXRange(x - 2, x + 2, padding=0)
+        self.vb.setXRange(*sorted(self._x([max(x - 2, 0.5), x + 2])), padding=0)
         self._fit_y()
 
     def analyse(self) -> None:
         for it in self._items:
             self.plot.removeItem(it)
         self._items = []
+        self._axes()
         if not len(self.tt):
             return
         lam = core.ANODES[self.anode.currentText()]
         self.refl = core.reflexes(self.tt, self.y, lam, self.min_rel.value(), self.instr.value(), self.k.value(),
                                    background_curve=np.zeros_like(self.y) if self.baseline_config else None)
-        self.bg_curve.setData(self.tt, np.zeros_like(self.y) if self.baseline_config else core.background(self.tt, self.y))
+        bg = np.zeros_like(self.y) if self.baseline_config else core.background(self.tt, self.y)
+        self.curve.setData(self._x(self.tt), self._y(self.y))
+        self.bg_curve.setData(self._x(self.tt), self._y(bg))
         # außerhalb des gemessenen Bereichs kann ein Referenzreflex nicht „fehlen“
         ref = [r for r in self.ref if self.tt.min() <= r.two_theta <= self.tt.max()]
         self.matches, self.extra = core.compare(self.refl, ref, self.tol.value()) if ref else ([], [])
@@ -345,19 +432,23 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
         self._refresh_hkl()
         for r in self.refl:
             if r.rel >= 5:
-                t = pg.TextItem(f"{r.two_theta:.2f}", color=PEAK_C, anchor=(0.5, 1.2))
-                t.setPos(r.two_theta, float(np.interp(r.two_theta, self.tt, self.y)))
+                pos = float(self._x(r.two_theta))
+                t = pg.TextItem(f"{pos:.{2 if self.x_axis.currentData() == '2theta' else 3}f}", color=PEAK_C,
+                                anchor=(0.5, 1.2))
+                t.setPos(pos, float(self._y(np.interp(r.two_theta, self.tt, self.y))))
                 self.plot.addItem(t)
                 self._items.append(t)
         if self.ref:
-            top = float(self.y.max())
-            xs = np.repeat([r.two_theta for r in self.ref], 2)
-            ys = np.ravel([[0, -0.5 * top * r.rel / 100] for r in self.ref])
+            xs, ys = self._sticks()
             sticks = pg.PlotCurveItem(xs, ys, connect="pairs", pen=pg.mkPen(REF_C, width=1.5))
             self.plot.addItem(sticks)
             self._items.append(sticks)
         self.summary.setText(self._summary())
         self.line_edit.setText(self.exp_line())
+        key = self.x_axis.currentData(), self.anode.currentText() if self.x_axis.currentData() != "2theta" else None
+        if key != self._x_key:  # andere x-Koordinaten: ganzen Bereich zeigen
+            self._x_key = key
+            self.vb.autoRange()
         self._fit_y()  # Platz für die Referenzstriche unter der Nulllinie
 
     def _wh_changed(self, item):
@@ -419,7 +510,8 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
                 "anode": self.anode.currentText(), "min_rel": self.min_rel.value(), "instr": self.instr.value(),
                 "k": self.k.value(), "tol": self.tol.value(), "wh_selection": self.wh_selection,
                 "cell": list(self.cell) if self.cell is not None else None, "spacegroup": self.spacegroup,
-                "phases": self.phase_state, "pawley": self.pawley_state}
+                "phases": self.phase_state, "pawley": self.pawley_state, "x_axis": self.x_axis.currentData(),
+                "y_axis": self.y_axis.currentData(), "axes_by_user": self.axes_by_user}
 
     def restore(self, s: dict, path: Path | None, ref: Path | None = None) -> None:
         for w, key, default in ((self.min_rel, "min_rel", 2.0), (self.instr, "instr", 0.0), (self.k, "k", 0.9),
@@ -441,4 +533,8 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
             self.set_reference(ref)
         self.phase_state = dict(s.get("phases") or {})
         self.pawley_state = dict(s.get("pawley") or {})
+        for combo, key in ((self.x_axis, "x_axis"), (self.y_axis, "y_axis")):
+            combo.setCurrentIndex(max(0, combo.findData(s.get(key))))
+        self.axes_by_user = s.get("axes_by_user", False)
+        self._axes_changed()
         self._refresh_fit_dialogs()

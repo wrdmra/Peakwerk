@@ -99,7 +99,12 @@ class PeakFitDialog(QtWidgets.QDialog):
 
     def _range(self) -> tuple[float, float]:
         (a, b), _ = self.plot.getPlotItem().getViewBox().viewRange()
-        return min(a, b), max(a, b)
+        a, b = min(a, b), max(a, b)
+        if getattr(self.plot, "x_map", None):  # x-Achse der Ansicht ist umgerechnet (PXRD: d, Q)
+            shown = self.plot.x_map(self.x)
+            sel = self.x[(shown >= a) & (shown <= b)]
+            return (sel.min(), sel.max()) if sel.size else (1.0, 0.0)
+        return a, b
 
     def fit(self) -> None:
         lo, hi = self._range()
@@ -132,8 +137,12 @@ class PeakFitDialog(QtWidgets.QDialog):
         self._line(xs, self.to_plot(np.asarray(res.curve, float)), "#d62728", 1.8)
 
     def _line(self, xs, ys, color: str, width: float, style=QtCore.Qt.PenStyle.SolidLine) -> None:
-        it = self.plot.plot(xs, ys, pen=pg.mkPen(color, width=width, style=style))
+        it = self.plot.plot(self._x(xs), ys, pen=pg.mkPen(color, width=width, style=style))
         self.items.append(it)
+
+    def _x(self, xs):
+        f = getattr(self.plot, "x_map", None)
+        return f(xs) if f else xs
 
     def _clear_items(self) -> None:
         for it in self.items:

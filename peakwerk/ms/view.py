@@ -91,10 +91,12 @@ class MsView(QtWidgets.QWidget):
         self._kendrick_dialog = None
         self._auto_found = ""  # zuletzt aus dem Spektrum übernommenes m/z (nicht von Hand eingetippt)
         self._busy = False  # Bereichsänderung durch das Programm selbst löst keine neue Anzeige aus
+        self.axes_by_user = False
 
         self.plot, self.vb = make_plot("m/z")
         self.vb.invertX(False)
         self.vb.fit_y = self._fit_y
+        self.plot.getPlotItem().showAxis("left")
         self.curve = self.plot.plot([], [], pen=pg.mkPen(BLUE, width=1.2))
         self.sticks = pg.BarGraphItem(x=[], height=[], width=0.02, brush=ORANGE, pen=pg.mkPen(ORANGE))
         self.plot.addItem(self.sticks)
@@ -186,13 +188,24 @@ class MsView(QtWidgets.QWidget):
         self.lc_section = ui.Section("Chromatogramm (LC-MS)", lc)
         self.lc_section.setVisible(False)
 
+        self.x_axis = ui.axis_combo(self, {"min": "Zeit / min", "s": "Zeit / s"}, self._axes,
+                                    "Zeitachse des Chromatogramms (LC-MS)")
+        self.y_axis = ui.axis_combo(self, {"rel": "relative Intensität / %", "abs": "Intensität (absolut)"},
+                                    self._axes)
+        self.view_form = d = QtWidgets.QFormLayout()
+        d.addRow("Chromatogramm x", self.x_axis)
+        d.addRow("y-Achse", self.y_axis)
+        d.setRowVisible(self.x_axis, False)  # erst mit einem LC-MS-Lauf
+        self._axes()
+
         side = ui.inspector(
             ui.column(ui.button("Massenspektrum öffnen …", self.open_dialog, "CSV/TXT, mzML, mzXML, MGF, JCAMP, CDF", primary=True),
                       self.name),
             self.lc_section,
             ui.Section("Exakte Masse & HRMS", calc),
             ui.Section("Summenformel aus m/z", srch),
-            ui.Section("Elementaranalyse (CHNS)", ea, open_=False))
+            ui.Section("Elementaranalyse (CHNS)", ea, open_=False),
+            ui.Section("Darstellung", d))
 
         self.cand_t = _table(["Summenformel (M)", "Ion m/z", "Δ ppm", "DBE", "Isotopenmuster", "Erklärt durch"])
         self.cand_t.cellDoubleClicked.connect(self._take_candidate)
@@ -239,6 +252,21 @@ class MsView(QtWidgets.QWidget):
         lay.setContentsMargins(8, 6, 0, 0)
         lay.addWidget(split)
 
+    # ------------------------------------------------------------ Achsen (nur Darstellung)
+
+    def set_axes(self, x: str | None = None, y: str | None = None) -> None:
+        ui.select_axes(self, x, y)
+
+    def _axes(self) -> None:
+        """Daten bleiben absolut und in Sekunden; nur die Beschriftung wechselt."""
+        rel = self.y_axis.currentData() == "rel"
+        top = float(self.y.max(initial=0)) or 1.0
+        self.plot.getAxis("left").affine(100 / top if rel else 1.0)
+        self.plot.setLabel("left", tr("rel. Intensität / %" if rel else "Intensität"))
+        unit = self.x_axis.currentData()
+        self.chrom.getAxis("bottom").affine(1 / 60 if unit == "min" else 1.0)
+        self.chrom.setLabel("bottom", tr("Zeit (min)" if unit == "min" else "Zeit (s)"))
+
     # ------------------------------------------------------------ Daten
 
     def open_dialog(self) -> None:
@@ -275,6 +303,7 @@ class MsView(QtWidgets.QWidget):
 
     def _show_spectrum(self, x, y, label: str = "") -> None:
         self.x, self.y = x, y
+        self._axes()
         top = float(self.y.max(initial=0)) or 1.0
         self.peaks = core.pick(self.x, self.y)
         self.msms.reset()
@@ -304,6 +333,7 @@ class MsView(QtWidgets.QWidget):
         lc = r is not None and r.is_lc
         self.chrom.setVisible(lc)
         self.lc_section.setVisible(lc)
+        self.view_form.setRowVisible(self.x_axis, lc)
         self.results.setTabVisible(3, r is not None and len(r.ms2_list()) > 0)
         _fill(self.ms2_t, [[f"{t:.1f}", f"{p:.4f}"] for _, t, p in (r.ms2_list() if r else [])])
         self._busy = True
@@ -586,7 +616,8 @@ class MsView(QtWidgets.QWidget):
                 "lc": {"range": list(self.region.getRegion()), "eic": self.eic_text.text(), "ppm": self.eic_ppm.value(),
                        "bg": list(self.bg_region.getRegion()) if self.use_bg.isChecked() else None}
                 if self.run is not None and self.run.is_lc else None,
-                "msms": self.msms.state()}
+                "msms": self.msms.state(), "x_axis": self.x_axis.currentData(), "y_axis": self.y_axis.currentData(),
+                "axes_by_user": self.axes_by_user}
 
     def restore(self, s: dict, path: Path | None) -> None:
         self._kendrick_state = s.get("kendrick", {})
@@ -621,4 +652,7 @@ class MsView(QtWidgets.QWidget):
             self._draw_eic()
             self._range_changed()
         self.msms.restore(s.get("msms") or {})  # älteren Sitzungen fehlt der Schlüssel
+        for combo, key in ((self.x_axis, "x_axis"), (self.y_axis, "y_axis")):
+            combo.setCurrentIndex(max(0, combo.findData(s.get(key))))
+        self.axes_by_user = s.get("axes_by_user", False)
         self.calculate()

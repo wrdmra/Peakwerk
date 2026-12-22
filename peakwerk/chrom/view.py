@@ -31,11 +31,14 @@ class ChromView(QtWidgets.QWidget):
         self.quant = quant.empty()
         self.results: list[quant.Result] = []
         self._quant_dialog = None
+        self.sig_unit = ""
+        self.axes_by_user = False
         self.overlays: list[dict] = []  # {"path", "visible", "channel", "t", "y", "curve"}; t None = Datei fehlt
 
         self.plot, self.vb = make_plot("t / min")
         self.vb.invertX(False)
         self.vb.fit_y = self._fit_y
+        self.plot.getPlotItem().showAxis("left")
         self.curve = self.plot.plot([], [], pen=pg.mkPen(BLUE, width=1.2))
 
         self.name = QtWidgets.QLabel("Kein Chromatogramm geladen.")
@@ -111,12 +114,18 @@ class ChromView(QtWidgets.QWidget):
         for w in (self.overlay_list, self.normalize, self.offset):
             overlay.addWidget(w)
 
+        self.x_axis = ui.axis_combo(self, {"min": "t / min", "s": "t / s"}, self.analyse)
+        self.y_axis = ui.axis_combo(self, {"int": "Signal (wie Datei)", "norm": "normiert (max = 100)"}, self.analyse)
+        d = QtWidgets.QFormLayout()
+        d.addRow("x-Achse", self.x_axis)
+        d.addRow("y-Achse", self.y_axis)
         side = ui.inspector(
             ui.column(ui.button("Chromatogramm öffnen …", self.open_dialog,
                                 "CSV/TXT: Zeit (min oder s), Signal", primary=True), self.name),
             ui.Section("Methode & Integration", f),
             ui.Section("Quantifizierung", qf),
-            ui.Section("Überlagerung", overlay))
+            ui.Section("Überlagerung", overlay),
+            ui.Section("Darstellung", d))
 
         self._head = ["Nr.", "tR / min", "Beginn", "Ende", "Höhe", "Fläche", "Fläche %"]
         self.table = _table(self._head)
@@ -184,7 +193,22 @@ class ChromView(QtWidgets.QWidget):
             return
         self._show_signal()
 
+    def set_axes(self, x: str | None = None, y: str | None = None) -> None:
+        ui.select_axes(self, x, y)
+
+    def _axes(self) -> None:
+        """Nur Darstellung: Daten, Zeitfenster und Tabelle bleiben in min und Dateieinheit."""
+        unit = self.x_axis.currentData()
+        self.plot.getAxis("bottom").affine(60.0 if unit == "s" else 1.0)
+        self.plot.setLabel("bottom", f"t / {unit}")
+        norm = self.y_axis.currentData() == "norm"
+        top = float(np.abs(self.y).max()) if len(self.y) else 0.0
+        self.plot.getAxis("left").affine(100 / top if norm and top else 1.0)
+        self.plot.setLabel("left", tr("Signal (normiert, max = 100)") if norm else
+                           tr("Signal") + (f" / {self.sig_unit}" if self.sig_unit else ""))
+
     def _show_signal(self) -> None:
+        self.sig_unit = core.signal_unit(self.path, self.column())
         info = tr(f"<b>{ui.breakable(self.path.name)}</b><br>{self.t.min():.2f}–{self.t.max():.2f} min, {len(self.t)} Punkte")
         if n := self.channel.count():
             info += "<br>" + tr("{n} Signalspalten, ausgewertet: {name}").format(n=n, name=self.channel.currentText())
@@ -218,6 +242,7 @@ class ChromView(QtWidgets.QWidget):
         self._fit_y()
 
     def analyse(self) -> None:
+        self._axes()
         if not len(self.t):
             return
         self.peaks = core.find(self.t, self.y, self.t_from.value(), self.t_to.value() or None,
@@ -242,7 +267,8 @@ class ChromView(QtWidgets.QWidget):
             fill = pg.FillBetweenItem(pg.PlotDataItem(self.t[m], self.y[m]),
                                       pg.PlotDataItem(self.t[m], np.interp(self.t[m], [p.start, p.end], ys)),
                                       brush=pg.mkBrush(31, 78, 156, 40))
-            lab = pg.TextItem(f"{p.rt:.2f}", color=PEAK_C, anchor=(0.5, 1.2))
+            rt = f"{p.rt * 60:.1f}" if self.x_axis.currentData() == "s" else f"{p.rt:.2f}"
+            lab = pg.TextItem(rt, color=PEAK_C, anchor=(0.5, 1.2))
             lab.setPos(p.rt, float(self.y[np.argmin(np.abs(self.t - p.rt))]))
             for it in (fill, bl, lab):
                 self.plot.addItem(it)
@@ -469,6 +495,8 @@ class ChromView(QtWidgets.QWidget):
                 "chiral": self.chiral.isChecked(), "t0": self.t0.value(), "width_method": self.width_method.currentIndex(),
                 "channel": self.channel.currentText(), "quant": copy.deepcopy(self.quant),
                 "dilution": self.dilution.value(), "istd_conc": self.istd_conc.value(),
+                "x_axis": self.x_axis.currentData(), "y_axis": self.y_axis.currentData(),
+                "axes_by_user": self.axes_by_user,
                 "overlays": [{"path": str(o["path"]), "visible": o["visible"], "channel": o["channel"]}
                              for o in self.overlays],
                 "normalize": self.normalize.isChecked(), "offset": self.offset.isChecked()}
@@ -511,4 +539,8 @@ class ChromView(QtWidgets.QWidget):
         for o in s.get("overlays") or []:
             if o.get("path"):
                 self.add_overlay(Path(o["path"]), o.get("visible", True), o.get("channel"), quiet=True)
+        for combo, key in ((self.x_axis, "x_axis"), (self.y_axis, "y_axis")):
+            combo.setCurrentIndex(max(0, combo.findData(s.get(key))))
+        self.axes_by_user = s.get("axes_by_user", False)
+        self.analyse()
         self.quant_changed()

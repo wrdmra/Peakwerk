@@ -215,3 +215,19 @@ def exp_line(peaks: list[Peak], method: str = "HPLC", detector: str = "", condit
         ee, a, b, _ = e
         return head + f"tR (major) = {a.rt:.2f} min, tR (minor) = {b.rt:.2f} min, {ee:.0f}% ee"
     return head + f"tR = {p.rt:.2f} min, purity {p.pct:.1f}% (area)"
+
+
+# ------------------------------------------------------------------ Achsen (nur Darstellung)
+
+
+def signal_unit(path: Path, column: int = 1) -> str:
+    """Einheit der Signalspalte aus dem Kopf („Signal (mAU)“, „Intensity [µV]“), sonst leer.
+    shortcut: AIA/CDF-``detector_unit`` wird nicht gelesen, bei Bedarf in ``read_aia`` nachrüsten."""
+    if Path(path).suffix.lower() == ".cdf":
+        return ""
+    for cells in _cells(path):
+        if _number(cells, 0) is None and len(cells) > column:
+            m = re.search(r"(?<![a-zµμ])(mAU|µAU|AU|µV|μV|uV|mV|V|pA|nA|counts)(?![a-z])", cells[column], re.I)
+            if m:
+                return m.group(1)
+    return ""
