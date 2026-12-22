@@ -237,6 +237,7 @@ class MainWindow(QtWidgets.QMainWindow):
         e.addAction("Spektrum als Bild exportieren …", self.export_image, QtGui.QKeySequence("Ctrl+E"))
         e.addAction("1D-Spektrum als JCAMP-DX exportieren …", self.export_jcamp)
         e.addAction("Exportieren als … (JCAMP-DX, nmrML, mzML)", self.export_as)
+        e.addAction("Tabellen und Kurven als Excel …", self.export_excel)
         b = m.addMenu("Berichte")
         b.addAction("Bericht als PDF …", self.export_pdf, QtGui.QKeySequence("Ctrl+P"))
         b.addAction("Probenbericht (alle Methoden) als PDF …", self.sample_report, QtGui.QKeySequence("Ctrl+Shift+P"))
@@ -324,6 +325,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self._backup_state = None
         # Ablegen über allen Teilfenstern; erst nach dem Aufbau, sonst laufen ~190 000 Aufbau-Ereignisse durch Python
         QtWidgets.QApplication.instance().installEventFilter(self)
+        ui.install_table_copy()
 
     def _connect_views(self) -> None:
         self._uniform_plots()
@@ -1525,6 +1527,15 @@ class MainWindow(QtWidgets.QMainWindow):
                 ("JCAMP-DX (*.jdx *.dx)", ".jdx", lambda p: core.write_jcamp(ds.spec, p)),
                 ("nmrML (*.nmrML)", ".nmrML", lambda p: ex.write_nmrml(p, ds.spec))]
         return None
+
+    def export_excel(self) -> None:
+        """Menü „Tabellen und Kurven als Excel …“: was der aktive Reiter zeigt, als .xlsx."""
+        v = self.tabs.currentWidget()
+        sheets = ui.tab_sheets(v)
+        if not sheets:
+            QtWidgets.QMessageBox.information(self, tr("Exportieren"), tr("Diese Ansicht hat noch keine Tabellen oder Kurven."))
+            return
+        ui.save_xlsx(self, sheets, f"{self.tabs.tabText(self.tabs.currentIndex())}.xlsx".replace("/", "-"))
 
     def export_as(self) -> None:
         """Menü „Exportieren als …“: Daten der aktiven Methode als JCAMP-DX/nmrML/mzML schreiben (nie in den Messdatenordner)."""

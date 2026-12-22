@@ -11,7 +11,7 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
-from . import i18n, tabelle, trend, ui, vergleich, wiederholung
+from . import i18n, tabelle, trend, ui, vergleich, wiederholung, xlsx
 from .i18n import tr, KeyComboBox
 from .ir import core as irc
 from .nmr.view import _fill, _table
@@ -1025,10 +1025,34 @@ class CompareView(QtWidgets.QWidget):
         exportieren(self, self.plot.getPlotItem(), tr("Vergleich"))
 
     def export_table(self) -> None:
-        f, _ = QtWidgets.QFileDialog.getSaveFileName(self, tr("Tabelle exportieren"),
-                                                     ui.settings().value("last_dir", ""), "CSV (*.csv)")
-        if f:
-            self.write_csv(Path(f if f.lower().endswith(".csv") else f + ".csv"))
+        f, chosen = QtWidgets.QFileDialog.getSaveFileName(
+            self, tr("Tabelle exportieren"), ui.settings().value("last_dir", ""), "Excel (*.xlsx);;CSV (*.csv)")
+        if not f:
+            return
+        if not f.lower().endswith((".csv", ".xlsx")):
+            f += ".csv" if chosen.startswith("CSV") else ".xlsx"
+        if f.lower().endswith(".csv"):
+            return self.write_csv(Path(f))
+        try:
+            xlsx.write(f, self.excel_sheets())
+        except (OSError, ValueError) as e:
+            QtWidgets.QMessageBox.warning(self, tr("Exportieren"), tr(str(e)))
+
+    def excel_sheets(self) -> list[tuple[str, list[str], list[list]]]:
+        """Kennwerte, Einzelwerte (bei Gruppen getrennt von Mittelwert ± SD) und die Kurven in Rohgenauigkeit."""
+        head, rows = self.table_data()
+        head = [tr(h) for h in head]
+        mean = [r for r in rows if "Mittelwert ± SD" in r]
+        rows_ = lambda part: [[tr(c) if c in TABLE_WORDS else c for c in r] for r in part]
+        if mean:
+            parts = [("Kennwerte", mean), ("Einzelwerte", [r for r in rows if r not in mean])]
+        else:
+            parts = [("Kennwerte", rows)]
+        sheets = [(tr(name), *xlsx.split_pm(head, rows_(part))) for name, part in parts]
+        titles = [self.plot.getAxis(side).labelText or side for side in ("bottom", "left")]
+        if self.curves:
+            sheets.append((tr("Kurvendaten"), *xlsx.kurvenblatt([(n, *titles, x, y) for n, x, y in self.curves])))
+        return sheets
 
     def write_csv(self, path: Path) -> None:
         head, rows = self.table_data()

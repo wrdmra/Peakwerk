@@ -690,3 +690,11 @@ Künstliche NMR-Daten (25 Punkte, [H]0 = 1 mM, [G]0 bis 8 mM, zwei Signale, Raus
 K1 = 10⁴ M⁻¹, K2 = 800 M⁻¹ werden im 95-%-Intervall getroffen (log K auf 0,08) und 1:2 hat ein viel kleineres AICc als
 1:1; 1:1-Daten (K = 10³ M⁻¹) bevorzugen 1:1 und melden K2 als nicht bestimmt. Massenbilanz gegen unabhängige Bisektion
 auf 1·10⁻⁸. **Ungeprüft:** kein publizierter oder echter 1:2-Datensatz; Überdeckung der Intervalle nicht simuliert.
+
+## X2 Nach Word und Excel (22. Dezember 2026)
+
+Windows 11, Excel 16.0.20527, deutsche Region. Abbildung 80 × 50 mm, 300 dpi: Zwischenablage trägt PNG (pHYs 11811/m) und
+DIB/DIBV5 (biXPelsPerMeter 11811); in Excel eingefügt 80,01 × 50,04 mm. Aus Datei eingefügt: PNG 80,01 × 50,04, SVG
+79,90 × 50,01 mm. Tabelle aus der Zwischenablage und als .xlsx in Excel: Zahlen sind Zahlen (−3,10 behält die Stellen),
+„=1+1“, „007“, „1-2“, „3/4“, CAS-Nummern bleiben Text, keine Formel. **Ungeprüft:** Word (lief bereits in einer fremden
+Instanz), LibreOffice, andere Dezimaltrennzeichen mit echtem Excel.

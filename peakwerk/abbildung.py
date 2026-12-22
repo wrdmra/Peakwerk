@@ -728,6 +728,20 @@ def speichern(items: list, pfad, stil: Stil, **kw) -> None:
         raise OSError(f"{pfad}: {out.errorString()}")
 
 
+def mimedaten(png: bytes) -> QtCore.QMimeData:
+    """Bild für die Zwischenablage: DIB (mit biXPelsPerMeter, von Qt) und die PNG-Bytes selbst (mit pHYs); beide
+    tragen die Auflösung, damit die eingestellte Breite in mm erhalten bleibt."""
+    mime = QtCore.QMimeData()
+    mime.setImageData(QtGui.QImage.fromData(png, "PNG"))
+    # Windows-Format „PNG“, das Office liest
+    mime.setData('application/x-qt-windows-mime;value="PNG"', QtCore.QByteArray(png))
+    return mime
+
+
+def kopieren(items: list, stil: Stil, **kw) -> None:
+    QtWidgets.QApplication.clipboard().setMimeData(mimedaten(rendern(items, stil, "png", **kw)))
+
+
 def bild(item, breite: float, hoehe: float | None = None, dpi: int = 450) -> QtGui.QImage:
     """Diagramm für Berichte: ``breite`` mm; ``hoehe`` sonst im Seitenverhältnis des Bildschirms."""
     if hoehe is None:

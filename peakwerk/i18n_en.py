@@ -4231,3 +4231,28 @@ EN.update({
 EN.update({
     'Differenz (grün): Probe − {0} · Referenz': 'Difference (green): sample − {0} · reference',
 })
+EN.update({
+    'Tabellen und Kurven als Excel …': 'Tables and curves as Excel …',
+    'Diese Ansicht hat noch keine Tabellen oder Kurven.': 'This view has no tables or curves yet.',
+    'Auswahl kopieren': 'Copy selection',
+    'Tabelle kopieren (± in eigenen Spalten)': 'Copy table (± in separate columns)',
+    'Kennwerte': 'Key values',
+    'Tabelle': 'Table',
+    'Kurvendaten': 'Curve data',
+    'Excel-Datei speichern': 'Save Excel file',
+    'Excel-Datei …': 'Excel file …',
+    'Nichts zu exportieren': 'Nothing to export',
+    'Zu viele Zeilen oder Spalten für Excel': 'Too many rows or columns for Excel',
+    'Bild kopiert.': 'Image copied.',
+    'In die Zwischenablage, in der eingestellten Größe (zum Einfügen in Word)': 'To the clipboard at the set size (for pasting into Word)',
+    'Alles zeigen': 'Show all',
+    'X-Achse': 'X axis',
+    'Y-Achse': 'Y axis',
+    'Abbildung exportieren …': 'Export figure …',
+    'Achse koppeln:': 'Link axis:',
+    'Manuell': 'Manual',
+    'Achse umkehren': 'Invert axis',
+    'Maus aktiv': 'Mouse enabled',
+    'Nur sichtbare Daten': 'Visible data only',
+    'Nur verschieben': 'Auto pan only',
+})
