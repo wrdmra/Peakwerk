@@ -1,5 +1,6 @@
 """Achsenwahl (V8b): Umrechnungen an nachprüfbaren Werten, Plotkoordinaten, Auswertung unverändert, Sitzung."""
 
+import math
 import os
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -248,3 +249,19 @@ def test_achse_rundet_in_der_angezeigten_einheit():
     spacing, values = ax.tickValues(0.0, 100.0, 500)[0]
     assert all(round(v + 273.15, 6) % spacing == pytest.approx(0, abs=1e-6) for v in values)
     assert ax.tickStrings(values[:1], 1.0, spacing)[0] == f"{values[0] + 273.15:.0f}"
+
+
+def test_log_achse_ohne_ueberlappung(monkeypatch):
+    from peakwerk.plot import ClippedAxis
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    ax = ClippedAxis("bottom")
+    ax.setLogMode(True)
+    ax.setRange(0.0, 3.0)
+    values = [math.log10(m * 10 ** e) for e in range(3) for m in range(1, 10)]
+    monkeypatch.setattr(ax, "width", lambda: 780)  # 260 px je Dekade
+    assert [s for s in ax.logTickStrings(values, 1.0, None) if s] == ["1", "2", "5", "10", "20", "50", "100", "200", "500"]
+    monkeypatch.setattr(ax, "width", lambda: 200)
+    assert [s for s in ax.logTickStrings(values, 1.0, None) if s] == ["1", "10", "100"]
+    monkeypatch.setattr(ax, "width", lambda: 3000)
+    assert all(ax.logTickStrings(values, 1.0, None))

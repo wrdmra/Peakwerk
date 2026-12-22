@@ -143,6 +143,10 @@ Transmission/Absorption, cm⁻¹/µm; DLS: Kurve, Histogramm mit angepasster Kur
 **Menü → Probe → Nanopartikel-Blatt:** DLS-Größe, Tauc-Kante, Emission, Quantenausbeute und IR-Banden vor/nach dem Ligandenaustausch einer Probe auf einer Seite (aus den Reitern übernommen oder Datei), Export als PDF und CSV.
 Kerndurchmesser nur für CdSe, CdS, CdTe (Yu et al. 2003) und PbS (Moreels et al. 2009) aus dem ersten Exzitonenmaximum, nur im belegten Bereich.
 
+**Wiederholmessungen:** Dateien einer Probe gruppieren (Vorschlag aus dem Namen, nur nach Bestätigung). Kennwerte je Messung,
+dann Mittelwert ± Standardabweichung (n−1) mit n; Mittelkurve ± SD im gemeinsamen Bereich (DLS über die Summenkurve neu
+auf Klassen verteilt); Ausreißer nur als Hinweis (Grubbs, ab n = 4); Häkchen weg schließt aus, die Messung bleibt gelistet.
+
 ## Messreihe (mehrere Proben)
 
 **Menü → Probe → Messreihe** wertet Reaktionsreihen und Chargen gemeinsam aus. Zuerst **Ordner einlesen …** wählen.

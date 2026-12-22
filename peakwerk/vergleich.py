@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from . import wiederholung
 from .dls import core as dls
 from .ir import irlib
 from .pl import core as pl
@@ -178,3 +179,119 @@ def ir_table(samples: list[tuple[str, np.ndarray, np.ndarray]], tol: float = 10.
                 row += [str(b) if b is not None else "fehlt", f"{b - a:+d}" if b is not None else NONE]
         rows.append(row)
     return head, rows
+
+
+# ------------------------------------------------------------------ Wiederholmessungen (W2)
+
+OUT = "ausgeschlossen"
+OUTLIER = "Ausreißer?"
+
+
+def grouped(entries: list[dict]) -> list[tuple[str, list[dict]]]:
+    """Einträge ``{name, x, y, group, on}`` in Listenreihenfolge zu (Gruppe, Mitglieder) zusammenfassen; ohne Gruppe
+    steht jede eingeblendete Messung für sich, ausgeblendete ohne Gruppe fehlen."""
+    out: dict[object, tuple[str, list[dict]]] = {}
+    for i, e in enumerate(entries):
+        g = e.get("group", "")
+        if g or e["on"]:
+            out.setdefault(g or i, (g, []))[1].append(e)
+    return list(out.values())
+
+
+def group_table(method: str, entries: list[dict], lo: float = 0.0, repeat: dict | None = None
+                ) -> tuple[list[str], list[list[str]]]:
+    """Tabelle mit Gruppen: je Gruppe eine Zeile Mittelwert ± SD (n) und darunter die Einzelwerte, auch die
+    ausgeschlossenen. Kennwerte je Messung, dann gemittelt. Δ gegen die erste Zeile (Gruppe oder Messung)."""
+    cols = COLUMNS[method]
+    head = ["Probe", "Messung", "Status", "Wiederholt"] + [h for c, _ in cols for h in (c, "Δ " + c)]
+    rows, ref = [], None
+    for name, members in grouped(entries):
+        vals = [values(method, e["x"], e["y"], lo) for e in members]
+        used = [[v[i] for v, e in zip(vals, members) if e["on"]] for i in range(len(cols))]
+        stat = [wiederholung.stats(u) for u in used]
+        kind = wiederholung.repeat_text(repeat, name) if name else ""
+        row = [name or members[0]["name"], "Mittelwert ± SD" if name else "", "", kind]
+        for i, (_, f) in enumerate(cols):
+            if not name:
+                delta = "" if ref is None else _delta(stat[i].mean, ref[i].mean, f)
+                if ref is not None and ref[i].sd is not None:
+                    delta = wiederholung.fmt(wiederholung.difference(stat[i], ref[i]), f, sign=True, count=False)
+                row += [_num(stat[i].mean, f), delta]
+                continue
+            d = "" if ref is None else wiederholung.fmt(wiederholung.difference(stat[i], ref[i]), f, sign=True,
+                                                         count=False)
+            row += [wiederholung.fmt(stat[i], f), d]
+        rows.append(row)
+        ref = ref or stat
+        if not name:
+            continue
+        flagged = [{[k for k, e in enumerate(members) if e["on"]][j] for j in wiederholung.outliers(used[i])}
+                   for i in range(len(cols))]
+        for k, (e, v) in enumerate(zip(members, vals)):
+            status = OUT if not e["on"] else OUTLIER if any(k in f for f in flagged) else ""
+            row = [name, e["name"], status, kind]
+            for i, (_, f) in enumerate(cols):
+                row += [_num(v[i], f) + (" *" if k in flagged[i] else ""), ""]
+            rows.append(row)
+    return head, rows
+
+
+def _clusters(positions: list[float], tol: float) -> list[float]:
+    """Lagen, die höchstens ``tol`` über der ersten ihrer Gruppe liegen, zu ihrem Mittel zusammenfassen."""
+    out: list[list[float]] = []
+    for p in sorted(positions):
+        if out and p - out[-1][0] <= tol:
+            out[-1].append(p)
+        else:
+            out.append([p])
+    return [float(np.mean(c)) for c in out]
+
+
+def ir_group_table(entries: list[dict], tol: float = 10.0, top: int = 10, repeat: dict | None = None
+                   ) -> tuple[list[str], list[list[str]]]:
+    """IR mit Gruppen: je Bande eine Zeile, je Gruppe die mittlere Lage ± SD (n), Δ gegen die erste Gruppe und dahinter
+    jede Einzelmessung. Banden sind die ``top`` stärksten jeder einbezogenen Messung, zugeordnet innerhalb ``tol``."""
+    groups = grouped(entries)
+    members = [e for _, ms in groups for e in ms]
+    peaks = [ir_peaks(e["x"], e["y"]) for e in members]
+    strong = [p["cm-1"] for e, pk in zip(members, peaks) if e["on"]
+              for p in sorted(pk, key=lambda p: -p["rel_int"])[:top]]
+    centers = _clusters(strong, tol)
+    found: list[list[float | None]] = []  # je Messung: Lage zu jeder Zentrumslage
+    for pk in peaks:
+        m: list[float | None] = [None] * len(centers)
+        taken: set[float] = set()
+        for _, i, p in sorted((abs(c - q["cm-1"]), i, q["cm-1"]) for i, c in enumerate(centers) for q in pk
+                              if abs(c - q["cm-1"]) <= tol):
+            if m[i] is None and p not in taken:
+                m[i] = p
+                taken.add(p)
+        found.append(m)
+    head = ["Bande / cm⁻¹"]
+    cells: list[list[str]] = [[f"{c:.0f}"] for c in centers]
+    kinds, ref, k = ["Wiederholt"], None, 0
+    for name, ms in groups:
+        label = name or ms[0]["name"]
+        vals = found[k:k + len(ms)]
+        k += len(ms)
+        stat = [wiederholung.stats([v[i] for v, e in zip(vals, ms) if e["on"]]) for i in range(len(centers))]
+        head.append(f"{label}: Mittel" if name else f"{label} / cm⁻¹")
+        kinds.append(wiederholung.repeat_text(repeat, name) if name else "")
+        for i in range(len(centers)):
+            cells[i].append(wiederholung.fmt(stat[i], ".0f", count=bool(name)) if stat[i].n else "fehlt")
+        if ref is not None:
+            head.append(f"Δ {label} / cm⁻¹")
+            kinds.append("")
+            for i in range(len(centers)):
+                cells[i].append(wiederholung.fmt(wiederholung.difference(stat[i], ref[i]), ".0f", sign=True,
+                                                 count=False))
+        ref = ref or stat
+        for j, (e, v) in enumerate(zip(ms, vals) if name else []):
+            head.append(f"{e['name']} (ausgeschlossen)" if not e["on"] else f"{e['name']} / cm⁻¹")
+            kinds.append("")
+            for i in range(len(centers)):
+                used = [x[i] if f["on"] else None for x, f in zip(vals, ms)]
+                flag = " *" if j in wiederholung.outliers(used) else ""
+                cells[i].append(("fehlt" if v[i] is None else f"{v[i]:.0f}") + flag)
+    rows = cells[::-1]
+    return head, ([kinds] + rows if any(kinds[1:]) else rows)

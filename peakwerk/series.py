@@ -17,7 +17,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
-from . import __version__
+from . import __version__, wiederholung
 
 METHODS = ("nmr", "ir", "chrom", "uv", "thermal", "xrd")
 LABELS = {"nmr": "¹H-NMR", "ir": "IR", "chrom": "HPLC/GC", "uv": "UV/Vis", "thermal": "Thermoanalyse", "xrd": "PXRD"}
@@ -45,6 +45,9 @@ def fill(series: dict) -> dict:
         if "temperature" not in sample:
             sample["temperature"] = temperature(sample.get("files", {}).get("nmr"))
         sample.setdefault("k", None)
+        sample["group"] = str(sample.get("group") or "")
+    if not isinstance(series.get("repeat", {}), dict):
+        del series["repeat"]
     return series
 
 
@@ -93,7 +96,8 @@ def scan(folder: Path) -> list[dict]:
             else:
                 notes.append(f"{LABELS[k]}: mehrere Dateien ({', '.join(f.name for f in fs)}), bitte zuordnen")
         out.append({"name": sub.name, "files": files, "excluded": False, "note": "; ".join(notes),
-                    "status": {}, "results": {}, "stamp": {}, "temperature": temperature(files.get("nmr")), "k": None})
+                    "status": {}, "results": {}, "stamp": {}, "temperature": temperature(files.get("nmr")), "k": None,
+                    "group": ""})
     return out
 
 
@@ -373,9 +377,20 @@ def _thermal_checks(a: dict, b: dict) -> list[str]:
 
 # ------------------------------------------------------------------ Trend über die Reihe
 
+def _main_band(bands: list) -> float | None:
+    """λmax der stärksten Bande, unabhängig von ihrer Lage, mit derselben Sättigungsgrenze wie im Vergleich."""
+    if not bands:
+        return None
+    from .uv.core import SATURATION
+
+    nm, a = max(bands, key=lambda b: b[1])
+    return nm if a <= SATURATION else None
+
+
 # Kennwerte je Methode: (Toleranz für „gleiche Stelle“, Funktion Ergebnis → [(Lage, {Kennwert: Wert})]) und
 # Kennwerte ohne Lage (Ergebnis → {Kennwert: Wert}). Ein Trend-Schlüssel ist "methode:kennwert" oder "methode:kennwert@lage".
 POSITIONAL = {
+    "ir": (10.0, lambda r: [(b, {"band": b}) for b in r["bands"]]),  # Toleranz wie im Vergleich
     "nmr": (SHIFT_TOL, lambda r: [(c, {"integral": nh}) for c, _, nh in r["signals"]]),
     "chrom": (RT_TOL, lambda r: [(rt, {"pct": pct}) for rt, pct in r["peaks"]]),
     "uv": (UV_TOL, lambda r: [(nm, {"lmax": nm, "abs": a}) for nm, a in r["bands"]]),
@@ -385,14 +400,15 @@ POSITIONAL = {
 }
 GLOBAL = {
     "chrom": lambda r: {"main_pct": r["main"][1], "main_rt": r["main"][0]} if r["main"] else {},
-    "uv": lambda r: {"gap": r["gap"]},
+    "uv": lambda r: {"gap": r["gap"], "lmax_main": _main_band(r["bands"])},
     "thermal": lambda r: {"td5": r["td5"], "residue": r["residue"]} if r["kind"] == "TGA" else {},
 }
 WHAT = {"integral": "Integral (H)", "pct": "Fläche (%)", "main_pct": "Hauptpeak (%)", "main_rt": "Hauptpeak (min)",
-        "lmax": "λmax (nm)", "abs": "Absorption", "gap": "Bandlücke (eV)", "loss": "Masseverlust (%)",
+        "lmax": "λmax (nm)", "lmax_main": "λmax der stärksten Bande (nm)",
+        "band": "Bande (cm⁻¹)", "abs": "Absorption", "gap": "Bandlücke (eV)", "loss": "Masseverlust (%)",
         "onset": "Onset (°C)", "peak": "Peak (°C)", "dh": "ΔH (J/g)", "td5": "Td5 (°C)", "residue": "Rückstand (%)",
         "2theta": "2θ (°)", "rel": "rel. Intensität (%)", "fwhm": "Halbwertsbreite (°)"}
-UNIT_POS = {"nmr": "ppm", "chrom": "min", "uv": "nm", "thermal": "°C", "xrd": "° 2θ"}
+UNIT_POS = {"ir": "cm⁻¹", "nmr": "ppm", "chrom": "min", "uv": "nm", "thermal": "°C", "xrd": "° 2θ"}
 
 
 def trend_keys(series: dict) -> list[tuple[str, str]]:
@@ -440,8 +456,53 @@ def trend(series: dict, key: str) -> list[tuple[str, float | None]]:
     return out
 
 
+# Nachkommastellen ohne Streuung, wie in den Tabellen der Reiter bzw. des Vergleichs
+TREND_FMT = {"lmax": ".1f", "lmax_main": ".1f", "band": ".0f", "gap": ".2f", "integral": ".2f", "pct": ".2f", "main_pct": ".1f", "main_rt": ".2f",
+             "2theta": ".2f", "onset": ".1f", "peak": ".1f", "td5": ".0f"}
+REPLICATE_HEAD = ["Gruppe", "Wiederholt", "Kennwert", "Mittelwert ± SD", "Δ Referenzgruppe", "Einzelwerte"]
+
+
+def replicates(series: dict) -> list[list[str]]:
+    """Statistik der Probengruppen (``sample["group"]``): je Gruppe und Kennwert Mittelwert ± SD (n), Δ gegen die
+    Gruppe der Referenzprobe (sonst die erste) mit fortgepflanzter Streuung und alle Einzelwerte, auch die
+    ausgenommenen."""
+    samples = series["samples"]
+    groups = list(dict.fromkeys(s["group"] for s in samples if s.get("group")))
+    if not groups:
+        return []
+    ref = _reference(series)
+    ref_members = [i for i, s in enumerate(samples)
+                   if ref and (s is ref or ref.get("group") and s.get("group") == ref["group"])] \
+        or [i for i, s in enumerate(samples) if s.get("group") == groups[0]]
+    everyone = {**series, "samples": [{**s, "excluded": False} for s in samples]}  # ausgenommene mit auflisten
+    keys = [(key, label, [v for _, v in trend(everyone, key)]) for key, label in trend_keys(everyone)]
+    rows = []
+    for group in groups:
+        members = [i for i, s in enumerate(samples) if s.get("group") == group]
+        kind = tr(wiederholung.repeat_text(series.get("repeat"), group))
+        for key, label, values in keys:
+            used = [None if samples[i].get("excluded") else values[i] for i in members]
+            stat = wiederholung.stats(used)
+            if not any(values[i] is not None for i in members):
+                continue
+            fmt = TREND_FMT.get(key.partition("@")[0].partition(":")[2], ".4g")
+            delta = ""
+            if members != ref_members:
+                base = wiederholung.stats([None if samples[i].get("excluded") else values[i] for i in ref_members])
+                delta = wiederholung.fmt(wiederholung.difference(stat, base), fmt, sign=True, count=False)
+            flagged = wiederholung.outliers(used)
+            single = []
+            for j, i in enumerate(members):
+                mark = tr("ausgeschlossen") if samples[i].get("excluded") else tr("Ausreißer?") if j in flagged else ""
+                value = "–" if values[i] is None else format(values[i], fmt)
+                single.append(f"{samples[i]['name']}: {value}" + (f" ({mark})" if mark else ""))
+            rows.append([group, kind, tr(label), wiederholung.fmt(stat, fmt), delta, "; ".join(single)])
+    return rows
+
+
 TABLE_HEAD = ["Probe", "Referenz", "¹H-NMR", "Signale", "IR-Gruppen", "Hauptpeak (min)", "Hauptpeak (%)", "Peaks",
-              "UV/Vis", "Thermoanalyse", "PXRD", "Offene Prüfungen", "Temperatur (K)", "k (1/s)", "Gehalt (HPLC/GC)"]
+              "UV/Vis", "Thermoanalyse", "PXRD", "Offene Prüfungen", "Temperatur (K)", "k (1/s)", "Gehalt (HPLC/GC)", "Gruppe",
+              "Wiederholt"]
 
 
 def table(series: dict) -> list[list[str]]:
@@ -459,7 +520,8 @@ def table(series: dict) -> list[list[str]]:
                      *(cell(m, line(m, r[m]) if m in r else "") for m in ("uv", "thermal", "xrd")),
                      "; ".join(checks(series, s)) or "keine",
                      str(s.get("temperature") or ""), str(s.get("k") or ""),
-                     content_text(ch) if ch else ""])
+                     content_text(ch) if ch else "", s.get("group", ""),
+                     wiederholung.repeat_text(series.get("repeat"), s["group"]) if s.get("group") else ""])
     return rows
 
 
@@ -518,6 +580,12 @@ def sample_report(series: dict, sample: dict, include_head=False) -> str:
         elif m in r:
             body.append(f"<p>{esc(line(m, r[m]))}</p>")
         body.append(f"<p><small>{tr('Parameter')}: {esc(json.dumps(template_for(series, sample).get(m, {}), ensure_ascii=False))}</small></p>")
+    if group := sample.get("group"):
+        rows = [r for r in replicates(series) if r[0] == group]
+        body.append(f"<h3>{tr('Wiederholmessungen')}: {esc(group)}</h3><p>{tr('Wiederholt')}: "
+                    + esc(tr(wiederholung.repeat_text(series.get("repeat"), group))) + "</p><table border='1'><tr>"
+                    + "".join(f"<th>{esc(tr(h))}</th>" for h in REPLICATE_HEAD[2:]) + "</tr>"
+                    + "".join("<tr>" + "".join(f"<td>{esc(c)}</td>" for c in r[2:]) + "</tr>" for r in rows) + "</table>")
     if dev := deviations(series, sample):
         body.append(f"<p><b>{tr('Einstellung weicht von der Reihe ab')}:</b> {esc(', '.join(dev))}</p>")
     title = f"<h3>{tr('Offene Prüfungen')}</h3>"
@@ -563,7 +631,11 @@ def write_reports(series: dict, folder: Path, pdf=False, include_head=False) -> 
         out.append(p)
     _csv(folder / "vergleich.csv", TABLE_HEAD, table(series))
     _csv(folder / "messdateien.csv", FILES_HEAD, files(series))
-    return out + [folder / "vergleich.csv", folder / "messdateien.csv"]
+    out += [folder / "vergleich.csv", folder / "messdateien.csv"]
+    if rows := replicates(series):
+        _csv(folder / "wiederholungen.csv", REPLICATE_HEAD, rows)
+        out.append(folder / "wiederholungen.csv")
+    return out
 
 
 def temperature(path):

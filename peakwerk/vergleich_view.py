@@ -10,7 +10,7 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
-from . import i18n, tabelle, ui, vergleich
+from . import i18n, tabelle, ui, vergleich, wiederholung
 from .i18n import tr, KeyComboBox
 from .ir import core as irc
 from .nmr.view import _fill, _table
@@ -26,6 +26,8 @@ X_AXES = {"uv": _NM_AXIS, "pl": _NM_AXIS, "ir": (("cm-1", "Wellenzahl / cm⁻¹"
 Y_AXES = {"uv": (("A", "Absorption A"), ("T", "Transmission %T"), ("eps", "ε / L mol⁻¹ cm⁻¹")),
           "ir": (("T", "Transmission %"), ("A", "Absorption A"))}
 UNITS = {"dls": "nm", "uv": "nm", "ir": "cm⁻¹", "pl": "nm"}
+TABLE_WORDS = {"neu", "fehlt", "Mittelwert ± SD", vergleich.OUT, vergleich.OUTLIER, "Wiederholt",
+               *wiederholung.REPEAT.values()}
 AT = {"dls": 100.0, "uv": 400.0, "ir": 1700.0, "pl": 500.0}
 
 
@@ -81,6 +83,34 @@ def choose_spectra(parent, path: Path, names: list[str]) -> list[str] | None:
     return chosen if ok else None
 
 
+def ask_group(parent, current: str) -> str | None:
+    """Gruppenname für die gewählten Proben erfragen; None bei Abbruch."""
+    text, ok = QtWidgets.QInputDialog.getText(parent, tr("Gruppieren"), tr("Name der Gruppe (Wiederholmessungen)"),
+                                              text=current)
+    return text.strip() if ok and text.strip() else None
+
+
+def confirm_groups(parent, names: list[str], proposals: dict[str, list[int]]) -> bool:
+    """Vorschlag zeigen; übernommen wird nur nach Bestätigung."""
+    listing = "\n".join(f"{g}: " + ", ".join(names[i] for i in idx) for g, idx in proposals.items())
+    box = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Icon.Question, tr("Gruppen vorschlagen"),
+                                tr("Diese Messungen als Wiederholungen gruppieren?") + "\n\n" + listing,
+                                QtWidgets.QMessageBox.StandardButton.Yes | QtWidgets.QMessageBox.StandardButton.No,
+                                parent)
+    return box.exec() == QtWidgets.QMessageBox.StandardButton.Yes
+
+
+def free_group(proposals: dict[str, list[int]], taken: set[str]) -> dict[str, list[int]]:
+    """Vorschlagsnamen, die es schon als Gruppe gibt, mit Zähler versehen (nicht still dazuschlagen)."""
+    out = {}
+    for name, idx in proposals.items():
+        new, i = name, 2
+        while new in taken or new in out:
+            new, i = f"{name} ({i})", i + 1
+        out[new] = idx
+    return out
+
+
 class CompareView(QtWidgets.QWidget):
     """Vergleich einer Methode; ``state`` ist der Eintrag in ``window.vergleich`` und wird direkt geändert."""
 
@@ -101,6 +131,8 @@ class CompareView(QtWidgets.QWidget):
         self.list = QtWidgets.QListWidget()
         self.list.setToolTip(tr("Doppelklick: umbenennen; Haken: einblenden. Die erste Probe ist die Vergleichsbasis."))
         self.list.itemChanged.connect(self._item_changed)
+        self.list.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.list.currentRowChanged.connect(lambda _: self._show_repeat())
         self.norm = KeyComboBox()
         for key, text in (("none", "keine"), ("max", "Maximum"), ("at", "Wert an einer Stelle")):
             self.norm.addItem(text, key)
@@ -175,12 +207,30 @@ class CompareView(QtWidgets.QWidget):
         self.at.valueChanged.connect(lambda v: self._set("at", v))
         self.offset.valueChanged.connect(lambda v: self._set("offset", v))
 
+        self.repeat = ui.choice(tuple(wiederholung.REPEAT.items()),
+                                "Was in der Gruppe der gewählten Probe wiederholt wurde")
+        self.repeat.activated.connect(lambda _: self._set_repeat())
+        self.means = QtWidgets.QCheckBox("Gruppen als Mittelwert ± SD")
+        self.means.setChecked(state.get("means", True))
+        self.means.toggled.connect(lambda on: self._set("means", on))
+        self.singles = QtWidgets.QCheckBox("Einzelkurven zeigen")
+        self.singles.setChecked(state.get("singles", False))
+        self.singles.toggled.connect(lambda on: self._set("singles", on))
+        groups = QtWidgets.QFormLayout()
+        groups.addRow(ui.button("Gruppen vorschlagen …", self.suggest_groups))
+        groups.addRow(ui.button("Auswahl gruppieren …", self.group_selected))
+        groups.addRow(ui.button("Gruppe aufheben", self.ungroup_selected))
+        groups.addRow("Was wurde wiederholt?", self.repeat)
+        groups.addRow(self.means)
+        groups.addRow(self.singles)
+
         move = QtWidgets.QHBoxLayout()
         move.addWidget(ui.button("Nach oben", lambda: self.move_sample(-1)))
         move.addWidget(ui.button("Nach unten", lambda: self.move_sample(1)))
         side = ui.inspector(
             ui.column(ui.button("Dateien hinzufügen …", self.dialog.add_dialog, primary=True), self.list, move,
                       ui.button("Entfernen", self.remove_sample)),
+            ui.Section("Wiederholmessungen", groups),
             ui.Section("Darstellung", form),
             ui.Section("Export", ui.column(ui.button("Bild exportieren …", self.export_image),
                                            ui.button("Tabelle exportieren (CSV) …", self.export_table))))
@@ -277,10 +327,62 @@ class CompareView(QtWidgets.QWidget):
         else:
             self.dialog.drop_method(self.method)
 
+    def _selected(self) -> list[dict]:
+        rows = sorted(i.row() for i in self.list.selectedIndexes())
+        return [self.samples[r] for r in rows]
+
+    def group_selected(self, _checked=False, name: str | None = None) -> None:
+        chosen = self._selected()
+        if len(chosen) < 2:
+            self.info.setText(tr("Zum Gruppieren mindestens zwei Proben wählen (Strg- oder Umschalt-Klick)."))
+            return
+        name = name or ask_group(self, chosen[0].get("group") or chosen[0]["name"])
+        if name:
+            for s in chosen:
+                s["group"] = name
+            self.rebuild()
+
+    def ungroup_selected(self) -> None:
+        for s in self._selected():
+            s.pop("group", None)
+        self.rebuild()
+
+    def proposals(self) -> dict[str, list[int]]:
+        """Vorschlag nur für noch ungruppierte Proben; Indizes beziehen sich auf ``self.samples``."""
+        free = [i for i, s in enumerate(self.samples) if not s.get("group")]
+        found = wiederholung.suggest([self.samples[i]["name"].split(" · ")[-1] for i in free])
+        return free_group({g: [free[i] for i in idx] for g, idx in found.items()},
+                          {s.get("group") for s in self.samples})
+
+    def suggest_groups(self) -> None:
+        found = self.proposals()
+        if not found:
+            self.info.setText(tr("Aus den Namen ist keine Wiederholung sicher zu erkennen. Bitte selbst gruppieren."))
+            return
+        if confirm_groups(self, [s["name"] for s in self.samples], found):
+            for g, idx in found.items():
+                for i in idx:
+                    self.samples[i]["group"] = g
+            self.rebuild()
+
+    def _current_group(self) -> str:
+        i = self.list.currentRow()
+        return self.samples[i].get("group", "") if 0 <= i < len(self.samples) else ""
+
+    def _show_repeat(self) -> None:
+        group = self._current_group()
+        self.repeat.setEnabled(bool(group))
+        self.repeat.setCurrentIndex(max(0, self.repeat.findData(self.state.get("repeat", {}).get(group, ""))))
+
+    def _set_repeat(self) -> None:
+        if group := self._current_group():
+            self.state.setdefault("repeat", {})[group] = self.repeat.currentData()
+            self.refresh()
+
     def _item_changed(self, it: QtWidgets.QListWidgetItem) -> None:
         s = self.samples[self.list.row(it)]
         s["on"] = it.checkState() == QtCore.Qt.CheckState.Checked
-        s["name"] = it.text().strip() or s["name"]
+        s["name"] = it.text().strip().removeprefix(f"[{s.get('group', '')}] ") or s["name"]
         self.refresh()
 
     def _set(self, key: str, value) -> None:
@@ -293,7 +395,7 @@ class CompareView(QtWidgets.QWidget):
         self.list.blockSignals(True)
         self.list.clear()
         for s in self.samples:
-            it = QtWidgets.QListWidgetItem(s["name"])
+            it = QtWidgets.QListWidgetItem((f"[{s['group']}] " if s.get("group") else "") + s["name"])
             it.setFlags(it.flags() | QtCore.Qt.ItemFlag.ItemIsUserCheckable | QtCore.Qt.ItemFlag.ItemIsEditable)
             it.setCheckState(QtCore.Qt.CheckState.Checked if s["on"] else QtCore.Qt.CheckState.Unchecked)
             it.setForeground(pg.mkColor(COLORS[s["color"] % len(COLORS)]))
@@ -301,6 +403,7 @@ class CompareView(QtWidgets.QWidget):
             self.list.addItem(it)
         self.list.setCurrentRow(min(row, len(self.samples) - 1))
         self.list.blockSignals(False)
+        self._show_repeat()
         if self.method == "dls":
             self.basis.blockSignals(True)
             self.basis.clear()
@@ -332,14 +435,18 @@ class CompareView(QtWidgets.QWidget):
             norm = "none"
         self.at.setEnabled(norm == "at")
         self.curves, shown, problems, saturated = [], [], [], []
+        self.entries: list[dict] = []  # auch ausgeschlossene Gruppenmitglieder (Tabelle)
         for s in self.samples:
-            if not s["on"]:
+            if not s["on"] and not s.get("group"):
                 continue
             raw = self._raw(s)
             if isinstance(raw, str):
                 problems.append(f"{s['name']}: {tr(raw)}")
                 continue
             x, y = raw
+            self.entries.append({"name": s["name"], "x": x, "y": y, "group": s.get("group", ""), "on": s["on"]})
+            if not s["on"]:
+                continue
             self.curves.append((s["name"], x, y))
             if self.method == "uv" and float(np.max(y[x >= 200], initial=0.0)) > vergleich.uv.SATURATION:
                 saturated.append(s["name"])
@@ -356,14 +463,29 @@ class CompareView(QtWidgets.QWidget):
                 y = 100 * (1 - y)
             shown.append((s, x, y))
         self.problems = problems
+        means = self._group_curves(shown, problems) if self.means.isChecked() else {}
         step = self.offset.value() / 100 * max((float(np.max(np.abs(y))) for _, _, y in shown), default=0.0)
+        grouped = any(s.get("group") for s in self.samples)
+        self.means.setEnabled(grouped)
+        self.singles.setEnabled(bool(means))
         if self.method == "dls":
             errors = self.state.get("err", len(shown) <= 1)
             self.err.setChecked(errors)
         self.plot.clear()
         self.legend.clear()
-        for i, (s, x, y) in enumerate(shown):
+        slots: dict[str, int] = {}  # Versatz je Gruppe bzw. ungruppierter Probe
+        for n, (s, x, y) in enumerate(shown):
+            group = s.get("group", "") if s.get("group", "") in means else ""
+            i = slots.setdefault(group or n, len(slots))
             color = COLORS[s["color"] % len(COLORS)]
+            if group:
+                curve, first = means[group]
+                if self.singles.isChecked():
+                    self._draw_single(x, y + i * step, COLORS[first["color"] % len(COLORS)], xunit)
+                if s is first:
+                    self._draw_mean(group, curve, i * step, COLORS[first["color"] % len(COLORS)], xunit,
+                                    [e for e in shown if e[0].get("group") == group])
+                continue
             pen = pg.mkPen(color, width=1.4, style=QtCore.Qt.PenStyle.DashLine if s["color"] >= len(COLORS)
                            else QtCore.Qt.PenStyle.SolidLine)
             if self.method == "dls":
@@ -395,13 +517,82 @@ class CompareView(QtWidgets.QWidget):
         self._fill_table()
         if self.method == "dls" and len(shown) < sum(s["on"] for s in self.samples):
             problems.append(tr("Proben ohne diese Gewichtung stehen nicht im Bild und in der Tabelle."))
+        if grouped:
+            problems.append(tr("* = Ausreißerhinweis nach Grubbs (5 %, erst ab n = 4); nichts wird weggelassen. "
+                               "Δ mit fortgepflanzter Streuung."))
+        elif found := self.proposals():
+            problems.append(tr("Die Namen deuten auf Wiederholungen hin ({a}): „Gruppen vorschlagen …“.").format(
+                a=", ".join(found)))
         if saturated:
             problems.append(tr("Absorption über {a}: Detektor gesättigt, Werte dort und ε nicht verlässlich (verdünnen "
                                "oder kürzere Küvette).").format(a=f"{vergleich.uv.SATURATION:g}")
                             + " " + ", ".join(saturated))
         self.info.setText(" · ".join(problems))
 
+    def _group_curves(self, shown: list, problems: list[str]) -> dict:
+        """Gruppe → (Mittelkurve, erstes Mitglied); Gruppen ohne gemeinsamen Bereich bleiben Einzelkurven."""
+        out = {}
+        for group in dict.fromkeys(s.get("group", "") for s, _, _ in shown):
+            members = [(s, x, y) for s, x, y in shown if s.get("group", "") == group]
+            if not group or len(members) < 2:
+                continue
+            combine = wiederholung.mean_distribution if self.method == "dls" else wiederholung.mean_curve
+            curve = combine([(x, y) for _, x, y in members])
+            if curve is None:
+                problems.append(tr("{a}: kein gemeinsamer Messbereich, keine Mittelkurve").format(a=group))
+                continue
+            if curve.lost > 0.5:
+                problems.append(tr("{a}: {b} % der Anteile liegen außerhalb des gemeinsamen Bereichs").format(
+                    a=group, b=f"{curve.lost:.1f}"))
+            out[group] = curve, members[0][0]
+        return out
+
+    def _shown_x(self, x: np.ndarray, xunit: str) -> np.ndarray:
+        if self.method == "dls":
+            return np.log10(x)
+        return (irc.x_from_cm if self.method == "ir" else vergleich.uv.x_from_nm)(x, xunit)
+
+    def _draw_single(self, x, y, color: str, xunit: str) -> None:
+        faint = pg.mkColor(color)
+        faint.setAlpha(90)
+        self.plot.plot(self._shown_x(x, xunit), y, pen=pg.mkPen(faint, width=0.8))
+
+    def _draw_mean(self, group: str, c: wiederholung.Curve, base: float, color: str, xunit: str, members: list) -> None:
+        x, y = self._shown_x(c.x, xunit), c.mean + base
+        name = f"{group} (n = {c.n})"
+        if self.method == "dls" and self.label.isChecked():  # Mittel der Einzelkennwerte, nicht der Mittelkurve
+            st = wiederholung.stats([getattr(vergleich.dls.stats(e["x"], e["y"]), "mean", None) for e in self.entries
+                                     if e["group"] == group and e["on"]])
+            if st.mean is not None:
+                name += " · " + tr("Mittelwert") + " " + wiederholung.fmt(st, ".1f", count=False) + " nm"
+        pen = pg.mkPen(color, width=1.8)
+        fill = pg.mkColor(color)
+        fill.setAlpha(55)
+        if c.sd is not None:
+            low, high = (pg.PlotDataItem(x, v, pen=pg.mkPen(None)) for v in (y - c.sd, y + c.sd))
+            band = pg.FillBetweenItem(low, high, brush=fill)
+        if self.method == "dls" and self.mode.currentData() != "curve":
+            lo, hi = vergleich.dls.bins(c.x)
+            bars = pg.BarGraphItem(x0=lo, x1=hi, y0=base, height=c.mean, brush=fill, pen=pen)
+            self.plot.addItem(bars)
+            self.legend.addItem(bars, name)
+            if c.sd is not None:
+                self.plot.addItem(pg.ErrorBarItem(x=x, y=y, top=c.sd, bottom=np.minimum(c.sd, c.mean),
+                                                  pen=pg.mkPen(color, width=1), beam=0.3 * float(np.median(hi - lo))))
+            if self.mode.currentData() == "both":
+                self.plot.plot(x, y, pen=pen)
+            return
+        if c.sd is not None:
+            self.plot.addItem(band)
+        self.plot.plot(x, y, pen=pen, name=name)
+
     def table_data(self) -> tuple[list[str], list[list[str]]]:
+        if any(s.get("group") for s in self.samples) and getattr(self, "entries", []):
+            repeat = self.state.get("repeat", {})
+            if self.method == "ir":
+                return vergleich.ir_group_table(self.entries, self.state.get("tol", 10.0),
+                                                self.state.get("top", 10), repeat)
+            return vergleich.group_table(self.method, self.entries, self.state.get("lo", 0.0), repeat)
         if not self.curves:
             return [""], []
         if self.method == "ir":
@@ -412,7 +603,7 @@ class CompareView(QtWidgets.QWidget):
         head, rows = self.table_data()
         self.table.setColumnCount(len(head))
         self.table.setHorizontalHeaderLabels([tr(h) for h in head])
-        _fill(self.table, [[tr(c) if c in ("neu", "fehlt") else c for c in r] for r in rows])
+        _fill(self.table, [[tr(c) if c in TABLE_WORDS else c for c in r] for r in rows])
         self.table.resizeColumnsToContents()
 
     def _draw_dls(self, s: dict, d: np.ndarray, p: np.ndarray, base: float, pen, color: str, norm: str) -> None:
@@ -467,6 +658,7 @@ class CompareView(QtWidgets.QWidget):
 
     def write_csv(self, path: Path) -> None:
         head, rows = self.table_data()
+        rows = [[tr(c) if c in TABLE_WORDS else c for c in r] for r in rows]
         try:
             with open(path, "w", newline="", encoding="utf-8-sig") as fh:
                 w = csv.writer(fh, delimiter=";")
