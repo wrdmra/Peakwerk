@@ -48,6 +48,7 @@ Der PDF-Bericht wird mit Strg+P erstellt; Auswertung und Referenz werden in der 
 Öffne ein Emissionsspektrum als CSV/TXT mit Wellenlänge und Intensität.
 Die Maxima werden mit relativer Intensität und Halbwertsbreite ausgewertet; Streulicht der Anregung wird ab dem gewählten Bereich ausgeschlossen.
 Ein UV/Vis-Spektrum kann zum Vergleich eingeblendet werden; Standards ermöglichen die relative Quantenausbeute, und das Emissionsspektrum liefert CIE-Koordinaten.
+Die Verdünnungsreihe liefert Φ aus den Steigungen mit Unsicherheit; eine Korrekturkurve des Detektors lässt sich laden.
 Anregungsspektren lassen sich mit UV/Vis-Banden vergleichen; Ergebnisse werden in der Auswertung gespeichert und als PDF berichtet.""",
     "CvView": """Die CV-Auswertung analysiert Cyclovoltammogramme und ordnet anodische und kathodische Redoxpeaks.
 Öffne CSV/TXT-Dateien sowie Gamry-DTA, BioLogic-EC-Lab-MPT oder CH-Instruments-Textdateien.
@@ -151,6 +152,7 @@ Create a PDF report with Ctrl+P; analysis and reference are saved in the .aprog 
 Open an emission spectrum as CSV/TXT with wavelength and intensity.
 Maxima are analysed with relative intensity and full width at half maximum; excitation stray light is excluded above the selected region.
 Display a UV/Vis spectrum for comparison; standards allow relative quantum yield and the emission spectrum yields CIE coordinates.
+The dilution series gives Φ from the slopes with uncertainty; a detector correction curve can be loaded.
 Compare excitation spectra with UV/Vis bands; results are saved in the analysis and reported as PDF.""",
     "CvView": """CV analysis evaluates cyclic voltammograms and assigns anodic and cathodic redox peaks.
 Open CSV/TXT or Gamry DTA, BioLogic EC-Lab MPT or CH Instruments text files.

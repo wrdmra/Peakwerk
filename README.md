@@ -641,6 +641,9 @@ Achsen: Intensität a. u. (Vorgabe) oder normiert gegen nm, eV oder cm⁻¹ (bei
   nach Brouwer 2011 (Chininsulfat, Fluorescein, Rhodamin 6G/101, 9,10-Diphenylanthracen, Cumarin 153,
   Kresylviolett) mit Φ und Brechungsindex; Brechungsindex der Probe aus dem Lösungsmittel. Die Emission des
   Standards wird geladen und im selben Bereich integriert (oder F von Hand). Warnung bei A > 0,1 (innerer Filter).
+- **Verdünnungsreihe:** Fläche gegen Absorptanz für Probe und Standard, Φ aus den Steigungen mit erweiterter
+  Unsicherheit (95 %) und größtem Beitrag; Warnung bei A > 0,1, Krümmung und Achsenabschnitt; Excel-Export.
+- **Detektorkorrektur:** Kurve (Faktor oder Empfindlichkeit) laden; laut Kopf schon korrigierte Dateien bleiben unverändert.
 - **Farbe:** CIE-1931-Koordinaten (x, y) des Emissionsspektrums (380–780 nm) mit Farbfeld, in der Zeile als
   `CIE (x, y) = (0.15, 0.08)`; Normspektralwerte als Gauß-Näherung (Wyman 2013, Abweichung ≤ 0,015 an der Spektralfarbkante).
 - **Anregungsspektrum:** laden, Maxima bestimmen, gegen die Banden aus dem UV/Vis-Reiter prüfen (±10 nm; ohne
