@@ -4255,4 +4255,37 @@ EN.update({
     'Maus aktiv': 'Mouse enabled',
     'Nur sichtbare Daten': 'Visible data only',
     'Nur verschieben': 'Auto pan only',
+
+# X9a: IR-Gruppenmodell aus wrdmra/ir
+})
+
+
+EN.update({
+    'Präzision / Trefferquote': 'Precision / recall',
+    'Gruppenmodell wrdmra/ir (Transmission und ATR). Kurzinfo je Zeile: Trefferquoten aus dem Test.':
+        'Group model wrdmra/ir (transmission and ATR). Tooltip of each row: test precision and recall.',
+    'aus Summenformel': 'from molecular formula',
+    'schwach belegt': 'weak evidence',
+    'Test: Präzision {0} %, Trefferquote {1} % (zurückgehaltene Verbindungen ohne Summenformel, wrdmra/ir)':
+        'Test: precision {0} %, recall {1} % (held-out compounds without molecular formula, wrdmra/ir)',
+    'schwach belegt: Meldung an den Banden selbst prüfen': 'weak evidence: check the bands yourself',
+    'Summenformel ist in p eingerechnet': 'The molecular formula is included in p',
+    'Bekannte Schwäche: bei Sulfonylguanidinen und ähnlichen Sulfonamiden oft übersehen; fehlende Meldung ist kein Ausschluss':
+        'Known weakness: often missed for sulfonylguanidines and similar sulfonamides; absence is no exclusion',
+    'Schräge Grundlinie erkannt und für die Auswertung automatisch korrigiert':
+        'Sloping baseline detected and corrected automatically for the analysis',
+    'Luft-CO₂-Bande (um 2350 cm⁻¹) für die Gruppenerkennung überbrückt':
+        'Atmospheric CO₂ band (around 2350 cm⁻¹) bridged for group recognition',
+    'Sitzung aus einer älteren IR-Auswertung: Gruppen und Banden neu berechnet':
+        'Session from an older IR analysis: groups and bands recalculated',
+    'Split-Mull: meist Fluorolube oberhalb ~1360 cm-1 und Nujol darunter – Einbettmittel-Banden (Nujol 2850-2960, 1460, 1377, 720; Fluorolube 1100-1300, < 1000) nicht der Probe zuordnen':
+        'Split mull: usually Fluorolube above ~1360 cm-1 and Nujol below – do not assign mulling agent bands (Nujol 2850-2960, 1460, 1377, 720; Fluorolube 1100-1300, < 1000) to the sample',
+    'Nujol-Mull: Banden bei 2850-2960, ~1460, ~1377 und ~720 cm-1 stammen (teilweise) vom Öl':
+        'Nujol mull: bands at 2850-2960, ~1460, ~1377 and ~720 cm-1 are (partly) from the oil',
+    'KBr-Pressling: breite Bande ~3400 und ~1640 cm-1 kann Feuchtigkeit sein':
+        'KBr pellet: broad bands at ~3400 and ~1640 cm-1 may be moisture',
+    'N laut Summenformel, aber keine N-Gruppe erkannt: Amin (auch als Ammoniumsalz: breites Kontinuum 2400-3200, ~1500-1600), Heteroaromat, Amid oder N-Oxid gezielt prüfen':
+        'Formula contains N but no N group recognised: check for amine (also as ammonium salt: broad continuum 2400-3200, ~1500-1600), heteroaromatic, amide or N-oxide',
+    'Summenformel enthält {0}: diese Banden liegen meist unter 800 cm-1 bzw. sind schwach; C-Cl/C-Br/C-I werden daher aus der Summenformel abgeleitet (außer Gegenion eines Aminsalzes oder Sulfonylchlorid), ihre Lage im Molekül nur aus Fingerprint-Details, MS oder NMR':
+        'Formula contains {0}: these bands mostly lie below 800 cm-1 or are weak; C-Cl/C-Br/C-I are therefore derived from the formula (except counter-ion of an amine salt or sulfonyl chloride), their position in the molecule only from fingerprint details, MS or NMR',
 })

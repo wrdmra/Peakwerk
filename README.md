@@ -523,7 +523,9 @@ Sicherheit und Einschränkung; Kopieren und CSV. Hinweise, kein Nachweis der Bin
 Achsen (Abschnitt „Einstellungen“): Transmission oder Absorption gegen cm⁻¹ oder µm.
 
 CSV (auch deutsches Excel mit `;` und Dezimalkomma) oder JCAMP-DX öffnen, optional Summenformel, ATR-Korrektur und
-Basislinie → Peaks mit Zuordnung und funktionelle Gruppen mit Wahrscheinlichkeit (Modell aus wrdmra/ir).
+Basislinie → Peaks mit Zuordnung und funktionelle Gruppen mit Wahrscheinlichkeit (Modell aus wrdmra/ir, 10343 Spektren,
+35 Gruppen; Summenformel wird eingerechnet, schräge Grundlinie und Luft-CO₂ werden berücksichtigt). Spalte „Präzision / Trefferquote“:
+Präzision und Trefferquote je Gruppe im Test, seltene oder kaum erkannte Gruppen sind „schwach belegt“.
 Originaldateien: Bruker OPUS (`.0`, `.1`, …, Absorbanzspektrum) und Thermo/Galactic SPC (`.spc`, erstes Unterspektrum), auch per Drag & Drop.
 **Referenz überlagern:** zweites Spektrum (Edukt, Literatur) in Orange, mit Korrelation und den Banden, die nur in
 Probe bzw. Referenz vorkommen. **NIST-Bibliothek:** beim ersten Mal im Hintergrund herunterladen (~500 Spektren,

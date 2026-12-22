@@ -1,15 +1,14 @@
-# Gruppenmodell fg_model.json
+# Gruppenmodell (vendor/data/fg_model.json)
 
-Neuronales Netz (3 Läufe, 34 funktionelle Gruppen), nur Gewichte. Keine Spektren, keine Strukturen, keine Trainings-IDs.
-Training: `tools/fg_experiment.py` aus wrdmra/ir (Struktur-getrennte Aufteilung nach InChIKey-Konnektivität),
-exportiert mit `tools/ir_modell_export.py`. Vergleich: `docs/VALIDIERUNG.md`.
+Neuronales Netz (5 Läufe, 35 funktionelle Gruppen), nur Gewichte und Testkennwerte. Keine Spektren, keine Strukturen.
+Stammt unverändert aus wrdmra/ir (Commit c267124), dort mit `tools/fg_train.py` trainiert.
 
-Trainingsdaten (6021 Strukturen im Training):
+Trainingsdaten (10343 Spektren):
 
-| Quelle | Paare | Lizenz |
-| --- | ---: | --- |
-| NIST-Trainingsdaten (Release `trainingsdaten` von wrdmra/ir, Transmission/Gas/Lösung) | 6819 vor Aufteilung | NIST SRD 69, Urheberrecht NIST/Coblentz. Wie das bisherige Modell in `vendor/data/fg_model.json` (7209 NIST-Spektren): nur abgeleitete Gewichte im Repo. |
-| Chemotion Repository, FT-IR (doi 10.22000/OGoEQGlsZGElrgst), fast alle ATR | 1693 + 85 | CC BY-SA 4.0 |
-| Weitere Messungen (Zenodo 10.5281/zenodo.19637299 und 10.5281/zenodo.22307573) | 13 | CC BY 4.0 |
+| Quelle | Lizenz |
+| --- | --- |
+| NIST (Release `trainingsdaten` von wrdmra/ir, Transmission/Gas/Lösung) | NIST SRD 69, Urheberrecht NIST/Coblentz; nur abgeleitete Gewichte im Repo |
+| Chemotion Repository, FT-IR (doi 10.22000/OGoEQGlsZGElrgst), fast alle ATR | CC BY-SA 4.0 |
+| Weitere offene Messungen (1220 Spektren, u. a. Zenodo) | offene Lizenzen laut wrdmra/ir |
 
-Hinweis: CC BY-SA verlangt Namensnennung (Jung, Tremouilhac, Punjabi, Huang u. a., KIT, 2024) und gleiche Weitergabe.
+CC BY-SA verlangt Namensnennung (Jung, Tremouilhac, Punjabi, Huang u. a., KIT, 2024) und gleiche Weitergabe.

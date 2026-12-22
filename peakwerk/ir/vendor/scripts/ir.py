@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """IR-Analyse: Spektren einlesen (JCAMP-DX, CSV), Peaks finden, funktionelle Gruppen zuordnen,
 mit Referenzen vergleichen und in einer lokalen NIST-Bibliothek suchen. Nur Standardbibliothek."""
-import argparse, html, json, math, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, html, json, math, os, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 BANDS = os.path.join(ROOT, "data", "bands.json")
 COMPOUNDS = os.path.join(ROOT, "data", "compounds.tsv")
+OPEN_LIBRARY = os.path.join(ROOT, "data", "open_library.json")
 NIST = "https://webbook.nist.gov/cgi/cbook.cgi"
 # Bereiche, die bei fehlenden Peaks Ausschlusshinweise liefern
 ABSENCE = [("C=O", 1650, 1850), ("O-H/N-H", 3200, 3600), ("C≡N/C≡C", 2100, 2300)]
@@ -18,7 +19,9 @@ CO2 = (2280, 2400)
 
 def load(path, ytype="auto", baseline=False, atr=False):
     """Gibt (x in cm-1 aufsteigend, y als Absorbanz normiert 0..1, meta) zurück."""
-    return parse(open(path, encoding="utf-8", errors="replace").read(), ytype, baseline, atr)
+    with open(path, encoding="utf-8-sig", errors="replace") as source:
+        contents = source.read()
+    return parse(contents, ytype, baseline, atr)
 
 
 def parse(txt, ytype="auto", baseline=False, atr=False):
@@ -35,26 +38,28 @@ def parse(txt, ytype="auto", baseline=False, atr=False):
 def _csv(txt):
     """Zwei Spalten (Wellenzahl, Intensität). Trenner , ; Tab Leerzeichen; bei ; oder Tab ist ',' das
     Dezimalkomma (deutsches Excel). Kopfzeile mit Transmission/%T bzw. Absorb… legt die Y-Art fest."""
-    xs, ys, head = [], [], ""
+    xs, ys, head = [], [], []
     for ln in txt.splitlines():
-        ln = ln.strip()
-        if ";" in ln or "\t" in ln:
+        ln = ln.replace('"', "").strip().rstrip(",;")  # manche Hersteller-Exporte enden jede Zeile mit Trenner
+        if ";" in ln or "\t" in ln or re.fullmatch(r"\d+(,\d+)?\s+-?\d+,\d+", ln):
             ln = ln.replace(",", ".")
         p = [v for v in re.split(r"[;\t ]+|,(?=\s*[-\d.])", ln) if v]
         try:
             x, y = float(p[0]), float(p[1])
         except (ValueError, IndexError):
-            head += ln.upper() + " "  # Kopfzeilen merken, nicht als Daten lesen
+            if not xs:
+                head.append(ln.upper())  # Kopfzeilen merken, nicht als Daten lesen
             continue
-        xs.append(x); ys.append(y)
+        if x > 0 and math.isfinite(x) and math.isfinite(y):
+            xs.append(x); ys.append(y)
     if len(xs) < 20:
         sys.exit("Zu wenige Datenpunkte (erwartet: zwei Spalten Wellenzahl und Intensität)")
     if max(xs) < 30:  # Mikrometer
         xs = [1e4 / x for x in xs]
-    if "TRANS" in head or "%T" in head:
-        return xs, ys, True
-    if "ABS" in head or "EXTINK" in head:
-        return xs, ys, False
+    for ln in reversed(head):  # Spaltenkopf zuerst; "trans-…" im Titel ist keine Einheit
+        trans = bool(re.search(r"TRANSMI|%\s*T\b|\bT\s*[\[(]?\s*%", ln))
+        if trans != bool(re.search(r"ABSORB|ABSORP|EXTINK|\bABS\b", ln)):
+            return xs, ys, trans
     return xs, ys, _is_trans(ys)
 
 
@@ -66,7 +71,7 @@ def _is_trans(ys):
 
 
 def _header(txt):
-    return {m.group(1).strip().upper().replace(" ", ""): m.group(2).strip()
+    return {m.group(1).strip().upper().replace(" ", ""): m.group(2).split("$$")[0].strip()
             for m in re.finditer(r"##([^=\n]+)=([^\n]*)", txt)}
 
 
@@ -89,37 +94,48 @@ def coverage(xs):
 def _jcamp(txt):
     txt = _block(txt)
     h = _header(txt)
-    xf, yf = float(h.get("XFACTOR", 1)), float(h.get("YFACTOR", 1))
-    m = re.search(r"##XYPOINTS=[^\n]*\n(.*?)(?=##)", txt, re.S)
+    def num(key, default=None):
+        return float(h.get(key, default).replace(",", "."))
+    xf, yf = num("XFACTOR", "1"), num("YFACTOR", "1")
+    m = re.search(r"##(?:XYPOINTS=|XYDATA=\s*\(XY\.\.XY\))[^\n]*\n(.*?)(?=##)", txt, re.S)
     if m:
-        nums = [float(v) for v in re.findall(r"[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?", m.group(1))]
+        nums = [float(v) for v in re.findall(r"[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?", re.sub(r"\$\$[^\n]*", "", m.group(1)))]
         xs, ys = [v * xf for v in nums[0::2]], [v * yf for v in nums[1::2]]
     else:
         m = re.search(r"##XYDATA=[^\n]*\n(.*?)(?=##)", txt, re.S)
         if not m or "FIRSTX" not in h or "LASTX" not in h:
             sys.exit("JCAMP ohne lesbare ##XYDATA/##XYPOINTS bzw. ohne FIRSTX/LASTX")
         ys, dif = [], False
-        for ln in m.group(1).splitlines():
-            if not ln.strip() or ln.lstrip().startswith("$$"):
-                continue
-            vals, end_dif = _asdf(ln.split("$$")[0])
+        lines = [ln for ln in re.sub(r"\$\$[^\n]*", "", m.group(1)).splitlines() if ln.strip()]
+        packed = any(re.search(r"[@%A-DF-Za-df-s]", ln) for ln in lines)  # E/e allein kann auch ein Exponent sein
+        for ln in lines:
+            vals, end_dif = _asdf(ln, packed)
             if dif and vals:
                 vals = vals[1:]  # Y-Check: bei DIF-Zeilenende wiederholt die nächste Zeile den letzten Wert
             ys += vals
             dif = end_dif
         ys = [y * yf for y in ys]
-        n = int(float(h.get("NPOINTS", len(ys))))
+        if len(ys) < 20:
+            sys.exit("Zu wenige Datenpunkte")
+        n = int(num("NPOINTS", str(len(ys))))
         if len(ys) != n:
             print(f"Warnung: {len(ys)} Datenpunkte gelesen, NPOINTS={n}", file=sys.stderr)
-        fx, lx = float(h["FIRSTX"]), float(h["LASTX"])
+        fx, lx = num("FIRSTX"), num("LASTX")
         xs = [fx + (lx - fx) * i / (len(ys) - 1) for i in range(len(ys))]
     xu = h.get("XUNITS", "").upper()
+    if "MICRO" in xu or "NANO" in xu:
+        ys = [y for x, y in zip(xs, ys) if x > 0]
+        xs = [x for x in xs if x > 0]
     if "MICRO" in xu:
         xs = [1e4 / x for x in xs]
     elif "NANO" in xu:
         xs = [1e7 / x for x in xs]
-    yu = h.get("YUNITS", "").upper()
-    return xs, ys, any(k in yu for k in ("TRANS", "%T", "REFLECT"))
+    yu = h.get("YUNITS", "").upper().replace(" ", "")
+    if "ABSORPTIONINDEX" in yu:  # optische Konstante k: Absorption ~ Wellenzahl · k
+        ys = [x * y for x, y in zip(xs, ys)]
+    if not yu or "ARBITRARY" in yu:
+        return xs, ys, _is_trans(ys)
+    return xs, ys, yu == "T" or any(k in yu for k in ("TRANS", "%T", "REFLECT"))
 
 
 _SQZ = {"@": "0", **{c: str(i + 1) for i, c in enumerate("ABCDEFGHI")}, **{c: str(-i - 1) for i, c in enumerate("abcdefghi")}}
@@ -127,9 +143,10 @@ _DIF = {"%": "0", **{c: str(i + 1) for i, c in enumerate("JKLMNOPQR")}, **{c: st
 _DUP = {**{c: str(i + 1) for i, c in enumerate("STUVWXYZ")}, "s": "9"}
 
 
-def _asdf(line):
-    """Eine (X++(Y..Y))-Zeile in AFFN oder ASDF (SQZ/DIF/DUP). Gibt (Y-Werte, endet_mit_DIF) zurück."""
-    if re.fullmatch(r"[\d.\s,+\-eE]*", line):  # reines AFFN, auch mit Exponent
+def _asdf(line, packed=False):
+    """Eine (X++(Y..Y))-Zeile in AFFN oder ASDF (SQZ/DIF/DUP). Gibt (Y-Werte, endet_mit_DIF) zurück.
+    packed: Datei ist komprimiert, E/e sind dann die Ziffern ±5 und kein Exponent."""
+    if not packed and re.fullmatch(r"[\d.\s,+\-eE]*", line):  # reines AFFN, auch mit Exponent
         nums = [float(v) for v in re.findall(r"[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?", line)]
         return nums[1:], False
     toks, cur = [], None
@@ -170,11 +187,13 @@ def _prep(xs, ys, transmittance, baseline=False, atr=False):
     if transmittance:
         t = max(ys)
         ys = [-math.log10(max(y, 1e-4 * t) / t) for y in ys]  # T -> A
-    if atr:
-        # shortcut: einfache ATR-Korrektur (Eindringtiefe ~ Wellenlänge); ohne Brechungsindex-Dispersion
-        ys = [y * x / 1000 for x, y in zip(xs, ys)]
     if baseline:
         ys = [y - b for y, b in zip(ys, _rubberband(xs, ys))]
+    if atr:
+        # shortcut: einfache ATR-Korrektur (Eindringtiefe ~ Wellenlänge); ohne Brechungsindex-Dispersion.
+        # Erst Untergrund abziehen, sonst wird aus einem konstanten Versatz eine Schräge.
+        lo = min(ys)
+        ys = [(y - lo) * x / 1000 for x, y in zip(xs, ys)]
     lo, hi = min(ys), max(ys)
     if hi == lo:
         sys.exit("Nach der Korrektur kein auswertbares Signal")
@@ -198,6 +217,36 @@ def _rubberband(xs, ys):
     return out
 
 
+TILT_MAX = 0.05  # im Störtest trennt das schräge von normalen Spektren; Korrektur ohne Not kostet dort keine Genauigkeit
+
+
+def tilt(xs, ys):
+    """Mittlere Höhe der Grundlinie (Rubberband) eines auf 0..1 normierten Spektrums; ~0 bei flacher Grundlinie."""
+    return sum(_rubberband(xs, ys)) / len(xs)
+
+
+def bridge_co2(xs, ys):
+    """Bande des Luft-CO2 (~2350 cm-1) linear überbrücken: das Gruppenmodell kennt sie nicht und meldet sonst O-H/N-H, CH3 …"""
+    band = [i for i, x in enumerate(xs) if 2285 <= x <= 2400]
+    if len(band) < 3:
+        return ys
+    a, b = band[0], band[-1]
+    line = [ys[a] + (ys[b] - ys[a]) * (xs[i] - xs[a]) / (xs[b] - xs[a]) for i in band]
+    over = [(ys[i] - v, xs[i]) for i, v in zip(band, line)]
+    if max(over)[0] < 0.03 or not 2325 <= max(over)[1] <= 2375:
+        return ys
+    out = ys[:a] + line + ys[b + 1:]
+    lo, hi = min(out), max(out)
+    return [(y - lo) / ((hi - lo) or 1) for y in out]
+
+
+def fg_input(xs, ys):
+    """Aufbereitung fürs Gruppenmodell, gleich bei Training und Auswertung: schräge Grundlinie und Luft-CO2 entfernen."""
+    if tilt(xs, ys) > TILT_MAX:
+        xs, ys = _prep(xs, ys, False, baseline=True)
+    return xs, bridge_co2(xs, ys)
+
+
 def meta(txt):
     h = _header(txt) if "##" in txt[:500] else {}
     return {"TITLE": h.get("TITLE", ""), "STATE": h.get("STATE", ""), "MOLFORM": h.get("MOLFORM", ""),
@@ -211,25 +260,60 @@ def is_gas(state):
 # ---------------------------------------------------------------- Summenformel
 
 def formula(f):
-    """'C4H8O2' / 'C 4 H 8 O 2' -> {'C': 4, 'H': 8, 'O': 2}"""
+    """'C4H8O2' / 'C 4 H 8 O 2' / '(CH3)2CO' / 'C5H5N·HCl' -> {'C': 4, 'H': 8, 'O': 2} usw."""
     out = {}
-    f = re.sub(r"(?<![\d])0(?=\d)", "O", f or "")  # NIST-Tippfehler: "C4 H8 02" (Null statt O)
-    for el, n in re.findall(r"([A-Z][a-z]?)\s*(\d*)", f):
-        out[el] = out.get(el, 0) + int(n or 1)
+    f = (f or "").translate(str.maketrans("₀₁₂₃₄₅₆₇₈₉[]·*", "0123456789().."))
+    f = re.sub(r"(?<![\d])0(?=\d)", "O", f).replace(" ", "")  # NIST-Tippfehler: "C4 H8 02" (Null statt O)
+    for part in f.split("."):
+        lead = re.match(r"\d*", part).group()  # Vorfaktor: "….2H2O"
+        part = f"({part[len(lead):]}){lead}"
+        while "(" in part:
+            new = re.sub(r"\(([^()]*)\)(\d*)", lambda m: "".join(
+                f"{el}{int(n or 1) * int(m.group(2) or 1)}" for el, n in re.findall(r"([A-Z][a-z]?)(\d*)", m.group(1))), part)
+            if new == part:
+                break
+            part = new
+        for el, n in re.findall(r"([A-Z][a-z]?)(\d*)", part):
+            out[el] = out.get(el, 0) + int(n or 1)
     return out
 
 
+ELEMENTS = set("H D C N O F Cl Br I S P Si B Se Te As Sb Bi Ge Sn Pb Li Na K Rb Cs Be Mg Ca Sr Ba Al Ga In Tl Zn Cd Hg "
+               "Cu Ag Au Ni Pd Pt Co Rh Ir Fe Ru Os Mn Tc Re Cr Mo W V Nb Ta Ti Zr Hf Sc Y La Ce Nd Sm Eu Gd Yb U Th".split())
+
+
+def check_formula(f):
+    """Eingegebene Summenformel prüfen: eine unlesbare Formel würde sonst still alle Gruppen ausschließen."""
+    counts = formula(f)
+    if not counts or set(counts) - ELEMENTS or re.search(r"[^A-Za-z0-9₀-₉()\[\]·*.+\s-]|(?<![A-Z])[a-z]", f):
+        sys.exit(f"Ungültige Summenformel: {f} (Beispiel: C4H8O2, Groß-/Kleinschreibung beachten)")
+    return counts
+
+
 def dbe(f):
-    """Doppelbindungsäquivalente; Halogene wie H, N/P +1/2, O/S zählen nicht."""
+    """Doppelbindungsäquivalente; Halogene wie H, N/P/B +1/2, O/S zählen nicht."""
     c = formula(f)
-    x = sum(c.get(e, 0) for e in ("H", "F", "Cl", "Br", "I", "Na", "K", "Li"))
-    n = c.get("N", 0) + c.get("P", 0)
+    x = sum(c.get(e, 0) for e in ("H", "D", "F", "Cl", "Br", "I", "Na", "K", "Li"))
+    n = c.get("N", 0) + c.get("P", 0) + c.get("B", 0)
     return c.get("C", 0) + c.get("Si", 0) - x / 2 + n / 2 + 1
 
 
 # ---------------------------------------------------------------- Peaks und Zuordnung
 
+def _even(xs, ys, step=2):
+    """Lineare Interpolation auf gleichen Punktabstand (cm-1)."""
+    out, j = [], 0
+    grid = [xs[0] + step * i for i in range(int((xs[-1] - xs[0]) / step) + 1)]
+    for x in grid:
+        while j < len(xs) - 2 and xs[j + 1] < x:
+            j += 1
+        out.append(ys[j] + (ys[j + 1] - ys[j]) * (x - xs[j]) / ((xs[j + 1] - xs[j]) or 1))
+    return grid, out
+
+
 def peaks(xs, ys, min_prom=0.05, win_cm=20):
+    if xs[-1] - xs[0] > 1.5 * (len(xs) - 1) * min(b - a for a, b in zip(xs, xs[1:])):
+        xs, ys = _even(xs, ys)  # µm-Raster: Fenster in Punkten wären sonst bei 700 cm-1 viel schmaler als bei 3000
     n = len(xs)
     step = (xs[-1] - xs[0]) / (n - 1)
     w = max(1, int(win_cm / step))
@@ -347,20 +431,33 @@ def notes(state, counts, groups=None):
     return out
 
 
-def analyze(path, min_prom=0.05, formula_=None, **pre):
-    xs, ys, m = load(path, **pre)
-    f = formula_  # MOLFORM der Datei bewusst nicht nutzen: Blindproben sollen nichts verraten
+def analyze(path, min_prom=0.05, formula_=None, model_path=None, baseline=None, **pre):
+    """baseline: True/False erzwingt bzw. verbietet die Grundlinienkorrektur, None korrigiert bei schräger Grundlinie."""
+    auto = baseline is None and tilt(*load(path, ytype=pre.get("ytype", "auto"))[:2]) > TILT_MAX
+    xs, ys, m = load(path, baseline=bool(baseline or auto), **pre)
+    f = formula_
+    if f:
+        check_formula(f)
+    # MOLFORM der Datei bewusst nicht nutzen: Blindproben sollen nichts verraten
     gas = is_gas(m["STATE"])
     pk = assign(peaks(xs, ys, min_prom), _bands(), formula(f) if f else None, gas, peaks(xs, ys, min(min_prom, 0.02)))
     res = {"title": m["TITLE"], "state": m["STATE"], "range_cm-1": [round(xs[0]), round(xs[-1])],
-           "groups": fg_predict(xs, ys, gas, None, formula(f) if f else None),
+           "groups": fg_predict(xs, ys, gas, None, f, model_path),
            "peaks": pk, "absent": absence(pk, xs)}
     rerank(pk, res["groups"])
     label_evidence(res["groups"], pk)
     res["notes"] = notes(m["STATE"], formula(f) if f else None, res["groups"])
+    if pre.get("atr") and not model_path:
+        res["notes"].append("--atr verschlechtert die Gruppenerkennung: das Modell ist auf ATR-Rohdaten trainiert, ohne --atr auswerten")
+    if auto:
+        res["notes"].append("Schräge Grundlinie erkannt und automatisch korrigiert (abschalten: --no-baseline)")
+    if model_path:
+        res["model"] = os.path.basename(model_path)
+        res["notes"].append(f"Gruppenmodell: {res['model']}. Modellwerte sind keine gesicherte Identifizierung.")
     p = {g["group"]: g["p"] for g in res["groups"]}  # Ausschluss nicht melden, wenn das Gesamtspektrum dagegen spricht
     res["absent"] = [a for a in res["absent"] if not ("O-H/N-H" in a and p.get("O-H oder N-H", 0) >= 0.5
-                                                      or "C=O" in a and p.get("Aldehyd/Keton/Ester/Säure (C=O)", 0) >= 0.5)]
+                                                      or "C=O" in a and p.get("Aldehyd/Keton/Ester/Säure (C=O)", 0) >= 0.5
+                                                      or "C≡N" in a and max(p.get(g, 0) for g in FG_REGIONS[2][3]) >= 0.5)]
     if f:
         res["formula"], res["DBE"] = f, dbe(f)
     return res
@@ -394,17 +491,17 @@ def fg_windows():
 # Bandentabellen-Eintrag -> Gruppe des Modells (Stichwort im Bandennamen, Groß-/Kleinschreibung beachtet)
 FG_KEYS = {"Alkohol (O-H)": ["Alkohol"], "Phenol (O-H)": ["Phenol"], "Carbonsäure": ["Carbonsäure"],
            "Ester/Lacton": ["Ester", "ester", "Lacton"], "Keton": ["Keton", "Chinon"], "Aldehyd": ["Aldehyd"],
-           "Amid": ["Amid", "Imid", "Lactam"], "Amin primär (NH2)": ["Amin primär", "NH2 Amin", "Wagging", "aliphatisches Amin", "aromatisches Amin"],
+           "Amid": ["Amid", "Imid", "Lactam"], "Amin primär (NH2)": ["Amin primär", "NH2 Amin", "N-H Wagging", "aliphatisches Amin", "aromatisches Amin"],
            "Amin sekundär (NH)": ["Amin sekundär", "aliphatisches Amin", "aromatisches Amin"],
            "Amin tertiär": ["aliphatisches Amin", "aromatisches Amin"],
-           "Nitril": ["Nitril"], "Nitro": ["Nitro"], "Alken (C=C)": ["Alken", "Vinyl ("], "Alkin (C≡C)": ["Alkin"],
+           "Nitril": ["Nitril"], "Nitro": ["Nitro"], "Alken (C=C)": ["Alken", "Vinyl ("], "Alkin (C≡C)": ["Alkin", "≡C-H Biegung"],
            "Benzolring": ["Aromat "], "Heteroaromat": ["Heteroaromat", "Furan", "Thiophen", "Pyridin", "Pyrrol"],
            "Ether aliphatisch": ["Ether (aliphatisch)"], "Aryl-Ether": ["Aryl-Alkyl-Ether"], "Anhydrid": ["Anhydrid"],
            "Säurehalogenid": ["Säurehalogenid"], "Isocyanat/Isothiocyanat": ["Isocyanat", "Isothiocyanat"],
            "Thiol (S-H)": ["Thiol"], "Sulfonyl (SO2)": ["SO2"], "Sulfoxid": ["Sulfoxid"], "Carbonat": ["Carbonat"],
            "Imin/Oxim (C=N)": ["Imin", "Oxim"], "C-F": ["C-F"], "C-Cl": ["C-Cl", "Ar-Cl"], "C-Br": ["C-Br"], "C-I": ["C-I"], "Ammoniumsalz (Amin·HX)": ["Ammonium", "Aminsalz"],
            "Epoxid": ["Epoxid"], "CH3": ["CH3"],
-           "Aldehyd/Keton/Ester/Säure (C=O)": ["C=O "], "O-H oder N-H": ["O-H ", "N-H "]}
+           "Aldehyd/Keton/Ester/Säure (C=O)": [" C=O "], "O-H oder N-H": ["O-H ", "N-H "]}
 FG_REGIONS = [  # Diagnoseregion, Bandenpräfix, Gruppen, deren Hauptbande dort liegt
     (1650, 1850, "C=O", ["Ester/Lacton", "Keton", "Aldehyd", "Carbonsäure", "Amid", "Anhydrid", "Säurehalogenid"]),
     (3100, 3650, "O-H/N-H", ["Alkohol (O-H)", "Phenol (O-H)", "Amid", "Amin primär (NH2)", "Amin sekundär (NH)"]),
@@ -419,7 +516,7 @@ def band_fg(name):
     """Gruppen des Modells, für die dieser Bandentabellen-Eintrag spricht (leer bei mehrdeutigen Einträgen)."""
     if name in FG_AMBIGUOUS:
         return []
-    return [g for g, keys in FG_KEYS.items() if any(k in name for k in keys)]
+    return [g for g, keys in FG_KEYS.items() if any(k in " " + name for k in keys)]
 
 
 def label_evidence(groups, pk):
@@ -473,7 +570,8 @@ def rerank(pk, groups, weight=5.0):
 
 
 def _bands():
-    return json.load(open(BANDS, encoding="utf-8"))
+    with open(BANDS, encoding="utf-8") as source:
+        return json.load(source)
 
 
 BAND_INT = {b["group"]: b["int"] for b in _bands()}
@@ -530,31 +628,106 @@ def fg_formula_rule(ps, counts):
     return out
 
 
-def fg_predict(xs, ys, gas, pk, counts=None):
+# Mindestbedarf (O, N, DBE) je Gruppe. Teilen sich zwei Gruppen Atome (Epoxid/Ether, Anhydrid/Ester, Benzo-Heteroaromat),
+# zählt der gemeinsame Teil nur einmal; ein Aminsalz HX senkt die DBE der Formel um 1.
+FG_NEED = {"Ammoniumsalz (Amin·HX)": (0, 1, -1), "Alkohol (O-H)": (1, 0, 0), "Phenol (O-H)": (1, 0, 0),
+           "Carbonsäure": (2, 0, 1), "Ester/Lacton": (2, 0, 1), "Keton": (1, 0, 1), "Aldehyd": (1, 0, 1), "Amid": (1, 1, 1),
+           "Amin primär (NH2)": (0, 1, 0), "Amin sekundär (NH)": (0, 1, 0), "Amin tertiär": (0, 1, 0), "Nitril": (0, 1, 2),
+           "Nitro": (2, 1, 1), "Alken (C=C)": (0, 0, 1), "Alkin (C≡C)": (0, 0, 2), "Benzolring": (0, 0, 4),
+           "Heteroaromat": (0, 0, 2), "Ether aliphatisch": (1, 0, 0), "Aryl-Ether": (1, 0, 0), "Anhydrid": (1, 0, 1),
+           "Säurehalogenid": (1, 0, 1), "Isocyanat/Isothiocyanat": (0, 1, 2), "Sulfonyl (SO2)": (2, 0, 0), "Sulfoxid": (1, 0, 0),
+           "Carbonat": (3, 0, 1), "Imin/Oxim (C=N)": (0, 1, 1), "Epoxid": (0, 0, 1)}
+FG_S = ("Thiol (S-H)", "Sulfonyl (SO2)", "Sulfoxid")
+# Gewicht für "Element steht in der Formel, aber keine erkannte Gruppe enthält es". Anteil im NIST-Trainingsteil
+# O 0,086, N 0,085, S 0,059, F 0,033; mal 3, weil große Moleküle öfter Unerklärtes enthalten (auf Chemotion-Validierung gewählt).
+FG_UNEXPLAINED = {"O": 0.26, "N": 0.26, "S": 0.18, "F": 0.10}
+FG_PARENT = {"Aldehyd/Keton/Ester/Säure (C=O)": ("Carbonsäure", "Ester/Lacton", "Keton", "Aldehyd", "Amid", "Anhydrid",
+                                                "Säurehalogenid", "Carbonat"),
+             "O-H oder N-H": ("Alkohol (O-H)", "Phenol (O-H)", "Carbonsäure", "Amin primär (NH2)", "Amin sekundär (NH)")}
+
+
+def fg_formula_bayes(ps, f, req):
+    """Modellwerte mit der Summenformel verrechnen (Bayes): über alle Gruppenkombinationen summieren, dabei solche
+    abwerten, die mehr O, N oder DBE brauchen, als die Formel hat, oder die O/N/S/F der Formel unerklärt lassen."""
+    c, over = formula(f), 0.02
+    ps = {g: p if _allowed({"req": req.get(g, [])}, c) else 0.0 for g, p in ps.items()}
+    have = (c.get("O", 0), c.get("N", 0), dbe(f))
+    todo = [g for g in FG_NEED if ps.get(g, 0) > 1e-4]
+
+    def weight(forced=None):
+        states = {(0, 0, 0, bool(forced in FG_S)): 1.0}  # (O, N, DBE, S erklärt) -> Gewicht
+        for g in todo + [g for g in FG_S[:1] if ps.get(g, 0) > 1e-4]:
+            p, need, new = 1.0 if g == forced else min(ps[g], 0.9995), FG_NEED.get(g, (0, 0, 0)), {}
+            for k, w in states.items():
+                if p < 1:
+                    new[k] = new.get(k, 0) + w * (1 - p)
+                k = (*(min(a + b, h + 1) for a, b, h in zip(k, need, have)), k[3] or g in FG_S)
+                new[k] = new.get(k, 0) + w * p
+            states = new
+        total = 0.0
+        for k, w in states.items():
+            for a, h in zip(k, have):
+                if a > h:
+                    w *= over
+            for el, seen in (("O", k[0] or forced == "Epoxid"), ("N", k[1]), ("S", k[3])):
+                if c.get(el) and not seen:
+                    w *= FG_UNEXPLAINED[el]
+            total += w
+        return total
+    z = weight()
+    out = dict(ps)
+    for g in todo + [g for g in FG_S[:1] if ps.get(g, 0) > 1e-4]:
+        out[g] = min(1.0, ps[g] * weight(g) / z)
+    if c.get("F") and "C-F" in ps:
+        out["C-F"] = ps["C-F"] / (ps["C-F"] + (1 - ps["C-F"]) * FG_UNEXPLAINED["F"])
+    return out
+
+
+def fg_combine(ps, f, req):
+    """Endgültige Gruppenwerte aus Modell und (falls bekannt) Summenformel. Liefert (Werte, aus der Formel abgeleitete)."""
+    rule = {}
+    if f:
+        ps = fg_formula_bayes(ps, f, req)
+        rule = fg_formula_rule(ps, formula(f))
+        ps.update({g: max(ps[g], p) for g, p in rule.items()})
+    for parent, children in FG_PARENT.items():  # ein Ester ist auch ein C=O: Sammelgruppe nie unter der Einzelgruppe
+        if parent in ps:
+            ps = {**ps, parent: max(ps[parent], *(ps.get(g, 0) for g in children))}
+    return ps, rule
+
+
+def fg_predict(xs, ys, gas, pk, formula_=None, model_path=None):
     """Wahrscheinlichkeit je funktioneller Gruppe (gelerntes Modell aus NIST-Spektren bekannter Struktur)
     mit den Peaks, die am stärksten dafür sprechen. pk: Peaks mit Zuordnung (ohne Summenformel);
-    counts: Summenformel – Gruppen ohne nötige Elemente entfallen."""
-    if not os.path.exists(FG_MODEL):
+    formula_: Summenformel – Gruppen ohne nötige Elemente entfallen, die übrigen werden damit verrechnet."""
+    counts = formula(formula_) if formula_ else None
+    if model_path and not os.path.isfile(model_path):
+        sys.exit(f"Gruppenmodell fehlt: {model_path}")
+    if not os.path.exists(model_path or FG_MODEL):
         return []
-    model = json.load(open(FG_MODEL, encoding="utf-8"))
+    with open(model_path or FG_MODEL, encoding="utf-8") as source:
+        model = json.load(source)
+    ys = bridge_co2(xs, ys)
     if pk is None:
         pk = assign(peaks(xs, ys), _bands(), None, gas, peaks(xs, ys, 0.02))  # wie im Training: ohne Formel
     f, win, bands = fg_features(xs, ys, gas, pk), fg_windows(), [b["group"] for b in _bands()]
+    if model_path and len(f) != model["features"][-1]:
+        sys.exit("Das gewählte Gruppenmodell passt nicht zur Bandentabelle.")
     if len(f) != model["features"][-1]:
         return []  # Modell passt nicht zur Bandentabelle: neu trainieren (tools/fg_train.py)
     runs = [_fg_net(net, f) for net in model["nets"]]
     ps = {g: sum(1 / (1 + math.exp(-max(-30, min(30, z[j])))) for z, _ in runs) / len(runs)
           for j, g in enumerate(model["groups"])}
-    rule = fg_formula_rule(ps, counts)
+    ps, rule = fg_combine(ps, formula_, model["req"])
     out = []
     for j, g in enumerate(model["groups"]):
         if g in rule:
             hit = sorted({q["cm-1"] for q in pk if any(g in band_fg(c["group"]) for c in q["candidates"])})
-            out.append({"group": g, "p": round(max(ps[g], rule[g]), 2), "hits": hit, "source": "Summenformel",
+            out.append({"group": g, "p": round(ps[g], 2), "hits": hit, "source": "Summenformel",
                         "test_precision": model["metrics"][g]["precision"], "test_recall": model["metrics"][g]["recall"]})
             continue
-        if not _allowed({"req": model["req"][g]}, counts) or model["metrics"][g]["recall"] < 0.2:
-            continue  # fehlende Elemente / im Test praktisch nicht erkannt (z. B. Thiol, C-F): nur Bandentabelle
+        if not _allowed({"req": model["req"][g]}, counts) or model["metrics"][g]["recall"] < 0.2 and not counts:
+            continue  # fehlende Elemente / aus dem Spektrum allein kaum erkannt (z. B. Thiol): nur Bandentabelle
         p = ps[g]
         if p < 0.3:  # Belege nur für mögliche Gruppen berechnen (spart Zeit)
             out.append({"group": g, "p": round(p, 2), "hits": [], "test_precision": model["metrics"][g]["precision"],
@@ -671,11 +844,21 @@ def library_path():
     return os.environ.get("IR_LIBRARY") or os.path.join(os.path.expanduser("~"), ".cache", "ir-plugin", "library.json")
 
 
-def library_load(path=None):
+def library_load(path=None, with_open=False):
     path = path or library_path()
     if not os.path.exists(path):
         return {}
-    return json.load(open(path, encoding="utf-8"))
+    with open(path, encoding="utf-8") as source:
+        lib = json.load(source)
+    if with_open:  # nur auf Wunsch: mehr Stoffe, aber schlechtere Rangfolge und ohne kalibrierte Einstufung
+        with open(OPEN_LIBRARY, encoding="utf-8") as source:
+            for key, entry in json.load(source).items():
+                if key not in lib:
+                    lib[key] = entry
+                else:  # gleicher Stoff im NIST-Cache: als weitere Messung anhängen
+                    extra = [entry, *entry.get("measurements", [])]
+                    lib[key] = {**lib[key], "measurements": [*lib[key].get("measurements", []), *extra]}
+    return lib
 
 
 def compounds():
@@ -705,10 +888,16 @@ def library_build(path=None, only=None, workers=3):
         for k, ((name, cas, f), txt) in enumerate(results):
             _add(lib, bad, name, cas, f, txt, path)
             if k % 20 == 0:
-                json.dump(lib, open(path, "w", encoding="utf-8"), ensure_ascii=False)
+                _save(lib, path)
                 print(f"{k + 1}/{len(todo)} …", file=sys.stderr)
-    json.dump(lib, open(path, "w", encoding="utf-8"), ensure_ascii=False)
+    _save(lib, path)
     return lib, bad
+
+
+def _save(lib, path):
+    with open(path + ".tmp", "w", encoding="utf-8") as out:  # erst fertig schreiben: ein Abbruch darf den Cache nicht zerstören
+        json.dump(lib, out, ensure_ascii=False)
+    os.replace(path + ".tmp", path)
 
 
 def _add(lib, bad, name, cas, f, txt, path):
@@ -744,21 +933,41 @@ def jaccard(pa, pb):
     return len(pairs) / max(len(pa) + len(pb) - len(pairs), 1)
 
 
-def search(path, top=10, formula_=None, lib=None, **pre):
-    """Rangfolge nach score = r(Fingerprint) + 0.5 · Peak-Jaccard."""
+def search(path, top=10, formula_=None, lib=None, peak_focus=False, **pre):
+    """Vergleiche jede Messung, behalte pro CAS den besten Treffer für Rang und Abstand."""
     lib = lib if lib is not None else library_load()
     if not lib:
         sys.exit(f"Bibliothek leer ({library_path()}): zuerst `ir.py library build` ausführen")
     xs, ys, m = load(path, **pre)
     fp, pk = fingerprint(to_grid(xs, ys)), [p["cm-1"] for p in peaks(xs, ys)]
-    want = formula(formula_) if formula_ else None
+    # Fingerprint-Bereich separat bewerten, insbesondere bei unterschiedlichen Messverfahren.
+    region = slice((650 - GRID_LO) // GRID_STEP, (1800 - GRID_LO) // GRID_STEP + 1)
+    want = check_formula(formula_) if formula_ else None
     hits = []
     for cas, e in lib.items():
         if want and formula(e["formula"]) != want:
             continue
-        r, j = similarity(fp, fingerprint(e["y"])), jaccard(pk, e["peaks"])
-        hits.append({"name": e["name"], "cas": cas, "formula": e["formula"], "state": e["state"],
-                     "score": round(r + 0.5 * j, 3), "similarity": round(r, 3), "peak_jaccard": round(j, 2)})
+        best = None
+        for ref in (e, *e.get("measurements", [])):
+            other = fingerprint(ref["y"])
+            r, j = similarity(fp, other), jaccard(pk, ref["peaks"])
+            score = r + 0.5 * j
+            if peak_focus:
+                local = similarity(fp[region], other[region])
+                score = local + 1.5 * j
+            if best is None or score > best[0]:
+                hit = {"name": e["name"], "cas": cas, "formula": e["formula"], "state": ref["state"],
+                       "score": round(score, 3), "similarity": round(r, 3), "peak_jaccard": round(j, 2)}
+                if peak_focus:
+                    hit["fingerprint_similarity"] = round(local, 3)
+                if "inchikey" in e:
+                    hit.update(reference_id=cas, inchikey=e["inchikey"], smiles=e["smiles"])
+                    if not re.fullmatch(r"\d+-\d\d-\d", cas):
+                        hit["cas"] = None
+                if ref.get("source"):
+                    hit["source"] = ref["source"]
+                best = score, hit
+        hits.append(best[1])
     hits.sort(key=lambda h: -h["score"])
     margin = round(hits[0]["score"] - hits[1]["score"], 3) if len(hits) > 1 else None
     # Schwellen aus dem NIST-Blindtest (gleiche Phase, 188 Proben, 487 Referenzen):
@@ -767,8 +976,10 @@ def search(path, top=10, formula_=None, lib=None, **pre):
     if not hits:
         verdict = "keine Referenz mit dieser Summenformel"
     elif margin is None:
-        verdict = "nur eine Referenz – " + ("kein überzeugender Treffer" if top_score < 0.8
+        verdict = "nur eine Referenz – " + ("kein überzeugender Treffer" if top_score < 0.8 and not peak_focus
                                             else "Eindeutigkeit nicht beurteilbar")
+    elif peak_focus or any(e.get("measurements") or e.get("source") for e in lib.values()):
+        verdict = "experimentelle Rangfolge – Sicherheit für diese Suche nicht kalibriert"
     elif top_score >= 1.0 and margin >= 0.2:
         verdict = "eindeutig"
     elif top_score >= 1.0 and margin >= 0.1:
@@ -989,23 +1200,58 @@ def _pre(args):
     return {"ytype": args.ytype, "baseline": args.baseline, "atr": args.atr}
 
 
+def halogen_hint(out):
+    """Einordnung des Halogen-Scores nach Messbereich; Zahlen aus den Prüfsätzen (v4/Ergebnisse.md, ROADMAP)."""
+    low = out["coverage_cm-1"][0]
+    if low > 650:
+        lines = [f"Messung beginnt erst bei {low:.0f} cm-1: die C-Br/C-I-Banden sind nicht erfasst, der Score ist ohne Aussagekraft."]
+    elif low > 500:
+        lines = [f"Messung beginnt bei {low:.0f} cm-1: die C-Br/C-I-Hauptbanden sind nur teilweise erfasst, die Trefferquote sinkt (NIST-Test C-Br: ca. 30 % statt 42 %)."]
+    else:
+        lines = [f"Messbereich ab {low:.0f} cm-1 deckt die C-Br/C-I-Banden ab."]
+    for bond, r in out["results"].items():
+        if r["hint"]:
+            lines.append(f"{bond}: konservativer Hinweis (Prüfsatz: ca. 60 % der Meldungen echt, ca. 25 % der Fälle erkannt).")
+        elif r["exploratory"]:
+            lines.append(f"{bond}: explorativer Verdacht (Prüfsatz: nur etwa jede zweite Meldung echt). Mit Summenformel gegenprüfen.")
+        else:
+            lines.append(f"{bond}: kein Hinweis. Das schließt das Halogen nicht aus (Trefferquote im Test unter 50 %).")
+    return "\n".join(lines)
+
+
+def utf8_output():
+    """Umgeleitete Ausgabe ist unter Windows sonst cp1252 und bricht bei ≡, ✓ oder cm⁻¹ ab."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     pre = argparse.ArgumentParser(add_help=False)
     pre.add_argument("--baseline", action="store_true", help="Rubberband-Basislinienkorrektur")
-    pre.add_argument("--atr", action="store_true", help="ATR-Korrektur (Bandenintensität ~ 1/Wellenzahl ausgleichen)")
+    pre.add_argument("--atr", action="store_true", help="ATR-Korrektur (Bandenintensität ~ 1/Wellenzahl ausgleichen); für search/compare, nicht für analyze: das Gruppenmodell erwartet ATR-Rohdaten")
     pre.add_argument("--ytype", choices=["auto", "abs", "trans"], default="auto", help="Y-Achse erzwingen (CSV)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     a = sub.add_parser("analyze", parents=[pre], help="Peaks finden und zuordnen")
     a.add_argument("file"); a.add_argument("--min-prom", type=float, default=0.05)
     a.add_argument("--formula", help="Summenformel: filtert Gruppen nach Elementen, berechnet DBE")
+    a.add_argument("--no-baseline", action="store_true", help="automatische Grundlinienkorrektur bei schräger Grundlinie abschalten")
     a.add_argument("--json", action="store_true")
+    a.add_argument("--model", help="Alternatives Gruppenmodell (JSON)")
+    a.add_argument("--atr-model", action="store_true", help="Lokales ATR-Modell auf unkorrigierter Messung")
+    a.add_argument("--atr-model-v2", action="store_true", help="Wie --atr-model, aber mit zusätzlichen Chemotion-Spektren trainiert (modell-gruppen.json)")
     c = sub.add_parser("compare", parents=[pre], help="Probe (a) mit Referenz (b) vergleichen")
     c.add_argument("a"); c.add_argument("b", help="Referenzdatei oder CAS-Nummer (vergleicht mit allen NIST-Spektren)")
     c.add_argument("-o", default=None, help="bei CAS: bestes NIST-Spektrum hierhin speichern")
     c.add_argument("--json", action="store_true")
     s = sub.add_parser("search", parents=[pre], help="in der lokalen Bibliothek suchen"); s.add_argument("file")
     s.add_argument("--top", type=int, default=10); s.add_argument("--formula"); s.add_argument("--json", action="store_true")
+    source = s.add_mutually_exclusive_group()
+    source.add_argument("--library", help="Alternative lokale JSON-Bibliothek")
+    source.add_argument("--open", action="store_true", help="zusätzlich data/open_library.json durchsuchen (mehr Stoffe, Einstufung nicht kalibriert)")
+    source.add_argument("--extended", action="store_true", help="Erweiterte lokale Bibliothek mit Mehrfachmessungen")
+    s.add_argument("--peak-focus", action="store_true", help="Fingerprint-Bereich und Peakübereinstimmung stärker gewichten")
     lb = sub.add_parser("library", help="Referenzbibliothek verwalten")
     lb.add_argument("action", choices=["build", "info"]); lb.add_argument("--path")
     f = sub.add_parser("fetch", help="NIST-Spektrum laden"); f.add_argument("cas"); f.add_argument("-o", default=None)
@@ -1015,7 +1261,35 @@ def main(argv=None):
     p = sub.add_parser("plot", parents=[pre], help="Spektrum als SVG"); p.add_argument("file"); p.add_argument("-o", default=None)
     t = sub.add_parser("terminal", help="Claude Code in einem neuen Terminal im Probenordner mit /ir:case starten")
     t.add_argument("folder"); t.add_argument("--formula")
+    h = sub.add_parser("halogen", help="C-Br/C-I-Score (opt-in, braucht ir-daten-neu und scikit-learn)")
+    h.add_argument("file"); h.add_argument("--atr", action="store_true", help="bekanntes ATR-Spektrum: geprüftes br3-Modell für C-Br")
+    h.add_argument("--ytype", choices=["auto", "abs", "trans"], default="auto")
     args = ap.parse_args(argv)
+    data_root = os.environ.get("IR_DATA_DIR") or os.path.abspath(os.path.join(ROOT, "..", "ir-daten-neu"))
+    if args.cmd == "analyze" and (args.atr_model or args.atr_model_v2):
+        if args.atr_model and args.atr_model_v2:
+            ap.error("--atr-model und --atr-model-v2 schließen sich aus")
+        if args.atr or args.model:
+            ap.error("--atr-model erwartet die Rohmessung ohne --atr und ohne weiteres --model")
+        args.model = os.path.join(data_root, "modell-gruppen.json" if args.atr_model_v2 else "modell-neu.json")
+    if args.cmd == "search" and args.extended:
+        args.library = os.path.join(data_root, "erweitert.json")
+
+    if args.cmd == "halogen":
+        script = os.path.join(data_root, "halogen", "modell", "v4", "predict.py")
+        if not os.path.isfile(script):
+            sys.exit(f"Halogenmodell fehlt: {script}")
+        exes = [os.path.join(data_root, v, *(("Scripts", "python.exe") if os.name == "nt" else ("bin", "python")))
+                for v in ("venv-train", "venv")]
+        exe = next((e for e in exes if os.path.isfile(e) and not subprocess.run([e, "-c", "import sklearn"], capture_output=True).returncode),
+                   sys.executable)
+        cmd = [exe, script, args.file, "--ir-repo", ROOT, "--ytype", args.ytype]
+        done = subprocess.run(cmd + (["--atr"] if args.atr else []), capture_output=True, text=True, encoding="utf-8",
+                              env={**os.environ, "PYTHONUTF8": "1"})
+        if done.returncode:
+            sys.exit(done.stderr or done.stdout)
+        print(halogen_hint(json.loads(done.stdout)) + "\n\n" + done.stdout)
+        return
 
     if args.cmd == "terminal":
         return open_terminal(args.folder, args.formula)
@@ -1046,14 +1320,20 @@ def main(argv=None):
         print(*bad, sep="\n")
         return lib
     if args.cmd == "analyze":
-        res = analyze(args.file, args.min_prom, args.formula, **_pre(args))
+        if args.baseline and args.no_baseline:
+            ap.error("--baseline und --no-baseline schließen sich aus")
+        baseline = True if args.baseline else False if args.no_baseline or args.atr_model or args.atr_model_v2 else None  # ATR-Modelle: auf Rohdaten trainiert
+        res = analyze(args.file, args.min_prom, args.formula, model_path=args.model, **{**_pre(args), "baseline": baseline})
     elif args.cmd == "compare":
         try:
             res = compare(args.a, args.b, out=args.o, **_pre(args))
         except RuntimeError as e:
             sys.exit(str(e))
     else:
-        res = search(args.file, args.top, args.formula, **_pre(args))
+        if args.library and not os.path.isfile(args.library):
+            sys.exit(f"Bibliothek fehlt: {args.library}")
+        res = search(args.file, args.top, args.formula, lib=library_load(args.library, with_open=args.open),
+                     peak_focus=args.peak_focus, **_pre(args))
     if getattr(args, "json", False):
         print(json.dumps(res, ensure_ascii=False, indent=1))
     elif args.cmd == "analyze":
@@ -1076,14 +1356,16 @@ def main(argv=None):
         print(f"gemeinsame Peaks ({len(res['matched'])}): " + ", ".join(f"{x}/{y}" for x, y in res["matched"]))
         print(f"nur in A: {res['only_a']}\nnur in B: {res['only_b']}")
     else:
-        print(f"{res['query']} | {res['state'] or 'Zustand unbekannt'} | Bibliothek: {res['library_size']} Spektren")
+        print(f"{res['query']} | {res['state'] or 'Zustand unbekannt'} | Bibliothek: {res['library_size']} Verbindungen")
         gap = f" (Abstand Platz 1–2: {res['margin']:.2f})" if res["margin"] is not None else ""
         print(f"Einschätzung: {res['verdict']}{gap}")
         for h in res["hits"]:
-            print(f"  Score {h['score']:.2f}  (r={h['similarity']:.2f}, Peaks {h['peak_jaccard']:.2f})  {h['name']} ({h['cas']}, {h['formula']})"
-                  + ("  [Gas]" if is_gas(h["state"]) else ""))
+            print(f"  Score {h['score']:.2f}  (r={h['similarity']:.2f}, Peaks {h['peak_jaccard']:.2f})  {h['name']} ({h['cas'] or h['reference_id']}, {h['formula']})"
+                  + ("  [Gas]" if is_gas(h["state"]) else "")
+                  + (f"  [{h['source']}]" if h.get("source") else ""))
     return res
 
 
 if __name__ == "__main__":
+    utf8_output()
     main()
