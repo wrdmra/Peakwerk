@@ -20,7 +20,7 @@ from ..undo import UndoStack
 from ..plot import label_font, make_plot, spread, text_px
 from . import core
 from . import simulate as simmod
-from . import assign2d, core2d, dosy, fragments, library, purity, relax, structure
+from . import assign2d, core2d, dosy, fragments, gruppen, library, purity, relax, structure
 from .assign_view import AssignDialog
 from . import literature as lit
 from .view2d import Dataset2D, Nmr2DPanel
@@ -408,7 +408,7 @@ class NmrView(QtWidgets.QWidget):
         h = QtWidgets.QHBoxLayout(page)
         h.setContentsMargins(0, 6, 0, 0)
         for title, t, k in (("Struktur (SMILES) gegen Spektrum", self.struct_table, 3),
-                            ("Fragmente aus Kopplungspartnern", self.frag_table, 2),
+                            ("Fragmente aus ¹H (mit ¹³C)", self.frag_table, 2),
                             ("Typische Gruppen nach Verschiebung", self.assign_table, 2)):
             h.addWidget(ui.column(ui.muted(title), t), k)
         return page
@@ -1328,7 +1328,7 @@ class NmrView(QtWidgets.QWidget):
         ds = self.ds
         if not ds or ds.spec.nucleus != "1H":
             return []
-        frags = fragments.find_fragments(ds.mults, ds.spec)
+        frags = self._blocks(ds)
         # COSY derselben Probe offen? Dann Kopplungspaare an den Kreuzpeaks prüfen
         cosy = next((d for d in self.sets if isinstance(d, Dataset2D) and d.spec.kind == "COSY"
                      and d.spec.path.parent == ds.spec.path.parent), None)
@@ -1341,6 +1341,22 @@ class NmrView(QtWidgets.QWidget):
                     cosy.spec, max(cosy.level, 0.02 * float(np.abs(cosy.spec.data).max())))
             frags = fragments.cosy_check(frags, ds.mults, cache[key])
         return frags
+
+    def _blocks(self, ds: Dataset) -> list[fragments.Fragment]:
+        """Bausteine mit 1H-Beleg (dieselbe Auswertung wie „Fragmente aus NMR und IR“, hier ohne IR)."""
+        formula = ""
+        if text := self.smiles.text().strip():
+            try:
+                formula = chem.formula(chem.parse_smiles(text))
+            except ValueError:
+                pass
+        res = gruppen.sample(self._sample_sets()[1], ds, formula) if ds.mults else None
+        if res is None or res.h_spec is not ds.spec:
+            return []
+        return [fragments.Fragment(gruppen.text(g.name), tuple(res.index[i] for i in g.h),
+                                   "; ".join(gruppen.text(e) for e in g.evidence)
+                                   + (f" ({tr('möglich')})" if g.confidence == "possible" else ""))
+                for g in res.found if g.h]
 
     def _frag_mark(self, item: QtWidgets.QTableWidgetItem) -> None:
         if self.ds and item.row() < len(self._frags):

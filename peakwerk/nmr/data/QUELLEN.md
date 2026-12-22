@@ -43,3 +43,12 @@ Spektren mit „Program“/„NMRProgram“ (berechnet) sind ausgeschlossen. 43 
 Bau: `tools/build_nmrshiftdb_index.py` (kein RDKit nötig). Anders als die Tabellen oben enthält diese Datei **einzelne Spektren**
 (Signallisten, keine Strukturen); Nutzung: `peakwerk/mol/references.py` (Anzeige als Referenz, ohne Netz). Lizenz wie oben: Name
 nicht geprüft („open content license“); vor Weitergabe im Installer klären. Quelle im Programm: „NMRShiftDB2 <ID>“.
+
+## hetero.json (31P, 19F, 11B: Klassenverteilung je Verschiebungsbereich)
+Nur Zählwerte (Bereich 5 ppm, 11B 4 ppm; ab 5 Werten), abgeleitet aus `nmrshiftdb2withsignals.sd` (nmrshiftdb2,
+C. Steinbeck, S. Kuhn u. a.; Datenlizenz wie dort angegeben, https://nmrshiftdb.nmr.uni-koeln.de). Keine
+Spektren oder Strukturen übernommen. Klasse je Atom per SMARTS. Ilm-NMR und NMRexp wurden hier nicht verwendet.
+Güte (20 % der Strukturen zurückgehalten, häufigste Klasse des Bereichs): 31P 0,63 (häufigste Klasse überhaupt 0,35;
+n=1693), 19F 0,72 (0,44; n=1192), 11B 0,65 (0,33; n=46, klein). Schlecht erkannt: Phosphinoxid, Phosphoramid,
+Phosphoniumsalz, Vinyl-/Aryl-F. 29Si weggelassen (zu wenige Werte).
+

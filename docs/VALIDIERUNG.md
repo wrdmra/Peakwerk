@@ -775,3 +775,21 @@ Zusammenfassungen gesehen.
 Offen: Die Abnahme „publiziertes Paar zweier Standards“ ist **nicht** erfüllt; veröffentlichte Rohdaten (Flächen und
 Absorptionen oder Steigungen zweier benannter Standards) wurden nicht gefunden. Keine Messung mit echtem Gerät, keine
 echte Korrekturkurve und keine echten Dateiköpfe geprüft. Systematische Fehler in A oder im Gerät stecken nicht in u.
+## NMR-Bausteine (X9b): alte fragments.py gegen die AILSA-Regeln (22.12.2026)
+
+Präzision/Trefferquote in %, je Stoff und Klasse (Wahrheit: SMARTS auf der Struktur). Skript außerhalb des Repos
+(`aprogram-notizen/review/x9b/messen.py`). „Neu“ = so wie in Peakwerk (mit Ergänzung aus den alten Regeln für para,
+Isopropyl, OCH3, Acetyl/Ar-CH3).
+
+| Satz | Stoffe | alt P/R | neu P/R | Einschränkung |
+|---|---|---|---|---|
+| Literaturlisten aus den Tests von wrdmra/nmr | 15 | 94/42 | 94/76 | **Regeln sind darauf abgestimmt**: zu gute Werte |
+| nmrshiftdb2, gemessene Muster ohne J | 344 | 79/26 | 73/43 | keine J: Kopplungsregeln können nicht greifen |
+| nmrshiftdb2, gemessene δ, Muster und J aus der Struktur simuliert | 1000 | 76/43 | 77/62 | idealisierte Multipletts (erste Ordnung) |
+
+Gemessene 1H-Listen mit J und Struktur in unabhängiger Zahl lagen nicht vor. Je Klasse (simulierter Satz, alt → neu):
+Ethyl 42/72 → 100/59; Isopropyl 95/68 → 91/83; tert-Butyl 100/54 → 100/81; OCH3 92/71 → 94/73; Aldehyd 49/61 → 81/76;
+para 77/71 → 83/86; neu dazu ortho 98/51, meta 92/71, Keton 86/90, Ester 83/24, Pyridin 100/25, Thiophen 86/55.
+**Schwach:** Pyrrol/Indol 15/6, Nitril 15/91 (nur „möglich“), Alken 44/52 (sichere Treffer 93/48), Furan 50/25 (n=8),
+COOH-Trefferquote 31 % (alt 40 %, dafür Präzision 74 statt 49). Die Rangfolge in `candidates.rank` bleibt unverändert
+(keine Messung, die einen Gewinn zeigt). Heterokern-Tabelle: siehe `peakwerk/nmr/data/QUELLEN.md`.
