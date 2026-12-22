@@ -49,8 +49,8 @@ class Signal:
     mult: str = ""  # nur ¹H, z. B. "dd, J = 7,8/1,8 Hz"
     atoms: tuple[int, ...] = ()  # Schweratome der Klasse (Index im ``chem.Mol``)
     lines: list[tuple[float, float]] = field(default_factory=list)  # (ppm, Höhe, Summe = n), nur ¹H
-    sd: float | None = None  # nur ¹³C: Streuung der Tabelle (ppm)
-    source: str = ""  # nur ¹³C: "Schalentabelle" oder "Bereichsmitte"
+    sd: float | None = None  # Streuung bzw. Unsicherheit (ppm)
+    source: str = ""  # "Schalentabelle", "Inkrementregel", "Bereichsmitte" …; austauschbare ¹H: ``simulate.BREIT``
 
 
 def _mol(m) -> chem.Mol:
@@ -58,8 +58,8 @@ def _mol(m) -> chem.Mol:
 
 
 def predict_1h(m, mhz: float = 400.0, exchange: bool = False) -> list[Signal]:
-    """¹H-Signale (δ absteigend) aus ``simulate.environments`` (δ aus der ¹H-Schalentabelle, Multiplett 1. Ordnung bzw. Spinsystem)."""
-    return [Signal(e.delta, e.n, e.label, e.text, e.atoms, [(x, e.n * w) for x, w in e.lines])
+    """¹H-Signale (δ absteigend) aus ``simulate.environments`` (δ aus Schalentabelle und Inkrementregeln, Multiplett 1. Ordnung bzw. Spinsystem)."""
+    return [Signal(e.delta, e.n, e.label, e.text, e.atoms, [(x, e.n * w) for x, w in e.lines], e.sd, e.source)
             for e in simulate.environments(_mol(m), mhz, exchange)]
 
 

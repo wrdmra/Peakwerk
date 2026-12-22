@@ -41,11 +41,11 @@ def nmr_findings(m, mol, nucleus: str, peaks: list[float], integrals: list, mhz:
     open_exchange = False
     for i, s in enumerate(signals):
         exchange = nucleus == "1H" and any(mol.atoms[a].el != "C" for a in s.atoms)
+        sd = s.sd
         if nucleus == "1H":
-            sd = None if exchange else twod.sd_1h(mol, s.atoms)
             unsure = sd is not None and sd > tol
         else:
-            sd, unsure = s.sd, s.sd is None or s.sd > tol
+            unsure = sd is None or sd > tol
         spread = tr("Streuung ±{sd}").format(sd=fmt(sd)) if sd is not None else tr("ohne Streuungsangabe")
         expected = tr("erwartet {x} ppm ({spread}, Toleranz ±{tol})").format(x=fmt(s.delta), spread=spread, tol=fmt(tol))
         if i in got:
@@ -57,7 +57,9 @@ def nmr_findings(m, mol, nucleus: str, peaks: list[float], integrals: list, mhz:
             if not close:
                 text += " – " + tr("außerhalb der Toleranz")
             nh = integrals[peaks.index(peak)] if nucleus == "1H" else None
-            if nh is not None and not exchange and abs(nh - s.n) > 0.6:
+            # =CH2 liefert zwei Signale desselben Atoms: liegen sie in einem gemessenen Peak, zählt die Summe
+            both = sum(o.n for j, o in enumerate(signals) if o.atoms == s.atoms and (j == i or j not in got))
+            if nh is not None and not exchange and min(abs(nh - s.n), abs(nh - both)) > 0.6:
                 status = "widerspricht"
                 text += " – " + tr("Integral {a} H statt {b} H").format(a=f"{nh:.1f}", b=s.n)
             out.append(_finding(status, nucleus, text, (nucleus, peak)) | {"diff": diff, "predicted": True})

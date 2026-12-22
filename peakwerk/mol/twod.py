@@ -7,17 +7,10 @@ from __future__ import annotations
 
 from .. import chem
 from ..candidates import expected_cross
-from ..nmr import hose
 from . import spectra
 
 SD_DEFAULT = {"1H": 0.3, "13C": 5.0}  # ppm, ohne Tabellenwert (wie die Zuordnungstoleranz der Vorhersage)
 SD_MIN = {"1H": 0.05, "13C": 1.0}  # ppm, damit die Marke sichtbar bleibt
-
-
-def sd_1h(mol: chem.Mol, atoms) -> float | None:
-    """Streuung der ¹H-Schalentabelle für die C-Atome eines Signals (größter Wert)."""
-    values = [p["sd"] for p in hose.predict_h(mol) if p["atom"] in atoms and p.get("sd") is not None]
-    return max(values, default=None)
 
 
 def cross_peaks(m) -> list[dict]:
@@ -31,7 +24,7 @@ def cross_peaks(m) -> list[dict]:
     sds = {"1H": {}, "13C": {}}
     for nuc, signals in (("1H", h), ("13C", c)):
         for s in signals:
-            sd = clamp(sd_1h(mol, s.atoms) if nuc == "1H" else s.sd, nuc)
+            sd = clamp(s.sd, nuc)
             sds[nuc][s.delta] = max(sd, sds[nuc].get(s.delta, 0))
     out = []
     for kind, x, y, text in expected_cross(mol, [(s.delta, s.atoms) for s in h], [(s.delta, s.atoms) for s in c]):

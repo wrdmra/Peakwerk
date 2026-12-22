@@ -9,6 +9,7 @@ from PySide6 import QtCore, QtSvgWidgets, QtWidgets
 from .. import ui
 from ..i18n import tr
 from ..plot import make_plot
+from ..nmr.simulate import BREIT
 from . import core, spectra
 from .check import NMR_TOL
 
@@ -95,7 +96,7 @@ class SpectraPanel(QtWidgets.QWidget):
         self.freq = QtWidgets.QLabel()
         self.freq.setObjectName("muted")
         self.pages = {
-            "1H": _Page(tr("δ (ppm)"), ["δ (ppm)", "H", "Multiplizität", "Umgebung", "Messpeak (ppm)", "Abweichung"],
+            "1H": _Page(tr("δ (ppm)"), ["δ (ppm)", "H", "Multiplizität", "Umgebung", "Streuung (ppm)", "Quelle", "Messpeak (ppm)", "Abweichung"],
                         annotate=True),
             "13C": _Page(tr("δ (ppm)"), ["δ (ppm)", "C", "Umgebung", "Quelle", "Messpeak (ppm)", "Abweichung"],
                          annotate=True),
@@ -247,11 +248,15 @@ class SpectraPanel(QtWidgets.QWidget):
         values: dict[int, list[str]] = {}
         for signal in sigs:
             shift = f"{signal.delta:.{decimals}f}".replace(".", ",")
+            if signal.source == BREIT:  # OH/NH: kein genauer Wert
+                shift = "≈" + f"{signal.delta:.1f}".replace(".", ",")
             for atom in signal.atoms:
                 if 0 <= atom < mol.GetNumAtoms():
                     if shift not in values.setdefault(atom, []):
                         values[atom].append(shift)
-        return labelled(mol, {atom: " / ".join(shifts) for atom, shifts in values.items()})
+        svg = labelled(mol, {atom: " / ".join(shifts) for atom, shifts in values.items()})
+        # RDKit deklariert ISO-8859-1, geladen wird UTF-8 („≈“)
+        return svg.replace("encoding='iso-8859-1'", "encoding='utf-8'")
 
     def _fill_nmr(self, key: str) -> None:
         cmp = {c["index"]: c for c in self.compared[key]}
@@ -260,7 +265,9 @@ class SpectraPanel(QtWidgets.QWidget):
             c = cmp.get(i, {})
             tail = [self._fmt(c.get("peak")), self._fmt(c.get("diff"), 2, True)]
             if key == "1H":
-                rows.append([self._fmt(s.delta), str(s.n), s.mult, s.label] + tail)
+                delta = "≈ " + self._fmt(s.delta, 1) if s.source == BREIT else self._fmt(s.delta)
+                sd = "–" if s.sd is None else "±" + self._fmt(s.sd)
+                rows.append([delta, str(s.n), s.mult, s.label, sd, tr(s.source)] + tail)
             else:
                 rows.append([self._fmt(s.delta, 1), str(s.n), s.label, tr(s.source)] + tail)
         self.pages[key].fill(rows)
