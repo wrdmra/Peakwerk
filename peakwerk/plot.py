@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Callable
 
 import pyqtgraph as pg
@@ -187,3 +188,18 @@ class ClippedAxis(pg.AxisItem):
 
     def tickStrings(self, values, scale, spacing):  # noqa: N802
         return super().tickStrings([self.a * v + self.b for v in values], scale, spacing and abs(self.a) * spacing)
+
+    def logTickStrings(self, values, scale, spacing):  # noqa: N802
+        """Schlichte Zahlen (20, 50, 100) statt 2·10¹; beschriftet wird nur, was nebeneinander Platz hat."""
+        lo, hi = sorted(self.range)
+        side = self.orientation in ("left", "right")
+        decade = (self.height() if side else self.width()) / max(hi - lo, 1e-9)
+        need = 18 if side else 34  # Platz je Beschriftung in px
+        # kleinster Abstand der Beschriftungen in Dekaden: 1–9 → lg(10/9), 1-2-5 → lg 2
+        shown = range(1, 10) if decade * 0.0458 >= need else (1, 2, 5) if decade * 0.301 >= need else (1,)
+        out = []
+        for v, text in zip(values, super().logTickStrings(values, scale, spacing)):
+            x = 10.0 ** float(v) * scale
+            digit = round(x / 10.0 ** math.floor(math.log10(x) + 1e-9)) if x > 0 else 0
+            out.append("" if digit not in shown else f"{x:.6g}" if 1e-3 <= x < 1e5 else text)
+        return out

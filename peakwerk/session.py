@@ -422,7 +422,10 @@ def _restore(window, data: dict, path: Path) -> list[str]:
         errors += [f"{s['path']}: nicht gefunden" for s in samples if not Path(s["path"]).exists()]
         if samples:
             window.vergleich[method] = {**entry, "samples": [
-                {"spectrum": "", "name": Path(s["path"]).stem, "on": True, "color": i, **s} for i, s in enumerate(samples)]}
+                {"spectrum": "", "name": Path(s["path"]).stem, "on": True, "color": i, **s,
+                 "group": str(s.get("group") or "")} for i, s in enumerate(samples)]}
+            if not isinstance(window.vergleich[method].get("repeat", {}), dict):
+                del window.vergleich[method]["repeat"]
     sheet = data.get("blatt")  # fehlt bis 2.12
     window.blatt = dict(sheet) if isinstance(sheet, dict) else {}
     slots = window.blatt.get("slots")

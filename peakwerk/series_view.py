@@ -9,9 +9,10 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets as W
 
-from . import series, session, ui
+from . import series, session, ui, wiederholung
 from .marks import marked
 from .nmr.view import BLUE
+from .vergleich_view import ask_group, confirm_groups, free_group
 
 
 class SeriesDialog(W.QDialog):
@@ -40,6 +41,11 @@ class SeriesDialog(W.QDialog):
         pages = W.QTabWidget()
         pages.addTab(self.table, tr("Messreihe"))
         pages.addTab(self.kinetics_table, tr("Temperatur und k"))
+        self.group_table = W.QTableWidget(0, len(series.REPLICATE_HEAD))
+        self.group_table.setHorizontalHeaderLabels(translated_items(series.REPLICATE_HEAD))
+        self.group_table.setEditTriggers(W.QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.group_table.horizontalHeader().setSectionResizeMode(W.QHeaderView.ResizeMode.ResizeToContents)
+        pages.addTab(self.group_table, tr("Wiederholungen"))
         lay.addWidget(pages, 3)
         row = W.QHBoxLayout()
         for text, slot in (("Als Referenz", self.set_reference), ("Ausnehmen / einbeziehen", self.toggle_excluded),
@@ -60,6 +66,18 @@ class SeriesDialog(W.QDialog):
                                 "HPLC/GC: Werte der ausgewählten Proben für die Quantifizierung"))
         sel.addStretch()
         lay.addLayout(sel)
+        grp = W.QHBoxLayout()
+        grp.addWidget(ui.button("Gruppen vorschlagen …", self.suggest_groups))
+        grp.addWidget(ui.button("Auswahl gruppieren …", self.group_selected))
+        grp.addWidget(ui.button("Gruppe aufheben", self.ungroup_selected))
+        grp.addWidget(W.QLabel(tr("Was wurde wiederholt?")))
+        self.repeat = ui.choice(tuple(wiederholung.REPEAT.items()),
+                                "Was in der Gruppe der gewählten Probe wiederholt wurde")
+        self.repeat.activated.connect(lambda _: self._set_repeat())
+        self.table.itemSelectionChanged.connect(self._show_repeat)
+        grp.addWidget(self.repeat)
+        grp.addStretch()
+        lay.addLayout(grp)
         low = W.QHBoxLayout()
         self.output = W.QPlainTextEdit(readOnly=True)
         low.addWidget(self.output, 2)
@@ -140,6 +158,8 @@ class SeriesDialog(W.QDialog):
         for i, s in enumerate(self.ser["samples"]):
             name = s["name"] + (" ★" if s["name"] == self.ser.get("reference") else "") + \
                 (" (ausgenommen)" if s.get("excluded") else "")
+            if s.get("group"):
+                name = f"[{s['group']}] {name}"
             cells = [name]
             for m in ms:
                 f = s["files"].get(m)
@@ -175,6 +195,12 @@ class SeriesDialog(W.QDialog):
                     item.setFlags(item.flags() & ~QtCore.Qt.ItemFlag.ItemIsEditable)
                 self.kinetics_table.setItem(i, j, item)
         self.kinetics_table.blockSignals(False)
+        rows = series.replicates(self.ser)
+        self.group_table.setRowCount(len(rows))
+        for i, cells in enumerate(rows):
+            for j, text in enumerate(cells):
+                self.group_table.setItem(i, j, W.QTableWidgetItem(text))
+        self._show_repeat()
         self.update_trend_keys()
 
     def _kinetics_edited(self, item):
@@ -269,6 +295,48 @@ class SeriesDialog(W.QDialog):
             own = self.ser["samples"][r].setdefault("template", {}).setdefault("chrom", {})
             own["dilution"], own["istd_conc"] = values
         self.refresh()
+
+    def group_selected(self, _checked=False, name: str | None = None):
+        rows = self.selected_rows()
+        if len(rows) < 2:
+            self.output.setPlainText(tr("Zum Gruppieren mindestens zwei Proben wählen (Strg- oder Umschalt-Klick)."))
+            return
+        first = self.ser["samples"][rows[0]]
+        name = name or ask_group(self, first.get("group") or first["name"])
+        if name:
+            for r in rows:
+                self.ser["samples"][r]["group"] = name
+            self.refresh()
+
+    def ungroup_selected(self):
+        for r in self.selected_rows():
+            self.ser["samples"][r].pop("group", None)
+        self.refresh()
+
+    def suggest_groups(self):
+        samples = self.ser["samples"]
+        free = [i for i, s in enumerate(samples) if not s.get("group")]
+        found = wiederholung.suggest([samples[i]["name"] for i in free])
+        found = free_group({g: [free[i] for i in idx] for g, idx in found.items()},
+                           {s.get("group") for s in samples})
+        if not found:
+            self.output.setPlainText(tr("Aus den Namen ist keine Wiederholung sicher zu erkennen. Bitte selbst "
+                                        "gruppieren."))
+        elif confirm_groups(self, [s["name"] for s in samples], found):
+            for g, idx in found.items():
+                for i in idx:
+                    samples[i]["group"] = g
+            self.refresh()
+
+    def _show_repeat(self):
+        group = (self.current() or {}).get("group", "")
+        self.repeat.setEnabled(bool(group))
+        self.repeat.setCurrentIndex(self.repeat.findData(self.ser.get("repeat", {}).get(group, "")) if group else 0)
+
+    def _set_repeat(self):
+        if group := (self.current() or {}).get("group"):
+            self.ser.setdefault("repeat", {})[group] = self.repeat.currentData()
+            self.refresh()
 
     def set_reference(self):
         if s := self.current():

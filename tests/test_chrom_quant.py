@@ -110,7 +110,7 @@ def test_series_content_and_recalculation(tmp_path):
     a = ser["samples"][0]
     name, value, half, unit, note = a["results"]["chrom"]["content"][0]
     assert (name, unit, note) == ("Fluorescein", "µg/mL", "") and value == pytest.approx(6.21, abs=0.03)
-    assert "Fluorescein 6.2" in series.table(ser)[0][-1] and len(series.table(ser)[0]) == len(series.TABLE_HEAD)
+    assert "Fluorescein 6.2" in series.table(ser)[0][series.TABLE_HEAD.index("Gehalt (HPLC/GC)")] and len(series.table(ser)[0]) == len(series.TABLE_HEAD)
     ser["template"]["chrom"]["quant"]["substances"][0]["points"][-1][1] = 30.0  # neue Kalibrierung
     assert series.run(ser) == 1 and a["results"]["chrom"]["content"][0][1] < value
     a["template"] = {"chrom": {"dilution": 100.0}}

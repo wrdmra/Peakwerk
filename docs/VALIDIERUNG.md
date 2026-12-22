@@ -601,3 +601,12 @@ Raman-Leser jetzt ohne Laserwellenlänge ablehnt, statt nm als cm⁻¹ zu lesen.
 (eV, cm⁻¹, %T, K, mW, µs/ms, d, Q) liefern dieselben Werte wie in der Grundeinheit (`tests/test_kopfzeile.py`).
 Kopfformen echter Geräte je Methode sind damit nicht belegt.
 
+
+## Wiederholmessungen (W2)
+
+Nur synthetische Daten und Handrechnung (`tests/test_wiederholung.py`), keine echten Wiederholmessungen: 10, 12, 17 ergibt
+13 ± 4 (s = √13, n = 3); Grubbs-Grenzen (zweiseitig 5 %) für n = 4, 5, 10 gleich 1,481, 1,715, 2,290 (ISO 5725-2, Werte
+aus dem Gedächtnis, nicht an der Norm nachgeschlagen); Mittelkurve bei Schrittweiten 1 und 2,5 auf dem gröberen Raster.
+Δ zweier Gruppen wird mit √(s₁² + s₂²) angegeben (Streuung, nicht Standardunsicherheit der Mittelwerte). Vergleich und
+Messreihe liefern bei UV/Vis für λmax der stärksten Bande dieselben Zahlen; IR-Banden in der Messreihe sind auf die
+acht stärksten je Spektrum beschränkt.
