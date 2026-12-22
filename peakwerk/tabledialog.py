@@ -294,6 +294,18 @@ def reaction_dialog(parent=None) -> QtWidgets.QDialog:
     return ReactionDialog(parent)
 
 
+# ------------------------------------------------------------------ Titration
+def titration_dialog(parent=None) -> QtWidgets.QDialog:
+    from .titration_view import TitrationDialog
+
+    return TitrationDialog(parent)
+# ------------------------------------------------------------------ Ansatzrechner
+def ansatz_dialog(parent=None) -> QtWidgets.QDialog:
+    from .ansatz_view import AnsatzDialog
+
+    return AnsatzDialog(parent)
+
+
 # ------------------------------------------------------------------ Arrhenius/Eyring
 def _arrh(rows: np.ndarray, p: dict) -> tuple[str, Plot]:
     from . import kinetics

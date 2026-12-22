@@ -345,3 +345,94 @@ Benzylalkohol 3–5 Widersprüche: ein Widerspruch allein widerlegt eine Struktu
   unerklärt; Pawley a = 4,9126(6) Å, c = 5,405(1) Å (Literatur 4,913/5,405 Å).
 - **Nicht geprüft:** zertifizierter Standard (Si SRM 640, LaB₆ SRM 660) – keine frei lizenzierte Messdatei vorhanden;
   die Roadmap-Abnahme dafür ist damit offen. Ebenso offen: ein echtes Gemisch bekannter Zusammensetzung.
+
+## R8 Titration und Bindungskonstanten (22. Dezember 2026)
+
+Simulation NMR 1:1: 15 Punkte, [H]0 fest, zwei Signale (Δδ 0,5 und −0,2 ppm), Rauschen 0,002 ppm, 400 Läufe je Fall
+(Seed 1), Überdeckung des 95-%-Profilintervalls und Verzerrung von K (Median):
+
+| K / M⁻¹ | [H]0 / M | [G]0 max / M | Überdeckung | Verzerrung |
+|---|---|---|---|---|
+| 10 | 2·10⁻² | 0,4 | 96,0 % | +0,10 % |
+| 10² | 5·10⁻³ | 5·10⁻² | 94,8 % | +0,07 % |
+| 10³ | 10⁻³ | 10⁻² | 93,8 % | −0,08 % |
+| 10⁴ | 2·10⁻⁴ | 1,5·10⁻³ | 97,0 % | 0,00 % |
+| 10⁵ | 2·10⁻⁵ | 1,5·10⁻⁴ | 96,0 % | 0,00 % |
+| 10⁶ | 2·10⁻⁶ | 1,5·10⁻⁵ | 95,0 % | +0,14 % |
+
+Die Streuung von log K liegt je Fall bei 0,008–0,009. Die Konzentrationen gelten als fehlerfrei; Einwaage- und
+Pipettierfehler sind nicht im Intervall enthalten. Die Fälle bei 10⁵ und 10⁶ M⁻¹ sind rechnerisch geprüft, die
+Konzentrationen aber für NMR unrealistisch klein (dort UV/Vis oder Fluoreszenz).
+
+Grenzfälle (Tests): K = 10⁸ M⁻¹ bei [H]0 = 10 mM liefert nur eine Untergrenze mit Warnung; sehr schwache Bindung
+und 1:2-Daten erzeugen die Hinweise. UV/Vis mit Verdünnung und Gastabsorption: rauschfreie Daten werden exakt
+zurückgewonnen.
+
+**Ungeprüft:** kein publizierter Datensatz (eine Websuche ergab keine vollständige Rohdatentabelle); keine echte
+Titration mit Gerätedaten.
+## R7 Ansatzrechner (22. Dezember 2026)
+
+Fünf Ansätze (und ein sechster als Fehlerfall) aus Open-Access-Artikeln des Beilstein J. Org. Chem. (CC BY 4.0),
+Volltext über Europe PMC; nur Mengen übernommen. Organic Syntheses wurde nicht verwendet (Browserprüfung gegen
+automatische Abrufe). Vorgabe im Rechner: Masse der Bezugskomponente und die Äquivalente; Molmassen aus der
+Summenformel. Dichten, die der Artikel nicht nennt, sind Literaturwerte. Abweichung = (Ist − Soll) / Soll.
+
+| Ansatz (Quelle) | Größe | Artikel | Rechner | Abw. | Ursache |
+|---|---|---|---|---|---|
+| Suzuki, Verb. 9b (10.3762/bjoc.20.46) | n Bromid / mmol | 56.88 | 57.80 | +1.6 % | Artikel rechnet mit M ≈ 175.8 statt 173.01 (C5H5BrN2) |
+| | m Boronsäure / g | 9.52 | 9.38 | −1.5 % | im Artikel passen 9.52 g nicht zu 65.98 mmol (139.92 g/mol: 9.23 g) |
+| | m Na2CO3 / g | 12.06 | 12.25 | +1.6 % | Folge des Bromid-n |
+| | m Pd(dppf)Cl2 / g | 1.67 | 1.69 | +1.3 % | Folge des Bromid-n |
+| | Ausbeute / % | 93 | 91.7 | −1.3 % | Folge des Bromid-n |
+| Bromierung, Verb. 10b (ebd.) | n Edukt / mmol | 52.49 | 53.03 | +1.0 % | 9.98 g / 188.20 g/mol; Artikel weicht ab |
+| | m NBS / g | 20.56 | 20.76 | +1.0 % | Folge |
+| | Ausbeute / % | 97 | 96.0 | −1.0 % | Folge |
+| Veresterung mit SOCl2 (10.3762/bjoc.21.135) | n Säure / mmol | 29.0 | 29.11 | +0.4 % | Rundung |
+| | V SOCl2 / mL (ρ 1.638, Lit.) | 10.5 | 10.57 | +0.7 % | Rundung |
+| | Ausbeute / % | 94 | 92.6 | −1.5 % | Masse nur auf 2 Stellen (5.1 g) und n-Rundung |
+| Verseifung mit LiOH·H2O (ebd.) | n Ester / mmol | 17.2 | 17.28 | +0.5 % | Rundung |
+| | m LiOH·H2O / g | 2.1 | 2.18 | +3.6 % | Masse im Artikel abgeschnitten (51.8 mmol = 2.17 g) |
+| | Ausbeute / % | 80 | 77.8 | −2.8 % | 3.7 g nur auf 2 Stellen; nicht vollständig erklärt |
+| Swern-Oxidation, Verb. 16 (10.3762/bjoc.18.143) | V (COCl)2 / mL (ρ 1.455, Lit.) | 0.49 | 0.501 | +2.3 % | Rundung, Dichte |
+| | V DMSO / mL (ρ 1.100, Lit.) | 0.82 | 0.816 | −0.4 % | Rundung |
+| | V NEt3 / mL (ρ 0.726, Lit.) | 2.7 | 2.67 | −1.1 % | Rundung |
+| | n Reagenzien / mmol | 5.75 / 11.49 / 19.15 | 5.747 / 11.493 / 19.156 | ≤ 0.1 % | – |
+| | Ausbeute / % | 99 | 98.5 | −0.5 % | Rundung |
+| Fehlerfall: Isatin + Ethylendiamin, Verb. 25 (10.3762/bjoc.22.63) | n Isatin / mmol | 19.85 | 20.25 | +2.0 % | Artikel weicht ab (2.98 g / 147.13 g/mol) |
+| | V Diamin / mL (ρ 0.899, Lit.) | 2.25 | 2.71 | +20 % | 2.25 mL sind nicht 39.7 mmol |
+| | Ausbeute / % (ν = 2 : 1) | 67 | 32.7 | | 1.06 g sind 3.31 mmol, nicht die genannten 6.62 mmol |
+
+Wo der Artikel in sich stimmig ist (Swern, Veresterung), trifft der Rechner die Stoffmengen innerhalb von 0.5 % und
+die Volumina innerhalb der Rundung. Die größeren Abweichungen sind Widersprüche in den Quellen selbst.
+
+## R6 MS/MS auswerten (22. Dezember 2026)
+
+10 MassBank-Spektren (Eawag, LC-ESI-Orbitrap, [M+H]+, HCD 45; CC BY; Stravs, Schymanski, Singer u. a.), abgelegt
+gekürzt in `tests/data/ms/massbank/` (Accession im Dateinamen). Peaks ohne Vorläufer, 5 ppm / mindestens 1 mDa.
+**Teilformeln:** bei allen 10 hat jeder Peak mindestens eine Teilformel (100 %; das gilt auch für jedes Isomer und
+unterscheidet Strukturen nicht). **Teilstrukturen** (Anteil erklärter Intensität; richtige Struktur / Isomer 1 /
+Isomer 2 gleicher Formel):
+
+| Substanz | richtig | Isomer 1 | Isomer 2 |
+|---|---|---|---|
+| Atrazin | 0,87 | 0,80 (N-Butyl-N'-methyl) | 0,03 (N,N-Diethyl-N'-methyl) |
+| Benzotriazol | 0,56 | 0,00 (2-Amino-4-cyanpyridin) | 0,00 (Imidazo[4,5-b]pyridin) |
+| Coffein | 0,99 | 0,95 (1-Ethyl-3-methylxanthin) | 0,95 (Acetamido-pyrazincarbonsäureamid) |
+| Carbamazepin | 1,00 | 1,00 (Phenyl-benzodiazepinon) | 0,01 (Methyl-phenyl-chinoxalinon) |
+| DEET | 1,00 | 0,11 (N-Pentylbenzamid) | 0,04 (4-tert-Butylacetanilid) |
+| Lidocain | 1,00 | 1,00 (Diethylaminoethyl-toluamid) | 1,00 (Isopropylamino-acetanilid) |
+| Metformin | 1,00 | 1,00 (Ethylbiguanid) | 0,23 (1,5-Dimethylbiguanid) |
+| Nicotin | 0,75 | 0,75 (Anabasin) | 0,64 (Phenylpiperazin) |
+| Paracetamol | 0,99 | 0,05 (4-Aminobenzoesäuremethylester) | 0,98 (2-Methoxybenzamid) |
+| Sulfamethoxazol | 0,56 | 0,56 (3-Methylisoxazol-5-yl) | 0,56 (meta-Amino-oxazol) |
+
+Lesart: Deutlich vor beiden Isomeren (Abstand ≥ 0,4) liegt die richtige Struktur nur bei Benzotriazol und DEET, knapp
+vor beiden bei Atrazin und Coffein; bei den übrigen 6 ist mindestens ein Isomer gleichauf oder fast gleichauf. Sie
+liegt nie unter einem Isomer. Das Maß taugt eher zum Ausschließen als zum Identifizieren.
+
+Fehlfälle: Nicotin, Basispeak m/z 130,065 (C9H8N+) bleibt ohne Teilstruktur (braucht −3 H; mit ± 3 H 0,99, dann aber
+auch die Isomere 0,99/0,90). Sulfamethoxazol, m/z 108,044 (C6H6NO+) und 147/160: Umlagerungen, die kein Bindungsbruch
+abbildet. Benzotriazol: nur 3 Peaks.
+
+**Kosinus:** dieselbe Verbindung bei anderer Auflösung (R 7500 gegen 15000, 9 Paare) 0,997–1,000; verschiedene der 10
+Verbindungen höchstens 0,10. Ein Vergleich über verschiedene Geräte oder Kollisionsenergien ist nicht geprüft.

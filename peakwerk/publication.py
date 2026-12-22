@@ -92,7 +92,26 @@ def collect(window):
     if mol:
         view = window.views[16]
         sections.append(Section("Molekül", probe.label(mol), "", view.image_of(840, 640), block=probe.text(mol, props, view.prediction)))
+    scheme = _scheme(window)
+    if scheme is not None:
+        sections.append(Section("Reaktionsschema", "Ansatzrechner", "", scheme))
     return sections
+
+
+def _scheme(window):
+    """Reaktionsschema des Ansatzrechners, nur wenn dort für den Export angehakt."""
+    state = window.table_tool_state().get("ansatz_dialog") or {}
+    if not state.get("publish_scheme"):
+        return None
+    from . import ansatz, ansatz_view
+
+    rows = [ansatz.Row.from_dict(d) for d in state.get("rows", [])]
+    try:
+        svg = ansatz.scheme_svg(rows, ansatz.calculate(rows, state.get("ref")), state.get("conditions", ""),
+                                state.get("temperature", ""), state.get("time", ""), state.get("language") == "Deutsch")
+    except ValueError:
+        return None
+    return ansatz_view.scheme_image(svg)
 
 
 def check(window, sections, procedure):

@@ -484,7 +484,7 @@ def _csv(path: Path, head: list[str], rows: list[list[str]]) -> None:
     with open(path, "w", newline="", encoding="utf-8-sig") as f:
         w = csv.writer(f, delimiter=";")
         w.writerow(head)
-        w.writerows([[("'" + c) if c[:1] in "=+-@" else c for c in map(str, r)] for r in rows])
+        w.writerows([[("'" + c) if c.startswith(("=", "+", "-", "@")) else c for c in map(str, r)] for r in rows])
 
 
 def sample_report(series: dict, sample: dict, include_head=False) -> str:

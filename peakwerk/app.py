@@ -234,12 +234,14 @@ class MainWindow(QtWidgets.QMainWindow):
         pr.addAction("Strukturaufklärung …", self.compare_candidates, QtGui.QKeySequence("Ctrl+Shift+K")
                      ).setShortcutContext(QtCore.Qt.ShortcutContext.ApplicationShortcut)
         pr.addAction("Messreihe (mehrere Proben) …", self.series_dialog)
+        pr.addAction("Ansatzrechner …", lambda: self._tool("ansatz_dialog"))
         pr.addAction("Substanzdatenbank und Fremdsignale …", self.substances, QtGui.QKeySequence("Ctrl+Shift+D"))
         wz = m.addMenu("Werkzeuge")
         wz.addAction("Rechner …", self._calculator, QtGui.QKeySequence("Ctrl+Shift+R"))
         wz.addAction("DOSY-Auswertung …", lambda: self._tool("dosy_dialog"))
         wz.addAction("Kalibriergerade (UV/Vis) …", lambda: self._tool("calibration_dialog"))
         wz.addAction("Reaktionsverfolgung …", lambda: self._tool("reaction_dialog"))
+        wz.addAction("Titration …", lambda: self._tool("titration_dialog"))
         wz.addAction("Arrhenius und Eyring …", lambda: self._tool("arrhenius_dialog"))
         wz.addAction("NMR-Datenordner stapelweise auswerten …", self.batch)
         wz.addSeparator()
@@ -336,7 +338,8 @@ class MainWindow(QtWidgets.QMainWindow):
         nmr.panel2d.redraw()  # erwartete Kreuzpeaks folgen dem Molekül
         for field, value, after in ((nmr.smiles, m.smiles if m else "", nmr._struct_changed),
                                     (ir.smiles, m.smiles if m else "", ir._struct),
-                                    (ms.formula, m.formula if m else "", ms.calc_ea)):
+                                    (ms.formula, m.formula if m else "", ms.calc_ea),
+                                    (ms.msms.smiles, m.smiles if m else "", lambda: None)):
             now = field.text().strip()
             if now and now != self._probe_auto.get(id(field)):
                 continue  # vom Nutzer eingetragen

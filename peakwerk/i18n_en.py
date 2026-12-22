@@ -1436,3 +1436,294 @@ EN.update({
     'Zu wenige Reflexe für die Phasensuche': 'Too few reflections for phase search',
 })
 EN['keine Raumgruppe in der CIF, bitte wählen'] = 'no space group in the CIF, please choose'
+EN.update({
+    # Titration (R8)
+    'Titration …': 'Titration …',
+    'Titration und Bindungskonstante': 'Titration and binding constant',
+    'NMR (δ, schneller Austausch)': 'NMR (δ, fast exchange)',
+    'UV/Vis (Absorbanz)': 'UV/Vis (absorbance)',
+    'Fluoreszenz (Intensität)': 'Fluorescence (intensity)',
+    'Konzentrationen [H]0 und [G]0': 'Concentrations [H]0 and [G]0',
+    'Volumina und Stammlösungen': 'Volumes and stock solutions',
+    'Gast trägt zum Signal bei': 'Guest contributes to the signal',
+    'Gastlösung enthält den Wirt (konstant)': 'Guest solution contains the host (constant)',
+    'Messgröße': 'Observable',
+    'Eingabe': 'Input',
+    'Konzentrationseinheit': 'Concentration unit',
+    'Anzahl Signale': 'Number of signals',
+    'Startvolumen': 'Initial volume',
+    'Wirtlösung (Vorlage)': 'Host solution (in cell)',
+    'Gastlösung': 'Guest solution',
+    'Aus Spektren übernehmen': 'Take from spectra',
+    'V zugegeben gesamt / µL': 'Total V added / µL',
+    'ppm-Fenster je Signal, z. B. 7.20-7.40; 3.10-3.30': 'ppm window per signal, e.g. 7.20-7.40; 3.10-3.30',
+    'Peakpositionen aus NMR-Spektren': 'Peak positions from NMR spectra',
+    'Markierte 1D-Spektren (sonst alle dieses Kerns), Reihenfolge wie in der Liste; Mitte der Punkte über halber Höhe im Fenster': 'Selected 1D spectra (otherwise all of this nucleus), in list order; centre of the points above half height in the window',
+    'Wellenlängen in nm, z. B. 350; 420': 'Wavelengths in nm, e.g. 350; 420',
+    'Punkt aus UV/Vis-Spektrum hinzufügen': 'Add point from UV/Vis spectrum',
+    'Absorbanz des geöffneten Spektrums in die erste freie Zeile': 'Absorbance of the open spectrum into the first free row',
+    'Speziesverteilung': 'Species distribution',
+    'Einfügen: Die Zeilen haben verschieden viele Spalten.': 'Paste: the rows have different numbers of columns.',
+    'Einfügen: erwartet werden Konzentrationen bzw. Volumen und die Signale.': 'Paste: expected concentrations or volume, followed by the signals.',
+    'Zuerst die 1D-Spektren der Titration öffnen.': 'Open the 1D spectra of the titration first.',
+    'ppm-Fenster als „von-bis“ angeben, mehrere durch Semikolon getrennt.': 'Give ppm windows as "from-to", several separated by semicolons.',
+    '{n} Spektren übernommen; Konzentrationen in der Reihenfolge der Liste eintragen.': '{n} spectra taken; enter concentrations in list order.',
+    'Zuerst im UV/Vis-Reiter ein Spektrum öffnen.': 'Open a spectrum in the UV/Vis tab first.',
+    'Die Titration braucht Absorbanz (Kubelka-Munk ausschalten).': 'The titration needs absorbance (switch off Kubelka-Munk).',
+    'Wellenlängen in nm angeben, mehrere durch Semikolon getrennt.': 'Give wavelengths in nm, several separated by semicolons.',
+    'Wellenlänge außerhalb des Spektrums.': 'Wavelength outside the spectrum.',
+    '{f}: Punkt in Zeile {r} übernommen.': '{f}: point taken into row {r}.',
+    'Startvolumen und Konzentrationen der Lösungen eintragen': 'Enter the initial volume and the solution concentrations',
+    'Absorbanz': 'Absorbance',
+    'Anteil am Wirt (blau H, orange HG)': 'Fraction of host (blue H, orange HG)',
+    'T = {t} K, Standardzustand 1 M': 'T = {t} K, standard state 1 M',
+    'Signal': 'Signal',
+    'Signal je mol/L (Schichtdicke eingerechnet)': 'signal per mol/L (path length included)',
+    '1:1-Modell, {n} Punkte, {s} Signale, {f} Freiheitsgrade; Koeffizienten in {u}, ± Standardfehler. Intervall: Profil (F-Test) in log K.': '1:1 model, {n} points, {s} signals, {f} degrees of freedom; coefficients in {u}, ± standard error. Interval: profile (F-test) in log K.',
+    'Im ppm-Fenster liegt kein positives Signal.': 'There is no positive signal in the ppm window.',
+    'Ein Signal ragt über den Rand des ppm-Fensters: Fenster weiter wählen.': 'A signal extends beyond the ppm window: choose a wider window.',
+    'Das Startvolumen muss größer als 0 sein': 'The initial volume must be greater than 0',
+    'Die Konzentrationen der Lösungen müssen größer als 0 sein': 'The solution concentrations must be greater than 0',
+    'Zugegebene Volumina dürfen nicht negativ sein': 'Added volumes must not be negative',
+    'Konzentrationen und Signale müssen gleich viele Punkte haben': 'Concentrations and signals must have the same number of points',
+    'Alle Werte müssen Zahlen sein': 'All values must be numbers',
+    'Die Wirtkonzentration muss größer als 0 sein': 'The host concentration must be greater than 0',
+    'Die Gastkonzentrationen dürfen nicht negativ und nicht alle 0 sein': 'Guest concentrations must not be negative and not all 0',
+    'Die Temperatur muss größer als 0 K sein': 'The temperature must be greater than 0 K',
+    'Zu wenige verschiedene Verhältnisse von Gast zu Wirt': 'Too few different guest-to-host ratios',
+    'Die Signale ändern sich nicht – daraus folgt keine Bindungskonstante': 'The signals do not change – no binding constant follows from this',
+    'K ist aus diesen Daten nicht bestimmbar (jeder Wert passt gleich gut)': 'K cannot be determined from these data (every value fits equally well)',
+    'K·[H]0 ist zu groß, die Titration praktisch stöchiometrisch: Die Daten liefern nur eine Untergrenze für K. Verdünnter messen (K·[H]0 etwa 1 bis 100).': 'K·[H]0 is too large, the titration is practically stoichiometric: the data give only a lower limit for K. Measure more dilute (K·[H]0 about 1 to 100).',
+    'K·[H]0 = {c} (Wiseman-c): Kurve nahe am stöchiometrischen Grenzfall, K nur schwach bestimmt. Verdünnter messen.': 'K·[H]0 = {c} (Wiseman c): curve close to the stoichiometric limit, K only weakly determined. Measure more dilute.',
+    'Sättigung nicht erreicht: Die Daten liefern nur eine Obergrenze für K. Mehr Gast zugeben oder konzentrierter messen.': 'Saturation not reached: the data give only an upper limit for K. Add more guest or measure more concentrated.',
+    'Höchste Sättigung nur {p} %: K und Grenzwert sind stark korreliert; 20–80 % Sättigung abdecken (Thordarson 2011).': 'Highest saturation only {p} %: K and the limiting value are strongly correlated; cover 20–80 % saturation (Thordarson 2011).',
+    'Nur {n} Punkte zwischen 20 und 80 % Sättigung; dort steckt die Information über K.': 'Only {n} points between 20 and 80 % saturation; that is where the information on K is.',
+    'Wenige Messpunkte ({n}); üblich sind 10 bis 20.': 'Few data points ({n}); 10 to 20 are usual.',
+    'Residuen von Signal {s} verlaufen systematisch (Runs-Test): 1:1 passt möglicherweise nicht (z. B. 1:2, Aggregation) oder Konzentrationen bzw. Basislinie sind fehlerhaft.': 'Residuals of signal {s} are systematic (runs test): 1:1 may not fit (e.g. 1:2, aggregation), or concentrations or baseline are wrong.',
+    'Signal 1': 'Signal 1',
+    'Signal 2': 'Signal 2',
+    'Signal 3': 'Signal 3',
+    'Signal 4': 'Signal 4',
+    'Signal 5': 'Signal 5',
+    'Signal 6': 'Signal 6',
+    'Signal 7': 'Signal 7',
+    'Signal 8': 'Signal 8',
+    'Signal 9': 'Signal 9',
+    'Signal 10': 'Signal 10',
+    'Signal 11': 'Signal 11',
+    'Signal 12': 'Signal 12',
+})
+# Ansatzrechner (R7)
+EN.update({
+    'Ansatzrechner …':
+        'Batch calculator …',
+    'SMILES, Summenformel, CAS-Nummer oder Name':
+        'SMILES, molecular formula, CAS number or name',
+    'Reagenz':
+        'Reagent',
+    'Katalysator':
+        'Catalyst',
+    'Äq.':
+        'equiv',
+    'mol-%':
+        'mol%',
+    'm / mg':
+        'm / mg',
+    'c Ansatz / (mol/L)':
+        'c reaction / (mol/L)',
+    'Hinzufügen':
+        'Add',
+    'Namen und CAS-Nummern werden erst beim Klick bei PubChem gesucht; gesendet wird nur dieser Text':
+        'Names and CAS numbers are looked up at PubChem only on click; only this text is sent',
+    'Rolle':
+        'Role',
+    'Vorgabe':
+        'Given',
+    'Gehalt / %':
+        'Purity / %',
+    'c Lösung / (mol/L)':
+        'c solution / (mol/L)',
+    'ρ / (g/mL)':
+        'ρ / (g/mL)',
+    'Masse':
+        'Mass',
+    'Volumen':
+        'Volume',
+    'theor.':
+        'theor.',
+    'Ausbeute / %':
+        'Yield / %',
+    'Hinweis':
+        'Note',
+    'Masse / mg':
+        'Mass / mg',
+    'Volumen / mL':
+        'Volume / mL',
+    'Dichte / (g/mL)':
+        'Density / (g/mL)',
+    'n theor. / mmol':
+        'n theor. / mmol',
+    'Masse theor. / mg':
+        'Mass theor. / mg',
+    'Bezug (1.00 Äq.)':
+        'Reference (1.00 equiv)',
+    'Leere Zeile':
+        'Empty row',
+    'Zeile entfernen':
+        'Remove row',
+    'Probenmolekül als Produkt':
+        'Sample molecule as product',
+    'Molekül aus dem Molekül-Reiter':
+        'Molecule from the Molecule tab',
+    'Dichte vorschlagen …':
+        'Suggest density …',
+    'Angaben aus den PubChem-Stoffdaten der markierten Zeile':
+        'Values from the PubChem data of the selected row',
+    'Ansatz skalieren':
+        'Scale batch',
+    'Weitere Bedingungen über dem Pfeil':
+        'Further conditions above the arrow',
+    'z. B. 80 °C':
+        'e.g. 80 °C',
+    'z. B. 2 h':
+        'e.g. 2 h',
+    'Schema als Abbildung in den Publikationsexport':
+        'Include scheme as figure in the publication export',
+    'Über dem Pfeil':
+        'Above the arrow',
+    'SVG speichern …':
+        'Save SVG …',
+    'PNG speichern …':
+        'Save PNG …',
+    'Bild kopieren':
+        'Copy image',
+    'Text kopieren':
+        'Copy text',
+    'In Durchführung übernehmen':
+        'Add to procedure',
+    'An die Durchführung im Publikationsexport anhängen':
+        'Append to the procedure in the publication export',
+    'Reaktionsschema':
+        'Reaction scheme',
+    'Durchführungstext':
+        'Procedure text',
+    'Zuerst eine Zeile anklicken.':
+        'Click a row first.',
+    'Im Molekül-Reiter ist noch kein Molekül geladen.':
+        'No molecule is loaded in the Molecule tab yet.',
+    'Als Summenformel gelesen: M = {0} g/mol':
+        'Read as molecular formula: M = {0} g/mol',
+    'Suche bei PubChem …':
+        'Searching PubChem …',
+    'Kein Netz: Zeile ohne Stoffdaten angelegt, Formel oder M bitte von Hand eintragen.':
+        'No network: row added without data, please enter formula or M by hand.',
+    'Treffer wählen':
+        'Choose a hit',
+    'Dichtevorschläge gibt es nur für Zeilen, die über PubChem angelegt wurden.':
+        'Density suggestions exist only for rows added via PubChem.',
+    'PubChem nennt keine verwertbare Dichte.':
+        'PubChem gives no usable density.',
+    'Dichte übernehmen (temperaturabhängig, Angabe prüfen)':
+        'Take over density (temperature dependent, check the entry)',
+    'Dichte übernommen aus {0}':
+        'Density taken from {0}',
+    'Keine gültige Zahl: {0}':
+        'Not a valid number: {0}',
+    'Ansatz mit Faktor {0} skaliert; isolierte Ausbeuten wurden geleert.':
+        'Batch scaled by {0}; isolated yields were cleared.',
+    'limitierend':
+        'limiting',
+    'Limitierend: {0}':
+        'Limiting: {0}',
+    'Ansatz: {0} Lösungsmittel, c = {1} mol/L':
+        'Batch: {0} solvent, c = {1} mol/L',
+    'Noch keine Mengen zum Übernehmen.':
+        'No amounts to add yet.',
+    'An die Durchführung im Publikationsexport angehängt.':
+        'Appended to the procedure in the publication export.',
+    'Reaktionsschema speichern':
+        'Save reaction scheme',
+    'Datei konnte nicht gespeichert werden: {0}':
+        'File could not be saved: {0}',
+    'Gespeichert: {0}':
+        'Saved: {0}',
+    'Die Bezugskomponente braucht eine Menge (n, Masse oder Volumen).':
+        'The reference component needs an amount (n, mass or volume).',
+    'Nicht alle Edukte und Reagenzien haben eine Menge: limitierende Komponente und theoretische Ausbeute gelten nur für die berechneten Zeilen.':
+        'Not all reactants and reagents have an amount: limiting component and theoretical yield apply to the calculated rows only.',
+    'Zeile {0}: Ausbeute über 100 % – Lösungsmittelreste, Verunreinigung oder falsche Vorgabe?':
+        'Row {0}: yield above 100 % – residual solvent, impurity or wrong input?',
+    'Molmasse fehlt (Formel oder M eintragen)':
+        'Molar mass missing (enter formula or M)',
+    'Dichte fehlt':
+        'Density missing',
+    'Die Vorgabe muss größer als 0 sein':
+        'The given value must be greater than 0',
+    'Die Dichte muss größer als 0 sein':
+        'The density must be greater than 0',
+    'Der Gehalt muss größer als 0 und höchstens 100 sein':
+        'Purity must be greater than 0 and at most 100',
+    'Die Konzentration der Lösung muss größer als 0 sein':
+        'The solution concentration must be greater than 0',
+    'Die Molmasse muss größer als 0 sein':
+        'The molar mass must be greater than 0',
+    'Der Faktor muss größer als 0 sein':
+        'The factor must be greater than 0',
+    'Der Koeffizient darf nicht negativ sein':
+        'The coefficient must not be negative',
+    'Summenformel nicht lesbar: {0}':
+        'Molecular formula not readable: {0}',
+    'Nur ein Lösungsmittel kann die Zielkonzentration vorgeben':
+        'Only one solvent can set the target concentration',
+    'Die anderen Lösungsmittel sind schon mehr als für diese Konzentration':
+        'The other solvents already exceed this concentration',
+    'Für das Schema braucht es mindestens ein Edukt und ein Produkt.':
+        'The scheme needs at least one reactant and one product.',
+})
+EN.update({  # MS/MS auswerten
+    'SMILES (optional, für Teilstrukturen)': 'SMILES (optional, for substructures)',
+    'Absolute Untergrenze des Toleranzfensters (bei kleinen m/z)': 'Absolute minimum of the tolerance window (at small m/z)',
+    'Struktur': 'Structure',
+    'Vorläufer': 'Precursor',
+    'Fragmente auswerten': 'Assign fragments',
+    'Mögliche Formeln, Neutralverluste und Teilstrukturen zu den Peaks des gezeigten Spektrums':
+        'Possible formulas, neutral losses and substructures for the peaks of the spectrum shown',
+    'Referenz laden …': 'Load reference …',
+    'MassBank-Datensatz (JSON) oder Peakliste (CSV, MGF) spiegelbildlich anzeigen':
+        'Show a MassBank record (JSON) or peak list (CSV, MGF) mirrored',
+    'MassBank aus Molekül-Reiter': 'MassBank from Molecule tab',
+    'Eines der im Molekül-Reiter gefundenen MassBank-MS/MS-Spektren übernehmen':
+        'Use one of the MassBank MS/MS spectra found in the Molecule tab',
+    'Referenz entfernen': 'Remove reference',
+    'Int. %': 'Int. %',
+    'Mögliche Formel': 'Possible formula',
+    'Neutralverlust': 'Neutral loss',
+    'Mögliche Teilstruktur': 'Possible substructure',
+    'Eingaben geändert – neu auswerten.': 'Inputs changed – evaluate again.',
+    'Kein Spektrum mit Peaks: MS2-Spektrum wählen oder Peakliste öffnen.':
+        'No spectrum with peaks: choose an MS2 spectrum or open a peak list.',
+    'Achtung: Der Vorläufer {a} passt nicht zu {b} {c} (berechnet {d}).':
+        'Warning: precursor {a} does not match {b} {c} (calculated {d}).',
+    'Ohne Vorläuferformel nur Neutralverluste aus der m/z-Differenz.':
+        'Without a precursor formula only neutral losses from the m/z difference.',
+    'Auch möglich:': 'Also possible:',
+    'Mit Formel erklärt': 'Explained by a formula',
+    'Mit Teilstruktur erklärt': 'Explained by a substructure',
+    'Anteil der Intensität ohne Vorläuferpeak; mögliche Zuordnungen, keine Identifizierung.':
+        'Share of intensity without the precursor peak; possible assignments, not an identification.',
+    'Kosinus gegen {a}: {b} ({c} gemeinsame Peaks)': 'Cosine against {a}: {b} ({c} common peaks)',
+    'Brüche': 'breaks',
+    'Referenzspektrum öffnen': 'Open reference spectrum',
+    'MassBank-Datensatz oder Peakliste (*.json *.csv *.txt *.mgf *.jdx);;Alle (*)':
+        'MassBank record or peak list (*.json *.csv *.txt *.mgf *.jdx);;All (*)',
+    'Im Molekül-Reiter ist kein MassBank-MS/MS-Spektrum geladen.': 'No MassBank MS/MS spectrum loaded in the Molecule tab.',
+    'Referenzspektrum': 'Reference spectrum',
+    'Referenzspektrum ohne Peaks.': 'Reference spectrum without peaks.',
+    'Toleranz muss positiv sein': 'Tolerance must be positive',
+    'Nur einfach geladene Vorläufer werden ausgewertet': 'Only singly charged precursors are evaluated',
+    'Salze und Gemische nicht auswertbar: nur eine zusammenhängende Struktur angeben':
+        'Salts and mixtures cannot be evaluated: give a single connected structure',
+    'Vorläuferformel zu groß für die Aufzählung aller Teilformeln':
+        'Precursor formula too large to enumerate all subformulas',
+    'Zum Vergleich braucht jedes Spektrum mindestens einen Peak': 'Each spectrum needs at least one peak to compare',
+})
