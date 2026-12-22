@@ -201,7 +201,7 @@ class DlsView(QtWidgets.QWidget):
                          .format(x=", ".join(tr(core.BASES[k]) for k in d.dist)))
         if key in d.std:
             hints.append(tr("Fehlerbalken: Standardabweichung aus der Datei"))
-        self.info.setText(" · ".join(hints))
+        self.info.setText(" · ".join(map(tr, hints)))
         self.line_edit.setText(self.exp_line())
 
     def _fill_table(self) -> None:
@@ -220,12 +220,12 @@ class DlsView(QtWidgets.QWidget):
         import html
 
         ui.write_pdf(path, self.plot, "".join([
-            f"<h3>Experimentalteil</h3><p>{html.escape(self.exp_line())}</p>" if self.exp_line() else "",
+            f"<h3>{tr('Experimentalteil')}</h3><p>{html.escape(self.exp_line())}</p>" if self.exp_line() else "",
             "<p>" + html.escape(self.metrics.text()) + "</p>",
-            f"<p>{html.escape(self.info.text())}</p>" if self.info.text() else "",
+            f"<p>{html.escape(tr(self.info.text()))}</p>" if self.info.text() else "",
             f"<p>T = {self.t.value():.1f} °C, η = {self.eta.value():.4f} mPa·s, n = {self.n.value():.3f}, "
             f"λ = {self.lam.value():.0f} nm, θ = {self.theta.value():.0f}°</p>",
-            "<h3>Verteilungen</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
+            f"<h3>{tr('Verteilungen')}</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
         ]), self.path.name if self.path else "DLS")
 
     # ------------------------------------------------------------ Sitzung

@@ -162,7 +162,7 @@ class CvView(QtWidgets.QWidget):
             if homo is not None and lumo is not None:
                 tiles.append(("Elektrochem. Bandlücke", f"{lumo - homo:.2f} eV"))
         self.metrics.set(tiles)
-        self.info.setText("" if fc else "HOMO/LUMO erst mit Bezug Fc/Fc⁺.")
+        self.info.setText("" if fc else tr("HOMO/LUMO erst mit Bezug Fc/Fc⁺."))
         self.line_edit.setText(self.exp_line())
 
     def _diffusion_rows(self):
@@ -269,10 +269,10 @@ class CvView(QtWidgets.QWidget):
         import html
 
         ui.write_pdf(path, self.plot, "".join([
-            f"<h3>Experimentalteil</h3><p>{html.escape(self.exp_line())}</p>" if self.cs else "",
+            f"<h3>{tr('Experimentalteil')}</h3><p>{html.escape(self.exp_line())}</p>" if self.cs else "",
             f"<p>{html.escape(self.metrics.text())}</p>",
-            f"<p>{html.escape(self.info.text())}</p>",
-            "<h3>Redoxpaare</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
+            f"<p>{html.escape(tr(self.info.text()))}</p>",
+            f"<h3>{tr('Redoxpaare')}</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
         ]), self.path.name if self.path else "CV")
 
     def state(self) -> dict:

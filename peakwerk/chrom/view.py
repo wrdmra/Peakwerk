@@ -430,9 +430,9 @@ class ChromView(QtWidgets.QWidget):
                 tile = (r.name, quant.text(r, self.quant["unit"]))
                 tiles.append(tile + ("#956400",) if r.notes else tile)
         self.metrics.set(tiles)
-        self.ee.setText(f"ee = {e[0]:.1f} % (Haupt {e[1].rt:.2f} min, Neben {e[2].rt:.2f} min), Rs ≈ {e[3]:.2f}"
-                        + (" – nicht basisliniengetrennt (Rs < 1,5)" if e[3] < 1.5 else "") if e else
-                        "Weniger als zwei Peaks." if self.chiral.isChecked() else "")
+        self.ee.setText(tr(f"ee = {e[0]:.1f} % (Haupt {e[1].rt:.2f} min, Neben {e[2].rt:.2f} min), Rs ≈ {e[3]:.2f}")
+                        + (tr(" – nicht basisliniengetrennt (Rs < 1,5)") if e[3] < 1.5 else "") if e else
+                        tr("Weniger als zwei Peaks.") if self.chiral.isChecked() else "")
         self.line_edit.setText(self.exp_line())
 
     def exp_line(self) -> str:
@@ -452,15 +452,15 @@ class ChromView(QtWidgets.QWidget):
         import html
 
         ui.write_pdf(path, self.plot, "".join([
-            f"<h3>Experimentalteil</h3><p>{html.escape(self.exp_line())}</p>" if self.peaks else "",
+            f"<h3>{tr('Experimentalteil')}</h3><p>{html.escape(self.exp_line())}</p>" if self.peaks else "",
             f"<p>{html.escape(self.metrics.text())}</p>" if self.peaks else "",
             f"<p>{html.escape(self.ee.text())}</p>" if self.ee.text() else "",
-            f"<p>Zeitfenster {self.t_from.value():g}–{self.t_to.value() or self.t.max():g} min, "
-            f"min. Fläche {self.min_pct.value():g} %, S/N ≥ {self.snr.value():g}</p>",
-            "<h3>Peaks</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
-            "".join(f"<p>Überlagert: {html.escape(o['path'].name)}</p>" for o in self.overlays
+            "<p>" + tr(f"Zeitfenster {self.t_from.value():g}–{self.t_to.value() or self.t.max():g} min, "
+                      f"min. Fläche {self.min_pct.value():g} %, S/N ≥ {self.snr.value():g}") + "</p>",
+            f"<h3>{tr('Peaks')}</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
+            "".join(f"<p>{tr('Überlagert')}: {html.escape(o['path'].name)}</p>" for o in self.overlays
                     if o["visible"] and o["curve"] is not None),
-        ]), self.path.name if self.path else "Chromatogramm")
+        ]), self.path.name if self.path else tr("Chromatogramm"))
 
     def state(self) -> dict:
         return {"path": str(self.path) if self.path else None, "method": self.method.currentText(),

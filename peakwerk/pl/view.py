@@ -321,14 +321,14 @@ class PlView(QtWidgets.QWidget, BaselineMixin):
         import html
 
         ui.write_pdf(path, self.plot, "".join([
-            f"<h3>Experimentalteil</h3><p>{html.escape(self.exp_line())}</p>" if self.em else "",
+            f"<h3>{tr('Experimentalteil')}</h3><p>{html.escape(self.exp_line())}</p>" if self.em else "",
             "<p>" + html.escape(self.metrics.text()) + "</p>",
-            f"<p>{html.escape(self.info.text())}</p>" if self.info.text() else "",
-            f"<p>Standard: {html.escape(self.standard.currentText())}"
-            + (f", Spektrum {html.escape(self.ref_path.name)}" if self.ref_path else "") + "</p>"
+            f"<p>{html.escape(tr(self.info.text()))}</p>" if self.info.text() else "",
+            f"<p>Standard: {html.escape(tr(self.standard.currentText()))}"
+            + (f", {tr('Spektrum')} {html.escape(self.ref_path.name)}" if self.ref_path else "") + "</p>"
             if self.standard.currentIndex() > 0 else "",
-            "<h3>Emissionsmaxima</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
-        ]), self.path.name if self.path else "Fluoreszenz")
+            f"<h3>{tr('Emissionsmaxima')}</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
+        ]), self.path.name if self.path else tr("Fluoreszenz"))
 
     # ------------------------------------------------------------ Sitzung
 

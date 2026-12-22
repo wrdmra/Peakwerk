@@ -66,3 +66,55 @@ def test_cell_at_range_boundary():
     tt=pattern('cubic',(30.,)*3,'P',noise=0)
     results=autoindex(tt,CU,systems=('cubic',))
     assert results and results[0].cell[0]==pytest.approx(30,rel=.005)
+
+
+# Publizierte monokline Zellen (a, b, c / Å, β / °) und ihre Auslöschungen; Linienlagen daraus simuliert.
+MONOCLINIC = {
+    # ZrO2 (Baddeleyit), P21/c: Fukui & Fujimoto, Acta Cryst. B 75 (2019), COD 2108450
+    "ZrO2": ((5.1473, 5.20878, 5.31657, 99.2056), "P21/c"),
+    # Paracetamol Form I, P21/n: Bouhmaida et al., Acta Cryst. B 65 (2009) 363, COD 2104364
+    "Paracetamol": ((7.0915, 9.2149, 11.6015, 97.865), "P21/n"),
+    # Aspirin Form I, P21/c: Varughese et al., Chem. Sci. 2 (2011) 2236, COD 1515581
+    "Aspirin": ((12.1016, 6.4721, 11.3344, 111.593), "P21/c"),
+    # CuO (Tenorit), C2/c: Volanti et al., CrystEngComm 12 (2010) 1696, COD 7212242
+    "CuO": ((4.6837, 3.4226, 5.1288, 99.54), "C2/c"),
+    # Diopsid, C2/c: Thompson & Downs, Am. Mineral. 93 (2008) 177, COD 1000007
+    "Diopsid": ((9.7397, 8.9174, 5.2503, 105.866), "C2/c"),
+    # Gips, C2/c (nicht reduzierte Aufstellung): Henry et al., J. Appl. Cryst. 42 (2009) 1176, COD 2300258
+    "Gips": ((6.28689, 15.2131, 6.52996, 127.43), "C2/c"),
+}
+
+
+def monoclinic_pattern(cell, group, foreign):
+    a, b, c, beta = cell
+    s, co = np.sin(np.radians(beta)), np.cos(np.radians(beta))
+    h, k, l = (x.ravel() for x in np.meshgrid(np.arange(-8, 9), np.arange(9), np.arange(12), indexing="ij"))
+    mask = ((h != 0) | (k != 0) | (l != 0)) & ((l > 0) | (h >= 0))
+    mask &= ~((h == 0) & (l == 0) & (k % 2 == 1))
+    if group == "C2/c":
+        mask &= ((h + k) % 2 == 0) & ~((k == 0) & (l % 2 == 1))
+    else:
+        mask &= ~((k == 0) & (((l if group == "P21/c" else h + l) % 2) == 1))
+    q = np.sort(((h / (a * s))**2 + (k / b)**2 + (l / (c * s))**2 - 2 * h * l * co / (a * c * s * s))[mask])
+    tt = []
+    for t in np.degrees(2 * np.arcsin(np.clip(CU * np.sqrt(q) / 2, 0, 1))):
+        if not tt or t - tt[-1] > .03:  # nicht auflösbare Linien zusammenfassen
+            tt.append(t)
+    rng = np.random.default_rng(1)
+    tt = np.array(tt[:20]) + rng.choice([-1, 1], 20) * rng.uniform(.01, .02, 20)  # Messfehler 0,01–0,02° 2θ
+    return np.sort(np.r_[tt, rng.uniform(tt[0] + .5, tt[-1], foreign)])[:20]
+
+
+@pytest.mark.parametrize("name", MONOCLINIC)
+def test_monoclinic(name):
+    cell, group = MONOCLINIC[name]
+    results = autoindex(monoclinic_pattern(cell, group, 1), CU)
+    volume = cell[0] * cell[1] * cell[2] * np.sin(np.radians(cell[3]))
+    assert any(r.system == "monoclinic" and r.volume == pytest.approx(volume, rel=.01)
+               and r.cell[1] == pytest.approx(cell[1], rel=.006) and r.cell[4] >= 90 for r in results[:3])
+
+
+def test_monoclinic_skipped_for_clear_higher_symmetry():
+    results = autoindex(pattern("cubic", (5.64,) * 3, "F"), CU)
+    assert results[0].system == "cubic" and all(r.system != "monoclinic" for r in results)
+    assert "Monoklin nicht gesucht" in results.warning

@@ -166,7 +166,7 @@ def contents(sections, title, procedure, language, profile):
         if item.plot is None:
             continue
         tag = ("Abbildung" if de else "Figure") + f" S{len(figures)+1}"
-        label = item.label
+        label = "Reaction scheme" if not de and item.label == "Reaktionsschema" else item.label
         if hasattr(item.plot, "spec"):
             s = item.plot.spec
             freq = getattr(s, "mhz", None) or getattr(s, "mhz2", None)

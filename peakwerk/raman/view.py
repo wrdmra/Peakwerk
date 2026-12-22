@@ -187,10 +187,10 @@ class RamanView(QtWidgets.QWidget, BaselineMixin):
         import html
 
         ui.write_pdf(path, self.plot, "".join([
-            f"<h3>Experimentalteil</h3><p>{html.escape(self.exp_line())}</p>" if self.bs else "",
+            f"<h3>{tr('Experimentalteil')}</h3><p>{html.escape(self.exp_line())}</p>" if self.bs else "",
             f"<p>{html.escape(self.metrics.text())}</p>",
-            f"<p>{html.escape(self.info.text())}</p>" if self.info.text() else "",
-            "<h3>Banden</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
+            f"<p>{html.escape(tr(self.info.text()))}</p>" if self.info.text() else "",
+            f"<h3>{tr('Banden')}</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
         ]), self.path.name if self.path else "Raman")
 
     def state(self) -> dict:

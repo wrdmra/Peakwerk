@@ -20,7 +20,7 @@ class AutoIndexDialog(W.QDialog):
         self._timer.timeout.connect(self._poll)
         layout = W.QVBoxLayout(self)
         choices = W.QHBoxLayout()
-        for key,text in (("cubic","kubisch"),("tetragonal","tetragonal"),("hexagonal","hexagonal"),("orthorhombic","orthorhombisch")):
+        for key,text in (("cubic","kubisch"),("tetragonal","tetragonal"),("hexagonal","hexagonal"),("orthorhombic","orthorhombisch"),("monoclinic","monoklin")):
             box = W.QCheckBox(tr(text),checked=True)
             self.systems[key] = box
             choices.addWidget(box)
@@ -31,7 +31,7 @@ class AutoIndexDialog(W.QDialog):
         self.search_button.clicked.connect(self.calculate)
         choices.addWidget(self.search_button)
         layout.addLayout(choices)
-        note = W.QLabel(tr("Bis zu 20 Reflexe; keine monoklinen oder triklinen Zellen. Raumgruppen werden nicht bestimmt, kubische Zentrierungen nur vorgeschlagen."))
+        note = W.QLabel(tr("Bis zu 20 Reflexe; keine triklinen Zellen. Raumgruppen werden nicht bestimmt, kubische Zentrierungen nur vorgeschlagen."))
         note.setWordWrap(True)
         layout.addWidget(note)
         self.table = W.QTableWidget(0,10)
@@ -101,10 +101,10 @@ class AutoIndexDialog(W.QDialog):
             self.status.setText(tr(error))
             return
         if not results:
-            self.status.setText(" · ".join(filter(None,(tr("Keine passende Zelle gefunden."),tr(getattr(results,"warning",""))))))
+            self.status.setText(" · ".join(filter(None,(tr("Keine passende Zelle gefunden."),*map(tr,getattr(results,"warning","").split(" · "))))))
             return
         self.table.setRowCount(len(results))
-        labels = {"cubic":"kubisch","tetragonal":"tetragonal","hexagonal":"hexagonal","orthorhombic":"orthorhombisch"}
+        labels = {"cubic":"kubisch","tetragonal":"tetragonal","hexagonal":"hexagonal","orthorhombic":"orthorhombisch","monoclinic":"monoklin"}
         for row,r in enumerate(results):
             warning = " · ".join(tr(s) for s in r.warning.split(" · ") if s)
             if r.related_to is not None:
@@ -116,7 +116,7 @@ class AutoIndexDialog(W.QDialog):
         self.table.resizeColumnsToContents()
         self.table.selectRow(0)
         self.take_button.setEnabled(True)
-        self.status.setText(" · ".join(filter(None,(tr("Mehrere Zellen können dasselbe Linienmuster erklären."),tr(results.warning)))))
+        self.status.setText(" · ".join(filter(None,(tr("Mehrere Zellen können dasselbe Linienmuster erklären."),*map(tr,results.warning.split(" · "))))))
 
     def accept_cell(self):
         row = self.table.currentRow()

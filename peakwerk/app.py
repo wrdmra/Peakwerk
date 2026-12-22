@@ -1160,8 +1160,8 @@ class MainWindow(QtWidgets.QMainWindow):
         para = self.characterisation_text()
         check = self.crosscheck_text().splitlines()
         s = self.sample
-        ident = " · ".join(html.escape(x) for x in (f"Charge {s['batch']}" if s.get("batch") else "",
-                                                     f"Kennung {s['id']}" if s.get("id") else "") if x)
+        ident = " · ".join(html.escape(x) for x in (f"{tr('Charge')} {s['batch']}" if s.get("batch") else "",
+                                                     f"{tr('Kennung')} {s['id']}" if s.get("id") else "") if x)
         intro = ((f"<p>{ident}</p>" if ident else "")  # nicht verwendete Messungen nennt die Gesamtprüfung
                  + (f"<h3>Charakterisierung</h3><p>{html.escape(para)}</p>" if para else "")
                  + "<h3>Gesamtprüfung</h3><p>" + "<br>".join(html.escape(x) for x in check if x) + "</p>")

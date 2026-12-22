@@ -153,8 +153,8 @@ class CompareView(QtWidgets.QWidget):
             self.run_pick.setCurrentIndex(min(max(index, 0), len(runs) - 1))
         self._show_run()
         same = "Gleiche Reflexzahl, R1-Schwelle und Gewichtung in allen Läufen." if len(runs) > 1 else ""
-        self.history_notes.setText(" ".join([*(unreadable + notes or [same]),
-                                             "— bedeutet fehlend. Kleinere R-Werte wählen keinen Lauf aus."]).strip())
+        self.history_notes.setText(" ".join(map(tr, [*(unreadable + notes or [same]),
+                                             "— bedeutet fehlend. Kleinere R-Werte wählen keinen Lauf aus."])).strip())
         self.trend.clear()
         x = np.arange(1, len(runs) + 1)
         for (name, *values), color in zip((r for r in rows if r[0] in ("R1 (Schwelle)", "wR2")), ("#1256ab", "#b9770e")):
@@ -224,8 +224,8 @@ class CompareView(QtWidgets.QWidget):
             self.status.setText(tr(f"Lauf B konnte nicht verglichen werden. {exc}"))
             return
         notes = " ".join(self.result.notes)
-        self.status.setText((f"Prüfen · {notes} " if notes else "") +
-                            "Differenz B − A. Gleichen Reflexsatz und Ursprung prüfen. — bedeutet fehlend.")
+        self.status.setText((tr("Prüfen · ") + " ".join(map(tr, self.result.notes)) + " " if notes else "") +
+                            tr("Differenz B − A. Gleichen Reflexsatz und Ursprung prüfen. — bedeutet fehlend."))
         _fill(self.metrics, self.result.metrics)
         _fill(self.atoms, self.result.atoms)
         self.summary.setText(tr(f"{len(self.result.atoms)} geänderte oder mehrdeutige Atomnamen · "
@@ -260,20 +260,20 @@ class CompareView(QtWidgets.QWidget):
     def report(self):
         if not self.runs.count():
             return ""
-        body = "<h3>Verlauf der Verfeinerungsläufe</h3>"
+        body = f"<h3>{tr('Verlauf der Verfeinerungsläufe')}</h3>"
         if self.preferred:
             k = self._paths.index(self.preferred[0]) + 1
-            body += f"<p>Bevorzugt: Lauf {k} · {html.escape(Path(self.preferred[0]).name)}. " \
-                    f"Begründung: {html.escape(self.preferred[1])}</p>"
+            body += f"<p>{tr(f'Bevorzugt: Lauf {k}')} · {html.escape(Path(self.preferred[0]).name)}. " \
+                    f"{tr('Begründung')}: {html.escape(self.preferred[1])}</p>"
         else:
-            body += "<p>Kein Lauf als bevorzugt markiert.</p>"
-        body += f"<p>{html.escape(self.history_notes.text())}</p>" + ui.html_table(self.history)
+            body += f"<p>{tr('Kein Lauf als bevorzugt markiert.')}</p>"
+        body += f"<p>{html.escape(tr(self.history_notes.text()))}</p>" + ui.html_table(self.history)
         if not self.result:
             return body
         paths = (self.owner.path, Path(self.runs.currentData()))
         title = " · ".join(html.escape(f"{letter} · {p.parent.name}/{p.name}") for letter, p in zip("AB", paths))
-        body += (f"<h3>Verfeinerungsvergleich</h3><p>{title}</p><p>{html.escape(self.status.text())}</p>"
-                + ui.html_table(self.metrics) + f"<p>{html.escape(self.summary.text())}</p>")
+        body += (f"<h3>{tr('Verfeinerungsvergleich')}</h3><p>{title}</p><p>{html.escape(tr(self.status.text()))}</p>"
+                + ui.html_table(self.metrics) + f"<p>{html.escape(tr(self.summary.text()))}</p>")
         if self.result.atoms:
             body += ui.html_table(self.atoms, 50)
             if len(self.result.atoms) > 50:

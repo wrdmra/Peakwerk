@@ -337,13 +337,13 @@ class UvView(QtWidgets.QWidget, BaselineMixin):
         c = (f"{self.conc_m.value():g} µmol/L" if self.conc_m.value() else
              f"{self.conc.value():g} mg/mL" if self.conc.value() else "–")
         ui.write_pdf(path, self.plot, "".join([
-            f"<h3>Experimentalteil</h3><p>{html.escape(self.exp_line())}</p>" if self.bands else "",
-            f"<p>Lösungsmittel {html.escape(self.solvent.currentText())}, Konzentration {c}, "
-            f"Schichtdicke {self.d.value():g} cm{html.escape(', ' + self.mw.text()) if self.mw.text() else ''}</p>",
-            "<h3>Banden</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
+            f"<h3>{tr('Experimentalteil')}</h3><p>{html.escape(self.exp_line())}</p>" if self.bands else "",
+            f"<p>{tr('Lösungsmittel')} {html.escape(tr(self.solvent.currentText()))}, {tr('Konzentration')} {c}, "
+            f"{tr('Schichtdicke')} {self.d.value():g} cm{html.escape(', ' + self.mw.text()) if self.mw.text() else ''}</p>",
+            f"<h3>{tr('Banden')}</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
             f"<p>{html.escape(self.metrics.text())}</p>" if self.bands else "",
-            f"<p>{html.escape(self.gap.text())}</p>" if self.gap.text() else "",
-            f"<p>{html.escape(self.sat.text())}</p>" if self.sat.text() else "",
+            f"<p>{html.escape(tr(self.gap.text()))}</p>" if self.gap.text() else "",
+            f"<p>{html.escape(tr(self.sat.text()))}</p>" if self.sat.text() else "",
         ]), self.path.name if self.path else "UV/Vis")
 
     def add_calibration_point(self, concentration, wavelength, unit):

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime
 from .i18n import tr
 from . import marks
 
@@ -209,6 +210,12 @@ def drop_hint(text: str, open_fn) -> QtWidgets.QWidget:
     return w
 
 
+def created() -> str:
+    """Datumszeile im Berichtskopf, in der Sprache der Oberfläche."""
+    now = datetime.datetime.now()
+    return tr(f"Erstellt {now:%d.%m.%Y %H:%M} mit Peakwerk")
+
+
 def write_pdf(path, plot, body: str, title: str) -> None:
     """A4-PDF: Überschrift, Datum, Bild des Plots, danach ``body`` (HTML)."""
     write_report(path, title, "", [("", plot, body)])
@@ -217,13 +224,16 @@ def write_pdf(path, plot, body: str, title: str) -> None:
 def write_report(path, title: str, intro: str, sections: list[tuple[str, object, str]]) -> None:
     """A4-PDF aus Abschnitten (Überschrift, Plot oder None, HTML): Kopf mit Datum, ``intro`` (HTML), dann je
     Abschnitt Überschrift, Bild des Plots und Text."""
-    import datetime
     import html
+
+    import re
 
     import pyqtgraph.exporters as ex
 
+    # Titel und Zwischenüberschriften des Probenberichts kommen deutsch aus dem Hauptfenster
+    intro = re.sub(r"<h3>(.*?)</h3>", lambda m: f"<h3>{tr(m[1])}</h3>", intro)
     doc = QtGui.QTextDocument()
-    parts = [f"<h2>{html.escape(title)}</h2><p>Erstellt {datetime.datetime.now():%d.%m.%Y %H:%M} mit Peakwerk</p>",
+    parts = [f"<h2>{html.escape(tr(title))}</h2><p>{html.escape(created())}</p>",
              intro]
     for k, (head, plot, body) in enumerate(sections):
         img = ""
@@ -238,7 +248,7 @@ def write_report(path, title: str, intro: str, sections: list[tuple[str, object,
             img = f"<p><img src='plot{k}.png' width='1000'></p>"
         # ab dem zweiten Abschnitt neue Seite: sonst steht die Überschrift unten, das Bild auf der nächsten Seite
         brk = " style='page-break-before: always'" if k else ""
-        parts.append((f"<h3{brk}>{html.escape(head)}</h3>" if head else "") + img + body)
+        parts.append((f"<h3{brk}>{html.escape(tr(head))}</h3>" if head else "") + img + body)
     doc.setHtml("".join(parts))
     save_pdf(doc, path)
 
@@ -297,10 +307,10 @@ def html_table(t: QtWidgets.QTableWidget, n: int = 1000) -> str:
     """Tabelle als HTML (höchstens ``n`` Zeilen) für PDF-Berichte."""
     import html
 
-    th = "".join(f"<th align='left'>{html.escape(t.horizontalHeaderItem(c).text())}</th>" for c in range(t.columnCount()))
-    tr = "".join("<tr>" + "".join(f"<td>{html.escape(t.item(r, c).text() if t.item(r, c) else '')}</td>"
+    th = "".join(f"<th align='left'>{html.escape(tr(t.horizontalHeaderItem(c).text()))}</th>" for c in range(t.columnCount()))
+    body = "".join("<tr>" + "".join(f"<td>{html.escape(tr(t.item(r, c).text() if t.item(r, c) else ''))}</td>"
                                   for c in range(t.columnCount())) + "</tr>" for r in range(min(n, t.rowCount())))
-    return f"<table border='1' cellspacing='0' cellpadding='3' width='100%'><tr>{th}</tr>{tr}</table>"
+    return f"<table border='1' cellspacing='0' cellpadding='3' width='100%'><tr>{th}</tr>{body}</table>"
 
 
 def badge_icon(text: str, bg: str, fg: str, size: int = 22) -> "QtGui.QIcon":
@@ -404,4 +414,4 @@ class Metrics(QtWidgets.QWidget):
 
     def text(self) -> str:
         """Kacheln als eine Zeile, z. B. für PDF-Berichte."""
-        return "; ".join(f"{i[0]}: {i[1]}" for i in getattr(self, "items", []))
+        return "; ".join(f"{tr(i[0])}: {tr(i[1])}" for i in getattr(self, "items", []))
