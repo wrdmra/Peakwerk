@@ -194,6 +194,73 @@ def column_note(path) -> str:
                                         "beiden.").format(n=n)
 
 
+def measurement_label(entry: tuple) -> str:
+    """Zeile des Auswahldialogs aus (Name, x von, x bis, Punkte, Einheit)."""
+    name, x0, x1, n, unit = entry
+    if x0 is None:
+        return f"{name}  ·  " + tr("nicht lesbar")
+    return f"{name}  ·  {x0:.6g}–{x1:.6g} {unit}  ·  " + tr("{n} Punkte").format(n=n)
+
+
+def choose_measurement(view, path, entries: list[tuple], current: str = "", method: str = "") -> str | None:
+    """Auswahl bei mehreren Messungen in einer Datei: Name der zu öffnenden oder ``None`` (abgebrochen oder an
+    „Proben vergleichen“ gegeben; das nur mit ``method`` aus ``vergleich.METHODS``)."""
+    d = QtWidgets.QDialog(view, windowTitle=tr("Messung wählen"))
+    d.setObjectName("measurementDialog")
+    lst = QtWidgets.QListWidget()
+    for e in entries:
+        it = QtWidgets.QListWidgetItem(measurement_label(e))
+        it.setData(QtCore.Qt.ItemDataRole.UserRole, e[0])
+        lst.addItem(it)
+    lst.setCurrentRow(next((i for i, e in enumerate(entries) if e[0] == current), 0))
+    buttons = QtWidgets.QDialogButtonBox()
+    role = QtWidgets.QDialogButtonBox.ButtonRole
+    buttons.addButton(tr("Öffnen"), role.AcceptRole).setDefault(True)
+    lst.itemDoubleClicked.connect(lambda _: d.accept())
+    window = view.window()
+    if method and hasattr(window, "compare"):
+        lst.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.ExtendedSelection)
+        buttons.addButton(tr("In „Proben vergleichen“"), role.ActionRole).clicked.connect(lambda: d.done(2))
+    buttons.addButton(tr("Abbrechen"), role.RejectRole)
+    buttons.accepted.connect(d.accept)
+    buttons.rejected.connect(d.reject)
+    lay = QtWidgets.QVBoxLayout(d)
+    head = QtWidgets.QLabel(tr("{a}: {n} Messungen in der Datei").format(a=breakable(path.name), n=len(entries)))
+    head.setWordWrap(True)
+    lay.addWidget(head)
+    lay.addWidget(lst)
+    lay.addWidget(buttons)
+    d.resize(520, 320)
+    result = d.exec()
+    d.deleteLater()
+    if result == 2:  # mehrere in den Vergleich; ohne Markierung die aktuelle Zeile
+        items = lst.selectedItems() or [lst.currentItem()]
+        window.compare(method, [path], [it.data(QtCore.Qt.ItemDataRole.UserRole) for it in items])
+    return lst.currentItem().data(QtCore.Qt.ItemDataRole.UserRole) if result == 1 else None
+
+
+def measurement_button(view, core, method: str = "") -> QtWidgets.QPushButton:
+    """„Messung wählen …“ im Inspektor; ``view`` hat ``path``, ``spectrum`` und ``open_path(path, name)``."""
+    def again() -> None:
+        name = choose_measurement(view, view.path, core.measurements(view.path), view.spectrum, method)
+        if name is not None:
+            view.open_path(view.path, name)
+
+    b = button("Messung wählen …", again, "Die Datei enthält mehrere Messungen")
+    b.setVisible(False)
+    return b
+
+
+def measurement_note(entries: list[tuple], name: str) -> str:
+    """Zusatz für die Dateikarte: welche Messung gezeigt wird und wie viele übergangen sind; "" bei nur einer."""
+    if not entries:
+        return ""
+    names = [e[0] for e in entries]
+    shown = name if name in names else names[0]
+    return "<br>" + tr("Messung „{a}“ von {m} in der Datei, nicht ausgewertet: {n}.").format(
+        a=breakable(shown.replace("<", "&lt;")), m=len(names), n=len(names) - 1)
+
+
 def breakable(text: str) -> str:
     """Dateinamen in der Seitenleiste umbrechbar machen: Nullbreiten-Leerzeichen nach _ - . / (Qt bricht sonst
     nur an Leerzeichen um, ein langes Wort würde die Spalte verbreitern)."""

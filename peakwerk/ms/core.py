@@ -494,46 +494,91 @@ def read_mzml(path: Path, tol_ppm: float = 10.0) -> tuple[np.ndarray, np.ndarray
     if ms1:
         return _average(ms1, tol_ppm)
     if other:
+        if len(other) > 1:
+            import warnings
+            warnings.warn(f"{path.name}: {len(other)} MS2-Spektren, es wird nur das erste gelesen", stacklevel=2)
         return _average(other[:1], tol_ppm)
     raise ValueError(f"Keine Spektren in {path}")
 
 
-def read_mgf(path: Path) -> tuple[np.ndarray, np.ndarray]:
-    """MGF (Mascot Generic Format): erstes Spektrum (``BEGIN IONS`` … ``END IONS``), Zeilen „m/z Intensität [Ladung]“.
+def _pick_block(path, blocks: list, name: str | None):
+    """Gewählten Block (unbekannt oder ohne Wahl: der erste) liefern; ohne Wahl sagt eine Warnung, wie viele fehlen."""
+    if name is None and len(blocks) > 1:
+        import warnings
+        warnings.warn(f"{Path(path).name}: {len(blocks)} Spektren, es wird nur das erste gelesen", stacklevel=3)
+    return next((b for b in blocks if b[0] == name), blocks[0])[1]
 
-    shortcut: nur das erste Spektrum; bei mehreren kommt eine Warnung (``warnings``). Nachrüsten: Spektrenauswahl."""
-    import warnings
-    first, n, inside = [], 0, False
+
+def _unique(names: list[str]) -> list[str]:
+    out: list[str] = []
+    for n in names:
+        k, m = 2, n
+        while m in out:
+            m, k = f"{n} ({k})", k + 1
+        out.append(m)
+    return out
+
+
+def _mgf_blocks(path: Path) -> list[tuple[str, list]]:
+    """(Titel, Peaks) je ``BEGIN IONS``-Block mit mindestens einer Zahlenzeile."""
+    blocks, rows, title, inside = [], [], "", False
     for line in Path(path).read_text(encoding="utf-8-sig", errors="replace").splitlines():
         line = line.strip()
         if line.upper() == "BEGIN IONS":
-            inside, n = True, n + 1
+            inside, rows, title = True, [], ""
         elif line.upper() == "END IONS":
             inside = False
-        elif inside and n == 1 and line and (line[0].isdigit() or line[0] in "+-."):
+            if rows:
+                blocks.append((title or f"Spektrum {len(blocks) + 1}", rows))
+                rows = []
+        elif inside and line.upper().startswith("TITLE="):
+            title = line[6:].strip()
+        elif inside and line and (line[0].isdigit() or line[0] in "+-."):
             cells = line.replace(",", ".").split()
             try:
-                first.append((float(cells[0]), float(cells[1])))
+                rows.append((float(cells[0]), float(cells[1])))
             except (ValueError, IndexError):
                 continue
-    if n > 1:
-        warnings.warn(f"{Path(path).name}: {n} Spektren, es wird nur das erste gelesen", stacklevel=2)
-    if len(first) < 1:
+    if rows:  # Datei endet ohne END IONS
+        blocks.append((title or f"Spektrum {len(blocks) + 1}", rows))
+    return list(zip(_unique([n for n, _ in blocks]), [r for _, r in blocks]))
+
+
+def read_mgf(path: Path, name: str | None = None) -> tuple[np.ndarray, np.ndarray]:
+    """MGF (Mascot Generic Format): ein Spektrum (``BEGIN IONS`` … ``END IONS``), Zeilen „m/z Intensität [Ladung]“.
+    ``name`` aus ``measurements``, sonst das erste (bei mehreren mit Warnung)."""
+    blocks = _mgf_blocks(path)
+    if not blocks:
         raise ValueError(f"Kein Spektrum mit Peaks in {path}")
-    a = np.array(sorted(first))
+    a = np.array(sorted(_pick_block(path, blocks, name)))
     return a[:, 0], a[:, 1]
 
 
-def read_jcamp_ms(path: Path) -> tuple[np.ndarray, np.ndarray]:
-    """JCAMP-DX ``MASS SPECTRUM`` mit ``##PEAK TABLE=(XY..XY)`` oder ``##XYPOINTS=(XY..XY)`` (Paare, getrennt durch
-    Leerzeichen, Komma oder Semikolon; XFACTOR/YFACTOR angewendet).
+_TABLE = re.compile(r"##(?:PEAK TABLE|XYPOINTS)=\s*\(XY\.\.XY\)[^\n]*\n(.*?)(?=^##|\Z)", re.S | re.M)
 
-    shortcut: nur Peaktabellen, kein komprimiertes ``XYDATA`` (Profil) und nur der erste Block; nachrüsten, wenn
-    Profil-MS als JCAMP kommt."""
+
+def _jcamp_blocks(path: Path) -> list[tuple[str, str]]:
+    """(Titel, Blocktext) je Block mit Massen-Peaktabelle; bei nur einem der ganze Text (LINK-Kopf gilt mit)."""
     text = Path(path).read_text(encoding="utf-8", errors="replace")
     if not re.search(r"##DATA TYPE=\s*(LINK\s*,\s*)?MASS SPECTR", text, re.I):
         raise ValueError(f"Kein JCAMP-DX-Massenspektrum: {path}")
-    m = re.search(r"##(?:PEAK TABLE|XYPOINTS)=\s*\(XY\.\.XY\)[^\n]*\n(.*?)(?=^##|\Z)", text, re.S | re.M)
+    parts = [p for p in re.split(r"(?m)^(?=##TITLE=)", text)
+             if _TABLE.search(p) and not re.search(r"##DATA TYPE=(?!\s*MASS)", p, re.I)]
+    if len(parts) < 2:
+        return [("", text)]
+    titles = [(m.group(1).strip() if (m := re.match(r"##TITLE=([^\n]*)", p)) else "") for p in parts]
+    return list(zip(_unique([t or f"Spektrum {i}" for i, t in enumerate(titles, 1)]), parts))
+
+
+def read_jcamp_ms(path: Path, name: str | None = None) -> tuple[np.ndarray, np.ndarray]:
+    """JCAMP-DX ``MASS SPECTRUM`` mit ``##PEAK TABLE=(XY..XY)`` oder ``##XYPOINTS=(XY..XY)`` (Paare, getrennt durch
+    Leerzeichen, Komma oder Semikolon; XFACTOR/YFACTOR angewendet). ``name`` aus ``measurements``, sonst der erste
+    Block (bei mehreren mit Warnung).
+
+    shortcut: nur Peaktabellen, kein komprimiertes ``XYDATA`` (Profil) und keine NTUPLES-Seiten; nachrüsten, wenn
+    Profil-MS als JCAMP kommt."""
+    text = _pick_block(path, _jcamp_blocks(path), name)
+    m = _TABLE.search(text)
     if not m:
         raise ValueError(f"JCAMP-DX ohne Peaktabelle (PEAK TABLE=(XY..XY)) in {path}; komprimiertes XYDATA wird nicht gelesen")
 
@@ -547,6 +592,30 @@ def read_jcamp_ms(path: Path) -> tuple[np.ndarray, np.ndarray]:
     x, y = v[0::2] * factor("XFACTOR"), v[1::2] * factor("YFACTOR")
     order = np.argsort(x)
     return x[order], y[order]
+
+
+def measurements(path: Path) -> list[tuple]:
+    """(Name, m/z von, bis, Punkte, "m/z") je Spektrum einer MGF-/JCAMP-Datei mit mehreren, sonst []. Wirft nie."""
+    suffix = Path(path).name.lower()
+    try:
+        if suffix.endswith(".mgf"):
+            found = [(n, [r[0] for r in rows]) for n, rows in _mgf_blocks(path)]
+            if len(found) > 1:
+                return [(n, min(x), max(x), len(x), "m/z") for n, x in found]
+        elif suffix.endswith((".jdx", ".dx", ".jcamp")):
+            blocks = _jcamp_blocks(path)
+            if len(blocks) > 1:
+                out = []
+                for n, _ in blocks:
+                    try:
+                        x = read_jcamp_ms(path, n)[0]
+                        out.append((n, float(x.min()), float(x.max()), len(x), "m/z"))
+                    except ValueError:
+                        out.append((n, None, None, 0, "m/z"))
+                return out
+    except (OSError, ValueError):
+        pass  # die Meldung kommt beim Lesen
+    return []
 
 
 def _netcdf(path: Path):
@@ -644,7 +713,7 @@ def column_count(path: Path) -> int:
     return 0
 
 
-def read_spectrum(path: Path) -> tuple[np.ndarray, np.ndarray]:
+def read_spectrum(path: Path, name: str | None = None) -> tuple[np.ndarray, np.ndarray]:
     """Zwei Spalten m/z, Intensität (CSV/TXT, Tab, ';' oder ','; auch Dezimalkomma). Kopfzeilen werden übersprungen.
     Originalformate: mzXML, mzML(.gz), MGF, JCAMP-DX (MASS SPECTRUM), AIA-MS (.cdf) über ``read_*``; Erkennung
     für Drag & Drop: ``sniff``."""
@@ -654,9 +723,9 @@ def read_spectrum(path: Path) -> tuple[np.ndarray, np.ndarray]:
     if suffix.endswith((".mzml", ".mzml.gz")):
         return read_mzml(path)
     if suffix.endswith(".mgf"):
-        return read_mgf(path)
+        return read_mgf(path, name)
     if suffix.endswith((".jdx", ".dx", ".jcamp")):
-        return read_jcamp_ms(path)
+        return read_jcamp_ms(path, name)
     if suffix.endswith(".cdf"):
         return read_aia_ms(path)
     rows = []

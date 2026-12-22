@@ -69,7 +69,8 @@ class EprView(QtWidgets.QWidget):
         d.addRow(ui.auto_button(self))
         side = ui.inspector(
             ui.column(ui.button("EPR-Spektrum öffnen …", self.open_dialog,
-                                "CSV/TXT: Feld (mT oder G), Signal (1. Ableitung); Bruker .DSC/.DTA oder .par/.spc", primary=True), self.name),
+                                "CSV/TXT: Feld (mT oder G), Signal (1. Ableitung); Bruker .DSC/.DTA oder .par/.spc", primary=True), self.name,
+                      self._measurement_button()),
             ui.Section("Messung & Auswertung", f), ui.Section("Darstellung", d))
 
         self.table = _table(["B / mT", "g", "ΔBpp / mT", "Höhe"])
@@ -97,9 +98,19 @@ class EprView(QtWidgets.QWidget):
         if f:
             self.open_path(Path(f))
 
-    def open_path(self, path: Path) -> None:
+    def _measurement_button(self) -> QtWidgets.QPushButton:
+        self.spectrum = ""
+        self.choose_button = ui.measurement_button(self, core)
+        return self.choose_button
+
+    def open_path(self, path: Path, name: str | None = None) -> None:
+        entries = core.measurements(path)
+        if name is None and entries:  # nur beim Öffnen von Hand; Sitzung und Rückgängig nennen den Namen
+            name = ui.choose_measurement(self, path, entries)
+            if name is None:
+                return
         try:
-            self.b, self.y, info = core.read(path)
+            self.b, self.y, info = core.read(path, name)
         except (OSError, ValueError) as e:
             QtWidgets.QMessageBox.warning(self, tr("EPR"), tr(str(e)))
             return
@@ -114,9 +125,12 @@ class EprView(QtWidgets.QWidget):
             note = "<br>" + tr("Keine Mikrowellenfrequenz in der Datei: g-Werte beruhen auf angenommenen {a} GHz.").format(
                 a=f"{self.nu.value():g}")
         self.path = path
+        self.spectrum = info.get("trace", "")
+        self.choose_button.setVisible(bool(entries))
         spalten = tabelle.kopf(path)
         ui.file_axes(self, *tabelle.axes("epr", spalten))
-        self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.b.min():.1f}–{self.b.max():.1f} mT, {len(self.b)} Punkte") + note + ui.column_note(path) + ui.head_note(path, spalten))
+        self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.b.min():.1f}–{self.b.max():.1f} mT, {len(self.b)} Punkte") + note + ui.column_note(path) + ui.head_note(path, spalten)
+                          + ui.measurement_note(entries, self.spectrum))
         self.analyse()
         self.vb.autoRange(padding=0.08)
 
@@ -192,7 +206,7 @@ class EprView(QtWidgets.QWidget):
         ]), self.path.name if self.path else "EPR")
 
     def state(self) -> dict:
-        return {"path": str(self.path) if self.path else None, "nu": self.nu.value(), "rel": self.rel.value(),
+        return {"path": str(self.path) if self.path else None, "spectrum": self.spectrum, "nu": self.nu.value(), "rel": self.rel.value(),
                 "conditions": self.conditions.text(), "multiplet": self.multiplet.isChecked(),
                 "x_axis": self.x_axis.currentData(), "y_axis": self.y_axis.currentData(),
                 "axes_by_user": self.axes_by_user}
@@ -207,7 +221,7 @@ class EprView(QtWidgets.QWidget):
         self.multiplet.blockSignals(False)
         self.conditions.setText(s.get("conditions", ""))
         if path:
-            self.open_path(path)
+            self.open_path(path, s.get("spectrum", ""))
         self.set_axes(s.get("x_axis", "mT"), s.get("y_axis", "int"))
         ui.set_by_user(self, s.get("axes_by_user", False))
         self.analyse()

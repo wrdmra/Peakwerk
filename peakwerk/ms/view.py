@@ -200,7 +200,7 @@ class MsView(QtWidgets.QWidget):
 
         side = ui.inspector(
             ui.column(ui.button("Massenspektrum öffnen …", self.open_dialog, "CSV/TXT, mzML, mzXML, MGF, JCAMP, CDF", primary=True),
-                      self.name),
+                      self.name, self._measurement_button()),
             self.lc_section,
             ui.Section("Exakte Masse & HRMS", calc),
             ui.Section("Summenformel aus m/z", srch),
@@ -276,7 +276,17 @@ class MsView(QtWidgets.QWidget):
         if f:
             self.open_path(Path(f))
 
-    def open_path(self, path: Path) -> None:
+    def _measurement_button(self) -> QtWidgets.QPushButton:
+        self.spectrum = ""
+        self.choose_button = ui.measurement_button(self, core)
+        return self.choose_button
+
+    def open_path(self, path: Path, name: str | None = None) -> None:
+        entries = core.measurements(path)
+        if name is None and entries:  # nur beim Öffnen von Hand; Sitzung und Rückgängig nennen den Namen
+            name = ui.choose_measurement(self, path, entries)
+            if name is None:
+                return
         run = None
         try:
             with warnings.catch_warnings(record=True) as notes:  # z. B. MGF mit mehreren Spektren
@@ -285,7 +295,7 @@ class MsView(QtWidgets.QWidget):
                     run = lcms.read_run(path)  # mzXML/mzML/AIA mit Zeitachse
                 except ValueError:
                     run = None  # kein Lauf (CSV, MGF, …) oder defekt: der bisherige Weg meldet Fehler selbst
-                self.x, self.y = run.spectrum() if run else core.read_spectrum(path)
+                self.x, self.y = run.spectrum() if run else core.read_spectrum(path, name)
         except (OSError, ValueError) as e:
             QtWidgets.QMessageBox.warning(self, tr("MS"), tr(str(e)))
             return
@@ -294,7 +304,10 @@ class MsView(QtWidgets.QWidget):
             self.found.clear()  # m/z des vorigen Spektrums nicht in die neue HRMS-Zeile übernehmen
         self.path = path
         self.run = run
-        self.notes = "".join(f"<br>{html.escape(str(n.message))}" for n in notes)
+        self.spectrum = (name if name in [e[0] for e in entries] else entries[0][0]) if entries else ""
+        self.choose_button.setVisible(bool(entries))
+        self.notes = ("".join(f"<br>{html.escape(str(n.message))}" for n in notes)
+                      + ui.measurement_note(entries, self.spectrum))
         self._setup_run()
         self._show_spectrum(self.x, self.y)
         self.vb.autoRange()
@@ -609,7 +622,7 @@ class MsView(QtWidgets.QWidget):
     # ------------------------------------------------------------ Auswertung speichern
 
     def state(self) -> dict:
-        return {"path": str(self.path) if self.path else None, "formula": self.formula.text(),
+        return {"path": str(self.path) if self.path else None, "spectrum": self.spectrum, "formula": self.formula.text(),
                 "iso": self.show_iso.isChecked(),
                 "adduct": self.adduct.currentText(), "method": self.method.currentText(), "found": self.found.text(),
                 "elements": self.elements.text(), "tol": self.tol.value(), "solvate": self.solvate.text(),
@@ -640,7 +653,7 @@ class MsView(QtWidgets.QWidget):
             w.setText(s.get("ea", {}).get(e, ""))
         self.calc_ea()
         if path:
-            self.open_path(path)
+            self.open_path(path, s.get("spectrum", ""))
         lc = s.get("lc")  # älteren Sitzungen fehlt der Schlüssel
         if lc and self.run is not None and self.run.is_lc:
             self.eic_text.setText(lc.get("eic", ""))

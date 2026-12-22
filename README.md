@@ -543,6 +543,8 @@ Basislinie → Peaks mit Zuordnung und funktionelle Gruppen mit Wahrscheinlichke
 35 Gruppen; Summenformel wird eingerechnet, schräge Grundlinie und Luft-CO₂ werden berücksichtigt). Spalte „Präzision / Trefferquote“:
 Präzision und Trefferquote je Gruppe im Test, seltene oder kaum erkannte Gruppen sind „schwach belegt“.
 Originaldateien: Bruker OPUS (`.0`, `.1`, …, Absorbanzspektrum) und Thermo/Galactic SPC (`.spc`, erstes Unterspektrum), auch per Drag & Drop.
+Dateien mit mehreren Messungen (PXRD-Scans, MGF/JCAMP, EPR-Spuren, OPUS-Blöcke) fragen beim Öffnen, welche gemeint
+ist; Übergangenes wird genannt (`docs/FORMATE.md`).
 **Referenz überlagern:** zweites Spektrum (Edukt, Literatur) in Orange, mit Korrelation und den Banden, die nur in
 Probe bzw. Referenz vorkommen. **NIST-Bibliothek:** beim ersten Mal im Hintergrund herunterladen (~500 Spektren,
 20–30 min), dann Bibliothekssuche mit Einschätzung (eindeutig/wahrscheinlich/unsicher).

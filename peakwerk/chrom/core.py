@@ -25,20 +25,22 @@ def _time_unit(path: Path) -> str | None:
     return None
 
 
-def read_aia(path: Path) -> tuple[np.ndarray, np.ndarray]:
+def read_aia(path: Path, column: int = 1) -> tuple[np.ndarray, np.ndarray]:
     """AIA/ANDI-Chromatogramm (ASTM E1947, netCDF-3, ``.cdf``): Zeit (min) = ``actual_delay_time`` +
     i · ``actual_sampling_interval``, Signal = ``ordinate_values``. Zeiteinheit aus ``retention_unit``
     (ohne Angabe Sekunden, wie in der Norm).
 
-    shortcut: ein Detektorkanal (``ordinate_values``), Peaktabelle der Datei wird ignoriert; nachrüsten bei DAD-/
-    Mehrkanal-Exporten."""
+    ``column``: Kanal (ab 1), falls ``ordinate_values`` zweidimensional ist (Punkte × Kanäle).
+    shortcut: die Norm sieht einen Detektor je Datei vor, Peaktabelle der Datei wird ignoriert."""
     nc = _netcdf(path)
     try:
         v = nc.variables
         if "ordinate_values" not in v or "mass_values" in v:
             raise ValueError(f"{Path(path).name}: kein AIA-Chromatogramm (ordinate_values fehlt oder MS-Datei)")
         y = np.asarray(v["ordinate_values"][:], dtype=float) * float(getattr(v["ordinate_values"], "scale_factor", 1.0))
-        scalar = lambda k: float(np.asarray(v[k][:]).ravel()[0]) if k in v else 0.0  # noqa: E731
+        if y.ndim == 2:
+            y = y[:, column - 1 if 0 < column <= y.shape[1] else 0]
+        scalar = lambda k: float(np.asarray(v[k].data).ravel()[0]) if k in v else 0.0  # noqa: E731  (.data: auch Skalare)
         delay, step = scalar("actual_delay_time"), scalar("actual_sampling_interval")
         unit = nc.__dict__.get("retention_unit", b"")
         unit = (unit.decode("latin-1") if isinstance(unit, bytes) else str(unit)).strip().lower()
@@ -82,15 +84,41 @@ def _number(cells: list[str], j: int) -> float | None:
     return v if np.isfinite(v) else None
 
 
+_TIME_HEAD = re.compile(r"\b(time|zeit|retention\w*)\b|[\[(]\s*(min|s|sec)\s*[\])]", re.I)
+
+
+def _time_columns(rows: list[list[str]]) -> list[int]:
+    """Spalten mit eigener Zeitachse (Paare Zeit/Signal je Detektor), erkannt an der Kopfzeile; sonst [0]."""
+    for c in reversed([r for r in rows if _number(r, 0) is None]):
+        found = [j for j, cell in enumerate(c) if _TIME_HEAD.search(cell)]
+        if len(found) > 1 and found[0] == 0 and all(b - a > 1 for a, b in zip(found, found[1:])):
+            return found
+    return [0]
+
+
 def channels(path: Path) -> list[tuple[int, str]]:
-    """(Spalte, Name) je Signalspalte, wenn eine Tabelle mehr als eine hat, sonst leer.
-    shortcut: eine gemeinsame Zeitspalte (die erste); Paare Zeit/Signal je Detektor nachrüsten bei solchen Exporten."""
-    if Path(path).suffix.lower() in (".cdf", ".mzxml", ".mzml", ".gz", ".mgf", ".jdx", ".dx", ".jcamp"):
-        return []  # AIA/ANDI hat nur ordinate_values
+    """(Spalte, Name) je Signalspalte, wenn eine Tabelle (oder ein 2D-``ordinate_values``) mehr als eine hat, sonst
+    leer. Zeit kommt aus der ersten Spalte, bei Paaren Zeit/Signal aus der nächsten Zeitspalte links davon."""
+    if Path(path).suffix.lower() == ".cdf":
+        try:
+            nc = _netcdf(path)
+        except (OSError, ValueError):
+            return []
+        try:
+            v = nc.variables.get("ordinate_values")
+            n = v.shape[1] if v is not None and len(v.shape) == 2 else 1
+        finally:
+            nc.close()
+        return [(j, f"Kanal {j}") for j in range(1, n + 1)] if n > 1 else []
+    if Path(path).suffix.lower() in (".mzxml", ".mzml", ".gz", ".mgf", ".jdx", ".dx", ".jcamp"):
+        return []
     rows = _cells(path)
     data = [c for c in rows if _number(c, 0) is not None]
     width = max(map(len, data), default=0)
-    cols = [j for j in range(1, width) if 2 * sum(_number(c, j) is not None for c in data) > len(data)]
+    times = _time_columns(rows)
+    # bei Paaren sind die Kanäle verschieden lang: zwei Zahlen genügen
+    need = 1 if len(times) > 1 else len(data) / 2
+    cols = [j for j in range(1, width) if j not in times and sum(_number(c, j) is not None for c in data) > need]
     if len(cols) < 2:
         return []
     head = next((c for c in reversed(rows) if _number(c, 0) is None and len(c) > cols[-1]), None)
@@ -98,7 +126,9 @@ def channels(path: Path) -> list[tuple[int, str]]:
 
 
 def _read_column(path: Path, column: int) -> tuple[np.ndarray, np.ndarray]:
-    rows = [(t, y) for c in _cells(path) if (t := _number(c, 0)) is not None and (y := _number(c, column)) is not None]
+    cells = _cells(path)
+    j = max(k for k in _time_columns(cells) if k < column) if column > 0 else 0
+    rows = [(t, y) for c in cells if (t := _number(c, j)) is not None and (y := _number(c, column)) is not None]
     if len(rows) < 2:
         raise ValueError(f"{Path(path).name}: Spalte {column + 1} nicht vorhanden")
     a = np.array(sorted(rows))
@@ -112,7 +142,7 @@ def load(path: Path, column: int = 1) -> tuple[np.ndarray, np.ndarray]:
     Datei keine hat. Kopfformate nur aus der Beschreibung bekannt, mit echter Gerätedatei prüfen.
     ``column``: Signalspalte bei Tabellen mit mehreren Kanälen (siehe ``channels``), 1 = zweite Spalte."""
     if Path(path).suffix.lower() == ".cdf":
-        return read_aia(path)
+        return read_aia(path, column)
     t, y = read_spectrum(path) if column == 1 else _read_column(path, column)
     unit = _time_unit(path)
     if unit is None:

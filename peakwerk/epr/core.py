@@ -69,20 +69,51 @@ def _keyvals(text: str) -> dict[str, str]:
     return out
 
 
-def read(path) -> tuple[np.ndarray, np.ndarray, dict]:
+def read(path, name: str | None = None) -> tuple[np.ndarray, np.ndarray, dict]:
     """Feld in mT, Signal und ``nu_ghz`` (Mikrowellenfrequenz aus dem Kopf, falls vorhanden). Liest Bruker BES3T
-    (.DSC/.DTA), ESP/WinEPR (.par/.spc; jeweils eine der beiden Dateien genügt) sowie CSV/TXT (siehe ``load``)."""
+    (.DSC/.DTA), ESP/WinEPR (.par/.spc; jeweils eine der beiden Dateien genügt) sowie CSV/TXT (siehe ``load``).
+    Bei 2D-Daten ``name`` aus ``measurements`` (sonst erste Spur); ``info`` nennt dann ``trace`` und ``n_traces``."""
     path = Path(path)
     suf = path.suffix.lower()
     if suf in (".dsc", ".dta"):
-        return _read_bes3t(path)
+        return _read_bes3t(path, name)
     if suf in (".par", ".spc"):
-        return _read_esp(path)
+        return _read_esp(path, name)
     b, y = load(path)
     return b, y, {}
 
 
-def _read_bes3t(path: Path):
+def _traces(kv: dict, ny: int) -> list[str]:
+    """Namen der Spuren eines 2D-Datensatzes, mit y-Wert, wenn die Achse linear beschrieben ist (YMIN/YWID)."""
+    try:
+        y0, w = float(kv["YMIN"]), float(kv["YWID"])
+        if kv.get("YTYP", "IDX").upper() == "IGD":  # ungleichmäßige Achse in .YGF
+            raise KeyError
+    except (KeyError, ValueError):
+        return [f"Spur {k + 1}" for k in range(ny)]
+    unit = kv.get("YUNI", "")
+    return [f"Spur {k + 1} ({y0 + w * k / (ny - 1):g} {unit})".replace(" )", ")") for k in range(ny)]
+
+
+def _trace(y: np.ndarray, n: int, names: list[str], name: str | None) -> tuple[np.ndarray, dict]:
+    if len(names) < 2:
+        return y[:n].astype(float), {}
+    k = names.index(name) if name in names else 0
+    return y[k * n:(k + 1) * n].astype(float), {"trace": names[k], "n_traces": len(names)}
+
+
+def measurements(path: Path) -> list[tuple]:
+    """(Name, B von, bis, Punkte, "mT") je Spur eines 2D-Datensatzes, sonst []. Wirft nie."""
+    if Path(path).suffix.lower() not in (".dsc", ".dta", ".par", ".spc"):
+        return []
+    try:
+        b, _, info = read(path)
+    except (OSError, ValueError):
+        return []
+    return [(n, float(b.min()), float(b.max()), len(b), "mT") for n in info.get("names", [])]
+
+
+def _read_bes3t(path: Path, name: str | None = None):
     dsc, dta = _sibling(path, ".dsc"), _sibling(path, ".dta")
     if not dsc or not dta:
         raise ValueError("Zu einem Bruker-EPR-Spektrum gehören .DSC und .DTA im selben Ordner.")
@@ -104,20 +135,28 @@ def _read_bes3t(path: Path):
         raise ValueError(f"Komplexformat IKKF = {ikkf} nicht unterstützt.")
     cplx = ikkf == "CPLX"
     raw = np.fromfile(dta, dtype=dt)
-    # shortcut: bei komplexen oder mehrspurigen (2D) Daten nur Realteil der ersten Spur; 2D-Auswertung nachrüsten
+    # shortcut: bei komplexen Daten nur der Realteil, 2D spurweise (keine 2D-Karte, ZPTS zählt nicht mit)
     y = raw[0::2] if cplx else raw
     if len(y) < n or n < 2:
         raise ValueError("Die .DTA-Datei ist kürzer als in der .DSC angegeben.")
-    y = y[:n].astype(float)
+    try:
+        ny = max(int(kv.get("YPTS", 1)), 1)
+    except ValueError:
+        ny = 1
+    ny = min(ny, len(y) // n)  # abgebrochene Messung: nur vollständige Spuren
+    names = _traces(kv, ny) if ny > 1 else []
+    y, extra = _trace(y, n, names, name)
     b = (x0 + w * np.arange(n) / (n - 1)) * f
     try:
         nu = float(kv["MWFQ"]) / 1e9
     except (KeyError, ValueError):
         nu = None
-    return b, y, {"nu_ghz": nu} if nu and nu > 0 else {}
+    if names:
+        extra["names"] = names
+    return b, y, extra | ({"nu_ghz": nu} if nu and nu > 0 else {})
 
 
-def _read_esp(path: Path):
+def _read_esp(path: Path, name: str | None = None):
     par, spc = _sibling(path, ".par"), _sibling(path, ".spc")
     if not par or not spc:
         raise ValueError("Zu einem ESP-/WinEPR-Spektrum gehören .par und .spc im selben Ordner.")
@@ -136,12 +175,21 @@ def _read_esp(path: Path):
     y = np.fromfile(spc, dtype=dt)
     if len(y) != n or n < 2:
         raise ValueError(f"Die .spc-Datei hat {len(y)} Werte, die .par-Datei nennt {n}.")
+    names, extra = [], {}
+    try:  # 2D: SSX Punkte je Spur, SSY Spuren
+        nx, ny = int(kv["SSX"]), int(kv["SSY"])
+    except (KeyError, ValueError):
+        nx, ny = n, 1
+    if ny > 1 and nx > 1 and nx * ny == n:
+        names, n = [f"Spur {k + 1}" for k in range(ny)], nx
+        y, extra = _trace(y, n, names, name)
+        extra["names"] = names
     b = (center + sweep * (np.arange(n) / (n - 1) - 0.5)) * f
     try:
         nu = float(kv["MF"])
     except (KeyError, ValueError):
         nu = 0
-    return b, y.astype(float), {"nu_ghz": nu} if nu > 0 else {}
+    return b, y.astype(float), extra | ({"nu_ghz": nu} if nu > 0 else {})
 
 
 def load(path) -> tuple[np.ndarray, np.ndarray]:

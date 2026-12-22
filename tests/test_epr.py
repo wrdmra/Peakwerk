@@ -103,9 +103,9 @@ def test_frequenz_der_vorigen_datei_wird_gemeldet(tmp_path, monkeypatch):
     b = np.linspace(330, 340, 200)
     f = tmp_path / "e.txt"
     f.write_text("x")
-    monkeypatch.setattr(core, "read", lambda p: (b, np.sin(b), {"nu_ghz": 9.87}))
+    monkeypatch.setattr(core, "read", lambda p, *a: (b, np.sin(b), {"nu_ghz": 9.87}))
     v.open_path(f)
     assert v.nu.value() == 9.87 and "vorigen" not in v.name.text()
-    monkeypatch.setattr(core, "read", lambda p: (b, np.sin(b), {}))
+    monkeypatch.setattr(core, "read", lambda p, *a: (b, np.sin(b), {}))
     v.open_path(f)
     assert "vorigen Messung" in v.name.text()

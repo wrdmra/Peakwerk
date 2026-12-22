@@ -904,3 +904,10 @@ Speichern 0,04 s; Laden 0,66 s.
 Zwischen zwei Endothermen (bzw. Exothermen) meldete die Peaksuche die Rückkehr zur Grundlinie als eigenes Gegenereignis,
 bei breiten Peaks mit bis zu 3,9 J/g. Behoben, geprüft an acht künstlichen Kurven; Lage und Enthalpie der echten Peaks sind
 unverändert. Auf stark schräger Grundlinie (Drift größer als der Peak) können weiterhin falsche Ereignisse erscheinen.
+
+## Y5 Dateien mit mehreren Messungen (23. Dezember 2026)
+
+Vorher/Nachher mit dem Standardaufruf aller betroffenen Leser über `tests/data` und die lokalen Referenzordner: 2663 Aufrufe
+auf denselben Dateien, 458 davon lesbar; einzige Abweichung ist σ der echten `.brml` an den 29 Punkten mit Abschwächer 8,3
+(jetzt √(N)·8,3 statt √(y), also um √8,3 größer; x und y unverändert). Mehrfachdateien sind nach den
+Formatbeschreibungen gebaut, nur die `.brml` aus der echten Datei abgeleitet. Kein echtes Mehrfach-Exemplar geprüft.

@@ -342,7 +342,7 @@ class SheetDialog(QtWidgets.QDialog):
         if not f:
             return
         path, spectrum = Path(f).resolve(), None
-        if kind == "uv" and (names := vergleich.spectrum_names("uv", path)):
+        if kind in ("uv", "xrd") and (names := vergleich.spectrum_names(kind, path)):
             spectrum, ok = QtWidgets.QInputDialog.getItem(self, tr("Spektren wählen"), path.name, names,
                                                           names.index(uv.default_name(names)), False)
             if not ok:

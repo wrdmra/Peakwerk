@@ -20,7 +20,7 @@ from ..undo import UndoStack
 from ..baseline_dialog import BaselineMixin
 import copy
 from ..plot import label_font, make_plot, spread, text_px
-from . import AUSWERTUNG, analyze, core, irlib, library, measurement, structure
+from . import AUSWERTUNG, analyze, core, irlib, library, measurement, opus, structure
 
 BANDS = [(3200, 3650, "O–H / N–H"), (2800, 3100, "C–H"), (2100, 2270, "Dreifachbindung"),
          (1650, 1820, "C=O"), (1450, 1650, "C=C / Aromat"), (400, 1500, "Fingerprint")]
@@ -148,7 +148,7 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
                       ui.button("Aus Zwischenablage einfügen (Strg+V)", lambda: self.paste_clipboard(),
                                 "Zwei Spalten (Wellenzahl, Intensität) aus Excel o. ä.; Tab, ; oder , getrennt, "
                                 "auch Dezimalkomma"),
-                      self.name),
+                      self.name, self._measurement_button()),
             ui.Section("Einstellungen", settings),
             ui.Section("Vergleich & Bibliothek", compare))
 
@@ -295,14 +295,27 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
         else:
             self.redraw()
 
-    def open_path(self, path: Path) -> None:
+    def _measurement_button(self) -> QtWidgets.QPushButton:
+        self.spectrum = ""
+        self.choose_button = ui.measurement_button(self, opus, "ir")
+        return self.choose_button
+
+    def open_path(self, path: Path, name: str | None = None) -> None:
+        entries = opus.measurements(path)
+        if name is None and entries:  # nur beim Öffnen von Hand; Sitzung und Rückgängig nennen den Namen
+            name = ui.choose_measurement(self, path, entries, method="ir")
+            if name is None:
+                return
+        self.spectrum = (name if name in [e[0] for e in entries] else entries[0][0]) if entries else ""
+        opus.choose(path, self.spectrum)
+        self.choose_button.setVisible(bool(entries))
         self.reset_baseline()
         self.path, self.ref = path, None
         self.compare.clear()
         self._clear_analysis()
         self.name.setText(f"<b>{ui.breakable(path.name)}</b><br>{ui.breakable(str(path.parent))}"
                           + (f"<br>{translate(h)}" if (h := core.hint(path)) else "")
-                          + ui.head_note(path))
+                          + ui.head_note(path) + ui.measurement_note(entries, self.spectrum))
         ui.file_axes(self, *tabelle.axes("ir", tabelle.kopf(path)))
         self.redraw(autorange=True)
 
@@ -780,7 +793,8 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
         self._render_analysis()
 
     def state(self):
-        return {"baseline_config": self.baseline_config,"deconvolution": self.deconvolution_config,"path": str(self.path) if self.path else None, "ref": str(self.ref) if self.ref else None,
+        return {"baseline_config": self.baseline_config,"deconvolution": self.deconvolution_config,"path": str(self.path) if self.path else None, "spectrum": self.spectrum,
+                "ref": str(self.ref) if self.ref else None,
                 "formula": self.formula.text(), "smiles": self.smiles.text(), "atr": self.atr.isChecked(),
                 "baseline": self.base.isChecked(), "x_axis": self.x_axis.currentData(),
                 "y_axis": self.y_axis.currentData(), "axes_by_user": self.axes_by_user, "prom": self.prom.value(),
@@ -800,7 +814,7 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
         self.diff_cb.setChecked(state.get("diff", False))
         self.axes_by_user = True  # die gespeicherten Achsen gelten, nicht die der Datei
         if path:
-            self.open_path(path)
+            self.open_path(path, state.get("spectrum", ""))
             self.restore_baseline(state)
             if self.path and state.get("analysed"):
                 self.analyse()

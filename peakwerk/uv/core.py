@@ -69,6 +69,8 @@ def spectra(path: Path) -> list[tuple[str, np.ndarray, np.ndarray]]:
     Methodentext (wird ignoriert). Andere Tabellen: ``_table``."""
     if tabelle.lookup(path):
         return _table(path)
+    if Path(path).suffix.lower() == ".spc":
+        return _spc_spectra(path)
     if Path(path).suffix.lower() not in (".csv", ".txt", ".dat", ".asc", ".xy"):
         return []
     rows = list(csv.reader(Path(path).read_text(encoding="cp1252", errors="replace").splitlines()))
@@ -98,6 +100,27 @@ def spectra(path: Path) -> list[tuple[str, np.ndarray, np.ndarray]]:
         unit = rows[1][2 * i + 1].strip().lower()
         out.append((name, x, _trans(y / 100) if unit == "%t" else y))
     return out
+
+
+def _spc_nm(s) -> tuple[np.ndarray, np.ndarray]:
+    x, y = spc.to_nm(s), s.y
+    if s.fytype == spc.TRANSMITTANCE:
+        y = _trans(y)
+    o = np.argsort(x)
+    return x[o], to_absorbance(y[o])
+
+
+def _spc_spectra(path: Path) -> list[tuple[str, np.ndarray, np.ndarray]]:
+    """Unterspektren einer SPC-Datei; [] bei nur einem oder wenn sie nicht lesbar ist (``load`` meldet das).
+    shortcut: höchstens 200, größere Zeitreihen kommen mit der Kartenansicht (Y6)."""
+    try:
+        first = spc.read(path)
+        n = min(first.nsub, 200)
+        if n < 2:
+            return []
+        return [(f"Unterspektrum {i + 1}", *_spc_nm(spc.read(path, i))) for i in range(n)]
+    except (OSError, ValueError):
+        return []
 
 
 def _float(cell: str) -> float:
@@ -157,12 +180,7 @@ def load(path: Path, name: str | None = None) -> tuple[np.ndarray, np.ndarray]:
         by = {n: (x, y) for n, x, y in multi}
         return by[name] if name in by else by[default_name(list(by))]
     if ext == ".spc":
-        s = spc.read(path)
-        x, y = spc.to_nm(s), s.y
-        if s.fytype == spc.TRANSMITTANCE:
-            y = _trans(y)
-        o = np.argsort(x)
-        return x[o], to_absorbance(y[o])
+        return _spc_nm(spc.read(path))
     if ext in JCAMP_EXT:
         t = jcamp_type(path)
         if any(k in t for k in ("NMR", "MASS", "INFRARED", "RAMAN")):

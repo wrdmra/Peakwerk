@@ -194,3 +194,29 @@ Rückfragen an den Nutzer lohnen sich nur beim Fallback „reiner Text" und bei 
 - Chromatographie-Referenz: https://github.com/evanyeyeye/rainbow (GPL/LGPL), Thermo-Analyse: https://pytga.readthedocs.io
 - JASCO: https://nirs4all-formats.readthedocs.io/en/latest/formats/jasco-jws.html , https://github.com/vhernandez/jwsProcessor
 - PicoQuant: https://www.cgohlke.com/docs/ptufile/ (BSD-3), https://github.com/harripd/phconvert (MIT)
+
+## Dateien mit mehreren Messungen (Stand Y5)
+
+Öffnet man eine solche Datei von Hand, fragt „Messung wählen“ (PXRD, MS, EPR, OPUS) bzw. eine Liste im Inspektor
+(UV/Vis, HPLC/GC). Die Wahl steht in Sitzung, Projektkopie und „Proben vergleichen“ (PXRD, OPUS, UV/Vis, HPLC/GC).
+Ohne Oberfläche (Messreihe, Übersicht) gilt die erste.
+
+| Format | Mehrere Messungen | Geprüft an |
+|---|---|---|
+| `.xrdml` | jedes `scan` je `xrdMeasurement` | gebaut (echte Datei: ein Scan) |
+| `.brml` | jede `RawData*.xml` und `DataRoute` mit 2θ und Zähler | gebaut aus der echten Datei |
+| `.ras`, `.rasx` | jeder `*RAS_INT_START`-Block bzw. `Data<i>/Profile<i>.txt` | gebaut |
+| MGF, JCAMP-DX MS | jeder `BEGIN IONS`- bzw. `##TITLE`-Block mit Peaktabelle (NTUPLES nicht) | gebaut |
+| EPR BES3T / ESP | `YPTS` bzw. `SSX`×`SSY` Spuren (ESP-2D-Parameter ungeprüft) | gebaut |
+| Bruker OPUS | jeder Absorbanzblock mit Parameterblock (3D-Serien nicht) | gebaut |
+| SPC | Unterspektren: UV/Vis wählbar (höchstens 200); IR und Raman zeigen das erste und nennen die Zahl | gebaut |
+| AIA `.cdf`, Tabellen | zweidimensionales `ordinate_values`; Paare Zeit/Signal (Kopf „time“, „(min)“ …) | gebaut |
+
+`.uxd` und Bruker `.raw` werden weiterhin nicht als Gerätedatei gelesen.
+
+**Abschwächer (PXRD).** `.xrdml`: `<counts>` sind abgeschwächte Impulse und werden mit `beamAttenuationFactors`
+multipliziert, `<intensities>` gelten als korrigiert. `.brml`: Die gespeicherten Werte sind schon mit `AbsorptionFactor`
+multipliziert (an `tests/data` nachgerechnet: Wert/Faktor ganzzahlig an allen 29 Punkten mit 8,3). In beiden Fällen
+σ = √N·Faktor mit N = gezählte Impulse. `.ras`/`.rasx`: Keine Formatbeschreibung sagt, ob die dritte Spalte schon
+angewendet ist; der Faktor wird deshalb nur gemeldet. Quelle für `.xrdml` und `.brml` (Gegenprobe an echten Dateien):
+<https://github.com/yue-here/rietx/blob/main/tests/data/README.md>.
