@@ -43,11 +43,11 @@ def test_nmr_integral_rueckgaengig():
     assert len(v.ds.integrals) == 1
     key, mod = QtCore.Qt.Key.Key_Z, QtCore.Qt.KeyboardModifier.ControlModifier
     QTest.keyClick(QtWidgets.QApplication.focusWidget() or v, key, mod)
-    QTest.keyRelease(QtWidgets.QApplication.focusWidget() or v, key, mod)
+    QTest.keyRelease(QtWidgets.QApplication.focusWidget() or v, key)
     assert v.ds.integrals == []
     key = QtCore.Qt.Key.Key_Y
     QTest.keyClick(QtWidgets.QApplication.focusWidget() or v, key, mod)
-    QTest.keyRelease(QtWidgets.QApplication.focusWidget() or v, key, mod)
+    QTest.keyRelease(QtWidgets.QApplication.focusWidget() or v, key)
     assert len(v.ds.integrals) == 1
     v.vb.mode = "zoom"
     v.close()

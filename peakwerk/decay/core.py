@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from ..ms.core import read_spectrum
+from .. import tabelle
 
 try:  # Fit-Löser aus rust/fit-rs; ohne Build oder mit PEAKWERK_PYTHON_ONLY rechnet scipy
     import fit_rs as _fit_rs
@@ -22,9 +23,24 @@ UNITS = {"ps": 1e-12, "ns": 1e-9, "µs": 1e-6, "ms": 1e-3}
 def load(path) -> tuple[np.ndarray, np.ndarray]:
     """Zeit und Counts (zwei Spalten). Zeiten in s (alle < 1 ms) werden in ns umgerechnet, sonst bleibt die Einheit."""
     t, y = read_spectrum(path)
-    if _is_seconds(t):
+    unit = _head_unit(path)
+    if unit == "s" or not unit and _is_seconds(t):
         t = t * 1e9
     return t, y
+
+
+def _head_unit(path) -> str:
+    """Zeiteinheit aus dem Spaltenkopf („s“, „ms“, „us“, „ns“, „ps“) oder ""."""
+    hx = tabelle.column(tabelle.kopf(path), 0)
+    return hx.unit if hx.q == "time" and hx.unit != "min" else ""
+
+
+def file_unit(path) -> str | None:
+    """Einheit (Schlüssel aus ``UNITS``) der von ``load`` gelieferten Zeiten, wenn die Datei sie nennt."""
+    unit = _head_unit(path)
+    if not unit:
+        return "ns" if in_seconds(path) else None
+    return {"s": "ns", "us": "µs"}.get(unit, unit)
 
 
 def _is_seconds(t: np.ndarray) -> bool:
@@ -33,7 +49,8 @@ def _is_seconds(t: np.ndarray) -> bool:
 
 def in_seconds(path) -> bool:
     """True, wenn ``load`` die Zeiten dieser Datei von s in ns umrechnet."""
-    return _is_seconds(read_spectrum(path)[0])
+    unit = _head_unit(path)
+    return unit == "s" or not unit and _is_seconds(read_spectrum(path)[0])
 
 
 @dataclass

@@ -12,7 +12,7 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
-from .. import ui
+from .. import tabelle, ui
 from ..nmr.view import BLUE, PEAK_C, _fill, _table
 from ..plot import make_plot
 from ..uv import core as uvc
@@ -108,6 +108,7 @@ class PlView(QtWidgets.QWidget, BaselineMixin):
         h = QtWidgets.QFormLayout()
         h.addRow("y-Achse", self.y_axis)
         h.addRow("x-Achse", self.x_axis)
+        h.addRow(ui.auto_button(self))
         side = ui.inspector(
             ui.column(ui.button("Emissionsspektrum öffnen …", self.open_dialog, "CSV/TXT: Wellenlänge (nm), Intensität",
                                 primary=True), self.name),
@@ -189,8 +190,10 @@ class PlView(QtWidgets.QWidget, BaselineMixin):
                 w.setValue(0)
                 w.blockSignals(False)
         self.path = path
+        spalten = tabelle.kopf(path)
+        ui.file_axes(self, *tabelle.axes("pl", spalten))
         self._axes = ()
-        self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.x.min():.0f}–{self.x.max():.0f} nm, {len(self.x)} Punkte") + ui.column_note(path))
+        self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.x.min():.0f}–{self.x.max():.0f} nm, {len(self.x)} Punkte") + ui.column_note(path) + ui.head_note(path, spalten))
         self.analyse()
 
     def set_reference(self, path: Path | None) -> None:
@@ -392,7 +395,6 @@ class PlView(QtWidgets.QWidget, BaselineMixin):
     def restore(self, s: dict, path: Path | None, ref: Path | None = None, ex: Path | None = None) -> None:
         ui.pick(self.x_axis, s.get("x_axis", "nm"))
         ui.pick(self.y_axis, s.get("y_axis", "int"))
-        self.axes_by_user = s.get("axes_by_user", False)
         widgets = [self.solvent, self.standard] + [getattr(self, k) for k in self._NUM]
         for w in widgets:
             w.blockSignals(True)
@@ -406,9 +408,11 @@ class PlView(QtWidgets.QWidget, BaselineMixin):
         # Standard und Anregung der bisherigen Ansicht gehören nicht zur geladenen Sitzung
         self.ref_path = self.ref_xy = self.ex_path = self.ex_xy = None
         self.ref_name.setText("")
+        self.axes_by_user = True  # die gespeicherten Achsen gelten, nicht die der Datei
         if path:
             self.path = None  # die gespeicherten λabs und A(λex) behalten
             self.open_path(path)
+        ui.set_by_user(self, s.get("axes_by_user", False))
         self.restore_baseline(s)
         if ref:
             self.set_reference(ref)

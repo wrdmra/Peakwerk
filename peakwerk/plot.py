@@ -163,6 +163,10 @@ class ClippedAxis(pg.AxisItem):
     limits: tuple[float, float] | None = None
     a, b = 1.0, 0.0  # Beschriftung = a · Plotkoordinate + b (Einheitenwahl; die Daten bleiben unverändert)
 
+    def __init__(self, *args, **kw):
+        super().__init__(*args, **kw)
+        self.setSIPrefixEnableRanges(((0.0, 1e-3), (1e9, float("inf"))))  # sonst steht A = 0,8 als „800 (x0.001)“ da
+
     def affine(self, a: float = 1.0, b: float = 0.0) -> None:
         self.a, self.b = float(a), float(b)
         self.enableAutoSIPrefix(self.a == 1.0 and self.b == 0.0)  # sonst zusätzlich „(x0.001)“ an der Einheit

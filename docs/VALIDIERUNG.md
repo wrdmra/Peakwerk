@@ -592,3 +592,12 @@ Geprüft in `tests/test_achsen.py`; die Umrechnungen ändern nur die Darstellung
   σ(ln d) 0,196, R² 0,997. Kleinste Quadrate ungewichtet über alle 70 Klassen.
 - Grenzen: Die Kurve beschreibt die Klassenanteile des Geräts, sie ist keine eigene Inversion; ihre Parameter haben
   keine angegebene Unsicherheit.
+
+## V9 Achsen aus der Kopfzeile (22. Dezember 2026)
+
+Vergleich gegen main (d181492): alle Leser auf `tests/data` und die privaten Nutzerdateien, 164 Dateien, 517
+erfolgreiche Lesungen; identische Arrays bis auf zwei private UV-Tabellen (Kopf „Wavelength (nm)“), die der
+Raman-Leser jetzt ohne Laserwellenlänge ablehnt, statt nm als cm⁻¹ zu lesen. Künstliche Dateien in anderer Einheit
+(eV, cm⁻¹, %T, K, mW, µs/ms, d, Q) liefern dieselben Werte wie in der Grundeinheit (`tests/test_kopfzeile.py`).
+Kopfformen echter Geräte je Methode sind damit nicht belegt.
+

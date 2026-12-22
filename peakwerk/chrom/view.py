@@ -11,7 +11,7 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from .. import ui
+from .. import tabelle, ui
 from ..nmr.view import BLUE, PEAK_C, _fill, _table
 from ..plot import make_plot
 from . import core, metrics as chrom_metrics, quant
@@ -119,6 +119,7 @@ class ChromView(QtWidgets.QWidget):
         d = QtWidgets.QFormLayout()
         d.addRow("x-Achse", self.x_axis)
         d.addRow("y-Achse", self.y_axis)
+        d.addRow(ui.auto_button(self))
         side = ui.inspector(
             ui.column(ui.button("Chromatogramm öffnen …", self.open_dialog,
                                 "CSV/TXT: Zeit (min oder s), Signal", primary=True), self.name),
@@ -181,6 +182,7 @@ class ChromView(QtWidgets.QWidget):
         self.channel.setCurrentIndex(keep if cols else -1)
         self.channel.blockSignals(False)
         self._form.setRowVisible(self.channel, bool(cols))
+        ui.file_axes(self, *tabelle.axes("chrom", tabelle.kopf(path)))
         self._show_signal()
 
     def _channel_changed(self, _index: int) -> None:
@@ -541,6 +543,6 @@ class ChromView(QtWidgets.QWidget):
                 self.add_overlay(Path(o["path"]), o.get("visible", True), o.get("channel"), quiet=True)
         for combo, key in ((self.x_axis, "x_axis"), (self.y_axis, "y_axis")):
             combo.setCurrentIndex(max(0, combo.findData(s.get(key))))
-        self.axes_by_user = s.get("axes_by_user", False)
+        ui.set_by_user(self, s.get("axes_by_user", False))
         self.analyse()
         self.quant_changed()

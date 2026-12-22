@@ -101,7 +101,8 @@ def test_thermal(tmp_path):
     assert thermal.heat_flow(10.0, 5.0, "W/g") == 2.0 and thermal.heat_flow(10.0, 5.0, "mW") == 10.0
     T = np.linspace(30, 300, 2000)
     q = -5 * peak(T, 150, 10)
-    path = save(tmp_path / "dsc.csv", "Temperature (°C),Time (s),DSC (mW)", T, (T - 30) * 6, q)  # 10 K/min
+    # DSC ohne Einheit: mit Einwaage mW, ohne W/g (mit „mW“ im Kopf siehe test_kopfzeile)
+    path = save(tmp_path / "dsc.csv", "Temperature (°C),Time (s),DSC", T, (T - 30) * 6, q)  # 10 K/min
     v = ThermalView()
     v.open_path(path)
     assert v.y_axis.currentData() == "W/g" and locked(v.y_axis) == {"percent", "mg", "mW"}
