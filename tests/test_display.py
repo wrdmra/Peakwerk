@@ -72,7 +72,9 @@ def _texts(v):
     return [it.toPlainText() for it in v._ann if isinstance(it, pg.TextItem)]
 
 
-def test_nmr_schalter_und_gruppennamen_im_ganzen_spektrum():
+def test_nmr_schalter_und_gruppennamen_im_ganzen_spektrum(monkeypatch):
+    # feste Textbreite: mit der Schrift anderer Tests passen die Namen sonst manchmal direkt an die Signale
+    monkeypatch.setattr("peakwerk.nmr.view.text_px", lambda t: 8 * max(map(len, t.split("\n"))))
     w, v = _nmr()
     v.vb.autoRange()
     v._annotate()
