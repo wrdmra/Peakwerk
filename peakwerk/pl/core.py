@@ -35,6 +35,7 @@ class Standard:
     solvent: str
     phi: float
     n: float
+    note: str = ""  # Herkunft und Streit um den Wert, als Kurzinfo am Standard
 
 
 # Fluoreszenzstandards (Brouwer, Pure Appl. Chem. 2011, 83, 2213)
@@ -43,6 +44,21 @@ STANDARDS = [
     Standard("fluorescein", "0.1 M NaOH", 0.925, 1.334), Standard("rhodamine 6G", "EtOH", 0.95, 1.361),
     Standard("rhodamine 101", "EtOH", 0.913, 1.361), Standard("9,10-diphenylanthracene", "Cyclohexan", 0.97, 1.426),
     Standard("coumarin 153", "EtOH", 0.53, 1.361), Standard("cresyl violet", "MeOH", 0.54, 1.329),
+]
+
+# NIR (neue nur hinten anhängen: die Sitzung speichert den Index)
+_RURACK = ("Rurack, Spieles, Anal. Chem. 2011, 83, 1232: verdünnt in Ethanol, relativ zu Chininsulfat (SRM 936a) "
+           "über Transferstandards. Nur die Zusammenfassung eingesehen; Anregungswellenlänge dort nicht genannt "
+           "(innerhalb der Absorptionsbande anregen). Emission spektral korrigieren.")
+STANDARDS += [
+    Standard("IR-125 (ICG)", "EtOH", 0.132, 1.361, _RURACK + " In DMSO reichen Literaturwerte für ICG von etwa "
+             "0,12 bis 0,21."),
+    Standard("IR-140", "EtOH", 0.167, 1.361, _RURACK),
+    Standard("IR-26", "1,2-Dichlorethan", 0.00048, 1.444,
+             "Umstritten: 0,048 ± 0,002 % (Semonin et al., J. Phys. Chem. Lett. 2010, 1, 2445, absolut), 0,11 % (Hatami "
+             "et al., Nanoscale 2015, 7, 133, absolut), ältere Angaben bis 0,5 %. Gewählt: Semonin. Nur "
+             "Zusammenfassungen eingesehen, Anregungswellenlänge nicht geprüft. Φ damit um mindestens den Faktor 2 "
+             "unsicher."),
 ]
 
 

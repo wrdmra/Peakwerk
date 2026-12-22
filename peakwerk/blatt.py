@@ -114,8 +114,12 @@ def rows(views: dict, why: dict, material: str, override: float = 0.0) -> list[t
     width = pl.fwhm(p.x, p.y, top.nm) if top else None
     add("Emissionsmaximum / nm", top.nm if top else None, ".1f", note)
     add("Halbwertsbreite / nm", width, ".0f", note or ("" if width else tr("Flanke unvollständig")))
-    add("Quantenausbeute ΦF", p.phi if p else None, ".3f",
-        why.get("pl", "") if not p else "" if p.phi is not None else
+    i = p.standard.currentIndex() if p else 0
+    s = pl.STANDARDS[i - 1] if i > 0 else None
+    disputed = tr("Standard {s} ist in der Literatur umstritten (Φ unsicher um mindestens den Faktor 2)"
+                  ).format(s=s.name) if s and s.note.startswith("Umstritten") else ""
+    add("Quantenausbeute ΦF", p.phi if p else None, ".3g" if p and p.phi is not None and p.phi < 0.01 else ".3f",
+        why.get("pl", "") if not p else disputed if p.phi is not None else
         tr("A(λex), Standard, A und F im Reiter Fluoreszenz eintragen und von dort übernehmen"))
     return out
 

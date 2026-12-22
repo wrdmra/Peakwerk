@@ -209,7 +209,7 @@ class ClippedAxis(pg.AxisItem):
         lo, hi = sorted(self.range)
         side = self.orientation in ("left", "right")
         decade = (self.height() if side else self.width()) / max(hi - lo, 1e-9)
-        need = 18 if side else 34  # Platz je Beschriftung in px
+        need = 18 if side else 26  # Platz je Beschriftung in px
         # kleinster Abstand der Beschriftungen in Dekaden: 1–9 → lg(10/9), 1-2-5 → lg 2
         shown = range(1, 10) if decade * 0.0458 >= need else (1, 2, 5) if decade * 0.301 >= need else (1,)
         out = []

@@ -1,4 +1,4 @@
-"""Fenster „Nanopartikel-Blatt“: DLS, UV/Vis, Fluoreszenz und zwei IR-Spektren einer Probe auf einer Seite.
+"""Fenster „Nanopartikel-Blatt“: DLS, UV/Vis, Fluoreszenz, TEM, PXRD, TGA und IR-Spektren einer Probe auf einer Seite.
 
 Jede Quelle ist der gespeicherte Zustand eines Methodenreiters (``state()``). Zum Auswerten lädt ein unsichtbares
 Exemplar des Reiters diesen Zustand, so sind die Werte dieselben wie dort. Zustand: ``window.blatt`` (Sitzung)."""
@@ -13,7 +13,7 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from . import blatt, i18n, ui, vergleich
+from . import blatt, i18n, partikel, tabelle, ui, vergleich
 from .dls import core as dls
 from .dls.view import BAR_C, BAR_EDGE, FIT_C, DlsView
 from .i18n import tr, KeyComboBox
@@ -25,15 +25,20 @@ from .pl.view import PlView
 from .plot import make_plot
 from .uv import core as uv
 from .uv.view import UvView
+from .thermal import core as thermal
+from .thermal.view import ThermalView
 from .vergleich_view import COLORS
+from .xrd import core as xrd
+from .xrd.view import XrdView
 
 # Quelle → (Beschriftung, Reiter-Klasse, Reiterindex im Hauptfenster)
 SLOTS = {"dls": ("DLS", DlsView, 14), "uv": ("UV/Vis", UvView, 3), "pl": ("Fluoreszenz", PlView, 7),
+         "xrd": ("PXRD", XrdView, 6), "tga": ("TGA", ThermalView, 5),
          "ir_frei": ("IR freier Ligand", IrView, 1),
          "ir_vor": ("IR vor dem Ligandenaustausch", IrView, 1),
          "ir_nach": ("IR nach dem Ligandenaustausch", IrView, 1)}
 PLOTS = (("dls", "DLS", "Partikeldurchmesser / nm"), ("uv", "UV/Vis", "λ / nm"), ("tauc", "Tauc", "hν / eV"),
-         ("pl", "Fluoreszenz", "λ / nm"), ("ir", "IR", "Wellenzahl / cm⁻¹"))
+         ("pl", "Fluoreszenz", "λ / nm"), ("ir", "IR", "Wellenzahl / cm⁻¹"), ("tem", "TEM", "Kerndurchmesser / nm"))
 
 
 def load_view(kind: str, state: dict) -> tuple[QtWidgets.QWidget | None, str]:
@@ -48,9 +53,13 @@ def load_view(kind: str, state: dict) -> tuple[QtWidgets.QWidget | None, str]:
             uv.load(path, state.get("spectrum"))
         elif kind == "pl":
             pl.load(path)
+        elif kind == "xrd":
+            xrd.read(path, xrd.ANODES[state.get("anode", "Cu Kα")])
+        elif kind == "tga":
+            thermal.load(path, state.get("segment"))
         else:
             irlib.load(str(path))
-    except (OSError, ValueError, SystemExit) as e:
+    except (OSError, ValueError, KeyError, SystemExit) as e:
         return None, tr(str(e))
     view = SLOTS[kind][1]()
     if kind == "pl":
@@ -108,11 +117,55 @@ class SheetDialog(QtWidgets.QDialog):
         form.addRow("Tauc", self.tauc)
         form.addRow("Material", self.material)
         form.addRow("1. Exziton", self.exciton)
+        self.path_cm = self._spin(self.state, "path_cm", 1.0, 2, 0.01, 10, " cm")
+        self.path_cm.setToolTip(tr("Schichtdicke der Küvette für die Konzentration (Yu 2003)"))
+        form.addRow("Küvette", self.path_cm)
+
+        self.tem_label = ui.muted("")
+        self.tem_label.setWordWrap(True)
+        self.tem_bin = QtWidgets.QDoubleSpinBox(decimals=2, maximum=1000, singleStep=0.1, suffix=" nm")
+        self.tem_bin.setSpecialValueText(tr("automatisch"))
+        self.tem_bin.setKeyboardTracking(False)
+        self.tem_bin.setToolTip(tr("Klassenbreite; automatisch nach Freedman-Diaconis"))
+        self.tem_bin.valueChanged.connect(lambda v: self._tem_set("bin", v))
+        self.tem_curve = KeyComboBox()
+        for key, text in (("gauss", "Gauß"), ("lognormal", "Lognormal"), ("", "keine")):
+            self.tem_curve.addItem(text, key)
+        self.tem_curve.currentIndexChanged.connect(lambda _: self._tem_set("curve", self.tem_curve.currentData()))
+        tem_buttons = QtWidgets.QHBoxLayout()
+        tem_buttons.addWidget(ui.button("Einfügen …", lambda _=False: self.paste_tem()))
+        tem_buttons.addWidget(ui.button("Datei …", lambda _=False: self.open_tem()))
+        tem_buttons.addWidget(ui.button("Leeren", lambda _=False: self.clear_tem()))
+        tem_form = QtWidgets.QFormLayout()
+        tem_form.addRow("Klassenbreite", self.tem_bin)
+        tem_form.addRow("Kurve", self.tem_curve)
+
+        cfg = self.state.get("tga") or {}
+        self.ligand = QtWidgets.QLineEdit(cfg.get("ligand", ""))
+        self.ligand.setPlaceholderText(tr("SMILES oder Summenformel"))
+        self.ligand.editingFinished.connect(lambda: self._tga_set("ligand", self.ligand.text()))
+        tga_form = QtWidgets.QFormLayout()
+        tga_form.addRow("Ligand", self.ligand)
+        for key, text, default, decimals, top, unit, special, tip in (
+                ("lo", "ab", 150.0, 0, 2000, " °C", "", "Darunter zählt der Verlust als Lösungsmittel"),
+                ("hi", "bis", 0.0, 0, 2000, " °C", "Messende", ""),
+                ("rho", "Kerndichte", 0.0, 3, 30, " g/cm³", "aus Material", ""),
+                ("d", "Kerndurchmesser", 0.0, 2, 10000, " nm", "automatisch", "Sonst TEM, sonst Eichkurve"),
+                ("u_d", "u(d)", 0.0, 2, 1000, " nm", "automatisch", ""),
+                ("u_w", "u(Anteil)", 1.0, 1, 50, " %", "", "Unsicherheit des Ligandenanteils in Prozentpunkten"),
+                ("u_rho", "u(ρ)", 0.0, 3, 5, " g/cm³", "", "")):
+            w = self._spin(cfg, key, default, decimals, 0, top, unit, self._tga_set)
+            if special:
+                w.setSpecialValueText(tr(special))
+            w.setToolTip(tr(tip) if tip else "")
+            tga_form.addRow(text, w)
 
         side = ui.inspector(
             ui.Section("Probe", ui.column(self.name, ui.button("DLS, UV/Vis, Fluoreszenz aus den Reitern",
                                                                self.take_all, primary=True))),
             ui.Section("Auswertung", form), *sources,
+            ui.Section("TEM-Durchmesser", ui.column(self.tem_label, tem_buttons, tem_form)),
+            ui.Section("Belegungsdichte (TGA)", tga_form),
             ui.Section("Export", ui.column(ui.button("Blatt als PDF …", self.export_pdf),
                                            ui.button("Tabelle exportieren (CSV) …", self.export_table))))
 
@@ -142,6 +195,7 @@ class SheetDialog(QtWidgets.QDialog):
                 plot.setLabel("left", tr("Anteil / %" if key == "dls" else "Absorption A"))  # DLS: je Gewichtung in _draw
             self.plots[key] = plot
             grid.addWidget(plot, i // 2, i % 2, 1, 2 if key == "ir" else 1)
+        self.grid = grid
 
         split = QtWidgets.QSplitter()
         split.addWidget(left)
@@ -163,6 +217,76 @@ class SheetDialog(QtWidgets.QDialog):
     @property
     def slots(self) -> dict:
         return self.state.setdefault("slots", {})
+
+    def _spin(self, data: dict, key: str, default: float, decimals: int, low: float, top: float, unit: str,
+              setter=None) -> QtWidgets.QDoubleSpinBox:
+        w = QtWidgets.QDoubleSpinBox(decimals=decimals, minimum=low, maximum=top, suffix=unit)
+        w.setValue(data.get(key, default))
+        w.setKeyboardTracking(False)
+        w.valueChanged.connect(lambda v: (setter or self._set)(key, v))
+        return w
+
+    def _tga_set(self, key: str, value) -> None:
+        self.state["tga"] = {**(self.state.get("tga") or {}), key: value}
+        self.refresh()
+
+    # ------------------------------------------------------------ TEM
+
+    def set_tem(self, text: str, name: str = "", unit: str = "nm") -> bool:
+        try:
+            d, info = partikel.parse_tem(text, unit)
+        except ValueError as e:
+            QtWidgets.QMessageBox.warning(self, tr("TEM-Durchmesser"), tr(str(e)))
+            return False
+        old = self.state.get("tem") or {}
+        self.state["tem"] = {**info, "d": d.tolist(), "name": name, "bin": old.get("bin", 0.0),
+                             "curve": old.get("curve", "gauss")}
+        self.refresh()
+        return True
+
+    def paste_tem(self) -> None:
+        box = QtWidgets.QDialog(self)
+        box.setWindowTitle(tr("TEM-Durchmesser einfügen"))
+        edit = QtWidgets.QPlainTextEdit(QtWidgets.QApplication.clipboard().text())
+        unit = QtWidgets.QComboBox()
+        unit.addItems(["nm", "Å", "µm"])
+        buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.StandardButton.Ok |
+                                             QtWidgets.QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(box.accept)
+        buttons.rejected.connect(box.reject)
+        lay = QtWidgets.QVBoxLayout(box)
+        lay.addWidget(QtWidgets.QLabel(tr("Ein Wert je Zeile oder ImageJ-Tabelle mit Kopfzeile")))
+        lay.addWidget(edit)
+        row = QtWidgets.QFormLayout()
+        row.addRow(tr("Einheit, falls der Kopf keine nennt"), unit)
+        lay.addLayout(row)
+        lay.addWidget(buttons)
+        box.resize(420, 420)
+        if box.exec():
+            self.set_tem(edit.toPlainText(), unit=unit.currentText())
+
+    def open_tem(self) -> None:
+        f, _ = QtWidgets.QFileDialog.getOpenFileName(self, tr("TEM-Durchmesser"), ui.settings().value("last_dir", ""),
+                                                     "Tabellen (*.csv *.txt *.tsv *.dat *.xls *.xlsx);;Alle (*)")
+        if f:
+            self.load_tem(Path(f))
+
+    def load_tem(self, path: Path) -> bool:
+        try:
+            text = "\n".join(tabelle.lines(path))
+        except (OSError, ValueError) as e:
+            QtWidgets.QMessageBox.warning(self, tr("TEM-Durchmesser"), tr(str(e)))
+            return False
+        return self.set_tem(text, path.name)
+
+    def clear_tem(self) -> None:
+        self.state.pop("tem", None)
+        self.refresh()
+
+    def _tem_set(self, key: str, value) -> None:
+        if self.state.get("tem"):
+            self.state["tem"] = {**self.state["tem"], key: value}
+            self.refresh()
 
     # ------------------------------------------------------------ Quellen
 
@@ -187,6 +311,8 @@ class SheetDialog(QtWidgets.QDialog):
 
     def _put(self, kind: str, state: dict) -> None:
         state = {k: v for k, v in state.items() if k not in ("overlay", "ex")}
+        if kind == "xrd":  # Referenz und Fit-Dialoge gehören nicht zum Blatt
+            state = {k: v for k, v in state.items() if k not in ("phases", "pawley", "ref")}
         if kind.startswith("ir"):
             state.pop("ref", None)  # Vergleichsspektrum des Reiters gehört nicht zum Blatt
         self.slots[kind] = state
@@ -262,13 +388,42 @@ class SheetDialog(QtWidgets.QDialog):
             self.basis.setCurrentIndex(self.basis.findData(d.basis.currentData()))
         self.basis.blockSignals(False)
         _fill(self.table, [list(r) for r in blatt.rows(self.views, self.why, self.state.get("material", ""),
-                                                       self.state.get("exciton", 0.0))] + self._ligand_rows())
+                                                       self.state.get("exciton", 0.0))]
+              + [list(r) for r in partikel.rows(self.views, self.why, self.state)] + self._ligand_rows())
         # Spalte „Anmerkung“ umbrechen statt aus dem Fenster laufen lassen
         h = self.table.horizontalHeader()
+        for column in (0, 1):
+            h.setSectionResizeMode(column, QtWidgets.QHeaderView.ResizeMode.ResizeToContents)
         h.setSectionResizeMode(2, QtWidgets.QHeaderView.ResizeMode.Stretch)
+        for row in range(self.table.rowCount()):  # lange Anmerkungen auch als Kurzinfo lesbar
+            self.table.item(row, 2).setToolTip(self.table.item(row, 2).text())
         self.table.resizeRowsToContents()
+        most = 4 * self.table.fontMetrics().lineSpacing()  # lange Anmerkungen kürzen: voll in der Kurzinfo und im PDF
+        for row in range(self.table.rowCount()):
+            self.table.setRowHeight(row, min(self.table.rowHeight(row), most))
         self._ir_table()
+        self._tem_widgets()
         self._draw()
+
+    def _tem_widgets(self) -> None:
+        tem = self.state.get("tem") or {}
+        self.tem_label.setText(f"{tem['name'] or tr('eingefügt')}, n = {len(tem['d'])}" if tem else tr("leer"))
+        for w, value in ((self.tem_bin, tem.get("bin", 0.0)), (self.tem_curve, tem.get("curve", "gauss"))):
+            w.blockSignals(True)
+            if w is self.tem_bin:
+                w.setValue(value)
+            else:
+                w.setCurrentIndex(w.findData(value))
+            w.blockSignals(False)
+        # TEM-Diagramm nur mit Daten; das IR-Bild rückt dann neben TEM
+        for key in ("ir", "tem"):
+            self.grid.removeWidget(self.plots[key])
+        self.plots["tem"].setVisible(bool(tem))
+        if tem:
+            self.grid.addWidget(self.plots["tem"], 2, 0)
+            self.grid.addWidget(self.plots["ir"], 2, 1)
+        else:
+            self.grid.addWidget(self.plots["ir"], 2, 0, 1, 2)
 
     def _ligand_rows(self) -> list[list[str]]:
         """Freier Ligand gegen die Probe nach dem Austausch, je Aussage eine Zeile (nur mit beiden Dateien)."""
@@ -337,6 +492,16 @@ class SheetDialog(QtWidgets.QDialog):
                 self.plots["tauc"].plot(xs, t.slope * xs + t.icpt, pen=pg.mkPen(COLORS[1], width=1.3))
         if p := self.views.get("pl"):
             self.plots["pl"].plot(p.x, p.y, pen=pen)
+        if tem := self.state.get("tem"):
+            d = np.asarray(tem["d"], float)
+            edges, counts = partikel.histogram(d, tem.get("bin", 0.0))
+            plot, width = self.plots["tem"], edges[1] - edges[0]
+            plot.addItem(pg.BarGraphItem(x0=edges[:-1], x1=edges[1:], height=counts, brush=BAR_C,
+                                         pen=pg.mkPen(BAR_EDGE, width=0.8)))
+            plot.getPlotItem().showAxis("left")
+            plot.setLabel("left", tr("Anzahl"))
+            if curve := partikel.tem_curve(d, width, tem.get("curve", "gauss")):
+                plot.plot(*curve, pen=pg.mkPen(FIT_C, width=2))
         for i, (_, x, y) in enumerate(self._ir_samples()[0]):
             top = float(np.max(np.abs(y))) or 1.0
             self.plots["ir"].plot(x, y / top + (0.0 if i else 1.1), pen=pg.mkPen(COLORS[i], width=1))  # vor oben
@@ -350,7 +515,10 @@ class SheetDialog(QtWidgets.QDialog):
         return [[t.item(r, c).text() for c in range(t.columnCount())] for r in range(t.rowCount())]
 
     def _files(self) -> list[tuple[str, str]]:
-        return [(tr(SLOTS[k][0]), Path(s["path"]).name) for k, s in self.slots.items() if s.get("path")]
+        out = [(tr(SLOTS[k][0]), Path(s["path"]).name) for k, s in self.slots.items() if s.get("path")]
+        if tem := self.state.get("tem"):
+            out.append((tr("TEM-Durchmesser"), f"{tem.get('name') or tr('eingefügt')} (n = {len(tem['d'])})"))
+        return out
 
     def document(self) -> QtGui.QTextDocument:
         import datetime
