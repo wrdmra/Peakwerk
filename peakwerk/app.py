@@ -324,6 +324,7 @@ class MainWindow(QtWidgets.QMainWindow):
                                "Noch keine Daten.\nDatei hierher ziehen oder „Öffnen …“ oben rechts.")
         uv = self.views[3]
         self.views[7].absorption = lambda: (uv.x, uv.y) if len(uv.x) else None
+        self.views[7].absorption_info = lambda: (uv.path.name if uv.path else "", uv.d.value(), uv.km.isChecked())
         self.views[12].absorption = self.views[7].absorption
         self.views[13].expected = self._formula
         ir = self.views[1]

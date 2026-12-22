@@ -478,6 +478,12 @@ FIDs werden wie bei Bruker verarbeitet (Fensterfunktion, Fourier-Transformation,
 werden abgelehnt.
 „Zuletzt geöffnet“ merkt sich die letzten zehn Ordner/Dateien.
 
+## Spektren verrechnen (UV/Vis, Fluoreszenz, Raman)
+
+„Verrechnen …“: Probe − Faktor × Leerprobe/Lösungsmittel (nur gemeinsamer Bereich, Faktor per Regler oder Vorschlag aus gewähltem Bereich),
+UV/Vis zusätzlich Streuuntergrund A = a·λ⁻ⁿ (0 ≤ n ≤ 4), Fluoreszenz innerer Filter F·10^((A_ex+A_em)/2) (1-cm-Küvette, 90°) und
+Raman-Lage des Lösungsmittels. Reihenfolge: Referenz, Streuung, innerer Filter, Basislinie; Rezept in Sitzung und PDF, die Datei bleibt unverändert.
+
 ## Gemeinsame Basislinie und Bandenentfaltung
 
 IR, Raman, UV/Vis, Fluoreszenz und PXRD bieten „Basislinie …“ mit Vorschau für arPLS, iterative

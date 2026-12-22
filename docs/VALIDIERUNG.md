@@ -619,3 +619,19 @@ acht stärksten je Spektrum beschränkt.
 - Grenzen: Auflösung fest 4 cm⁻¹; Schwellen 200/110 cm⁻¹ für Δν sind Richtwerte; ν(as)/ν(s) nach der stärksten Bande, bei zwei
   ähnlich starken Kandidaten keine Aussage zur Bindungsart.
 - Beschriftung: Kurve und Text schneiden sich in %T und Absorption nicht (ganzes Spektrum, Ausschnitt, verkleinertes Fenster).
+
+## W5 Spektren verrechnen (22. Dezember 2026)
+
+- Künstliche Spektren (`tests/test_verrechnen.py`): Faktor 0,62 aus verrauschtem Spektrum (σ 0,002) innerhalb 4 Standardabweichungen;
+  n = 2,3 und 1,1 (mit Versatz) innerhalb max(4 σ; 0,02), n = 4 innerhalb 0,05; Innerer-Filter-Faktor 10^((0,3+0,1)/2) auf 0,1 %.
+- Echte UV/Vis-Dateien (zwei Lösungsmittel, nur gelesen): zwei Konzentrationen derselben Datei gegeneinander, Faktor aus 300–500 nm:
+  k = 0,4131 ± 0,0003 (größter Rest 0,009 von A = 0,57) und k = 0,854 ± 0,002 (größter Rest 0,046 von A = 0,85).
+  Streuanpassung 600–800 nm bei messbarem Untergrund: n ≈ 1,0–1,5 (plausibel für Teilchen nicht viel kleiner als λ). Mit konstantem
+  Versatz schwankt n zwischen 0 und 4: n und Versatz sind an solchen Daten nicht trennbar, die statistische Unsicherheit unterschätzt das.
+  Bei sehr verdünnten Spektren (A < 0,1) warnt die Anpassung (Struktur größer als Rauschen). Gesättigte Bereiche werden markiert.
+- Nicht geprüft: echte Leerprobe, echte Fluoreszenz- und Raman-Messungen (keine Dateien), innerer Filter gegen eine Verdünnungsreihe.
+- Formeln und Grenzen: Lakowicz, Principles of Fluorescence Spectroscopy, 3. Aufl., Kap. 2.8; Grenze A ≈ 0,7 nach Panigrahi und Mishra,
+  J. Photochem. Photobiol. C 2019, 41, 100318 (zitiert in PMC10483458, Original nicht eingesehen); n ≤ 4 nach Rayleigh
+  (Bohren und Huffman 1983, nicht nachgeschlagen); Lösungsmittellinien nach McCreery (Raman-Shift-Standards), Bereiche nach Socrates
+  (nicht nachgeschlagen).
+

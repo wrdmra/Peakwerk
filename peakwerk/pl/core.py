@@ -82,10 +82,13 @@ def stokes(abs_nm: float, em_nm: float) -> float:
     return 1e7 / abs_nm - 1e7 / em_nm
 
 
-def quantum_yield(f: float, a: float, n: float, f_ref: float, a_ref: float, n_ref: float, phi_ref: float) -> float:
+def quantum_yield(f: float, a: float, n: float, f_ref: float, a_ref: float, n_ref: float, phi_ref: float,
+                  corrected: bool = False) -> float:
     """Relative Methode: Φ = Φref · (F/Fref) · (fref/f) · (n²/nref²) mit der Absorptanz f = 1 − 10^−A
-    (genauer als A selbst; bei A ≤ 0,1 praktisch gleich)."""
-    return phi_ref * (f / f_ref) * ((1 - 10 ** -a_ref) / (1 - 10 ** -a)) * (n / n_ref) ** 2
+    (genauer als A selbst; bei A ≤ 0,1 praktisch gleich). ``corrected``: f ist innerfilterkorrigiert und damit
+    proportional zu A; dann gilt für die Probe A·ln 10 statt 1 − 10^−A (sonst wäre die Anregung doppelt korrigiert)."""
+    sample = a * np.log(10) if corrected else 1 - 10 ** -a
+    return float(phi_ref * (f / f_ref) * ((1 - 10 ** -a_ref) / sample) * (n / n_ref) ** 2)
 
 
 def _g(x: np.ndarray, mu: float, s1: float, s2: float) -> np.ndarray:

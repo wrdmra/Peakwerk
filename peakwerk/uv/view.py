@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ..baseline_dialog import BaselineMixin
+from ..verrechnen_view import CorrectionMixin
 from ..i18n import tr, KeyComboBox
 
 from pathlib import Path
@@ -21,7 +21,7 @@ from . import core
 EPS_NEEDS = "ε braucht Konzentration und Schichtdicke (bei diffuser Reflexion nicht bestimmbar)"
 
 
-class UvView(QtWidgets.QWidget, BaselineMixin):
+class UvView(QtWidgets.QWidget, CorrectionMixin):
     title = "UV/Vis"
 
     def __init__(self) -> None:
@@ -50,6 +50,7 @@ class UvView(QtWidgets.QWidget, BaselineMixin):
         self.plot.getPlotItem().showAxis("left")
         self.plot.setLabel("left", tr("Absorption A"))
         self.curve = self.plot.plot([], [], pen=pg.mkPen(BLUE, width=1.4))
+        self.init_calc()
 
         self.name = QtWidgets.QLabel("Kein Spektrum geladen.")
         self.name.setObjectName("infoCard")
@@ -84,6 +85,7 @@ class UvView(QtWidgets.QWidget, BaselineMixin):
         self.km.setToolTip(tr("Festkörper: Datei enthält Reflexion in %; F(R) = (1−R)²/2R statt Absorption"))
         self.gap_mode.currentIndexChanged.connect(lambda _: self._tauc_reset())
         self.km.toggled.connect(lambda _: self._tauc_reset())
+        self.km.toggled.connect(lambda _: self.recompute())
         self._tauc_range: tuple[float, float] | None = None  # None = automatisch
         self.tauc_res: core.Tauc | None = None
         self.tauc_plot = pg.PlotWidget()
@@ -115,6 +117,8 @@ class UvView(QtWidgets.QWidget, BaselineMixin):
         f.addRow(ui.button(tr("Zur Kalibriergeraden hinzufügen"), self.calibration_prompt))
         f.addRow(ui.button("Peakanpassung …", self.open_peakfit, "Banden mit Voigt/Gauß/Lorentz anpassen"))
         f.addRow(self.baseline_buttons())
+        f.addRow(ui.button("Verrechnen …", self.open_calc,
+                           "Leerprobe/Lösungsmittel und Streuuntergrund abziehen; die Datei bleibt unverändert"))
         f.addRow("Bandlücke", self.gap_mode)
         f.addRow(self.km)
         f.addRow(ui.button("Tauc-Bereich automatisch", self._tauc_reset, "Gezogenen Fitbereich verwerfen"))
@@ -133,7 +137,7 @@ class UvView(QtWidgets.QWidget, BaselineMixin):
         self.gap = ui.Hint()
         self.axis_note = ui.Hint()
         self.metrics = ui.Metrics()
-        bottom = ui.column(self.metrics, self.table, self.axis_note, self.sat, self.gap, ui.exp_card(self.line_edit, self.exp_line),
+        bottom = ui.column(self.metrics, self.table, self.axis_note, self.sat, self.calc_hint, self.gap, ui.exp_card(self.line_edit, self.exp_line),
             margins=(0, 6, 0, 0))
 
         self.vsplit = vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
@@ -281,6 +285,15 @@ class UvView(QtWidgets.QWidget, BaselineMixin):
         self.vb.setXRange(float(ends.min()), float(ends.max()), padding=0)
         self._fit_y()
 
+    def load_reference(self, path: Path, name: str):
+        return core.load(path, name or None)
+
+    def reference_names(self, path: Path) -> list[str]:
+        return [n for n, _, _ in core.spectra(path)]
+
+    def calc_blocked(self) -> str:
+        return "Verrechnen nur in Absorption, nicht bei diffuser Reflexion." if self.km.isChecked() else ""
+
     def open_peakfit(self) -> None:
         from ..peakfit_view import open_peakfit
 
@@ -336,6 +349,7 @@ class UvView(QtWidgets.QWidget, BaselineMixin):
             t.setPos(*map(float, self.plot_xy(b.nm, b.a)))
             self.plot.addItem(t, ignoreBounds=True)
             self._marks.append(t)
+        self.draw_calc()
         self._fit_axes()
 
     def _fit_axes(self) -> None:
@@ -417,6 +431,7 @@ class UvView(QtWidgets.QWidget, BaselineMixin):
             f"<p>{html.escape(self.metrics.text())}</p>" if self.bands else "",
             f"<p>{html.escape(tr(self.gap.text()))}</p>" if self.gap.text() else "",
             f"<p>{html.escape(tr(self.sat.text()))}</p>" if self.sat.text() else "",
+            "".join(f"<p>{html.escape(line)}</p>" for line in self.calc_lines()),
         ]), self.path.name if self.path else "UV/Vis")
 
     def add_calibration_point(self, concentration, wavelength, unit):
@@ -470,9 +485,9 @@ class UvView(QtWidgets.QWidget, BaselineMixin):
                 "calibration_points": self.calibration_points, "calibration_unit": self.calibration_unit,
                 "calibration_nm": self.calibration_nm,
                 "x_axis": self.x_axis.currentData(), "y_axis": self.y_axis.currentData(),
-                "axes_by_user": self.axes_by_user}
+                "axes_by_user": self.axes_by_user, **self.calc_state()}
 
-    def restore(self, s: dict, path: Path | None) -> None:
+    def restore(self, s: dict, path: Path | None, blank: Path | None = None) -> None:
         self.calibration_points = s.get('calibration_points', [])
         self.calibration_unit = s.get('calibration_unit', 'µmol/L')
         self.calibration_nm = s.get('calibration_nm')
@@ -500,5 +515,6 @@ class UvView(QtWidgets.QWidget, BaselineMixin):
                                  else QtCore.Qt.CheckState.Unchecked)
         ui.set_by_user(self, s.get("axes_by_user", False))  # nach open_path: die Sitzung hat das letzte Wort
         self._tauc_range = tuple(s["tauc_range"]) if s.get("tauc_range") else None
+        self.restore_calc(s, blank)
         self.restore_baseline(s)
         self.analyse()
