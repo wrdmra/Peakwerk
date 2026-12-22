@@ -35,6 +35,10 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
         self.ref_cell = None
         self.ref_spacegroup = None
         self._autoindex_dialog = None
+        self._phase_dialog = None
+        self._refine_dialog = None
+        self.phase_state: dict = {}
+        self.pawley_state: dict = {}
         self.ref: list[core.Reflex] = []
         self.matches: list[core.Match] = []
         self.extra: list[core.Reflex] = []
@@ -75,6 +79,8 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
         f.addRow(ui.button(tr('Entfalten …'), self.open_deconvolution))
         f.addRow(ui.button("Elementarzelle …", self.cell_dialog))
         f.addRow(ui.button("Zelle bestimmen …", self.autoindex_dialog))
+        f.addRow(ui.button("Phasen suchen …", self.phase_dialog, "Gegen eigene CIF-Sammlung, auch Gemische"))
+        f.addRow(ui.button("Zelle verfeinern …", self.refine_dialog, "Ganzprofilanpassung (Pawley) mit Unsicherheiten"))
         self.ref_name = ui.muted("Keine Referenz.")
         self.ref_name.setWordWrap(True)
         g = QtWidgets.QFormLayout()
@@ -147,6 +153,10 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
         self.reset_baseline()
         self.path = path
         self.wh_selection = None
+        # Ergebnisse der vorigen Messung nicht stehen lassen; die Sucheinstellungen bleiben
+        self.phase_state = {k: v for k, v in self.phase_state.items() if k in ("folder", "cod", "tol", "shift", "min_rel")}
+        self.pawley_state = {}
+        self._refresh_fit_dialogs()
         self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>2θ {self.tt.min():.1f}–{self.tt.max():.1f}°, {len(self.tt)} Punkte"))
         self.curve.setData(self.tt, self.y)
         if self._ref_is_cif():
@@ -251,6 +261,28 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
         self._autoindex_dialog.show()
         self._autoindex_dialog.raise_()
         return self._autoindex_dialog
+
+    def phase_dialog(self):
+        from .fit_views import PhaseDialog
+        if self._phase_dialog is None:
+            self._phase_dialog = PhaseDialog(self)
+        self._phase_dialog.show()
+        self._phase_dialog.raise_()
+        return self._phase_dialog
+
+    def refine_dialog(self):
+        from .fit_views import RefineDialog
+        if self._refine_dialog is None:
+            self._refine_dialog = RefineDialog(self)
+        self._refine_dialog.show()
+        self._refine_dialog.raise_()
+        return self._refine_dialog
+
+    def _refresh_fit_dialogs(self) -> None:
+        for dialog in (self._phase_dialog, self._refine_dialog):
+            if dialog is not None:
+                dialog.cancel()
+                dialog.show_state()
 
     def _refresh_hkl(self) -> None:
         with QtCore.QSignalBlocker(self.table):
@@ -386,7 +418,8 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
         return {"baseline_config": self.baseline_config, "deconvolution": self.deconvolution_config, "path": str(self.path) if self.path else None, "ref": str(self.ref_path) if self.ref_path else None,
                 "anode": self.anode.currentText(), "min_rel": self.min_rel.value(), "instr": self.instr.value(),
                 "k": self.k.value(), "tol": self.tol.value(), "wh_selection": self.wh_selection,
-                "cell": list(self.cell) if self.cell is not None else None, "spacegroup": self.spacegroup}
+                "cell": list(self.cell) if self.cell is not None else None, "spacegroup": self.spacegroup,
+                "phases": self.phase_state, "pawley": self.pawley_state}
 
     def restore(self, s: dict, path: Path | None, ref: Path | None = None) -> None:
         for w, key, default in ((self.min_rel, "min_rel", 2.0), (self.instr, "instr", 0.0), (self.k, "k", 0.9),
@@ -406,3 +439,6 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
             self.analyse()
         if ref:
             self.set_reference(ref)
+        self.phase_state = dict(s.get("phases") or {})
+        self.pawley_state = dict(s.get("pawley") or {})
+        self._refresh_fit_dialogs()
