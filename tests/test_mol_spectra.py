@@ -247,17 +247,9 @@ def test_ibuprofen_panel_mit_echter_messung():
     assert panel.pages["1H"].annotation_svg == ""
 
 
-def test_spektren_zeigen_zugeordnete_verschiebungen_am_molekuel(monkeypatch):
-    from rdkit.Chem.Draw import rdMolDraw2D
+def test_spektren_zeigen_zugeordnete_verschiebungen_am_molekuel():
+    import re
 
-    original = rdMolDraw2D.PrepareAndDrawMolecule
-    notes = []
-
-    def capture(drawer, mol, *args, **kwargs):
-        notes.append([a.GetProp("atomNote") if a.HasProp("atomNote") else None for a in mol.GetAtoms()])
-        return original(drawer, mol, *args, **kwargs)
-
-    monkeypatch.setattr(rdMolDraw2D, "PrepareAndDrawMolecule", capture)
     QApplication.instance() or QApplication([])
     panel = SpectraPanel()
     panel.set_molecule(_mol("c1ccccc1"))
@@ -266,18 +258,18 @@ def test_spektren_zeigen_zugeordnete_verschiebungen_am_molekuel(monkeypatch):
         page = panel.pages[nucleus]
         assert page.structure is not None
         assert page.annotation_svg.startswith("<?xml")
-        assert "class='note'" in page.annotation_svg
+        assert page.annotation_svg.count("<text class='label-") == 6
         assert page.structure.renderer().aspectRatioMode() == Qt.AspectRatioMode.KeepAspectRatio
         assert len(panel.signals[nucleus][0].atoms) == 6
     assert panel.pages["MS"].structure is None
-    assert len(notes) == 2
-    assert notes[1] == ["128,5"] * 6
+    assert panel.pages["13C"].annotation_svg.count(">128,5</text>") == 6
     molecule = _mol("NC(CO)c1ccccc1")
     panel.set_molecule(molecule)
-    for nucleus, captured, decimals in (("1H", notes[-2], 2), ("13C", notes[-1], 1)):
+    for nucleus, decimals in (("1H", 2), ("13C", 1)):
+        captured = dict(re.findall(r"<text class='label-(\d+)'[^>]*>([^<]*)</text>", panel.pages[nucleus].annotation_svg))
         for signal in panel.signals[nucleus]:
             expected = f"{signal.delta:.{decimals}f}".replace(".", ",")
-            assert all(expected in captured[atom].split(" / ") for atom in signal.atoms)
+            assert all(expected in captured[str(atom)].split(" / ") for atom in signal.atoms)
         # Ein erneutes Laden darf die proportionale Darstellung nicht zurücksetzen.
         assert panel.pages[nucleus].structure.renderer().aspectRatioMode() == Qt.AspectRatioMode.KeepAspectRatio
 
@@ -294,3 +286,28 @@ def test_ir_carbonylarten_und_ionen():
     assert not any(b["detail"] == "Aldehyd" for b in spectra.ir_bands(core.resolve("CN(C)C=O")[0]))
     pat = spectra.ms_pattern(core.resolve("C[N+](C)(C)C")[0])
     assert list(pat) == ["[M]+"] and abs(pat["[M]+"][0][0] - 74.0964) < 0.001
+
+
+def test_zahlen_am_molekuel_gleichmaessig():
+    """Jede Zahl steht waagerecht, gleich weit vom Atom und berührt weder Bindungen noch andere Zahlen."""
+    import re
+
+    from rdkit import Chem
+
+    from peakwerk.mol import depict
+
+    def gap(a, b):
+        return max(max(a[0] - b[2], b[0] - a[2], 0), max(a[1] - b[3], b[1] - a[3], 0))
+
+    for smi in ("C=CC(C)c1ccccc1", "CC(=O)Oc1ccccc1C(=O)O", "CC12CCC3C(CCC4=CC(=O)CCC34C)C1CCC2O"):
+        mol = Chem.MolFromSmiles(smi)
+        svg = depict.labelled(mol, {i: "128,4" for i in range(mol.GetNumAtoms())})
+        symbols, bonds = depict._drawn(svg)
+        found = re.findall(r"<text class='label-(\d+)' x='([\d.-]+)' y='([\d.-]+)'", svg)
+        assert len(found) == mol.GetNumAtoms() and "rotate" not in svg
+        boxes = [depict._text_box("128,4", float(x), float(y) - 0.36 * depict.FONT) for _, x, y in found]
+        assert all(gap(b, o) > 1 for b in boxes for o in bonds + list(symbols.values()))
+        assert all(gap(a, b) > 1 for i, a in enumerate(boxes) for b in boxes[:i])
+        for (i, _, _), b in zip(found, boxes):  # nächster Strich bzw. eigenes Symbol: überall fast gleich nah
+            near = min(gap(b, o) for o in ([symbols[int(i)]] if int(i) in symbols else bonds))
+            assert near < 8
