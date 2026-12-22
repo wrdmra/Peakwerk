@@ -164,7 +164,7 @@ def test_signal_table_shows_assignment():
     col = {t.horizontalHeaderItem(c).text(): c for c in range(t.columnCount())}
     frag = [t.item(r, col["Fragment"]).text() for r in range(t.rowCount())]
     env = [t.item(r, col["Strukturumgebung"]).text() for r in range(t.rowCount())]
-    assert "Isobutyl" in frag and "CH3–CH" in frag
+    assert "Isobutyl" in frag and "CH3-CH" in frag
     assert all(e and e != "—" for e in env)
     assert t.item(0, col["Strukturumgebung"]).foreground().color().name() == "#1e8449"  # passt: grün
     # Auswahl markiert das Signal im Spektrum

@@ -941,7 +941,7 @@ class NmrView(QtWidgets.QWidget):
             names: dict[int, list[str]] = {}
             for f in frags:
                 for i in f.mult_indices:
-                    names.setdefault(i, []).append(f.name)
+                    names.setdefault(i, []).append(self._short(f))
             ks = sorted((k for k in range(len(ds.mults)) if ds.mults[k].lo <= hi and ds.mults[k].hi >= lo),
                         key=lambda k: -ds.mults[k].center)
             ybr = row - (self.MULT_H - 6) * py
@@ -1163,7 +1163,7 @@ class NmrView(QtWidgets.QWidget):
         names: dict[int, list[str]] = {}
         for f in self._frags:
             for i in f.mult_indices:
-                names.setdefault(i, []).append(f.name)
+                names.setdefault(i, []).append(self._short(f))
         foreign = core.impurities(s, ds.mults) if ds.mults else {}
         tol = 0.02 if s.nucleus == "1H" else 0.3
         if ds.mults:
@@ -1357,6 +1357,10 @@ class NmrView(QtWidgets.QWidget):
                                    "; ".join(gruppen.text(e) for e in g.evidence)
                                    + (f" ({tr('möglich')})" if g.confidence == "possible" else ""))
                 for g in res.found if g.h]
+
+    @staticmethod
+    def _short(f: fragments.Fragment) -> str:
+        return gruppen.short(f.name, f.evidence.endswith(f"({tr('möglich')})"))
 
     def _frag_mark(self, item: QtWidgets.QTableWidgetItem) -> None:
         if self.ds and item.row() < len(self._frags):

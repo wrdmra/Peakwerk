@@ -85,7 +85,8 @@ def h_peaks(mults: list, spec=None, calibrated: bool = True) -> tuple[list, list
                 continue
             if any(abs(c - x) <= 0.03 for x in water):
                 continue
-        if k in foreign and (m.integral < 0.2 * top if top else (m.nh or 0) < 0.7):
+        # nur klar unterstöchiometrisch: ein echtes 1H neben 6H kann zufällig bei Ethanol oder THF liegen
+        if k in foreign and (m.nh < 0.7 if m.nh is not None else m.integral < 0.05 * top):
             continue
         mult = "br s" if broad else m.kind
         nh = None if m.nh is None else float(round(m.nh)) if abs(m.nh - round(m.nh)) < 0.25 else float(m.nh)
@@ -363,6 +364,13 @@ _PATTERNS = sorted(
     ((re.compile("".join(re.escape(part) if k % 2 == 0 else "(.+?)"
                          for k, part in enumerate(re.split(r"\{(\d)\}", en)))), de)
      for en, de in _DE.items() if "{" in en), key=lambda p: -len(p[0].pattern))
+
+
+def short(name: str, possible: bool = False) -> str:
+    """Kurzer Name für Beschriftungen im Spektrum: „para-Benzol“, „Isobutyl“; nur Mögliches mit Fragezeichen."""
+    name = re.sub(r"^1,\d-disubstituiertes \((\w+)\) Benzol.*|^1,\d-disubstituted \((\w+)\) (benzene).*",
+                  lambda m: f"{m[1]}-Benzol" if m[1] else f"{m[2]}-benzene", name)
+    return re.split(r" \(| zwischen | between | an C| on C| next to |, ", name)[0] + ("?" if possible else "")
 
 
 def text(s: str) -> str:
