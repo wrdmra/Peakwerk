@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from ..i18n import tr
 from .. import chem
 from .core import _SPINS, Multiplet
 
@@ -37,10 +38,10 @@ class Result:
     def summary(self) -> str:
         found = sum(r.ppm is not None for r in self.rows)
         if self.nucleus == "13C":
-            return f"{found} von {len(self.rows)} Umgebungen gefunden, {len(self.extra)} Signal(e) übrig"
-        return (f"{found} von {len(self.rows)} Umgebungen gefunden, {len(self.extra)} Signal(e) übrig; "
-                f"H gemessen {self.h_measured:.1f}, erwartet {self.h_visible} sichtbar "
-                f"+ {self.h_expected - self.h_visible} austauschbar = {self.h_expected}")
+            return tr("{f} von {n} Umgebungen gefunden, {x} Signal(e) übrig").format(f=found, n=len(self.rows), x=len(self.extra))
+        return tr("{f} von {n} Umgebungen gefunden, {x} Signal(e) übrig; H gemessen {m}, erwartet {v} sichtbar + {a} "
+                  "austauschbar = {e}").format(f=found, n=len(self.rows), x=len(self.extra), m=f"{self.h_measured:.1f}",
+                                               v=self.h_visible, a=self.h_expected - self.h_visible, e=self.h_expected)
 
 
 def _assign(envs: list[chem.Env], pos: list[float], cost) -> list[tuple[int, int]]:
@@ -86,7 +87,7 @@ def match_h(mol: chem.Mol, mults: list[Multiplet]) -> Result:
         rows[i] = Row(e, m.center, m.nh, h_ok, _split_note(e, m) + ("" if h_ok else f" H {m.nh:.1f} statt {e.n}"))
     for r in rows:
         if r.ppm is None and r.env.exchangeable:
-            r.note = "austauschbar, evtl. nicht sichtbar"
+            r.note = tr("austauschbar, evtl. nicht sichtbar")
     a = mol.atoms
     return Result("1H", rows, [m.center for k, m in enumerate(mults) if k not in used], sum(x.h for x in a),
                   sum(x.h for x in a if x.el == "C"), sum(m.nh or 0 for m in mults))

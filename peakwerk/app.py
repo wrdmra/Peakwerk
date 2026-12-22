@@ -190,6 +190,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.substance_path = Path(local) / "substanzen.sqlite3"
         self.sample: dict = {}  # Ausbeute, Aussehen, Smp., Rf für die Charakterisierung
         m = self.menu = QtWidgets.QMenu("Datei", self)
+        self.search_action = m.addAction("Befehl suchen …", self.command_search, QtGui.QKeySequence("Ctrl+F"))
         o = m.addMenu("Spektrum öffnen")
         o.addAction("Molekül (Molfile/SDF) öffnen …", lambda: self._show(MolView).open_dialog())
         o.addAction("NMR öffnen …", lambda: self._show(NmrView).open_dialog(), QtGui.QKeySequence.StandardKey.Open)
@@ -269,6 +270,7 @@ class MainWindow(QtWidgets.QMainWindow):
         hi = m.addMenu("Hilfe")
         hi.addAction("Kurzhilfe zur Methode", self.show_help, QtGui.QKeySequence("F1"))
         hi.addAction("Bedienung", self._help, QtGui.QKeySequence("Shift+F1"))
+        hi.addAction("Beispiel öffnen", self.open_example)
         hi.addAction("Fehlerprotokoll öffnen", self.open_error_log)
         self.update_action = hi.addAction("Beim Start auf neue Version prüfen")
         self.update_action.setCheckable(True)
@@ -545,6 +547,7 @@ class MainWindow(QtWidgets.QMainWindow):
         head.setObjectName("paneTitle")
         box = ui.column(head, self.start_empty, self.start_list,
                         ui.row(ui.button("Auswertung öffnen …", self.load_dialog, "Gespeicherte Auswertung (.aprog)"),
+                               ui.button("Beispiel öffnen", self.open_example, "Mitgelieferte Messung: ¹H-NMR von Epicatechin"),
                                ui.muted("Strg+1 bis 9: Methode wählen · Strg+0: diese Seite"), stretch_last=True),
                         margins=(28, 20, 28, 20))
         box.setMaximumWidth(860)
@@ -570,6 +573,15 @@ class MainWindow(QtWidgets.QMainWindow):
             self.start_list.addItem(it)
         self.start_empty.setVisible(not self.start_list.count())
         self.start_list.setVisible(bool(self.start_list.count()))
+
+    def command_search(self) -> None:
+        """Strg+F: Befehle, Methoden und zuletzt geöffnete Dateien tippen statt suchen."""
+        from . import cmdsearch_view
+
+        dlg = cmdsearch_view.CommandSearch(self, cmdsearch_view.entries(self, self.search_action))
+        if dlg.exec() and dlg.chosen:
+            dlg.chosen.run()
+        dlg.deleteLater()
 
     def show_start(self) -> None:
         self._fill_start()
@@ -643,7 +655,13 @@ class MainWindow(QtWidgets.QMainWindow):
         if f:
             self.load(Path(f))
 
-    def load(self, p: Path, *, recovery=False) -> bool:
+    def open_example(self) -> None:
+        """Mitgelieferte echte Messung samt Molekül (Herkunft: ``beispiel/QUELLE.md``)."""
+        if self.load(Path(__file__).parent / "beispiel" / "Beispiel.aprog", example=True):
+            self.statusBar().showMessage(tr("Beispiel: ¹H-NMR von Epicatechin (nmrXiv P33, CC0 1.0). "
+                                            "Zum Behalten unter eigenem Namen speichern."), 15000)
+
+    def load(self, p: Path, *, recovery=False, example=False) -> bool:
         if not self._confirm_changes("Vor dem Öffnen speichern?"):
             return False
         choices = self._reassign(session.external_references(p), "liegt außerhalb der Projektkopie (ältere Version).",
@@ -660,9 +678,9 @@ class MainWindow(QtWidgets.QMainWindow):
         finally:
             QtWidgets.QApplication.restoreOverrideCursor()
         self._clear_backup()
-        self.session_path = None if errors or recovery else p
+        self.session_path = None if errors or recovery or example else p  # nie in den Beispielordner speichern
         self._saved = None if recovery else self._state()
-        if not recovery:
+        if not (recovery or example):
             self._remember(p)
         title = "Wiederhergestellt – bitte speichern" if recovery else p.name
         self.setWindowTitle(tr(f"Peakwerk {__version__} – {title}"))
@@ -1085,7 +1103,7 @@ class MainWindow(QtWidgets.QMainWindow):
         use = self.belongs
         groups = ir.res["groups"] if ir.res and use(ir) else None
         smiles = nmr.smiles.text().strip() or ir.smiles.text().strip()
-        skipped = "".join(f"\n{'Vergleichsdaten' if x.endswith('(Referenz)') else 'Nicht verwendet'}: {x}"
+        skipped = "".join(f"\n{tr('Vergleichsdaten' if x.endswith('(Referenz)') else 'Nicht verwendet')}: {x}"
                           for x in self.excluded())
         return crosscheck.report(crosscheck.check(
             d1[0].mults if d1 else None, [p.ppm for p in core.drop_solvent(d13[0].spec, d13[0].peaks)] if d13 else None,
@@ -1303,7 +1321,7 @@ class MainWindow(QtWidgets.QMainWindow):
         return self._series
 
     def crosscheck(self) -> None:
-        QtWidgets.QMessageBox.information(self, tr("Probe gesamt prüfen"), tr(self.crosscheck_text()))
+        QtWidgets.QMessageBox.information(self, tr("Probe gesamt prüfen"), self.crosscheck_text())
 
     def batch(self, folder: Path | None = None, out: Path | None = None) -> int:
         """Alle 1D-Experimente eines Datenordners auswerten und als CSV speichern; gibt die Zeilenzahl zurück."""

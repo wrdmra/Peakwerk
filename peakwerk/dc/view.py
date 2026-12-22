@@ -11,6 +11,7 @@ from PySide6 import QtGui, QtWidgets
 
 from .. import ui
 from ..nmr.view import _fill, _table
+from ..marks import marked
 from . import core
 
 
@@ -127,6 +128,7 @@ class DcView(QtWidgets.QWidget):
         for i, a in enumerate(self.alternatives):
             color = {"gut": "#d9ead3", "eingeschränkt": "#fff2cc", "unsicher": "#fce5cd"}[a.rating]
             item = self.table.item(i, 9)
+            item.setText(marked(item.text(), {"gut": "ok", "eingeschränkt": "warn", "unsicher": "bad"}[a.rating]))
             item.setBackground(QtGui.QColor(color))
             item.setForeground(QtGui.QColor("#252525"))
             self.table.item(i, 10).setToolTip(rows[i][10])

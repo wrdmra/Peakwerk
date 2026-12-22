@@ -100,7 +100,9 @@ def test_gui_library_and_session(tmp_path):
     d.table.selectRow(1)
     assert d.results[1].name in d.details.toPlainText()
     d.table.selectRow(0)  # Übersicht: Widersprüche zuerst, Doppelklick springt zum Signal
-    statuses = [d.findings.item(i, 0).text() for i in range(d.findings.rowCount())]
+    signs, statuses = zip(*(d.findings.item(i, 0).text().split(" ", 1) for i in range(d.findings.rowCount())))
+    assert all(sign == {"widerspricht": "×", "offen": "?", "passt": "√"}[s] for sign, s in zip(signs, statuses))
+    statuses = list(statuses)
     assert statuses == sorted(statuses, key=["widerspricht", "offen", "passt"].index) and "passt" in statuses
     row = next(i for i, f in enumerate(d.shown) if f["target"] and f["target"][0] == "13C")
     d.goto(row)

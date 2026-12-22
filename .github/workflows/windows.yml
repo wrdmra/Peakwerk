@@ -47,6 +47,7 @@ jobs:
           --add-data "peakwerk/ir/data;peakwerk/ir/data"
           --add-data "peakwerk/nmr/data;peakwerk/nmr/data"
           --add-data "peakwerk/dc/data;peakwerk/dc/data"
+          --add-data "peakwerk/beispiel;peakwerk/beispiel"
           --add-data "peakwerk/icon.png;peakwerk" --icon tools/icon.ico
           peakwerk/__main__.py
       - name: Gebautes Programm starten (Rauchtest)

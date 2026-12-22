@@ -30,7 +30,7 @@ def test_cross_tabelle_status_und_punktzahl():
         "missing": [peak("COSY", 1.2, 3.6, "CH3-CH2")]})
     d.show_cross(r)
     assert d.cross_label.text() == "2D-Punktzahl: 0.67"
-    assert [x[:2] for x in rows(d)] == [["Treffer", "HSQC"], ["Nicht erklärt", "HMBC"], ["Fehlt", "COSY"]]
+    assert [x[:2] for x in rows(d)] == [["√ Treffer", "HSQC"], ["! Nicht erklärt", "HMBC"], ["× Fehlt", "COSY"]]
     assert rows(d)[0][2:] == ["3.60", "58.00", "CH2"]
 
 

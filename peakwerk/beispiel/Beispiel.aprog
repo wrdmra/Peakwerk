@@ -1,0 +1,589 @@
+{
+ "version": 1,
+ "nmr": [
+  {
+   "type": "1d",
+   "path": "Messdaten/1/Epicatechin/epicatechin_1h.jdf",
+   "from_fid": true,
+   "lb": 0.3,
+   "proc": {
+    "LB": 0.3
+   },
+   "ph0": -140.8608329671262,
+   "ph1": 201.3718268720378,
+   "baseline": true,
+   "ppm0": 14.372609419032573,
+   "peaks": [],
+   "integrals": [
+    [
+     9.020588156944246,
+     9.293712703420708,
+     344682.5101114289
+    ],
+    [
+     8.826929556944163,
+     8.982798810644573,
+     314711.4758073519
+    ],
+    [
+     8.732897411359843,
+     8.826929556944163,
+     264446.05071606673
+    ],
+    [
+     8.62386546211398,
+     8.732897411359843,
+     240720.8434274565
+    ],
+    [
+     6.801858565164594,
+     6.938690131045076,
+     279228.2382959337
+    ],
+    [
+     6.551868921846892,
+     6.7220229058583945,
+     533154.1484069098
+    ],
+    [
+     5.799611757172341,
+     5.915992225229922,
+     273946.95519115217
+    ],
+    [
+     5.6242757716417335,
+     5.734220579545254,
+     269761.3768122636
+    ],
+    [
+     4.650329131629415,
+     4.746847297242384,
+     261655.9641476491
+    ],
+    [
+     4.528211340070297,
+     4.657622879804016,
+     280855.90907623747
+    ],
+    [
+     3.8867905447156668,
+     4.019331670493441,
+     265044.24511652655
+    ],
+    [
+     2.5528927167841973,
+     2.7057419257147814,
+     245059.22720160964
+    ],
+    [
+     2.207083244506048,
+     2.509954842361273,
+     596308.7960508564
+    ]
+   ],
+   "int_ref": 273546.41298574605,
+   "mults": [
+    {
+     "lo": 9.050604500965264,
+     "hi": 9.26369635939969,
+     "center": 9.06676832877121,
+     "kind": "s",
+     "js": [],
+     "integral": 344682.5101114289,
+     "nh": 1.26,
+     "manual": false
+    },
+    {
+     "lo": 8.841517053293366,
+     "hi": 8.952782466623555,
+     "center": 8.855235101643675,
+     "kind": "s",
+     "js": [],
+     "integral": 314711.4758073519,
+     "nh": 1.15,
+     "manual": false
+    },
+    {
+     "lo": 8.744982150982468,
+     "hi": 8.812342060594961,
+     "center": 8.761759588468026,
+     "kind": "s",
+     "js": [],
+     "integral": 264446.05071606673,
+     "nh": 0.97,
+     "manual": false
+    },
+    {
+     "lo": 8.653881806134997,
+     "hi": 8.720812671737221,
+     "center": 8.67700468443055,
+     "kind": "s",
+     "js": [],
+     "integral": 240720.8434274565,
+     "nh": 0.88,
+     "manual": false
+    },
+    {
+     "lo": 6.831874909185611,
+     "hi": 6.9086737870240595,
+     "center": 6.848290862583955,
+     "kind": "d",
+     "js": [
+      1.4
+     ],
+     "integral": 279228.2382959337,
+     "nh": 1.02,
+     "manual": false
+    },
+    {
+     "lo": 6.581885265867909,
+     "hi": 6.692006561837378,
+     "center": 6.61674448651032,
+     "kind": "m",
+     "js": [],
+     "integral": 533154.1484069098,
+     "nh": 1.95,
+     "manual": false
+    },
+    {
+     "lo": 5.829628101193358,
+     "hi": 5.885975881208905,
+     "center": 5.848572895192711,
+     "kind": "d",
+     "js": [
+      2.3
+     ],
+     "integral": 273946.95519115217,
+     "nh": 1.0,
+     "manual": false
+    },
+    {
+     "lo": 5.65429211566275,
+     "hi": 5.704204235524237,
+     "center": 5.672465681088384,
+     "kind": "d",
+     "js": [
+      2.3
+     ],
+     "integral": 269761.3768122636,
+     "nh": 0.98,
+     "manual": false
+    },
+    {
+     "lo": 4.650329131629415,
+     "hi": 4.7168309532213675,
+     "center": 4.689921336901069,
+     "kind": "s",
+     "js": [],
+     "integral": 261655.9641476491,
+     "nh": 0.96,
+     "manual": false
+    },
+    {
+     "lo": 4.558227684091314,
+     "hi": 4.657622879804016,
+     "center": 4.621297418695145,
+     "kind": "d",
+     "js": [
+      4.6
+     ],
+     "integral": 280855.90907623747,
+     "nh": 1.03,
+     "manual": false
+    },
+    {
+     "lo": 3.9168068887366836,
+     "hi": 3.9893153264724246,
+     "center": 3.958718523504973,
+     "kind": "d",
+     "js": [
+      3.9
+     ],
+     "integral": 265044.24511652655,
+     "nh": 0.97,
+     "manual": false
+    },
+    {
+     "lo": 2.582909060805214,
+     "hi": 2.6757255816937646,
+     "center": 2.6365362545699136,
+     "kind": "dd",
+     "js": [
+      16.2,
+      4.3
+     ],
+     "integral": 245059.22720160964,
+     "nh": 0.89,
+     "manual": false
+    },
+    {
+     "lo": 2.237099588527065,
+     "hi": 2.4799384983402564,
+     "center": 2.4532894955093796,
+     "kind": "m",
+     "js": [],
+     "integral": 596308.7960508564,
+     "nh": 2.18,
+     "manual": false
+    }
+   ],
+   "h_user": false,
+   "calibrated": null,
+   "lit_text": "",
+   "decon": []
+  }
+ ],
+ "nmr_diff": [],
+ "current": 0,
+ "qnmr": {
+  "nra": 1,
+  "nrs": 2,
+  "na": 1,
+  "ns": 1,
+  "mwa": 100.0,
+  "mws": 100.0,
+  "wa": 10.0,
+  "ws": 10.0,
+  "uia": 0.0,
+  "uis": 0.0,
+  "uwa": 0.0,
+  "uws": 0.0,
+  "purity": 100.0
+ },
+ "smiles": "Oc1cc(O)c2c(c1)OC(c1ccc(O)c(O)c1)C(O)C2",
+ "sim_struct": false,
+ "candidates": "",
+ "candidate_choice": {},
+ "series": {
+  "samples": [],
+  "reference": "",
+  "template": {
+   "nmr": {
+    "total_h": 0
+   },
+   "ir": {
+    "prom": 0.05,
+    "baseline": false,
+    "atr": false
+   },
+   "chrom": {
+    "t_from": 0.0,
+    "t_to": 0.0,
+    "min_pct": 0.05,
+    "snr": 10.0,
+    "channel": 1,
+    "quant": null,
+    "dilution": 1.0,
+    "istd_conc": 0.0
+   },
+   "uv": {
+    "lo": 200.0,
+    "rel": 0.05
+   },
+   "thermal": {
+    "kind": "auto",
+    "min_loss": 0.5,
+    "rate": 10.0,
+    "mass": 0.0,
+    "endo_up": false,
+    "rel": 0.1
+   },
+   "xrd": {
+    "anode": "Cu Kα",
+    "min_rel": 2.0,
+    "instr": 0.0,
+    "k": 0.9
+   }
+  }
+ },
+ "publication": {},
+ "ir": {
+  "baseline_config": null,
+  "deconvolution": null,
+  "path": null,
+  "ref": null,
+  "formula": "",
+  "smiles": "Oc1cc(O)c2c(c1)OC(c1ccc(O)c(O)c1)C(O)C2",
+  "atr": false,
+  "baseline": false,
+  "trans": true,
+  "prom": 0.05,
+  "analysed": false,
+  "diff": false,
+  "diff_k": 0.0,
+  "diff_auto": true,
+  "peaks": null
+ },
+ "table_tools": {},
+ "ms": {
+  "path": null,
+  "formula": "C15H14O6",
+  "iso": true,
+  "adduct": "[M+Na]+",
+  "method": "ESI",
+  "found": "",
+  "elements": "CHNO",
+  "tol": 5.0,
+  "solvate": "",
+  "ea": {
+   "C": "",
+   "H": "",
+   "N": "",
+   "S": ""
+  },
+  "kendrick": {},
+  "lc": null
+ },
+ "uv": {
+  "baseline_config": null,
+  "deconvolution": null,
+  "path": null,
+  "solvent": "MeCN",
+  "formula": "",
+  "conc": 0.0,
+  "conc_m": 0.0,
+  "d": 1.0,
+  "lo": 200.0,
+  "rel": 0.05,
+  "gap_mode": 0,
+  "km": false,
+  "tauc_range": null,
+  "calibration_points": [],
+  "calibration_unit": "µmol/L",
+  "calibration_nm": null
+ },
+ "chrom": {
+  "path": null,
+  "method": "HPLC",
+  "conditions": "",
+  "detector": "",
+  "t_from": 0.0,
+  "t_to": 0.0,
+  "min_pct": 0.05,
+  "snr": 10.0,
+  "chiral": false,
+  "t0": 0.0,
+  "width_method": 0,
+  "channel": "",
+  "quant": {
+   "unit": "mg/mL",
+   "istd": "",
+   "substances": []
+  },
+  "dilution": 1.0,
+  "istd_conc": 0.0,
+  "overlays": [],
+  "normalize": false,
+  "offset": false
+ },
+ "thermal": {
+  "path": null,
+  "kind": "TGA",
+  "segment": -1,
+  "atmosphere": "N2",
+  "rate": 10.0,
+  "mass": 0.0,
+  "endo_up": false,
+  "min_loss": 0.5,
+  "rel": 0.1,
+  "kinetics": {}
+ },
+ "xrd": {
+  "baseline_config": null,
+  "deconvolution": null,
+  "path": null,
+  "ref": null,
+  "anode": "Cu Kα",
+  "min_rel": 2.0,
+  "instr": 0.0,
+  "k": 0.9,
+  "tol": 0.2,
+  "wh_selection": null,
+  "cell": null,
+  "spacegroup": null
+ },
+ "pl": {
+  "baseline_config": null,
+  "deconvolution": null,
+  "path": null,
+  "ref": null,
+  "ex": null,
+  "solvent": "MeCN",
+  "standard": 0,
+  "n": 1.344,
+  "lam_ex": 0.0,
+  "lo": 0.0,
+  "rel": 0.1,
+  "lam_abs": 0.0,
+  "a": 0.0,
+  "phi_ref": 0.0,
+  "n_ref": 1.333,
+  "a_ref": 0.0,
+  "f_ref": 0.0
+ },
+ "cv": {
+  "path": null,
+  "conditions": "",
+  "rate": 100.0,
+  "cycle": 1,
+  "rel": 0.1,
+  "ref": 0.0,
+  "ref_name": "Fc/Fc⁺",
+  "offset": 4.8,
+  "diffusion": {}
+ },
+ "decay": {
+  "path": null,
+  "irf": null,
+  "unit": "ns",
+  "n": 1,
+  "lo": 0.0,
+  "hi": 0.0,
+  "solvent": "",
+  "lam_ex": 0.0,
+  "lam_em": 0.0,
+  "phi": 0.0,
+  "sv": {
+   "q": [],
+   "v": [],
+   "dynamic": true
+  }
+ },
+ "epr": {
+  "path": null,
+  "nu": 9.4,
+  "rel": 0.1,
+  "conditions": "",
+  "multiplet": true
+ },
+ "raman": {
+  "baseline_config": null,
+  "deconvolution": null,
+  "path": null,
+  "laser": "532",
+  "conditions": "",
+  "base": true,
+  "width": 150.0,
+  "lo": 100.0,
+  "rel": 0.05
+ },
+ "cd": {
+  "path": null,
+  "unit": "mdeg",
+  "solvent": "MeCN",
+  "conc": 0.0,
+  "d": 1.0,
+  "lo": 190.0,
+  "rel": 0.05
+ },
+ "cif": {
+  "path": null,
+  "label": "",
+  "grow": false,
+  "h": true,
+  "labels": "keine",
+  "minor": false,
+  "atom_filter": null,
+  "widths": {},
+  "colors": {},
+  "offsets": {},
+  "bond_width": 100,
+  "png_scale": "3×",
+  "transparent": true,
+  "rotation": [
+   [
+    1.0,
+    0.0,
+    0.0
+   ],
+   [
+    0.0,
+    1.0,
+    0.0
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ]
+  ],
+  "repeats": [
+   1,
+   1,
+   1
+  ],
+  "network": -1,
+  "peaks": false,
+  "comparison": {
+   "paths": [],
+   "selected": -1
+  },
+  "reflections": null,
+  "map_slice": [
+   0,
+   2,
+   0
+  ],
+  "map_contours": [
+   3.0,
+   3.0
+  ],
+  "map_iso": [
+   false,
+   35
+  ],
+  "cell": false,
+  "hb": true,
+  "poly": false,
+  "style": "Ellipsoide (50 %)",
+  "packing": false,
+  "measures": []
+ },
+ "dls": {
+  "path": null,
+  "basis": null,
+  "t": 25.0,
+  "eta": 0.8872,
+  "n": 1.33,
+  "lam": 633.0,
+  "theta": 173.0
+ },
+ "dc": {
+  "a": "n-Hexan",
+  "b": "Ethylacetat",
+  "part_a": 70.0,
+  "part_b": 30.0,
+  "phase": "Kieselgel",
+  "volume_ml": 10.0,
+  "exclude": [
+   "Benzol",
+   "Tetrachlormethan"
+  ],
+  "no_chlorinated": false,
+  "recipes": []
+ },
+ "mol": {
+  "query": "OC1Cc2c(O)cc(O)cc2OC1c1ccc(O)c(O)c1",
+  "numbers": false,
+  "molecule": {
+   "smiles": "Oc1cc(O)c2c(c1)OC(c1ccc(O)c(O)c1)C(O)C2",
+   "formula": "C15H14O6",
+   "mass": 290.271,
+   "exact": 290.079038,
+   "inchi": "InChI=1S/C15H14O6/c16-8-4-11(18)9-6-13(20)15(21-14(9)5-8)7-1-2-10(17)12(19)3-7/h1-5,13,15-20H,6H2",
+   "inchikey": "PFTAWBLQPZVEMU-UHFFFAOYSA-N",
+   "name": "",
+   "cid": null,
+   "cas": "",
+   "source": "SMILES"
+  },
+  "props": null
+ },
+ "roles": {},
+ "sample": {
+  "name": "Epicatechin (Beispiel)"
+ },
+ "tab": 0,
+ "base": ".",
+ "portable": true
+}

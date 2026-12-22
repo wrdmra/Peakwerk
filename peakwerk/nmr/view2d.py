@@ -209,8 +209,8 @@ class Nmr2DPanel:
         self.sym.setEnabled(s.nuc1 == s.nuc2 and not s.sym)
         self.info.setText(tr(f"<b>{ui.breakable(s.path.parent.name + " / " + s.path.name)}</b> – {s.kind}<br>"
                           f"F2 {s.nuc2}, F1 {s.nuc1}, {s.mhz2:.0f} MHz, {s.solvent or '?'}, {s.pulprog}<br>"
-                          f"Quelle: {'aus SER (Betrag)' if s.from_ser else 'pdata/1 (TopSpin)'}"
-                          f"{'' if top is None else '<br>Projektionen: 1D-Spektren der Probe'}"))
+                          f"{tr('Quelle')}: {tr('aus SER (Betrag)') if s.from_ser else 'pdata/1 (TopSpin)'}"
+                          f"{'' if top is None else '<br>' + tr('Projektionen: 1D-Spektren der Probe')}"))
         self.neg.setEnabled(s.signed)
         self.level.blockSignals(True)
         self.level.setValue(ds.level / s.noise())

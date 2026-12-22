@@ -120,7 +120,7 @@ class ReferencesPanel(QtWidgets.QWidget):
         self.table.blockSignals(True)
         self.table.setRowCount(len(self.refs))
         for r, ref in enumerate(self.refs):
-            cells = [tr(KINDS[ref.kind]), ref.title, ref.source, ref.license, ref.info, ref.fetched or "–"]
+            cells = [tr(KINDS[ref.kind]), ref.title, ref.source, tr(ref.license), ref.info, ref.fetched or "–"]
             for c, text in enumerate(cells):
                 it = QtWidgets.QTableWidgetItem(text)
                 it.setToolTip(text if c in (1, 3, 4) else ref.url if c == 2 else "")

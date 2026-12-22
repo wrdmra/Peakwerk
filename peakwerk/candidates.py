@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from itertools import combinations_with_replacement
 
 from . import chem
+from .i18n import tr
 from .ir import structure as ir
 from .ms import core as ms
 from .nmr import structure
@@ -134,22 +135,22 @@ def _nmr(result, match):
         if row.ppm is None and e.exchangeable:
             continue
         expected += 1
-        obs = "offen"
+        obs = tr("offen")
         status = "offen"
         if row.ppm is not None:
             inside = e.lo <= row.ppm <= e.hi
             fits = inside and row.ok and not row.note
             good += int(fits)
             status = "passt" if fits else "widerspricht"
-            obs = f"{row.ppm:.2f} ppm" + ("" if inside else " außerhalb")
+            obs = f"{row.ppm:.2f} ppm" + ("" if inside else " " + tr("außerhalb"))
             assigned.append((row.ppm, e.atoms))
         text = f"{e.label} ({e.lo:g}–{e.hi:g} ppm) → {obs} {row.note}".strip()
         result.details.append(f"{match.nucleus}  {text}")
         result.find(status, match.nucleus, text, (match.nucleus, row.ppm) if row.ppm is not None else None)
     if match.extra:
-        result.details.append(f"{match.nucleus} nicht zugeordnet: " + ", ".join(f"{x:.2f}" for x in match.extra) + " ppm")
+        result.details.append(tr("{n} nicht zugeordnet: {x} ppm").format(n=match.nucleus, x=", ".join(f"{x:.2f}" for x in match.extra)))
         for x in match.extra:
-            result.find("widerspricht", match.nucleus, f"Signal {x:.2f} ppm ohne Gegenstück im Kandidaten",
+            result.find("widerspricht", match.nucleus, tr("Signal {x} ppm ohne Gegenstück im Kandidaten").format(x=f"{x:.2f}"),
                         (match.nucleus, x))
     result.evidence(match.nucleus, good, expected + len(match.extra))
     return assigned
@@ -181,19 +182,19 @@ def _contacts(result, mol, contacts, h, c):
         hits += fits
         used.add((kind, x, y))
         if total < 20:
-            result.details.append(f"{kind}  {x:.3f} / {y:.3f} ppm – " + ("vereinbar" if fits else "Zuordnung prüfen"))
+            result.details.append(f"{kind}  {x:.3f} / {y:.3f} ppm – " + tr("vereinbar" if fits else "Zuordnung prüfen"))
         total += 1
         result.find("passt" if fits else "widerspricht", kind, f"{x:.3f} / {y:.3f} ppm – "
-                    + ("vereinbar" if fits else "Zuordnung prüfen"), (kind, x, y))
+                    + tr("vereinbar" if fits else "Zuordnung prüfen"), (kind, x, y))
     for kind, x, y in contacts:
         if (kind, x, y) not in used and not (kind == "COSY" and abs(x - y) <= H_TOL):
-            result.find("offen", kind, f"{x:.3f} / {y:.3f} ppm – Signal nicht eindeutig zugeordnet", (kind, x, y))
+            result.find("offen", kind, f"{x:.3f} / {y:.3f} ppm – " + tr("Signal nicht eindeutig zugeordnet"), (kind, x, y))
     if contacts:
         # Nur Zusatzhinweis: Mehrdeutige Zuordnungen und Fernkopplungen können den Vergleich verzerren.
         result.cells["2D"] = f"{hits}/{total}" if total else "offen"
         result.twod = hits / total if total else None
-        result.details.append(f"2D  {hits} von {total} zuordenbaren Kontakten vereinbar, "
-                              f"{len(contacts) - total} nicht bewertet. Zählt für die Reihenfolge nur mit „2D bewerten“.")
+        result.details.append(tr("2D  {h} von {t} zuordenbaren Kontakten vereinbar, {r} nicht bewertet. "
+                                 "Zählt für die Reihenfolge nur mit „2D bewerten“.").format(h=hits, t=total, r=len(contacts) - total))
 
 
 def _dist(mol, i, limit):
@@ -249,13 +250,13 @@ def _cross(result, mol, contacts, h, c):
     for e in expected:
         for o in observed:
             if hit(e, o):
-                matched.append(entry(e[0], o[1], o[2], e[3] + " gefunden"))
+                matched.append(entry(e[0], o[1], o[2], e[3] + " " + tr("gefunden")))
                 break
     result.cross = {
         "matched": matched,
-        "unexplained": [entry(k, x, y, f"{k} {x:.2f}/{y:.2f} nicht erklärt") for k, x, y in observed
+        "unexplained": [entry(k, x, y, f"{k} {x:.2f}/{y:.2f} " + tr("nicht erklärt")) for k, x, y in observed
                         if not any(hit(e, (k, x, y)) for e in expected)],
-        "missing": [entry(e[0], e[1], e[2], e[3] + " fehlt") for e in expected
+        "missing": [entry(e[0], e[1], e[2], e[3] + " " + tr("fehlt")) for e in expected
                     if not any(hit(e, o) for o in observed)],
     }
     # shortcut: fehlende HMBC zählen nicht (oft zu schwach), wann nachrüsten: bei Messungen mit langer Mischzeit
@@ -280,21 +281,21 @@ def compare(smiles, name, data, mol):
     formula = chem.formula(mol)
     r = Comparison(name or smiles, smiles, formula)
     if data.formula and formula != data.formula:
-        r.conflicts["Formel"] = f"Abweichung von der vorgegebenen Summenformel {data.formula}."
-        r.find("widerspricht", "Formel", f"{formula} statt {data.formula}")
+        r.conflicts["Formel"] = tr("Abweichung von der vorgegebenen Summenformel {f}.").format(f=data.formula)
+        r.find("widerspricht", "Formel", tr("{a} statt {b}").format(a=formula, b=data.formula))
     elif data.formula:
-        r.find("passt", "Formel", f"{formula} wie vorgegeben")
+        r.find("passt", "Formel", tr("{a} wie vorgegeben").format(a=formula))
     if data.found is not None:
         calc = ms.mz(ms.parse_formula(formula), data.adduct)
         delta = ms.ppm(data.found, calc)
         r.cells["HRMS"] = f"{delta:+.2f} ppm"
-        r.details.append(f"HRMS  {data.adduct} berechnet {calc:.6f}, gemessen {data.found:.6f} ({delta:+.2f} ppm)")
+        r.details.append(tr("HRMS  {i} berechnet {c}, gemessen {g} ({d} ppm)").format(i=data.adduct, c=f"{calc:.6f}", g=f"{data.found:.6f}", d=f"{delta:+.2f}"))
         if abs(delta) > data.tolerance:
-            r.conflicts["HRMS"] = f"HRMS außerhalb der Toleranz von ±{data.tolerance:g} ppm."
+            r.conflicts["HRMS"] = tr("HRMS außerhalb der Toleranz von ±{t} ppm.").format(t=f"{data.tolerance:g}")
         r.find("widerspricht" if abs(delta) > data.tolerance else "passt", "HRMS",
                f"{data.adduct} {delta:+.2f} ppm (±{data.tolerance:g})")
     else:
-        r.find("offen", "HRMS", "kein gemessenes m/z")
+        r.find("offen", "HRMS", tr("kein gemessenes m/z"))
     h = _nmr(r, structure.match_h(mol, data.h)) if data.h else []
     c = _nmr(r, structure.match_c(mol, data.c)) if data.c else []
     _contacts(r, mol, data.contacts, h, c)
@@ -303,10 +304,10 @@ def compare(smiles, name, data, mol):
     if data.groups:
         rows = ir.compare(smiles, data.groups, 0.5)
         r.evidence("IR", sum(row["status"] == "erwartet + gefunden" for row in rows), len(rows))
-        r.details.extend(f"IR  {row['group']} – {row['status']}" for row in rows)
+        r.details.extend(f"IR  {tr(row['group'])} – {tr(row['status'])}" for row in rows)
         for row in rows:
             r.find("passt" if row["status"] == "erwartet + gefunden" else "widerspricht", "IR",
-                   f"{row['group']} – {row['status']}")
+                   f"{tr(row['group'])} – {tr(row['status'])}")
     if data.crystal is not None:
         from .cif import molecules
         found = molecules.compare(mol, data.crystal)
@@ -317,7 +318,7 @@ def compare(smiles, name, data, mol):
             "passt" if any(st == "passt" for st, _ in found) else "offen"
     for missing, label in ((not data.h, "1H"), (not data.c, "13C"), (not data.contacts, "2D"), (not data.groups, "IR")):
         if missing:
-            r.find("offen", label, "nicht gemessen oder nicht aktiviert")
+            r.find("offen", label, tr("nicht gemessen oder nicht aktiviert"))
     return r
 
 
@@ -344,7 +345,7 @@ def rank(entries, data, *, generate_isomers=False, use_2d=False):
                 seen.add(key)
             results.append(compare(smiles, name, data, mol))
         except (ValueError, KeyError, IndexError, ZeroDivisionError, OverflowError) as exc:
-            errors.append(f"{smiles} – nicht ausgewertet ({exc})")
+            errors.append(tr("{s} – nicht ausgewertet ({e})").format(s=smiles, e=tr(str(exc))))
     results.sort(key=lambda x: x.rank)
     for k, r in enumerate(results, 1):
         r.position = k

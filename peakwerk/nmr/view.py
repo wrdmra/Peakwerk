@@ -15,6 +15,7 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from .. import chem, display, ui
+from ..marks import marked
 from ..undo import UndoStack
 from ..plot import label_font, make_plot, spread, text_px
 from . import core
@@ -1132,13 +1133,15 @@ class NmrView(QtWidgets.QWidget):
                                     f"{sg.n:g}" if sg.n else "", f"{sg.measured_n:.2f}" if sg.measured_n else ""]
                                    for sg in r.signals])
             for row, sg in enumerate(r.signals):
-                self.lit_table.item(row, 0).setBackground(QtGui.QColor("#d5f5e3" if sg.found else "#fadbd8"))
+                it = self.lit_table.item(row, 0)
+                it.setText(marked(it.text(), "ok" if sg.found else "bad"))
+                it.setBackground(QtGui.QColor("#d5f5e3" if sg.found else "#fadbd8"))
         else:
             self.verdict.setText("")
             _fill(self.lit_table, [])
-        _fill(self.assign_table, [[f"{x:.2f}", "; ".join(g) or "—"] for x, g in ds.assigned])
+        _fill(self.assign_table, [[f"{x:.2f}", "; ".join(map(tr, g)) or "—"] for x, g in ds.assigned])
         self._frags = self._fragments()
-        _fill(self.frag_table, [[f.name, ", ".join(f"{ds.mults[i].center:.2f}" for i in f.mult_indices), f.evidence]
+        _fill(self.frag_table, [[tr(f.name), ", ".join(f"{ds.mults[i].center:.2f}" for i in f.mult_indices), f.evidence]
                                 for f in self._frags])
         self._struct()
         self._fill_signals()
@@ -1168,7 +1171,7 @@ class NmrView(QtWidgets.QWidget):
             env_txt = "; ".join(f"{r.env.label} ({r.env.n}{'H' if r.env.nucleus == '1H' else ' C'})" for r in e)
             frag = ", ".join(names.get(k, [])) or ("Fremdsignal? " + " / ".join(foreign[k]) if k in foreign else "")
             rows.append([d, kind, js, nh, frag, env_txt or ("—" if res else ""),
-                         ", ".join(g.label() for g in lits) or ("—" if ds.match else ""), "; ".join(grp)])
+                         ", ".join(g.label() for g in lits) or ("—" if ds.match else ""), "; ".join(map(tr, grp))])
             # nicht erklärt: kein Fragment, kein Fremdsignal und – falls geprüft – weder Struktur noch Literatur
             checked = res or ds.match
             loose = checked and not names.get(k) and not e and not lits
@@ -1204,8 +1207,14 @@ class NmrView(QtWidgets.QWidget):
         for k, (ce, cl, cf, loose) in enumerate(colors):
             for col, c in ((5, ce), (6, cl), (4, cf)):
                 if c:
-                    self.sig_table.item(k, col).setForeground(QtGui.QColor(c))
+                    it = self.sig_table.item(k, col)
+                    it.setForeground(QtGui.QColor(c))
+                    if it.text() != "—":
+                        it.setText(marked(it.text(), {GREEN: "ok", RED: "bad", GREY: "open"}[c]))
             if loose:  # auffällig: Verunreinigung oder fehlt in der Struktur
+                if not colors[k][2]:  # Spalte 0 bleibt eine reine ppm-Angabe, das Zeichen steht beim Fragment
+                    cell = self.sig_table.item(k, 4)
+                    cell.setText(marked(cell.text() or tr("nicht zugeordnet"), "open"))
                 it = self.sig_table.item(k, 0)
                 it.setBackground(QtGui.QColor("#fbf3db"))
                 it.setForeground(QtGui.QColor("#4a3b00"))
@@ -1284,7 +1293,9 @@ class NmrView(QtWidgets.QWidget):
         _fill(self.struct_table, rows)
         for k, r in enumerate(res.rows if res else []):
             if r.ok is not None:
-                self.struct_table.item(k, 3).setBackground(QtGui.QColor("#d5f5e3" if r.ok else "#fadbd8"))
+                it = self.struct_table.item(k, 3)
+                it.setText(marked(it.text(), "ok" if r.ok else "bad"))
+                it.setBackground(QtGui.QColor("#d5f5e3" if r.ok else "#fadbd8"))
 
     def _struct_result(self, ds: Dataset | None) -> tuple[structure.Result | None, str]:
         """Strukturabgleich von ``ds`` mit dem SMILES-Feld: (Ergebnis, Kurztext)."""
@@ -1981,10 +1992,10 @@ class NmrView(QtWidgets.QWidget):
                           for k, (a, _, c) in core.bound_variants(s, ds.mults, self._unit_of(ds)).items() if c - a >= 0.3]
                 if spread:
                     hint = ((hint + " ") if hint else "") + "Überlagert, H-Zahl hängt an den Grenzen: " + "; ".join(spread) + "."
-            out.append(f"{s.nucleus}: {line}" + (f"\nFragmente: {'; '.join(frags) or 'keine eindeutigen erkannt'}" if s.nucleus == "1H" else "")
-                       + (f"\nHinweis: {hint}" if hint else "")
-                       + (f"\nStrukturabgleich: {msg}" if msg else "")
-                       + (f"\nBibliothek: {hits[0]['name']} – {hits[0]['verdict']}" if hits else ""))
+            out.append(f"{s.nucleus}: {line}" + ("\n" + tr("Fragmente") + f": {'; '.join(map(tr, frags)) or tr('keine eindeutigen erkannt')}" if s.nucleus == "1H" else "")
+                       + ("\n" + tr("Hinweis") + f": {tr(hint)}" if hint else "")
+                       + ("\n" + tr("Strukturabgleich") + f": {msg}" if msg else "")
+                       + ("\n" + tr("Bibliothek") + f": {hits[0]['name']} – {tr(hits[0]['verdict'])}" if hits else ""))
         self.list.setCurrentRow(back)
         self.auto_text = "\n\n".join(out)
         dlg = QtWidgets.QDialog(self)

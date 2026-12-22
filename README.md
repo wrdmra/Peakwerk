@@ -209,6 +209,13 @@ Nach dem Hinzufügen externer Messungen für die Weitergabe eine neue Projektkop
 - **Unter dem Spektrum** (alle Methoden außer NMR): die wichtigsten Ergebnisse als **Kacheln** (z. B. λmax und
   Bandlücke, E1/2 und HOMO/LUMO, τ und χ², Td5 % und Rest; ein Farbpunkt zeigt gut/fraglich), darunter die Tabelle,
   kurze Hinweise und die Karte **Experimentalteil** mit „Kopieren“. Die Kacheln stehen auch im PDF-Bericht.
+- **Befunde** tragen neben der Farbe immer ein Zeichen: √ passt, ! prüfen, × passt nicht, ? offen.
+- **Befehlssuche (Strg+F)** oder **Menü → Befehl suchen …:** Menübefehle, Methoden und zuletzt geöffnete Dateien
+  eintippen (deutsch oder englisch, „ae“ für „ä“, Wortreihenfolge egal), mit Pfeiltasten wählen, Enter, Esc.
+
+**Beispiel:** **Hilfe → Beispiel öffnen** (oder der Knopf auf der Startseite, Strg+0) lädt eine mitgelieferte echte
+¹H-Messung von Epicatechin samt Molekül (nmrXiv P33, CC0; `peakwerk/beispiel/QUELLE.md`). Zum Behalten unter eigenem
+Namen speichern.
 
 Im NMR-Bereich:
 
@@ -217,7 +224,7 @@ Im NMR-Bereich:
 - **Mitte:** Werkzeugleiste, Spektrum, Befehlszeile; darunter die Tabellen in Reitern. Der erste Reiter
   **„Signale & Zuordnung“** ist die Hauptansicht: „Automatisch auswerten“, „Ganze Probe auswerten“ (1H und 13C
   in einem Schritt) und das SMILES-Feld stehen direkt darüber,
-  je Signal zeigt die Tabelle δ, Typ, J, H, Fragment, Strukturumgebung (grün = passt, rot = passt nicht),
+  je Signal zeigt die Tabelle δ, Typ, J, H, Fragment, Strukturumgebung (√ grün = passt, × rot = passt nicht),
   Literatur und typische Gruppe. Klick markiert das Signal im Spektrum, Doppelklick zoomt hin.
   Weitere Reiter: Peaks, Integrale (mit Linienzerlegung), Literatur & Bibliothek, Struktur-Details, Parameter.
 - **Rechts:** schmaler Inspektor mit aufklappbaren Abschnitten – Spektrum-Infos, Verarbeitung, Experimentalteil

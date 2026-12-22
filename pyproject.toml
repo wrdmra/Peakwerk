@@ -19,7 +19,7 @@ peakwerk = "peakwerk.app:main"
 include = ["peakwerk*"]
 
 [tool.setuptools.package-data]
-"peakwerk" = ["icon.png"]
+"peakwerk" = ["icon.png", "beispiel/*", "beispiel/Messdaten/1/Epicatechin/*"]
 "peakwerk.ir" = ["data/*", "vendor/scripts/*.py", "vendor/data/*", "vendor/README.md"]
 "peakwerk.nmr" = ["data/*"]
 
