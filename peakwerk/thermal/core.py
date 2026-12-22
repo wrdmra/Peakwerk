@@ -98,6 +98,8 @@ def read(path: Path) -> tuple[np.ndarray, str, list[Segment]]:
     time_col = seg_col = None
     tpm = 1.0
     header = False
+    kelvin = False
+    spalten = tabelle.kopf(path)
     for line in tabelle.read_text(path).splitlines():
         cells = _cells(line)
         try:
@@ -110,6 +112,8 @@ def read(path: Path) -> tuple[np.ndarray, str, list[Segment]]:
             d = [i for i, c in enumerate(low) if re.search(r"dsc|heat ?flow|wärmestrom|mw|w/g", c) and i not in t]
             if t and (m or d):
                 t_col, y_col, kind = t[0], (m or d)[0], "TGA" if m else "DSC"
+                col = tabelle.column(spalten, t_col)
+                kelvin = col.unit == "K" or bool(re.search(r"[\[(/]\s*k\b|\bkelvin\b", low[t_col])) and "°c" not in low[t_col]
                 header = True
                 tm = [i for i, c in enumerate(low) if re.search(r"time|zeit", c) and i not in t]
                 sg = [i for i, c in enumerate(low) if re.match(r"seg", c) and i not in t]
@@ -126,7 +130,14 @@ def read(path: Path) -> tuple[np.ndarray, str, list[Segment]]:
     segs = segments(a[:, 0], a[:, 2] if np.isfinite(a[:, 2]).all() else None,
                     a[:, 3] if np.isfinite(a[:, 3]).all() else None, tpm)
     a[:, 2] /= tpm  # Zeit in min
+    if kelvin:
+        a[:, 0] -= KELVIN
     return a[:, :3], kind, segs
+
+
+def signal_unit(path: Path) -> str:
+    """DSC-Signal laut Spaltenkopf: „mW“, „W/g“ oder "" (dann wie bisher: mit Einwaage mW, ohne W/g)."""
+    return next((s.unit for s in tabelle.kopf(path) if s.q == "heatflow"), "")
 
 
 def cut(a: np.ndarray, seg: Segment) -> tuple[np.ndarray, np.ndarray]:
@@ -229,10 +240,11 @@ class Event:
 
 
 def dsc(t: np.ndarray, q: np.ndarray, rate: float = 10.0, mass_mg: float = 0.0, endo_up: bool = False,
-        rel: float = 0.1) -> list[Event]:
+        rel: float = 0.1, unit: str = "") -> list[Event]:
     """Peaks über ``rel`` × größte Abweichung von der Grundlinie. Grenzen, wo das Signal wieder auf
     Grundlinienniveau ist; lineare Basislinie dazwischen; Onset = Wendetangente ∩ Basislinie.
-    Enthalpie = ∫ q dT / Heizrate: mit ``mass_mg`` ist q in mW, ohne in W/g (normiert)."""
+    Enthalpie = ∫ q dT / Heizrate: mit ``mass_mg`` ist q in mW, ohne in W/g (normiert).
+    ``unit`` = „mW“ laut Datei: ohne Einwaage gibt es kein ΔH in J/g."""
     from scipy.signal import find_peaks
     t, q = np.asarray(t, dtype=float), np.asarray(q, dtype=float)
     g, y = _grid(t, q)
@@ -265,7 +277,7 @@ def dsc(t: np.ndarray, q: np.ndarray, rate: float = 10.0, mass_mg: float = 0.0, 
             bslope = (z[hi] - z[lo]) / (g[hi] - g[lo])
             onset = float(g[j] - (z[j] - bj) / (d[j - lo] - bslope)) if d[j - lo] > bslope else float(g[lo])
             dh = area * 60 / rate / (mass_mg if mass_mg > 0 else 1.0)  # mW·s/mg = J/g bzw. W/g·s = J/g
-            events.append(Event(kind, max(onset, float(g[lo])), float(g[i]), float(g[hi]), abs(dh) if rate > 0 else None))
+            events.append(Event(kind, max(onset, float(g[lo])), float(g[i]), float(g[hi]), abs(dh) if rate > 0 and not (unit == "mW" and mass_mg <= 0) else None))
     return sorted(events, key=lambda e: e.peak)
 
 

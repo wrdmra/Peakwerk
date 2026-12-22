@@ -52,8 +52,58 @@ def axis_combo(view, items: dict, slot, tip: str = "") -> QtWidgets.QComboBox:
     w.setMinimumContentsLength(8)
     w.setToolTip(tr(tip))
     w.currentIndexChanged.connect(lambda _: slot())
-    w.activated.connect(lambda _: setattr(view, "axes_by_user", True))
+    w.activated.connect(lambda _: set_by_user(view, True))
     return w
+
+
+def set_by_user(view, by_user: bool) -> None:
+    view.axes_by_user = by_user
+    if button := getattr(view, "auto_axes_button", None):
+        button.setVisible(by_user)
+
+
+def auto_button(view) -> QtWidgets.QPushButton:
+    """„Achsen automatisch“: nimmt die eigene Wahl zurück; dann gelten wieder Datei bzw. Vorgabe. Nur sichtbar, wenn
+    selbst gewählt wurde."""
+    def reset():
+        set_by_user(view, False)
+        _apply_axes(view)
+
+    view.auto_axes_button = w = button("Achsen automatisch", reset,
+                                       "Achsen wieder nach der Kopfzeile der Datei bzw. der Vorgabe wählen")
+    w.setVisible(view.axes_by_user)
+    return w
+
+
+def _apply_axes(view) -> None:
+    for name, key in zip(("x_axis", "y_axis"), getattr(view, "file_axes_keys", (None, None))):
+        combo = getattr(view, name, None)
+        if combo is None:
+            continue
+        free = [i for i in range(combo.count()) if combo.model().item(i).isEnabled()]
+        i = -1 if key is None else combo.findData(key)
+        combo.setCurrentIndex(i if i in free else free[0])
+
+
+def file_axes(view, x: str | None = None, y: str | None = None) -> None:
+    """Nach dem Öffnen: Achsen passend zur Datei (None = Vorgabe), solange der Nutzer nicht selbst gewählt hat."""
+    view.file_axes_keys = (x, y)
+    if button := getattr(view, "auto_axes_button", None):
+        button.setVisible(view.axes_by_user)
+    if not view.axes_by_user:
+        _apply_axes(view)
+
+
+def head_note(path, spalten=None) -> str:
+    """Zeile für die Dateikarte: was aus der Kopfzeile erkannt wurde; "" ohne (erkannten) Kopf."""
+    from . import tabelle
+
+    if tabelle.lookup(path):
+        return ""
+    found = [s.label for s in (tabelle.kopf(path) if spalten is None else spalten) if s.q]
+    if not found:
+        return ""
+    return "<br>" + tr("Kopfzeile: {a}").format(a=breakable(", ".join(found[:3]).replace("<", "&lt;")))
 
 
 def set_available(combo, reasons: dict) -> None:

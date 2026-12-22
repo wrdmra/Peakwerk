@@ -35,6 +35,17 @@ def jacobian(nm, unit: str):
     return np.ones_like(nm) if unit == "nm" else nm ** 2 / (HC_EV_NM if unit == "eV" else 1e7)
 
 
+def nm_from_head(x: np.ndarray, hx: tabelle.Spalte) -> tuple[np.ndarray, np.ndarray | None]:
+    """(nm, Jacobi-Faktor der Dateiachse) für Emission und CD; Faktor None, wenn x schon Wellenlängen sind. Werte
+    ≤ 0 werden NaN."""
+    unit = {"energy": "eV", "wavenumber": "cm-1"}.get(hx.q)
+    if not unit:
+        return (x * {"um": 1000.0, "å": 0.1}[hx.unit] if hx.unit in ("um", "å") else x), None
+    with np.errstate(divide="ignore", invalid="ignore"):
+        nm = x_from_nm(np.where(x > 0, x, np.nan), unit)
+    return nm, jacobian(nm, unit)
+
+
 def y_from_a(a, unit: str, c_mol_l: float = 0.0, d_cm: float = 1.0, top: float = 1.0):
     """A = lg(I₀/I) → A, %T = 100·10^−A, ε = A/(c·d) oder A/``top``."""
     a = np.asarray(a, float)
@@ -115,6 +126,7 @@ def _table(path: Path) -> list[tuple[str, np.ndarray, np.ndarray]]:
     if len(rows) < 2:
         return []
     n = max(map(len, rows))
+    spalten = tabelle.kopf(path)
     a = np.array([r + [np.nan] * (n - len(r)) for r in rows])
     both = np.isfinite(a[:, 0]) & np.isfinite(a[:, 2])
     pairs = n >= 4 and both.any() and np.allclose(a[both, 0], a[both, 2], atol=1.0)  # x-Spalte wiederholt sich
@@ -126,11 +138,9 @@ def _table(path: Path) -> list[tuple[str, np.ndarray, np.ndarray]]:
         name = (head[j] if j < len(head) else "") or (head[i] if pairs and i < len(head) else "") or f"Spalte {j + 1}"
         while name in [k for k, _, _ in out]:
             name += "*"
-        x, y = a[m, i], a[m, j]
-        if x.max() > 5000 and x.min() > 0:  # cm⁻¹ → nm
-            x = 1e7 / x
+        x, y = from_head(a[m, i], a[m, j], tabelle.column(spalten, i), tabelle.column(spalten, j))
         o = np.argsort(x)
-        out.append((name, x[o], to_absorbance(y[o])))
+        out.append((name, x[o], y[o]))
     return out if len(out) > 1 else []
 
 
@@ -163,9 +173,33 @@ def load(path: Path, name: str | None = None) -> tuple[np.ndarray, np.ndarray]:
         o = np.argsort(x)
         return x[o], to_absorbance(_trans(y[o]) if trans else y[o])
     x, y = read_spectrum(path)
-    if x.max() > 5000:  # cm⁻¹ → nm
-        x, y = 1e7 / x[::-1], y[::-1]
-    return x, to_absorbance(y)
+    spalten = tabelle.kopf(path)
+    if not any(s.q for s in spalten[:2]):  # ohne Kopfangabe genau wie bisher
+        if x.max() > 5000:  # cm⁻¹ → nm
+            x, y = 1e7 / x[::-1], y[::-1]
+        return x, to_absorbance(y)
+    x, y = from_head(x, y, tabelle.column(spalten, 0), tabelle.column(spalten, 1))
+    o = np.argsort(x, kind="stable")
+    return x[o], y[o]
+
+
+def from_head(x: np.ndarray, y: np.ndarray, hx: tabelle.Spalte, hy: tabelle.Spalte) -> tuple[np.ndarray, np.ndarray]:
+    """nm und Absorption aus den Rohspalten. Eine Angabe im Spaltenkopf schlägt die Schätzung aus dem Wertebereich;
+    ohne Angabe: x über 5000 ist cm⁻¹, y-Werte bis 130 mit Maximum über 5 sind %T."""
+    # über 5000 kann keine UV/Vis-Wellenlänge in nm sein, auch wenn der Kopf pauschal „nm“ sagt
+    cm = hx.q == "wavenumber" or hx.q != "energy" and x.max() > 5000 and x.min() > 0
+    if cm or hx.q == "energy":
+        keep = x > 0
+        x, y = (1e7 if cm else HC_EV_NM) / x[keep], y[keep]
+    elif hx.q == "wavelength":
+        x = x * {"um": 1000.0, "å": 0.1}.get(hx.unit, 1.0)
+    if hy.q == "trans":
+        y = -np.log10(np.clip(y / 100, 1e-4, None)) if hy.unit == "%" else _trans(y)
+    elif hy.q == "abs":
+        y = y / 1000 if hy.unit == "mau" else y
+    else:
+        y = to_absorbance(y)
+    return x, y
 
 
 def _trans(t: np.ndarray) -> np.ndarray:

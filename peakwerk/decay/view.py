@@ -31,6 +31,7 @@ class DecayView(QtWidgets.QWidget):
         self.from_pl: Callable[[], tuple[float | None, float, float, str]] = lambda: (None, 0.0, 0.0, "")
 
         self.axes_by_user = False
+        self._head_unit = None
         # leer: Hinweis wie in den anderen Reitern
         self.plot = SpectrumPlot(axisItems={"left": ClippedAxis("left"), "bottom": ClippedAxis("bottom")})
         self.plot.setBackground(None)
@@ -95,6 +96,7 @@ class DecayView(QtWidgets.QWidget):
         d = QtWidgets.QFormLayout()
         d.addRow("x-Achse", self.x_axis)
         d.addRow("y-Achse", self.y_axis)
+        d.addRow(ui.auto_button(self))
         side = ui.inspector(
             ui.column(ui.button("Abklingkurve öffnen …", self.open_dialog,
                                 "CSV/TXT: Zeit, Counts (TCSPC, auch µs/ms für Phosphoreszenz)", primary=True),
@@ -157,17 +159,19 @@ class DecayView(QtWidgets.QWidget):
     def open_path(self, path: Path) -> None:
         try:
             self.t, self.y = core.load(path)
-            seconds = core.in_seconds(path)
+            unit = core.file_unit(path)
         except (OSError, ValueError) as e:
             QtWidgets.QMessageBox.warning(self, tr("Lebensdauer"), tr(str(e)))
             return
         self.path = path
-        if seconds:  # umgerechnet: eine zuvor gewählte Einheit gilt nicht mehr
+        if unit or self._head_unit:  # Einheit laut Datei; eine zuvor gewählte bzw. gelesene gilt nicht mehr
             self.unit.blockSignals(True)
-            self.unit.setCurrentText("ns")
+            self.unit.setCurrentText(unit or "ns")
             self.unit.blockSignals(False)
+        self._head_unit = unit
         self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{len(self.t)} Kanäle, {self.t[0]:g}–{self.t[-1]:g}, "
-                          f"max. {self.y.max():.0f} Counts") + ui.column_note(path))
+                          f"max. {self.y.max():.0f} Counts") + ui.column_note(path) + ui.head_note(path))
+        ui.file_axes(self)
         self.curve.setData(self.t, np.maximum(self.y, 1))
         self.region.show()
         k = int(np.argmax(self.y))
@@ -362,6 +366,9 @@ class DecayView(QtWidgets.QWidget):
         self.irf_path = irf
         if path:
             self.open_path(path)  # setzt Bereich auf Vorgabe und lädt die IRF
+            if "unit" in s:  # gespeicherte Einheit geht vor der Kopfzeile
+                self.unit.blockSignals(True)
+                self.unit.setCurrentText(s["unit"])
         for w, k in ((self.lo, "lo"), (self.hi, "hi")):
             if k in s:
                 w.setValue(s[k])
@@ -369,5 +376,5 @@ class DecayView(QtWidgets.QWidget):
             w.blockSignals(False)
         for combo, key in ((self.x_axis, "x_axis"), (self.y_axis, "y_axis")):
             combo.setCurrentIndex(max(0, combo.findData(s.get(key))))
-        self.axes_by_user = s.get("axes_by_user", False)
+        ui.set_by_user(self, s.get("axes_by_user", False))
         self.analyse()

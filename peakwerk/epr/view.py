@@ -10,7 +10,7 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
-from .. import ui
+from .. import tabelle, ui
 from ..nmr.view import BLUE, PEAK_C, _fill, _table
 from ..plot import make_plot
 from . import core
@@ -27,6 +27,7 @@ class EprView(QtWidgets.QWidget):
         self.hf: core.Hyperfine | None = None
         self._items: list[pg.GraphicsObject] = []
         self.axes_by_user = False
+        self._nu_assumed = False
         self._x_key = None
 
         self.plot, self.vb = make_plot("B / mT")
@@ -65,6 +66,7 @@ class EprView(QtWidgets.QWidget):
         d = QtWidgets.QFormLayout()
         d.addRow("x-Achse", self.x_axis)
         d.addRow("y-Achse", self.y_axis)
+        d.addRow(ui.auto_button(self))
         side = ui.inspector(
             ui.column(ui.button("EPR-Spektrum öffnen …", self.open_dialog,
                                 "CSV/TXT: Feld (mT oder G), Signal (1. Ableitung); Bruker .DSC/.DTA oder .par/.spc", primary=True), self.name),
@@ -102,13 +104,19 @@ class EprView(QtWidgets.QWidget):
             QtWidgets.QMessageBox.warning(self, tr("EPR"), tr(str(e)))
             return
         note = ""
+        self._nu_assumed = not info.get("nu_ghz")
         if info.get("nu_ghz"):  # Mikrowellenfrequenz aus dem Dateikopf (Bruker)
             self.nu.setValue(info["nu_ghz"])
             self._nu_file = self.nu.value()
         elif self.nu.value() == self._nu_file:  # stammt aus der vorigen Datei: g wäre unbemerkt falsch
             note = "<br>" + tr("Keine Mikrowellenfrequenz in der Datei: Der Wert stammt aus der vorigen Messung, bitte prüfen.")
+        elif self._nu_assumed:
+            note = "<br>" + tr("Keine Mikrowellenfrequenz in der Datei: g-Werte beruhen auf angenommenen {a} GHz.").format(
+                a=f"{self.nu.value():g}")
         self.path = path
-        self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.b.min():.1f}–{self.b.max():.1f} mT, {len(self.b)} Punkte") + note + ui.column_note(path))
+        spalten = tabelle.kopf(path)
+        ui.file_axes(self, *tabelle.axes("epr", spalten))
+        self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.b.min():.1f}–{self.b.max():.1f} mT, {len(self.b)} Punkte") + note + ui.column_note(path) + ui.head_note(path, spalten))
         self.analyse()
         self.vb.autoRange(padding=0.08)
 
@@ -201,5 +209,5 @@ class EprView(QtWidgets.QWidget):
         if path:
             self.open_path(path)
         self.set_axes(s.get("x_axis", "mT"), s.get("y_axis", "int"))
-        self.axes_by_user = s.get("axes_by_user", False)
+        ui.set_by_user(self, s.get("axes_by_user", False))
         self.analyse()

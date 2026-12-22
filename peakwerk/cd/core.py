@@ -8,8 +8,23 @@ from dataclasses import dataclass
 import numpy as np
 
 from ..ms.core import read_spectrum
+from ..uv import core as uv
+from .. import tabelle
 
-load = read_spectrum
+def load(path) -> tuple[np.ndarray, np.ndarray]:
+    """nm (aufsteigend) und Signal wie in der Datei; eV und cm⁻¹ laut Spaltenkopf werden in nm umgerechnet (CD ist
+    keine spektrale Dichte, also ohne Jacobi-Faktor)."""
+    x, y = read_spectrum(path)
+    nm, _ = uv.nm_from_head(x, tabelle.column(tabelle.kopf(path), 0))
+    keep = np.isfinite(nm)
+    o = np.argsort(nm[keep], kind="stable")
+    return nm[keep][o], y[keep][o]
+
+
+def file_unit(path) -> str:
+    """„mdeg“, „ΔA“ oder „Δε“ laut Spaltenkopf, sonst ""."""
+    hy = tabelle.column(tabelle.kopf(path), 1)
+    return hy.unit if hy.q == "cd" else ""
 MDEG_PER_DA = 32980.0  # θ(mdeg) = 32 980 · ΔA
 UNITS = ["mdeg", "ΔA", "Δε"]
 

@@ -3,12 +3,14 @@ relativer Intensität, Halbwertsbreite und Kristallitgröße (Scherrer), Abgleic
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 
 from ..ms.core import read_spectrum
+from .. import tabelle
 
 # Wellenlängen Kα1 in Å
 ANODES = {"Cu Kα": 1.540598, "Co Kα": 1.788965, "Mo Kα": 0.709300, "Fe Kα": 1.936042, "Cr Kα": 2.289760,
@@ -166,7 +168,7 @@ def _read_ras(path: Path):
     return tt, y, float(m.group(1)) if m else None
 
 
-def read(path: Path) -> tuple[np.ndarray, np.ndarray, dict]:
+def read(path: Path, wavelength: float | None = None) -> tuple[np.ndarray, np.ndarray, dict]:
     """2θ (°), Intensität und Angaben aus dem Kopf (``wavelength`` in Å, ``anode`` falls zu ANODES passend).
     Gerätedateien: PANalytical .xrdml, Bruker .brml, Rigaku .rasx und .ras (Intensität bei xrdml/brml in Impulsen pro
     Sekunde); sonst zwei Textspalten (.xy, .csv, .txt, .dat, .asc)."""
@@ -184,7 +186,8 @@ def read(path: Path) -> tuple[np.ndarray, np.ndarray, dict]:
     reader = {".xrdml": _read_xrdml, ".brml": _read_brml, ".rasx": _read_rasx, ".ras": _read_ras}.get(suf)
     if reader is None:
         tt, y = read_spectrum(path)
-        return tt, y, {}
+        hx = tabelle.column(tabelle.kopf(path), 0)
+        return (tt, y, {}) if hx.q not in ("d", "q") else _to_two_theta(path, tt, y, hx, wavelength)
     try:
         tt, y, lam = reader(path)
     except (OSError, ValueError):
@@ -196,9 +199,41 @@ def read(path: Path) -> tuple[np.ndarray, np.ndarray, dict]:
     return tt[o], y[o], {k: v for k, v in info.items() if v}
 
 
-def load(path: Path) -> tuple[np.ndarray, np.ndarray]:
+def file_wavelength(path: Path) -> float | None:
+    """Wellenlänge in Å, die der Dateikopf nennt („Wavelength = 1.5406“, „Cu Kα“), sonst None."""
+    try:
+        head = "\n".join(tabelle.lines(path)[:60])
+    except (OSError, ValueError):
+        return None
+    if m := re.search(r"(?i)(wavelength|wellenl\w*|lambda|λ)[^\n\d]{0,20}([0-2][.,]\d{3,6})", head):
+        return float(m.group(2).replace(",", "."))
+    return next((lam for name, lam in ANODES.items() if re.search(rf"(?i){name.split()[0]}[- ]?k[- ]?(α|a|alpha)\b", head)),
+                None)
+
+
+def _to_two_theta(path, v, y, hx, wavelength) -> tuple[np.ndarray, np.ndarray, dict]:
+    """d- bzw. Q-Spalte → 2θ (Bragg: sin θ = λ/2d = Qλ/4π) mit der Wellenlänge der Datei, sonst der eingestellten."""
+    named = file_wavelength(path)
+    lam = named or wavelength or ANODES["Cu Kα"]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        if hx.q == "d":
+            s = lam / (2 * v * (10.0 if hx.unit == "nm" else 1.0))
+        else:
+            s = v * (0.1 if hx.unit == "1/nm" else 1.0) * lam / (4 * np.pi)
+    keep = (s > 0) & (s <= 1)
+    if keep.sum() < 2:
+        raise ValueError(f"{Path(path).name}: d- bzw. Q-Werte passen nicht zur Wellenlänge {lam:.4f} Å.")
+    tt = 2 * np.degrees(np.arcsin(s[keep]))
+    o = np.argsort(tt, kind="stable")
+    info = {"from": hx.q, "converted_with": lam, "assumed": not named}
+    if named:
+        info.update(wavelength=named, anode=_nearest_anode(named))
+    return tt[o], y[keep][o], {k: v for k, v in info.items() if v is not None}
+
+
+def load(path: Path, wavelength: float | None = None) -> tuple[np.ndarray, np.ndarray]:
     """2θ (°) und Intensität, siehe ``read``."""
-    return read(path)[:2]
+    return read(path, wavelength)[:2]
 
 
 def background(tt: np.ndarray, y: np.ndarray, width_deg: float = 3.0) -> np.ndarray:

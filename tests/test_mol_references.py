@@ -86,7 +86,7 @@ def test_nmr_lokal_ohne_treffer_und_ohne_stereo():
 def test_nist_ir():
     ir = R.nist_ir("67-64-1", fixture_fetch())
     assert ir.kind == "ir" and len(ir.x) == 200 and ir.x[0] == 450.0 and ir.x[1] == 454.0
-    assert "gas" in ir.info and "Absorbanz" in ir.info
+    assert "gas" in ir.info and "Absorption" in ir.info
     assert "Standard Reference Data" in ir.license and ir.fetched == date.today().isoformat()
 
 

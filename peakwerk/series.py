@@ -162,7 +162,9 @@ def _thermal(path: str, p: dict) -> dict:
                                           round(s.loss, 2)] for s in r.steps],
                 "td5": None if r.td5 is None else round(r.td5, 1), "residue": round(r.residue, 2),
                 "t_end": round(r.t_end, 1)}
-    ev = core.dsc(t, y, p.get("rate", 10.0), p.get("mass", 0.0), bool(p.get("endo_up")), p.get("rel", 0.1))
+    unit = core.signal_unit(Path(path))
+    mass = 0.0 if unit == "W/g" else p.get("mass", 0.0)
+    ev = core.dsc(t, y, p.get("rate", 10.0), mass, bool(p.get("endo_up")), p.get("rel", 0.1), unit)
     return {"kind": "DSC", "events": [[e.kind, round(e.onset, 1), round(e.peak, 1), round(e.end, 1),
                                        None if e.enthalpy is None else round(e.enthalpy, 1)] for e in ev]}
 
@@ -170,8 +172,8 @@ def _thermal(path: str, p: dict) -> dict:
 def _xrd(path: str, p: dict) -> dict:
     from .xrd import core
 
-    tt, y = core.load(Path(path))
     lam = core.ANODES.get(p.get("anode", "Cu Kα"), core.ANODES["Cu Kα"])
+    tt, y = core.load(Path(path), lam)
     refl = core.reflexes(tt, y, lam, p.get("min_rel", 2.0), p.get("instr", 0.0), p.get("k", 0.9))
     return {"reflexes": [[round(r.two_theta, 3), round(r.d, 4), round(r.rel, 1), round(r.fwhm, 3)] for r in refl]}
 

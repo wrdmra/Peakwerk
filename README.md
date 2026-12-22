@@ -567,6 +567,11 @@ Die Abschätzung nach Snyder und die Selektivitätsparameter liefern bis zu 20 m
 Rezepte können als CSV geladen und Alternativen als CSV gespeichert werden.
 Rf-Werte sind nicht vorhersagbar; alle Vorschläge sind experimentell zu prüfen.
 
+## Achsen aus der Kopfzeile
+Nennt eine Tabelle Größe und Einheit (z. B. „Energy (eV)“, „%T“, „Temperature (K)“, „d-spacing (Å)“, „Time (µs)“),
+wird danach umgerechnet und die Achse vorgewählt; unklare Köpfe gelten als nicht erkannt. Eine eigene Achsenwahl
+bleibt, „Achsen automatisch“ nimmt sie zurück.
+
 ## UV/Vis
 
 Reiter **UV/Vis** (`peakwerk/uv/`): Spektrum als CSV/TXT (Wellenlänge in nm oder Wellenzahl in cm⁻¹, Absorption oder

@@ -2492,4 +2492,13 @@ EN.update({
     'I / nA (kathodisch positiv)': 'I / nA (cathodic positive)',
     'j / mA cm⁻² (kathodisch positiv)': 'j / mA cm⁻² (cathodic positive)',
     'I (kathodisch positiv)': 'I (cathodic positive)',
+    'Achsen automatisch': 'Automatic axes',
+    'Achsen wieder nach der Kopfzeile der Datei bzw. der Vorgabe wählen': 'Choose axes from the file header or the default again',
+    'Kopfzeile: {a}': 'Header: {a}',
+    'Verschiebung aus λ mit dem eingestellten Laser ({a} nm) berechnet.': 'Shift computed from λ with the laser set here ({a} nm).',
+    'Die Datei hat Wellenlängen (nm) statt Raman-Verschiebung: Zum Umrechnen die Laserwellenlänge im Reiter eintragen.': 'The file has wavelengths (nm) instead of Raman shift: enter the laser wavelength in the tab to convert.',
+    'Die Wellenlängen der Datei liegen unter der Laserwellenlänge: Laserwellenlänge prüfen.': 'The wavelengths in the file are below the laser wavelength: check the laser wavelength.',
+    '2θ aus d bzw. Q mit λ = {a} Å berechnet.': '2θ computed from d or Q with λ = {a} Å.',
+    'Keine Mikrowellenfrequenz in der Datei: g-Werte beruhen auf angenommenen {a} GHz.': 'No microwave frequency in the file: g values are based on an assumed {a} GHz.',
+    '– (Einwaage fehlt: Signal in mW)': '– (sample mass missing: signal in mW)',
 })

@@ -8,6 +8,7 @@ from __future__ import annotations
 import csv
 import re
 import zipfile
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -16,7 +17,7 @@ SUFFIXES = (".csv", ".txt", ".dat", ".asc", ".xy", ".dpt", ".xlsx")
 METHODS = ("ir", "raman", "uv", "pl", "cd", "ms", "xrd", "chrom", "thermal", "cv", "decay", "epr", "dls")
 MULTI = ("uv", "chrom", "dls")  # Methoden, die mehrere y-Spalten auf einmal anzeigen
 # Einheiten zur Auswahl (erste = Vorgabe); ohne Eintrag gibt es nichts zu wählen
-X_UNITS = {"ir": ("cm⁻¹", "µm", "nm"), "uv": ("nm", "cm⁻¹"), "chrom": ("min", "s"), "epr": ("mT", "G"), "cv": ("V", "mV")}
+X_UNITS = {"ir": ("cm⁻¹", "µm", "nm"), "uv": ("nm", "cm⁻¹", "eV"), "chrom": ("min", "s"), "epr": ("mT", "G"), "cv": ("V", "mV")}
 Y_UNITS = {"ir": ("auto", "%T", "Extinktion"), "uv": ("auto", "Extinktion", "%T"), "thermal": ("TGA", "DSC"),
            "dls": ("Intensity", "Volume", "Number")}
 SEPS = ("\t", ";", None, ",")  # None = Leerraum; Reihenfolge entscheidet bei Gleichstand
@@ -190,6 +191,161 @@ def _x_column(head: list[str], data: list[list[str]], cols: list[int], dec: str)
     return (mono or index or cols or [0])[0]
 
 
+# ------------------------------------------------------------ Kopfzeile: Größe und Einheit je Spalte
+
+@dataclass(frozen=True)
+class Spalte:
+    label: str  # wie in der Datei
+    q: str = ""  # Größe ("wavelength", "trans", …); "" = nicht erkannt
+    unit: str = ""  # "" = Kopf nennt keine
+
+
+def _norm(s: str) -> str:
+    s = s.strip().strip('"').strip().lower()
+    return s.replace("μ", "u").replace("µ", "u").replace("⁻¹", "-1").replace("^-1", "-1").replace("℃", "°c")
+
+
+def _token(s: str, pattern: str) -> str:
+    """Einheit als eigenes Wort („s“ in „t / s“, nicht in „signal“); "" wenn keine."""
+    m = re.search(rf"(?<![a-zäöü])(?:{pattern})(?![a-zäöü])", s)
+    return m.group(0) if m else ""
+
+
+def quantity(label: str) -> tuple[str, str]:
+    """(Größe, Einheit) eines Spaltenkopfs, deutsch oder englisch; ("", "") wenn unklar (dann zählt die Methode)."""
+    s = _norm(label)
+    if not s:
+        return "", ""
+    if re.search(r"d\.nm|(size|größe|durchmesser|diameter).*\bnm\b", s):
+        return "size", "nm"
+    if "raman" in s and re.search(r"shift|verschiebung|cm-1|1/cm", s):
+        return "raman_shift", "cm-1"
+    if re.match(r"q\b", s) and (u := _token(s, r"1/å|å-1|1/a|a-1|1/nm|nm-1")):
+        return "q", "1/nm" if "nm" in u else "1/å"
+    if re.search(r"d[ -]?spacing|netzebenenabstand|^d[- ]?wert", s):
+        return "d", "nm" if _token(s, "nm") else "å"
+    if re.match(r"d\s*[\[(/]\s*(å|angstrom)", s):
+        return "d", "å"
+    if re.search(r"2\s*-?\s*(theta|θ)", s):
+        return "twotheta", "°"
+    if "m/z" in s:
+        return "mz", ""
+    if re.search(r"wave ?number|wellenzahl", s) or _token(s, r"cm-1|1/cm"):
+        return ("", "") if "shift" in s else ("wavenumber", "cm-1")
+    if re.search(r"wave ?length|wellenl|^lambda\b|^λ", s):
+        u = _token(s, r"nm|um|å|angstrom")
+        return "wavelength", "å" if u == "angstrom" else u
+    if re.fullmatch(r"(x\s*[\[(/]?\s*)?[\[(]?nm[\])]?", s):
+        return "wavelength", "nm"
+    if re.fullmatch(r"[\[(]?ev[\])]?", s) or re.search(r"energy|energie|photon", s) and _token(s, "ev"):
+        return "energy", "ev"
+    if re.search(r"%\s*t\b|transmi|^t\s*[\[(/]\s*%", s):
+        return "trans", "%" if "%" in s else ""
+    if re.search(r"%\s*r\b|reflect|reflexion|remission", s):
+        return "refl", "%" if "%" in s else ""
+    if not re.search(r"coeff|koeff|intens|count", s) and re.search(
+            r"\babs\b|absorban[cz]|\babsorption\b|\bextinktion\b|optical density|^od\b", s):
+        return "abs", "mau" if _token(s, "mau") else ""
+    if re.search(r"mdeg|millideg|ellipt", s):
+        return "cd", "mdeg"
+    if re.search(r"δε|delta ?eps", s):
+        return "cd", "Δε"
+    if re.search(r"δa\b|delta ?a\b", s):
+        return "cd", "ΔA"
+    if re.search(r"heat ?flow|wärme(strom|fluss)|\bdsc\b", s):
+        return "heatflow", "W/g" if re.search(r"w\s*/\s*g|mw\s*/\s*mg", s) else "mW" if _token(s, "mw") else ""
+    if re.search(r"temp(?!late)", s) and not re.search(r"/\s*min|rate", s):
+        return "temperature", "K" if _token(s, "k|kelvin") else "C" if _token(s, "°c|c|celsius") or "°c" in s else ""
+    if re.search(r"\bmass\b|\bmasse\b|weight|gewicht|\btg\b", s):
+        return "mass", "%" if "%" in s else "mg" if _token(s, "mg") else ""
+    times = {"s": "s", "sec": "s", "sek": "s", "seconds": "s", "ms": "ms", "us": "us", "ns": "ns", "ps": "ps",
+             "min": "min", "minutes": "min"}
+    u = times.get(_token(s, "|".join(times)), "")
+    if re.search(r"\btime[s]?\b|\bzeit\b|retention|\bdelay\b|^rt\b", s) or u and re.match(r"t\s*[\[(/]", s):
+        return "time", u
+    if re.search(r"\bcounts?\b|impulse|\bcps\b", s):
+        return "counts", ""
+    if re.search(r"field|feld\b|^b\s*[\[(/]", s):
+        u = _token(s, "mt|g|gauss|gauß|t|tesla")
+        return "field", {"mt": "mT", "g": "G", "gauss": "G", "gauß": "G", "t": "T", "tesla": "T"}.get(u, "")
+    if re.search(r"potential|voltage|spannung|^e\s*[\[(/]", s):
+        return "potential", {"mv": "mV", "v": "V"}.get(_token(s, "mv|v"), "")
+    if re.search(r"current|\bstrom\b|^i\s*[\[(/]", s):
+        return "current", {"a": "A", "ma": "mA", "ua": "uA", "na": "nA", "pa": "pA"}.get(_token(s, "a|ma|ua|na|pa"), "")
+    if _token(s, "mau"):
+        return "signal", "mau"
+    if re.search(r"(number|intensity|volume|anzahl)\s*[\[(]?\s*(%|percent)", s):
+        return "dist", "%"
+    return "", ""
+
+
+_UNIT_ONLY = r"[\[(]?\s*(nm|um|ev|cm-1|1/cm|k|°c|s|sec|ms|us|ns|ps|min|mg|%|mw|w/g|au|a\.u\.|mau|mdeg|mt|g|v|mv|a|ma|å)\s*[\])]?"
+_VALUE = r"[-+]?\d+([.,]\d+)?\s*[a-zA-ZµμÅ°%å]{0,5}"  # Zelle mit Messwert: Angabe im Kopf, kein Spaltenname
+
+
+def header(text: list[str]) -> list[Spalte]:
+    """Je Datenspalte Größe und Einheit aus den bis zu zwei Kopfzeilen direkt über den Daten; [] ohne Kopf."""
+    text = text[:2000]
+    sep = _best_sep(text)
+    rows = _rows(text, sep)
+    start = _start(rows, _decimal(rows, sep))
+    if not 0 < start < len(rows):
+        return []
+    width = sum(map(bool, rows[start])) if sep is None else len(rows[start])
+    head = []
+    for ln in [ln for ln in text[:start] if ln.strip()][-3:]:
+        ln = re.sub(r"^ *(#+|//|;(?= )|%(?!\s*[TtRr]\b)(?= )) *", "", ln)
+        cells = split(ln, sep)
+        if sep is None and len(cells) != width:
+            cells = re.split(r"\s{2,}|\t", ln.strip())
+        if sum(map(bool, cells)) >= 2 and not any(re.fullmatch(_VALUE, c.strip()) for c in cells):
+            head.append(cells)
+    head = head[-2:]
+    if not head:
+        return []
+    out = []
+    for j in range(max(width, len(head[-1]))):
+        last = head[-1][j].strip() if j < len(head[-1]) else ""
+        above = head[0][j].strip() if len(head) > 1 and j < len(head[0]) else ""
+        both = f"{above} {last}".strip()
+        if above and (not last or re.fullmatch(_UNIT_ONLY, _norm(last))) and quantity(both)[0]:
+            out.append(Spalte(both, *quantity(both)))
+        else:
+            out.append(Spalte(last, *quantity(last)))
+    return out
+
+
+def kopf(path) -> list[Spalte]:
+    """``header`` der Datei; [] bei Gerätedateien. Mit Leseregel zählt nur die x-Spalte der erzeugten Tabelle (die
+    y-Werte hat die Regel schon umgerechnet, die Spaltennamen sind dort Probennamen)."""
+    path = Path(path)
+    if path.suffix.lower() not in SUFFIXES:
+        return []
+    try:
+        rez = lookup(path)
+        out = header(normalized(lines(path), rez).splitlines() if rez else lines(path))
+    except (OSError, ValueError):
+        return []
+    return out[:1] if rez else out
+
+
+def column(spalten: list[Spalte], j: int) -> Spalte:
+    return spalten[j] if j < len(spalten) else Spalte("")
+
+
+def axes(method: str, spalten: list[Spalte]) -> tuple[str | None, str | None]:
+    """Vorzuwählende Achsen (Schlüssel der Auswahlfelder) passend zur Datei; None = Vorgabe der Methode."""
+    x, y = column(spalten, 0), column(spalten, 1)
+    xkey = {("uv", "energy"): "eV", ("uv", "wavenumber"): "cm-1", ("pl", "energy"): "eV", ("pl", "wavenumber"): "cm-1",
+            ("raman", "wavelength"): "nm", ("xrd", "d"): "d", ("xrd", "q"): "Q"}.get((method, x.q))
+    xkey = xkey or {("ir", "um"): "um", ("thermal", "K"): "K", ("epr", "G"): "G", ("cv", "mV"): "mV",
+                    ("chrom", "s"): "s"}.get((method, x.unit))
+    ykey = {("uv", "trans"): "T", ("ir", "trans"): "T", ("ir", "abs"): "A"}.get((method, y.q))
+    if method == "cd" and y.q == "cd":
+        ykey = {"mdeg": "mdeg", "Δε": "delta_eps"}.get(y.unit)
+    return xkey, ykey
+
+
 def guess_method(head: list[str], x: np.ndarray, y: np.ndarray, header_text: str = "") -> tuple[str | None, str | None]:
     """(Methode aus der Überschrift, Vorschlag aus dem Zahlenbereich); beides kann None sein. Nur ein Vorschlag."""
     t = (" ".join(head) + " " + header_text).lower()
@@ -200,7 +356,7 @@ def guess_method(head: list[str], x: np.ndarray, y: np.ndarray, header_text: str
                          ("cd", r"mdeg|ellipt|delta ?eps|Δε"), ("decay", r"counts.*\bns\b|\bns\b.*counts|lifetime|(time|zeit)\W*(ns|ps|µs)\b"),
                          ("pl", r"emission|fluores|excitation"),
                          ("ir", r"(wavenumber|wellenzahl|cm-1|cm⁻¹).*(%t|transm|absorb|extink)|transmittance"),
-                         ("uv", r"(wavelength|wellenl|\bnm\b).*(abs|extink|%t|transm)")):
+                         ("uv", r"(wavelength|wellenl|\bnm\b|\bev\b).*(abs|extink|%t|transm)")):
         if re.search(pattern, t):
             named = key
             break
@@ -268,7 +424,12 @@ def units(rez: dict, head: list[str], x: np.ndarray) -> dict:
     yh = " ".join(head[j] for j in rez["y"] if j < len(head)).lower()
     xu = X_UNITS.get(m, ("",))[0]
     top = float(np.nanmax(x)) if np.isfinite(x).any() else 0.0
-    if m == "ir":
+    q = quantity(xh)
+    if m == "uv" and q[0] == "energy":
+        xu = "eV"
+    elif m == "uv" and q[0] == "wavelength":
+        xu = "nm"
+    elif m == "ir":
         xu = "µm" if "µm" in xh or "micro" in xh or 0 < top < 30 else "nm" if "(nm)" in xh else xu
     elif m == "uv" and (re.search(r"cm-1|cm⁻¹|wavenumber|wellenzahl", xh) or top > 5000):
         xu = "cm⁻¹"
@@ -280,7 +441,8 @@ def units(rez: dict, head: list[str], x: np.ndarray) -> dict:
         xu = "mV"
     yu = Y_UNITS.get(m, ("",))[0]
     if m in ("ir", "uv"):
-        yu = "%T" if "%t" in yh or "transm" in yh else "Extinktion" if re.search(r"abs|extink", yh) else "auto"
+        kinds = {quantity(head[j])[0] for j in rez["y"] if j < len(head)}
+        yu = "%T" if "%t" in yh or "trans" in kinds else "Extinktion" if "abs" in kinds else "auto"
     elif m == "thermal":
         yu = "DSC" if re.search(r"dsc|heat|wärme|mw|w/g", yh) else "TGA"
     elif m == "dls":
@@ -313,6 +475,8 @@ def columns(text: list[str], rez: dict) -> tuple[list[str], np.ndarray, list[np.
             x = (1e4 if xu == "µm" else 1e7) / x
         elif m == "uv" and xu == "cm⁻¹":
             x = 1e7 / x
+        elif m == "uv" and xu == "eV":
+            x = 1239.84198 / x
         if m == "uv" and rez["yunit"] == "%T":
             ys = [-np.log10(np.clip(y / 100, 1e-4, None)) for y in ys]
     return out, x, ys
@@ -328,6 +492,14 @@ def normalized(text: list[str], rez: dict) -> str:
              "cd": "Wavelength (nm)", "ms": "m/z", "xrd": "2Theta", "chrom": f"Time ({xu})",
              "thermal": "Temperature (°C)", "cv": f"Potential ({xu})", "decay": "Time", "epr": f"Field ({xu})",
              "dls": "Size (d.nm)"}[m]]
+    text_head = header(text)
+    own = column(text_head, rez["x"])
+    if m in ("pl", "cd", "raman", "decay", "xrd", "thermal"):  # diese Leser rechnen nach dem Kopf um
+        head[0] = {"energy": "Energy (eV)", "wavenumber": "Wavenumber (cm-1)" if m != "raman" else head[0],
+                   "wavelength": f"Wavelength ({own.unit or 'nm'})" if m != "xrd" else head[0],
+                   "temperature": "Temperature (K)" if own.unit == "K" else head[0],
+                   "time": f"Time ({own.unit})" if own.unit and m == "decay" else head[0],
+                   "d": f"d-spacing ({own.unit})", "q": f"Q ({own.unit})"}.get(own.q, head[0])
     for i, name in enumerate(found):
         name = re.sub(r"[\t\r\n;]+", " ", name).strip()
         if m in ("uv", "chrom"):
@@ -335,7 +507,8 @@ def normalized(text: list[str], rez: dict) -> str:
         elif m == "ir":
             name = {"%T": "Transmittance %T", "Extinktion": "Absorbance"}.get(yu, "Intensity")
         elif m == "thermal":
-            name = "Mass (%)" if yu == "TGA" else "DSC (mW)"
+            u = column(text_head, rez["y"][i]).unit
+            name = "Mass (%)" if yu == "TGA" else f"DSC ({u})" if u in ("mW", "W/g") else "DSC"
         elif m == "dls":
             known = next((w for w in ("Intensity", "Volume", "Number") if w.lower()[:3] in name.lower()), None)
             name = f"{(known if len(found) > 1 and known else yu)} (Percent)"

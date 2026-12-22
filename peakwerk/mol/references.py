@@ -219,7 +219,7 @@ def nist_ir(cas: str, fetch: Callable[[str], str] = fetch_text, cache: Path | No
     except ValueError as e:
         raise LookupError(f"NIST-IR nicht lesbar: {e}") from e
     state = _jcamp_head(text, "STATE")
-    unit = "Transmission" if trans else "Absorbanz"
+    unit = "Transmission" if trans else "Absorption"
     return Reference(kind="ir", title=f"{_jcamp_head(text, 'TITLE')} IR", source="NIST Chemistry WebBook",
                      license=NIST_LICENSE, x=[float(v) for v in x], y=[float(v) for v in y],
                      info=", ".join(p for p in (state, unit, f"Index {index}") if p),

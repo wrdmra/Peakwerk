@@ -11,7 +11,7 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
-from .. import chem, ui
+from .. import chem, tabelle, ui
 from ..ms import core as ms
 from ..nmr.view import BLUE, PEAK_C, _fill, _table
 from ..plot import make_plot
@@ -121,6 +121,7 @@ class UvView(QtWidgets.QWidget, BaselineMixin):
         g = QtWidgets.QFormLayout()
         g.addRow("y-Achse", self.y_axis)
         g.addRow("x-Achse", self.x_axis)
+        g.addRow(ui.auto_button(self))
         side = ui.inspector(
             ui.column(ui.button("UV/Vis-Spektrum öffnen …", self.open_dialog,
                                 "CSV/TXT: Wellenlänge (nm), Absorption oder %T", primary=True), self.name),
@@ -255,9 +256,12 @@ class UvView(QtWidgets.QWidget, BaselineMixin):
             return
         self.reset_baseline()
         self.path = path
+        spalten = tabelle.kopf(path)
+        ui.file_axes(self, *tabelle.axes("uv", spalten))
         self._tauc_range = None  # Fitbereich gehört zum vorigen Spektrum
         self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.x.min():.0f}–{self.x.max():.0f} nm, {len(self.x)} Punkte"
                           + (f"<br>{h}" if (h := core.hint(path)) else "")) + ("" if self._spectra else ui.column_note(path)))
+        self.name.setText(self.name.text() + ui.head_note(path, spalten[:2]))
         if self._spectrum():
             self.name.setText(self.name.text() + "<br>" + tr("Spektrum {a} ({b} in der Datei)")
                               .format(a=ui.breakable(name), b=len(self._spectra)))
@@ -487,13 +491,14 @@ class UvView(QtWidgets.QWidget, BaselineMixin):
             w.blockSignals(False)
         self.solvent.setCurrentText(s.get("solvent", "MeCN"))
         self.formula.setText(s.get("formula", ""))
+        self.axes_by_user = True  # die gespeicherten Achsen gelten, nicht die der Datei
         if path:
             self.open_path(path, s.get("spectrum"))
             for i in range(self.overlay_list.count()):
                 it = self.overlay_list.item(i)
                 it.setCheckState(QtCore.Qt.CheckState.Checked if it.text() in s.get("overlay", [])
                                  else QtCore.Qt.CheckState.Unchecked)
-        self.axes_by_user = s.get("axes_by_user", False)  # nach open_path: die Sitzung hat das letzte Wort
+        ui.set_by_user(self, s.get("axes_by_user", False))  # nach open_path: die Sitzung hat das letzte Wort
         self._tauc_range = tuple(s["tauc_range"]) if s.get("tauc_range") else None
         self.restore_baseline(s)
         self.analyse()

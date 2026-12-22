@@ -10,7 +10,7 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
-from .. import ui
+from .. import tabelle, ui
 from ..nmr.view import BLUE, PEAK_C, _fill, _table
 from ..plot import make_plot
 from . import core
@@ -82,6 +82,7 @@ class CvView(QtWidgets.QWidget):
         d = QtWidgets.QFormLayout()
         d.addRow("x-Achse", self.x_axis)
         d.addRow("y-Achse", self.y_axis)
+        d.addRow(ui.auto_button(self))
         d.addRow("Konvention", self.convention)
         d.addRow("Elektrodenfläche", self.area)
         side = ui.inspector(
@@ -125,7 +126,8 @@ class CvView(QtWidgets.QWidget):
             return
         self.path = path
         n = max(1, len(core.sweeps(self.e)) // 2)
-        self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.e.min():.2f} bis {self.e.max():.2f} V, {n} Zyklus/Zyklen"))
+        self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.e.min():.2f} bis {self.e.max():.2f} V, {n} Zyklus/Zyklen") + ui.head_note(path))
+        ui.file_axes(self, *tabelle.axes("cv", tabelle.kopf(path)))
         self.cycle.setMaximum(n)
         self.curve.setData(self.e, self.i)
         self.analyse()
@@ -350,5 +352,5 @@ class CvView(QtWidgets.QWidget):
             self.cycle.setValue(s.get("cycle", 1))
         for combo, key in ((self.x_axis, "x_axis"), (self.y_axis, "y_axis"), (self.convention, "convention")):
             combo.setCurrentIndex(max(0, combo.findData(s.get(key))))  # alte Sitzung: Vorgabe
-        self.axes_by_user = s.get("axes_by_user", False)
+        ui.set_by_user(self, s.get("axes_by_user", False))
         self.analyse()

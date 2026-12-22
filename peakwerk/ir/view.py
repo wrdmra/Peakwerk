@@ -15,7 +15,7 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..nmr.view import BLUE, PEAK_C, LEAD_C, _fill, _table
-from .. import ui
+from .. import tabelle, ui
 from ..undo import UndoStack
 from ..baseline_dialog import BaselineMixin
 import copy
@@ -103,6 +103,7 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
             settings.addRow(cb)
         settings.addRow("y-Achse", self.y_axis)
         settings.addRow("x-Achse", self.x_axis)
+        settings.addRow(ui.auto_button(self))
         self.compare = ui.muted("")
         compare = QtWidgets.QVBoxLayout()
         for text, fn, tip in (("Referenz überlagern …", self.reference_dialog,
@@ -270,7 +271,9 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
         self.compare.clear()
         self._clear_analysis()
         self.name.setText(f"<b>{ui.breakable(path.name)}</b><br>{ui.breakable(str(path.parent))}"
-                          + (f"<br>{translate(h)}" if (h := core.hint(path)) else ""))
+                          + (f"<br>{translate(h)}" if (h := core.hint(path)) else "")
+                          + ui.head_note(path))
+        ui.file_axes(self, *tabelle.axes("ir", tabelle.kopf(path)))
         self.redraw(autorange=True)
 
     def measurement_absorbance(self) -> tuple[np.ndarray, np.ndarray]:
@@ -754,6 +757,7 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
         self.prom.setValue(state.get("prom", 0.05))
         self.diff_k.setValue(0 if state.get("diff_auto", False) else state.get("diff_k", 0))
         self.diff_cb.setChecked(state.get("diff", False))
+        self.axes_by_user = True  # die gespeicherten Achsen gelten, nicht die der Datei
         if path:
             self.open_path(path)
             self.restore_baseline(state)
@@ -765,7 +769,7 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
                     self._render_analysis()
             if self.path and ref:
                 self.set_reference(ref)
-        self.axes_by_user = state.get("axes_by_user", False)
+        ui.set_by_user(self, state.get("axes_by_user", False))
         self.undo_stack.clear()
 
     def _render_analysis(self):

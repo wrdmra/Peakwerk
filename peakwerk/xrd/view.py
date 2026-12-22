@@ -11,7 +11,7 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
-from .. import ui
+from .. import tabelle, ui
 from ..nmr.view import BLUE, PEAK_C, _fill, _table
 from ..plot import make_plot
 from . import core, indexing
@@ -44,6 +44,7 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
         self.extra: list[core.Reflex] = []
         self._items: list[pg.GraphicsObject] = []
         self.axes_by_user = False
+        self._lam_assumed = False
         self._x_key = None
 
         self.plot, self.vb = make_plot("2θ / °")
@@ -69,8 +70,7 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
         self.tol.setToolTip(tr("Referenzvergleich: höchstens so weit dürfen Reflexe auseinanderliegen"))
         for w in (self.min_rel, self.instr, self.k, self.tol):
             w.valueChanged.connect(lambda _: self.analyse())
-        self.anode.currentTextChanged.connect(lambda _: self.set_reference(self.ref_path) if self._ref_is_cif()
-                                              else self.analyse())  # CIF-Referenz hängt von λ ab
+        self.anode.currentTextChanged.connect(lambda _: self._anode_changed())
         f = QtWidgets.QFormLayout()
         f.addRow("Strahlung", self.anode)
         f.addRow("min. Intensität", self.min_rel)
@@ -98,6 +98,7 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
         d = QtWidgets.QFormLayout()
         d.addRow("x-Achse", self.x_axis)
         d.addRow("y-Achse", self.y_axis)
+        d.addRow(ui.auto_button(self))
         side = ui.inspector(
             ui.column(ui.button("Diffraktogramm öffnen …", self.open_dialog, "XY/CSV/TXT (2θ, Intensität), PANalytical .xrdml, Bruker .brml, Rigaku .rasx/.ras",
                                 primary=True), self.name),
@@ -158,12 +159,15 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
 
     def open_path(self, path: Path) -> None:
         try:
-            self.tt, self.y, info = core.read(path)
+            self.tt, self.y, info = core.read(path, core.ANODES[self.anode.currentText()])
         except (OSError, ValueError) as e:
             QtWidgets.QMessageBox.warning(self, tr("PXRD"), tr(str(e)))
             return
         if info.get("anode"):  # Strahlung aus dem Dateikopf (Gerätedateien)
+            self.anode.blockSignals(True)
             self.anode.setCurrentText(info["anode"])
+            self.anode.blockSignals(False)
+        self._lam_assumed = info.get("assumed", False)
         self.reset_baseline()
         self.path = path
         self.wh_selection = None
@@ -171,7 +175,10 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
         self.phase_state = {k: v for k, v in self.phase_state.items() if k in ("folder", "cod", "tol", "shift", "min_rel")}
         self.pawley_state = {}
         self._refresh_fit_dialogs()
-        self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>2θ {self.tt.min():.1f}–{self.tt.max():.1f}°, {len(self.tt)} Punkte"))
+        self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>2θ {self.tt.min():.1f}–{self.tt.max():.1f}°, {len(self.tt)} Punkte") + ui.head_note(path)
+                          + ("<br>" + tr("2θ aus d bzw. Q mit λ = {a} Å berechnet.").format(a=f"{info['converted_with']:.4f}")
+                             if "converted_with" in info else ""))
+        ui.file_axes(self, *tabelle.axes("xrd", tabelle.kopf(path)))
         if self._ref_is_cif():
             self.set_reference(self.ref_path)  # Rechenbereich folgt der Messung
         else:
@@ -209,7 +216,7 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
             self.ref = [core.Reflex(t, d, 0.0, rel, 0.0, None) for t, d, rel, _ in calc]
         elif path:
             try:
-                tt, y = core.load(path)
+                tt, y = core.load(path, core.ANODES[self.anode.currentText()])
             except (OSError, ValueError) as e:
                 QtWidgets.QMessageBox.warning(self, tr("PXRD-Referenz"), tr(str(e)))
                 self.ref_path = None
@@ -322,6 +329,14 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
 
     def set_axes(self, x: str | None = None, y: str | None = None) -> None:
         ui.select_axes(self, x, y)
+
+    def _anode_changed(self) -> None:
+        if self._lam_assumed and self.path:  # 2θ wurde mit der eingestellten λ aus d/Q berechnet
+            self.open_path(self.path)
+        elif self._ref_is_cif():
+            self.set_reference(self.ref_path)  # CIF-Referenz hängt von λ ab
+        else:
+            self.analyse()
 
     def _axes_changed(self) -> None:
         for dialog in (getattr(self, "_peakfit", None), getattr(self, "_deconvolution", None)):
@@ -535,6 +550,6 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
         self.pawley_state = dict(s.get("pawley") or {})
         for combo, key in ((self.x_axis, "x_axis"), (self.y_axis, "y_axis")):
             combo.setCurrentIndex(max(0, combo.findData(s.get(key))))
-        self.axes_by_user = s.get("axes_by_user", False)
+        ui.set_by_user(self, s.get("axes_by_user", False))
         self._axes_changed()
         self._refresh_fit_dialogs()

@@ -3,6 +3,7 @@ Intensität und Halbwertsbreite, typische Zuordnungen, D/G-Verhältnis für Kohl
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -11,10 +12,11 @@ import numpy as np
 from .. import spc
 from ..ir.core import JCAMP_EXT, jcamp_type, read_jcamp
 from ..ms.core import read_spectrum
+from .. import tabelle
 from ..xrd.core import background
 
 
-def load(path: Path) -> tuple[np.ndarray, np.ndarray]:
+def load(path: Path, laser_nm: float = 0.0) -> tuple[np.ndarray, np.ndarray]:
     """Raman-Verschiebung in cm⁻¹ (aufsteigend) und Intensität; CSV/TXT, Thermo/Galactic SPC und JCAMP-DX."""
     ext = Path(path).suffix.lower()
     if ext == ".spc":
@@ -31,7 +33,30 @@ def load(path: Path) -> tuple[np.ndarray, np.ndarray]:
         if any(k in xu for k in ("NANO", "MICRO")):
             raise ValueError("Raman-JCAMP mit Wellenlängenachse wird nicht unterstützt (erwartet 1/CM).")
         return x, y
-    return read_spectrum(path)
+    x, y = read_spectrum(path)
+    hx = tabelle.column(tabelle.kopf(path), 0)
+    if hx.q != "wavelength":
+        return x, y
+    laser_nm = file_laser(path) or laser_nm
+    if laser_nm <= 0:
+        raise ValueError("Die Datei hat Wellenlängen (nm) statt Raman-Verschiebung: Zum Umrechnen die "
+                         "Laserwellenlänge im Reiter eintragen.")
+    nm = x * {"um": 1000.0, "å": 0.1}.get(hx.unit, 1.0)
+    shift = 1e7 / laser_nm - 1e7 / nm
+    if shift.max() <= 0:
+        raise ValueError("Die Wellenlängen der Datei liegen unter der Laserwellenlänge: Laserwellenlänge prüfen.")
+    o = np.argsort(shift, kind="stable")
+    return shift[o], y[o]
+
+
+def file_laser(path: Path) -> float:
+    """Anregungswellenlänge (nm), wenn der Dateikopf sie nennt („Laser: 785 nm“), sonst 0."""
+    try:
+        head = "\n".join(tabelle.lines(path)[:60])
+    except (OSError, ValueError):
+        return 0.0
+    m = re.search(r"(?i)(laser|excitation|anregung)[^\n\d]{0,30}(\d{3,4}(?:[.,]\d+)?)\s*nm", head)
+    return float(m.group(2).replace(",", ".")) if m else 0.0
 
 
 def hint(path: Path) -> str:

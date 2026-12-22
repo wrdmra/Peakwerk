@@ -11,7 +11,7 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
-from .. import ui
+from .. import tabelle, ui
 from ..nmr.view import BLUE, PEAK_C, _fill, _table
 from ..plot import make_plot
 from . import core
@@ -30,6 +30,7 @@ class CdView(QtWidgets.QWidget):
         self.absorption: Callable[[], tuple[np.ndarray, np.ndarray] | None] = lambda: None  # setzt das Hauptfenster
 
         self.axes_by_user = False  # True: Achse selbst gewählt, keine Vorauswahl mehr aus der Datei
+        self._head_unit = ""
         self._unit = ""
         self.y_axis = ui.axis_combo(self, {"mdeg": "Elliptizität θ / mdeg", "delta_eps": "Δε",
                                            "theta": "molare Elliptizität [θ]"}, self.analyse,
@@ -70,6 +71,7 @@ class CdView(QtWidgets.QWidget):
         f.addRow("Prominenz", self.rel)
         g = QtWidgets.QFormLayout()
         g.addRow("y-Achse", self.y_axis)
+        g.addRow(ui.auto_button(self))
         side = ui.inspector(
             ui.column(ui.button("CD-Spektrum öffnen …", self.open_dialog,
                                 "CSV/TXT: Wellenlänge (nm), CD (mdeg, ΔA oder Δε)", primary=True), self.name),
@@ -110,9 +112,17 @@ class CdView(QtWidgets.QWidget):
             QtWidgets.QMessageBox.warning(self, tr("CD"), tr(str(e)))
             return
         self.path = path
+        spalten = tabelle.kopf(path)
+        unit = core.file_unit(path)
+        if unit or self._head_unit:  # Einheit der vorigen Datei stammte aus ihrem Kopf: zurück zur Vorgabe
+            self.unit.blockSignals(True)
+            self.unit.setCurrentText(unit or "mdeg")
+            self.unit.blockSignals(False)
+        self._head_unit = unit
         self._unit = ""
-        self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.x.min():.0f}–{self.x.max():.0f} nm, {len(self.x)} Punkte") + ui.column_note(path))
+        self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.x.min():.0f}–{self.x.max():.0f} nm, {len(self.x)} Punkte") + ui.column_note(path) + ui.head_note(path, spalten))
         self.analyse()
+        ui.file_axes(self, *tabelle.axes("cd", spalten))
 
     def analyse(self) -> None:
         for t in self._marks:
@@ -193,7 +203,9 @@ class CdView(QtWidgets.QWidget):
             w.setCurrentText(s.get(k, dflt))
             w.blockSignals(False)
         ui.pick(self.y_axis, s.get("y_axis", "mdeg"))
-        self.axes_by_user = s.get("axes_by_user", False)
+        self.axes_by_user = True  # die gespeicherten Achsen gelten, nicht die der Datei
         if path:
             self.open_path(path)
+            self.unit.setCurrentText(s.get("unit", "mdeg"))  # gespeicherte Dateieinheit geht vor der Kopfzeile
+        ui.set_by_user(self, s.get("axes_by_user", False))
         self.analyse()

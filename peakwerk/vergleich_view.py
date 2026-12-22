@@ -130,6 +130,9 @@ class CompareView(QtWidgets.QWidget):
             combo.activated.connect(lambda _: self._by_user())
             setattr(self, attr, combo)
             form.addRow(label, combo)
+        if method in X_AXES:
+            form.addRow(ui.auto_button(self))
+            self.auto_axes_button.clicked.connect(lambda: self.state.__setitem__("axes_by_user", False))
         if method == "uv":
             ui.set_available(self.y_axis, {"eps": "Im Vergleich nicht verfügbar: Konzentration je Probe unbekannt"})
         if method == "dls":
@@ -194,13 +197,22 @@ class CompareView(QtWidgets.QWidget):
         lay = QtWidgets.QHBoxLayout(self)
         lay.setContentsMargins(8, 6, 0, 0)
         lay.addWidget(split)
+        if method in X_AXES and self.samples:  # nur merken: gespeicherte Achsen (Sitzung) bleiben stehen
+            self.file_axes_keys = tabelle.axes(method, tabelle.kopf(Path(self.samples[0]["path"])))
         self.rebuild()
 
     def set_axes(self, x: str | None = None, y: str | None = None) -> None:
         ui.select_axes(self, x, y)
 
     def _by_user(self) -> None:
-        self.axes_by_user = self.state["axes_by_user"] = True
+        self.state["axes_by_user"] = True
+        ui.set_by_user(self, True)
+
+    def _file_axes(self) -> None:
+        """Achsen nach der ersten Probe; alle Proben werden beim Laden in dieselbe Größe umgerechnet."""
+        if self.method in X_AXES and self.samples:
+            keys = tabelle.axes(self.method, tabelle.kopf(Path(self.samples[0]["path"])))
+            ui.file_axes(self, *keys)
 
     # ------------------------------------------------------------ Proben
 
@@ -231,6 +243,7 @@ class CompareView(QtWidgets.QWidget):
         if self.method == "pl":
             self.state.setdefault("norm", "max")  # wie der Reiter: auf das Maximum normiert
             self.norm.setCurrentIndex(self.norm.findData(self.state["norm"]))
+        self._file_axes()
         self.rebuild()
 
     def _free_color(self) -> int:
@@ -249,6 +262,7 @@ class CompareView(QtWidgets.QWidget):
         if i < 0 or not 0 <= j < len(self.samples):
             return
         self.samples[i], self.samples[j] = self.samples[j], self.samples[i]
+        self._file_axes()
         self.rebuild()
         self.list.setCurrentRow(j)
 
@@ -258,6 +272,7 @@ class CompareView(QtWidgets.QWidget):
             return
         del self.samples[i]
         if self.samples:
+            self._file_axes()
             self.rebuild()
         else:
             self.dialog.drop_method(self.method)

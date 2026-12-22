@@ -12,7 +12,7 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
-from .. import ui
+from .. import tabelle, ui
 from ..nmr.view import BLUE, PEAK_C, _fill, _table
 from ..plot import make_plot
 from . import core
@@ -32,6 +32,7 @@ class RamanView(QtWidgets.QWidget, BaselineMixin):
         self._marks: list[pg.TextItem] = []
         self.ir_bands: Callable[[], list[float]] = lambda: []  # setzt das Hauptfenster (Peaks aus dem IR-Reiter)
 
+        self._from_nm = False
         self.axes_by_user = False  # True: Achsen selbst gewählt, keine Vorauswahl mehr aus der Datei
         self._scale = 1.0
         self._axes: tuple = ()
@@ -65,7 +66,7 @@ class RamanView(QtWidgets.QWidget, BaselineMixin):
         for w in (self.width, self.lo, self.rel):
             w.valueChanged.connect(lambda _: self.analyse())
         self.use_base.toggled.connect(lambda _: self.analyse())
-        self.laser.currentTextChanged.connect(lambda _: self.analyse())
+        self.laser.currentTextChanged.connect(lambda _: self._laser_changed())
         self.conditions.editingFinished.connect(self.analyse)
         f = QtWidgets.QFormLayout()
         f.addRow("Laser (nm)", self.laser)
@@ -80,6 +81,7 @@ class RamanView(QtWidgets.QWidget, BaselineMixin):
         g = QtWidgets.QFormLayout()
         g.addRow("y-Achse", self.y_axis)
         g.addRow("x-Achse", self.x_axis)
+        g.addRow(ui.auto_button(self))
         side = ui.inspector(
             ui.column(ui.button("Raman-Spektrum öffnen …", self.open_dialog,
                                 "CSV/TXT: Raman-Verschiebung (cm⁻¹), Intensität", primary=True), self.name),
@@ -113,15 +115,21 @@ class RamanView(QtWidgets.QWidget, BaselineMixin):
 
     def open_path(self, path: Path) -> None:
         try:
-            self.x, self.y = core.load(path)
+            self.x, self.y = core.load(path, self._laser())
         except (OSError, ValueError) as e:
             QtWidgets.QMessageBox.warning(self, tr("Raman"), tr(str(e)))
             return
         self.reset_baseline()
         self.path = path
+        spalten = tabelle.kopf(path)
+        note = ""
+        self._from_nm = bool(spalten) and spalten[0].q == "wavelength" and not core.file_laser(path)
+        if self._from_nm:
+            note = "<br>" + tr("Verschiebung aus λ mit dem eingestellten Laser ({a} nm) berechnet.").format(a=f"{self._laser():g}")
+        ui.file_axes(self, *tabelle.axes("raman", spalten))
         self._axes = ()
         self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.x.min():.0f}–{self.x.max():.0f} cm⁻¹, {len(self.x)} Punkte"
-                          + (f"<br>{h}" if (h := core.hint(path)) else "")) + ui.column_note(path))
+                          + (f"<br>{h}" if (h := core.hint(path)) else "")) + ui.column_note(path) + ui.head_note(path, spalten) + note)
         self.analyse()
 
     def _zoom(self, row: int, _col: int = 0) -> None:
@@ -151,6 +159,12 @@ class RamanView(QtWidgets.QWidget, BaselineMixin):
 
         open_peakfit(self, self.x, self.yc, [{"x0": b.nu, "height": float(np.interp(b.nu, self.x, self.yc)),
                                               "width": b.fwhm or 15.0} for b in self.bs])
+
+    def _laser_changed(self) -> None:
+        if self._from_nm and self.path and self._laser() > 0:  # Verschiebung hängt am eingestellten Laser
+            self.open_path(self.path)
+        else:
+            self.analyse()
 
     def _laser(self) -> float:
         try:
@@ -254,8 +268,9 @@ class RamanView(QtWidgets.QWidget, BaselineMixin):
         self.conditions.setText(s.get("conditions", ""))
         ui.pick(self.x_axis, s.get("x_axis", "cm-1"))
         ui.pick(self.y_axis, s.get("y_axis", "int"))
-        self.axes_by_user = s.get("axes_by_user", False)
+        self.axes_by_user = True  # die gespeicherten Achsen gelten, nicht die der Datei
         if path:
             self.open_path(path)
+        ui.set_by_user(self, s.get("axes_by_user", False))
         self.restore_baseline(s)
         self.analyse()

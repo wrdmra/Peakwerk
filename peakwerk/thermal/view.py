@@ -10,7 +10,7 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
-from .. import ui
+from .. import tabelle, ui
 from ..nmr.view import BLUE, PEAK_C, _fill, _table
 from ..plot import make_plot
 from . import core
@@ -28,6 +28,7 @@ class ThermalView(QtWidgets.QWidget):
         self.time = None  # Zeit (min) je Punkt, nur mit Zeitspalte
         self.xv = self.shown = self.t  # Plotkoordinaten
         self.axes_by_user = False
+        self._unit_w = ""
         self._kinetics_state = {}
         self._kinetics_dialog = None
 
@@ -83,6 +84,7 @@ class ThermalView(QtWidgets.QWidget):
         self.view_form = d = QtWidgets.QFormLayout()
         d.addRow("x-Achse", self.x_axis)
         d.addRow("y-Achse", self.y_axis)
+        d.addRow(ui.auto_button(self))
         d.addRow("Richtung", self.exo)
         side = ui.inspector(
             ui.column(ui.button("TGA/DSC-Messung öffnen …", self.open_dialog,
@@ -133,17 +135,22 @@ class ThermalView(QtWidgets.QWidget):
         self.segment.setCurrentIndex(i)
         self.segment.blockSignals(False)
         self.form.setRowVisible(self.segment, len(segs) > 1)
+        self._unit_w = core.signal_unit(path)
         self._name()
         self.kind.blockSignals(True)
         self.kind.setCurrentText(kind or core.guess_kind(self.y))
         self.kind.blockSignals(False)
         self.analyse()
+        spalten = tabelle.kopf(path)
+        temp = next((s for s in spalten if s.q == "temperature"), None)
+        ui.file_axes(self, "K" if temp and temp.unit == "K" else None,
+                     self._unit_w or None if self.kind.currentText() == "DSC" else None)
         self.vb.autoRange()
 
     def _name(self) -> None:
         seg = f", Segment {self.segment.currentIndex() + 1}/{len(self.segs)}" if len(self.segs) > 1 else ""
         self.name.setText(tr(f"<b>{ui.breakable(self.path.name)}</b><br>{self.t.min():.0f}–{self.t.max():.0f} °C, "
-                          f"{len(self.t)} Punkte{seg}"))
+                          f"{len(self.t)} Punkte{seg}") + ui.head_note(self.path))
 
     def _pick(self, i: int) -> None:
         if i < 0 or i >= len(self.segs):
@@ -178,6 +185,10 @@ class ThermalView(QtWidgets.QWidget):
     def set_axes(self, x: str | None = None, y: str | None = None) -> None:
         ui.select_axes(self, x, y)
 
+    def _mass(self) -> float:
+        """Einwaage, mit der das Signal normiert wird; 0, wenn die Datei es schon in W/g liefert."""
+        return 0.0 if self._unit_w == "W/g" else self.mass.value()
+
     def _axes_changed(self) -> None:
         self.analyse()
         self.vb.autoRange()
@@ -192,8 +203,10 @@ class ThermalView(QtWidgets.QWidget):
     def _axes(self, tga: bool) -> None:
         mass = self.mass.value()
         ui.set_available(self.x_axis, {"time": None if self.time is not None else "Die Datei hat keine Zeitspalte."})
+        in_mw = self._unit_w == "mW"  # Datei in mW: ohne Einwaage nur mW, keine normierte Größe
         off = ({"W/g": "Nur für DSC", "mW": "Nur für DSC", "mg": None if mass > 0 else "Nur mit Einwaage"} if tga else
-               {"percent": "Nur für TGA", "mg": "Nur für TGA", "mW": None if mass > 0 else "Nur mit Einwaage"})
+               {"percent": "Nur für TGA", "mg": "Nur für TGA", "mW": None if mass > 0 or in_mw else "Nur mit Einwaage",
+                "W/g": "Nur mit Einwaage" if in_mw and mass <= 0 else None})
         ui.set_available(self.y_axis, off)
         self.view_form.setRowVisible(self.exo, not tga)
         x, unit = self.x_axis.currentData(), self.y_axis.currentData()
@@ -203,7 +216,7 @@ class ThermalView(QtWidgets.QWidget):
             scale = core.mass_mg(1.0, mass) if unit == "mg" else 1.0
             label, flip = tr("Masse / " + ("mg" if unit == "mg" else "%")), False
         else:
-            scale = core.heat_flow(1.0, mass, unit)
+            scale = core.heat_flow(1.0, self._mass(), unit)
             flip = self.exo.currentData() == "flip"
             exo_up = self.endo_up.isChecked() == flip
             label = tr("Wärmestrom / " + unit + (" (exo ↑)" if exo_up else " (exo ↓)"))
@@ -243,8 +256,8 @@ class ThermalView(QtWidgets.QWidget):
                               (f"Rest bei {r.t_end:.0f} °C", f"{r.residue:.1f} %")])
         else:
             self.shown = self.y
-            self.result = ev = core.dsc(self.t, self.y, self.rate.value(), self.mass.value(), self.endo_up.isChecked(),
-                                        self.rel.value())
+            self.result = ev = core.dsc(self.t, self.y, self.rate.value(), self._mass(), self.endo_up.isChecked(),
+                                        self.rel.value(), self._unit_w)
             self.table.setColumnCount(5)
             self.table.setHorizontalHeaderLabels(translated_items(["Art", "Onset °C", "Peak °C", "Ende °C", "ΔH J/g"]))
             _fill(self.table, [["endotherm" if e.kind == "endo" else "exotherm", f"{e.onset:.1f}", f"{e.peak:.1f}",
@@ -253,7 +266,9 @@ class ThermalView(QtWidgets.QWidget):
                                if any(e.kind == "endo" for e in ev) else "–"),
                               ("Exotherm", ", ".join(f"{e.peak:.0f}" for e in ev if e.kind == "exo") + " °C"
                                if any(e.kind == "exo" for e in ev) else "–")]
-                             + [(f"ΔH ({e.peak:.0f} °C)", f"{e.enthalpy:.1f} J/g") for e in ev if e.enthalpy is not None][:3])
+                             + [(f"ΔH ({e.peak:.0f} °C)", f"{e.enthalpy:.1f} J/g") for e in ev if e.enthalpy is not None][:3]
+                             + ([("ΔH", tr("– (Einwaage fehlt: Signal in mW)"))]
+                                if self._unit_w == "mW" and self.mass.value() <= 0 else []))
             for e in ev:
                 self._mark(e.peak, float(np.interp(e.peak, self.t, self.y)), self._temp(e.peak))
                 for x in self._x([e.onset, e.end]):
@@ -429,4 +444,4 @@ class ThermalView(QtWidgets.QWidget):
         self.analyse()
         self.set_axes(s.get("x_axis"), s.get("y_axis"))
         self.exo.setCurrentIndex(max(0, self.exo.findData(s.get("exo"))))
-        self.axes_by_user = s.get("axes_by_user", False)
+        ui.set_by_user(self, s.get("axes_by_user", False))

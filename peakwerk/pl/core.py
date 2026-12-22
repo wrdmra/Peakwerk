@@ -9,8 +9,19 @@ import numpy as np
 
 from ..ms.core import read_spectrum
 from ..uv import core as uv
+from .. import tabelle
 
-load = read_spectrum  # nicht uv.load: Zählraten bis 100 würden dort als %T umgerechnet
+def load(path) -> tuple[np.ndarray, np.ndarray]:
+    """nm (aufsteigend) und Intensität je nm. eV und cm⁻¹ laut Spaltenkopf werden mit dem Jacobi-Faktor
+    zurückgerechnet. Nicht uv.load: Zählraten bis 100 würden dort als %T umgerechnet."""
+    x, y = read_spectrum(path)
+    nm, factor = uv.nm_from_head(x, tabelle.column(tabelle.kopf(path), 0))
+    if factor is None:
+        return nm, y
+    keep = np.isfinite(nm)
+    nm, y = nm[keep], (y / factor)[keep]
+    o = np.argsort(nm, kind="stable")
+    return nm[o], y[o]
 
 # Brechungsindex n(D, 20 °C) der üblichen Lösungsmittel
 REFRACTIVE = {"H2O": 1.333, "MeOH": 1.329, "EtOH": 1.361, "MeCN": 1.344, "CH2Cl2": 1.424, "CHCl3": 1.446,
