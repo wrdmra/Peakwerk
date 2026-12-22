@@ -1,4 +1,4 @@
-"""Proben vergleichen (DLS, UV/Vis, IR, Fluoreszenz) ohne GUI: Spektren laden, normieren und die Wertetabelle
+"""Proben vergleichen (alle Methoden mit Kurven) ohne GUI: Spektren laden, normieren und die Wertetabelle
 mit Differenz zur ersten Probe. Die Kennzahlen kommen aus denselben Funktionen wie in den Methodenreitern."""
 
 from __future__ import annotations
@@ -6,17 +6,37 @@ from __future__ import annotations
 import numpy as np
 
 from . import wiederholung
+from .cd import core as cd
+from .chrom import core as chrom
+from .cv import core as cv
 from .dls import core as dls
 from .ir import irlib
 from .pl import core as pl
+from .raman import core as raman
+from .thermal import core as thermal
 from .uv import core as uv
+from .xrd import core as xrd
 
-METHODS = {"dls": "DLS", "uv": "UV/Vis", "ir": "IR", "pl": "Fluoreszenz"}
+# TGA und DSC sind eigene Reiter: beide Größen nie auf einer Achse
+METHODS = {"dls": "DLS", "uv": "UV/Vis", "ir": "IR", "pl": "Fluoreszenz", "xrd": "PXRD", "raman": "Raman", "cd": "CD",
+           "tga": "TGA", "dsc": "DSC", "chrom": "HPLC/GC", "cv": "CV"}
+# Vorgaben der Einstellungen, die Werte ändern: wie die Bedienelemente der Einzelreiter (test_vergleich_methoden)
+DEFAULTS = {
+    "xrd": {"anode": "Cu Kα", "min_rel": 2.0, "instr": 0.0, "k": 0.9},
+    "raman": {"laser": 532.0, "use_base": True, "width": 150.0, "lo": 100.0, "rel": 0.05},
+    "cd": {"unit": "mdeg", "conc": 0.0, "d": 1.0, "lo": 190.0, "rel": 0.05},
+    "tga": {"min_loss": 0.5},
+    "dsc": {"rate": 10.0, "endo_up": False, "rel": 0.1},
+    "chrom": {"t_from": 0.0, "t_to": 0.0, "min_pct": 0.05, "snr": 10.0},
+    "cv": {"ref": 0.0, "ref_name": "Fc/Fc⁺", "cycle": 1, "rel": 0.1, "area": 0.0, "conv": "iupac"},
+}
 NONE = "–"
 
 
 def spectrum_names(method: str, path) -> list[str]:
-    """Spektren einer Datei mit mehreren Messspalten (nur UV/Vis), sonst []."""
+    """Spektren einer Datei mit mehreren Messspalten (UV/Vis, HPLC/GC-Kanäle), sonst []."""
+    if method == "chrom":
+        return [n for _, n in chrom.channels(path)]
     return [n for n, _, _ in uv.spectra(path)] if method == "uv" else []
 
 
@@ -25,9 +45,54 @@ def preselected(names: list[str]) -> list[str]:
     return [n for n in names if "baseline" not in n.lower()]
 
 
-def load(method: str, path, spectrum: str = "", basis: str = "") -> tuple[np.ndarray, np.ndarray]:
-    """x aufsteigend und y wie im jeweiligen Reiter. ``ValueError`` bei unlesbarer Datei."""
+def config(method: str, settings: dict | None, meta: dict | None = None) -> dict:
+    """Vorgaben, darüber die gespeicherten Einstellungen (Sitzung), darüber die Angaben der Datei."""
+    base = DEFAULTS.get(method, {})
+    out = dict(base)
+    for k, v in (settings or {}).items():
+        if k in base and isinstance(v, (int, float) if not isinstance(base[k], str) else str):
+            out[k] = v
+    if "mass" in (settings or {}):
+        out["mass"] = settings["mass"]
+    return {**out, **(meta or {})}
+
+
+def read(method: str, path, spectrum: str = "", basis: str = "", settings: dict | None = None
+         ) -> tuple[np.ndarray, np.ndarray, dict]:
+    """x, y und Angaben aus der Datei (Wellenlänge, Laser, Einheit, Zeit) wie im Einzelreiter. ``ValueError`` bei
+    unlesbarer Datei."""
+    c = config(method, settings)
     try:
+        if method == "xrd":
+            x, y, info = xrd.read(path, xrd.ANODES.get(c["anode"], xrd.ANODES["Cu Kα"]))
+            anode = info.get("anode") or (c["anode"] if c["anode"] in xrd.ANODES else "Cu Kα")
+            return np.asarray(x, float), np.asarray(y, float), {"anode": anode, "lam": xrd.ANODES[anode]}
+        if method == "raman":
+            x, y = raman.load(path, c["laser"])
+            return np.asarray(x, float), np.asarray(y, float), {}
+        if method == "cd":
+            x, y = cd.load(path)
+            unit = cd.file_unit(path)
+            return x, y, {"unit": unit} if unit else {}
+        if method in ("tga", "dsc"):
+            raw, kind, segs = thermal.read(path)
+            # shortcut: immer das Vorgabesegment (erstes Aufheizen); Wahl je Probe nachrüsten, wenn gebraucht
+            seg = segs[thermal.default_segment(segs)]
+            x, y = thermal.cut(raw, seg)
+            if len(x) < 10:
+                raise ValueError(f"Segment zu kurz in {path}")
+            kind = kind or thermal.guess_kind(y)
+            if kind != method.upper():
+                raise ValueError(f"Datei ist eine {kind}-Messung: TGA und DSC werden getrennt verglichen.")
+            return x, y, {"time": thermal.cut_time(raw, seg), "unit_w": thermal.signal_unit(path)}
+        if method == "chrom":
+            cols = chrom.channels(path)
+            column = next((j for j, n in cols if n == spectrum), cols[0][0] if cols else 1)
+            x, y = chrom.load(path, column)
+            return x, y, {"sig": chrom.signal_unit(path, column)}
+        if method == "cv":
+            x, y = cv.load(path)  # Messreihenfolge behalten: die Kurve ist keine Funktion von E
+            return x, y, {"factor": cv.current_factor(path)}
         if method == "dls":
             d = dls.load(path)
             if basis not in d.dist:
@@ -43,7 +108,13 @@ def load(method: str, path, spectrum: str = "", basis: str = "") -> tuple[np.nda
         raise ValueError(str(e)) from e
     x, y = np.asarray(x, float), np.asarray(y, float)
     o = np.argsort(x, kind="stable")
-    return x[o], y[o]
+    return x[o], y[o], {}
+
+
+def load(method: str, path, spectrum: str = "", basis: str = "", settings: dict | None = None
+         ) -> tuple[np.ndarray, np.ndarray]:
+    """x (außer CV aufsteigend) und y wie im jeweiligen Reiter. ``ValueError`` bei unlesbarer Datei."""
+    return read(method, path, spectrum, basis, settings)[:2]
 
 
 def dls_std(path, basis: str) -> np.ndarray | None:
@@ -85,18 +156,79 @@ def _num(v: float | None, fmt: str) -> str:
 
 
 def _delta(v: float | None, ref: float | None, fmt: str) -> str:
-    return NONE if v is None or ref is None else format(v - ref, "+" + fmt)
+    return NONE if v is None or ref is None else format(v - ref, "+z" + fmt)  # z: kein „-0.0“
 
 
 # (Spaltenkopf, Zahlenformat); Formate wie in den Tabellen der Reiter
 COLUMNS = {"dls": (("Modus / nm", ".1f"), ("Mittelwert / nm", ".1f"), ("D10 / nm", ".1f"), ("D50 / nm", ".1f"),
                    ("D90 / nm", ".1f")),
            "uv": (("λmax / nm", ".1f"), ("Bandkante / nm", ".0f")),
-           "pl": (("Maximum / nm", ".1f"), ("FWHM / nm", ".0f"))}
+           "pl": (("Maximum / nm", ".1f"), ("FWHM / nm", ".0f")),
+           "xrd": (("2θ / °", ".2f"), ("d / Å", ".3f"), ("FWHM / °", ".3f"), ("Kristallit / nm", ".0f")),
+           "raman": (("Stärkste Bande / cm⁻¹", ".0f"), ("ID/IG", ".2f")),
+           "cd": (("λ(+) / nm", ".1f"), ("Δε(+)", ".2f"), ("λ(−) / nm", ".1f"), ("Δε(−)", ".2f")),
+           "tga": (("Td5 / °C", ".0f"), ("DTG-Max / °C", ".1f"), ("Rest / %", ".1f")),
+           "dsc": (("Onset / °C", ".1f"), ("Peak / °C", ".1f"), ("ΔH / J g⁻¹", ".1f")),
+           "chrom": (("tR / min", ".3f"), ("Fläche / %", ".2f")),
+           "cv": (("E1/2 / V", ".3f"), ("ΔEp / mV", ".0f"))}
 
 
-def values(method: str, x: np.ndarray, y: np.ndarray, lo: float = 0.0) -> list[float | None]:
-    """Kennzahlen einer Kurve in der Reihenfolge von ``COLUMNS``; ``lo`` nur Fluoreszenz (Auswerten ab)."""
+def raman_y(x: np.ndarray, y: np.ndarray, c: dict) -> np.ndarray:
+    """Wie im Reiter: Fluoreszenz-Untergrund abgezogen, wenn eingestellt."""
+    return y - raman.baseline(x, y, c["width"]) if c["use_base"] else y
+
+
+def dsc_mass(c: dict) -> float:
+    return 0.0 if c.get("unit_w") == "W/g" else float(c.get("mass") or 0.0)
+
+
+def _new_values(method: str, x: np.ndarray, y: np.ndarray, c: dict) -> list[float | None]:
+    if method == "xrd":
+        r = xrd.reflexes(x, y, c.get("lam", xrd.ANODES[c["anode"]]), c["min_rel"], c["instr"], c["k"])
+        if not r:
+            return [None] * 4
+        top = max(r, key=lambda p: p.rel)
+        return [top.two_theta, top.d, top.fwhm, top.size_nm]
+    if method == "raman":
+        yc = raman_y(x, y, c)
+        bands = raman.bands(x, yc, c["lo"], c["rel"])
+        carbon = raman.carbon(x, yc)
+        return [max(bands, key=lambda b: b.rel).nu if bands else None, carbon["ID/IG"] if carbon else None]
+    if method == "cd":
+        de = cd.to_delta_eps(y, c["unit"], c["conc"] * 1e-6, c["d"])
+        bands = cd.cotton(x, y if de is None else de, c["lo"], c["rel"])
+        out: list[float | None] = []
+        for sign in (1, -1):
+            b = max((b for b in bands if sign * b.value > 0), key=lambda b: sign * b.value, default=None)
+            out += [b.nm, b.value if de is not None else None] if b else [None, None]
+        return out
+    if method == "tga":
+        r = thermal.tga(x, y, c["min_loss"])
+        main = max(r.steps, key=lambda s: s.loss, default=None)
+        return [r.td5, main.dtg_peak if main else None, r.residue]
+    if method == "dsc":
+        ev = thermal.dsc(x, y, c["rate"], dsc_mass(c), c["endo_up"], c["rel"], c.get("unit_w", ""))
+        # erstes Endotherm (Schmelzpunkt wie in der Experimentalzeile), sonst erstes Ereignis
+        e = next((e for e in ev if e.kind == "endo"), ev[0] if ev else None)
+        return [e.onset, e.peak, e.enthalpy] if e else [None] * 3
+    if method == "chrom":
+        p = chrom.main_peak(chrom.find(x, y, c["t_from"], c["t_to"] or None, c["min_pct"], c["snr"]))
+        return [p.rt, p.pct] if p else [None, None]
+    cycle = min(int(c["cycle"]), max(1, len(cv.sweeps(x)) // 2))
+    pairs = [p for p in cv.couples(cv.peaks(x, y, c["rel"], cycle)) if p.e_half is not None]
+    ref = c["ref"]
+    if ref and c["ref_name"].startswith("Fc"):  # internes Ferrocen (± 50 mV) ist nicht die Probe
+        pairs = [p for p in pairs if abs(p.e_half - ref) > 0.05] or pairs
+    main = max(pairs, key=lambda p: abs(p.ipa or 0), default=None)
+    return [round(main.e_half - ref, 3) + 0.0, main.dep_mv] if main else [None, None]
+
+
+def values(method: str, x: np.ndarray, y: np.ndarray, lo: float = 0.0, cfg: dict | None = None
+           ) -> list[float | None]:
+    """Kennzahlen einer Kurve in der Reihenfolge von ``COLUMNS``; ``lo`` nur Fluoreszenz (Auswerten ab), ``cfg`` nur
+    die übrigen Methoden (``config``)."""
+    if method in DEFAULTS:
+        return _new_values(method, x, y, cfg if cfg is not None else config(method, None))
     if method == "dls":
         s = dls.stats(x, y)
         return [s.mode, s.mean, s.d10, s.d50, s.d90] if s else [None] * 5
@@ -115,17 +247,18 @@ def values(method: str, x: np.ndarray, y: np.ndarray, lo: float = 0.0) -> list[f
     return [top.nm, pl.fwhm(x, y, top.nm)]
 
 
-def table(method: str, samples: list[tuple[str, np.ndarray, np.ndarray]], lo: float = 0.0
-          ) -> tuple[list[str], list[list[str]]]:
-    """Eine Zeile je Probe (Name, x, y); Δ gegen die erste."""
+def table(method: str, samples: list[tuple[str, np.ndarray, np.ndarray]], lo: float = 0.0,
+          vals: list | None = None, apart: set[int] = frozenset()) -> tuple[list[str], list[list[str]]]:
+    """Eine Zeile je Probe (Name, x, y); Δ gegen die erste. ``vals``: schon gerechnete Kennwerte; ``apart``: Spalten,
+    die zwischen den Proben nicht vergleichbar sind (PXRD mit verschiedener Strahlung)."""
     cols = COLUMNS[method]
     head = ["Probe"] + [h for c, _ in cols for h in (c, "Δ " + c)]
     rows, ref = [], None
-    for name, x, y in samples:
-        v = values(method, x, y, lo)
+    for k, (name, x, y) in enumerate(samples):
+        v = values(method, x, y, lo) if vals is None else vals[k]
         row = [name]
         for i, (_, fmt) in enumerate(cols):
-            row += [_num(v[i], fmt), "" if ref is None else _delta(v[i], ref[i], fmt)]
+            row += [_num(v[i], fmt), "" if ref is None else NONE if i in apart else _delta(v[i], ref[i], fmt)]
         rows.append(row)
         ref = ref or v
     return head, rows
@@ -198,28 +331,37 @@ def grouped(entries: list[dict]) -> list[tuple[str, list[dict]]]:
     return list(out.values())
 
 
-def group_table(method: str, entries: list[dict], lo: float = 0.0, repeat: dict | None = None
-                ) -> tuple[list[str], list[list[str]]]:
+def group_stats(method: str, members: list[dict], lo: float = 0.0, apart: set[int] = frozenset()
+                ) -> tuple[list, list]:
+    """(Kennwerte je Messung, Statistik je Spalte über die eingeblendeten)."""
+    vals = [e["v"] if "v" in e else values(method, e["x"], e["y"], lo, e.get("cfg")) for e in members]
+    stat = [wiederholung.stats([] if i in apart and len(members) > 1 else
+                               [v[i] for v, e in zip(vals, members) if e["on"]])
+            for i in range(len(COLUMNS[method]))]
+    return vals, stat
+
+
+def group_table(method: str, entries: list[dict], lo: float = 0.0, repeat: dict | None = None,
+                apart: set[int] = frozenset()) -> tuple[list[str], list[list[str]]]:
     """Tabelle mit Gruppen: je Gruppe eine Zeile Mittelwert ± SD (n) und darunter die Einzelwerte, auch die
     ausgeschlossenen. Kennwerte je Messung, dann gemittelt. Δ gegen die erste Zeile (Gruppe oder Messung)."""
     cols = COLUMNS[method]
     head = ["Probe", "Messung", "Status", "Wiederholt"] + [h for c, _ in cols for h in (c, "Δ " + c)]
     rows, ref = [], None
     for name, members in grouped(entries):
-        vals = [values(method, e["x"], e["y"], lo) for e in members]
+        vals, stat = group_stats(method, members, lo, apart)
         used = [[v[i] for v, e in zip(vals, members) if e["on"]] for i in range(len(cols))]
-        stat = [wiederholung.stats(u) for u in used]
         kind = wiederholung.repeat_text(repeat, name) if name else ""
         row = [name or members[0]["name"], "Mittelwert ± SD" if name else "", "", kind]
         for i, (_, f) in enumerate(cols):
             if not name:
-                delta = "" if ref is None else _delta(stat[i].mean, ref[i].mean, f)
-                if ref is not None and ref[i].sd is not None:
+                delta = "" if ref is None else NONE if i in apart else _delta(stat[i].mean, ref[i].mean, f)
+                if ref is not None and i not in apart and ref[i].sd is not None:
                     delta = wiederholung.fmt(wiederholung.difference(stat[i], ref[i]), f, sign=True, count=False)
                 row += [_num(stat[i].mean, f), delta]
                 continue
-            d = "" if ref is None else wiederholung.fmt(wiederholung.difference(stat[i], ref[i]), f, sign=True,
-                                                         count=False)
+            d = "" if ref is None else NONE if i in apart else wiederholung.fmt(
+                wiederholung.difference(stat[i], ref[i]), f, sign=True, count=False)
             row += [wiederholung.fmt(stat[i], f), d]
         rows.append(row)
         ref = ref or stat
@@ -295,3 +437,73 @@ def ir_group_table(entries: list[dict], tol: float = 10.0, top: int = 10, repeat
                 cells[i].append(("fehlt" if v[i] is None else f"{v[i]:.0f}") + flag)
     rows = cells[::-1]
     return head, ([kinds] + rows if any(kinds[1:]) else rows)
+
+
+# ------------------------------------------------------------------ Darstellung (Achsen wie in den Reitern)
+
+_UNIT = {"uA": "µA", "mA/cm2": "mA cm⁻²"}
+
+
+def to_shown(method: str, x: np.ndarray, y: np.ndarray, c: dict, xunit: str, yunit: str, f: float = 1.0
+             ) -> tuple[np.ndarray, np.ndarray, str] | str:
+    """(x, y, Achsenbeschriftung) in den gewählten Achsen; ``f`` Normierfaktor (bezogen auf die Grundgröße).
+    Ein Text, wenn die Kurve so nicht gezeigt werden kann (Grund)."""
+    y = y * f
+    if method == "xrd":
+        names = {"2theta": "2θ / °", "d": "d / Å", "Q": "Q / Å⁻¹"}
+        sx = xrd.x_values(x, names[xunit], c["lam"])
+        if yunit == "norm":
+            y = 100 * y / (float(y.max()) or 1.0)
+        mode = {"sqrt": "√Counts", "log": "logarithmisch"}.get(yunit, "Counts")
+        label = {"int": "Intensität", "norm": "normiert (max = 100)", "sqrt": "√Counts", "log": "logarithmisch"}[yunit]
+        top = float(y.max()) if len(y) else 0.0
+        return sx, xrd.y_values(y, mode, 1.0 if top > 100 else max(top, 1e-12) * 1e-3), label
+    if method == "raman":
+        if yunit == "norm":
+            y = y / (float(y[x >= c["lo"]].max(initial=0.0)) or 1.0)
+        if xunit == "nm":
+            if not c["laser"] or 1e7 / c["laser"] <= float(x.max()):
+                return "Braucht die Laserwellenlänge"
+            x = raman.scattered_nm(x, c["laser"])
+        return x, y, "Intensität (normiert)" if yunit == "norm" else "Intensität / a. u."
+    if method == "cd":
+        shown = cd.shown(y, c["unit"], yunit, c["conc"] * 1e-6, c["d"])
+        return "Braucht Konzentration und Schichtdicke" if shown is None else (x, shown, cd.Y_UNITS[yunit])
+    if method in ("tga", "dsc"):
+        if xunit == "time":
+            if c.get("time") is None:
+                return "Die Datei hat keine Zeitspalte."
+            x = c["time"]
+        elif xunit == "K":
+            x = x + thermal.KELVIN
+        if method == "tga":
+            if yunit == "mg":
+                if not c.get("mass"):
+                    return "Nur mit Einwaage"
+                y = thermal.mass_mg(y, c["mass"])
+            return x, y, "Masse / " + ("mg" if yunit == "mg" else "%")
+        mass, unit_w = dsc_mass(c), c.get("unit_w", "")
+        if unit_w == "mW" and yunit == "W/g" and not mass:
+            return "Nur mit Einwaage"
+        if yunit == "mW" and unit_w != "mW" and not mass:
+            return "Nur mit Einwaage"
+        return x, thermal.heat_flow(y, mass, yunit), "Wärmestrom / " + yunit + (" (exo ↓)" if c["endo_up"] else " (exo ↑)")
+    if method == "chrom":
+        if xunit == "s":
+            x = x * 60
+        if yunit == "norm":
+            y = 100 * y / (float(np.abs(y).max()) or 1.0)
+        return x, y, "Signal (normiert, max = 100)" if yunit == "norm" else "Signal" + (f" / {c['sig']}" if c["sig"] else "")
+    # CV
+    a = 1000.0 if xunit == "mV" else 1.0
+    factor, scale, label = c.get("factor"), 1.0, "I"
+    if factor is not None:
+        # „automatisch“: eine Einheit für alle Kurven (``top_a`` = größter Strombetrag aller Proben in A)
+        unit = cv.auto_unit(c.get("top_a", float(np.abs(y).max(initial=0)) * factor)) if yunit == "auto" else yunit
+        unit = _UNIT.get(unit, unit)
+        if unit == "mA cm⁻²" and c["area"] <= 0:
+            return "Nur mit Elektrodenfläche"
+        scale = cv.current_scale(unit, factor, c["area"])
+        label = f"j / {unit}" if unit == "mA cm⁻²" else f"I / {unit}"
+    us = c["conv"] == "us"
+    return a * (x - c["ref"]), y * scale * (-1 if us else 1), label + (" (kathodisch positiv)" if us else "")

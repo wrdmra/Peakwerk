@@ -129,10 +129,13 @@ nummerierten PNG-Abbildungen an. Der Experimentalteil steht, falls vorhanden, zu
 damit das vorhandene PDF erhalten bleibt. NMR, IR und UV/Vis werden über den vollen Messbereich
 gezeichnet. Bei weiteren Diagrammen vor dem Export den sichtbaren Ausschnitt prüfen.
 
-## Proben vergleichen (DLS, UV/Vis, IR, Fluoreszenz)
+## Proben vergleichen (alle Methoden mit Kurven)
 
 Mehrere Dateien zusammen hineinziehen (oder **Menü → Probe → Proben vergleichen …**): Kurven übereinander mit Name, Farbe, Normierung und Versatz je Probe,
 darunter die Werte aus den Methodenreitern mit Differenz zur ersten Probe (IR: Bandenzuordnung mit „neu“/„fehlt“). Bild und Tabelle exportierbar, Teil der Sitzung.
+Auch PXRD, Raman, CD, TGA und DSC (getrennte Reiter), HPLC/GC und CV (keine Mittelkurve), mit den Vorgaben der Einzelreiter.
+Versatz schreibt die Namen an die Kurven. „Größe je Probe“ (Zeit, Temperatur, Konzentration, pH, frei) eintragen oder aus den
+Namen vorschlagen lassen; „Kennwert gegen Größe“ mit Mittelwert ± SD und auf Wunsch Ausgleichsgerade (ab 3 Punkten).
 Direkt aus einem Archiv (Temp-Ordner) geöffnete Dateien: beim Speichern wird angeboten, sie neben die Sitzung zu kopieren.
 
 Unter „Darstellung“ lassen sich die Achsen wählen (UV/Vis: A, %T, nm, eV, cm⁻¹; Fluoreszenz: nm, eV, cm⁻¹; IR:

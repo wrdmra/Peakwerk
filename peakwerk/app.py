@@ -251,7 +251,7 @@ class MainWindow(QtWidgets.QMainWindow):
         pr.addAction("Strukturaufklärung …", self.compare_candidates, QtGui.QKeySequence("Ctrl+Shift+K")
                      ).setShortcutContext(QtCore.Qt.ShortcutContext.ApplicationShortcut)
         pr.addAction("Messreihe (mehrere Proben) …", self.series_dialog)
-        pr.addAction("Proben vergleichen (DLS, UV/Vis, IR, Fluoreszenz) …", self.compare_samples)
+        pr.addAction("Proben vergleichen (alle Methoden) …", self.compare_samples)
         pr.addAction("Nanopartikel-Blatt …", self.nanoparticle_sheet)
         pr.addAction("Ansatzrechner …", lambda: self._tool("ansatz_dialog"))
         pr.addAction("Substanzdatenbank und Fremdsignale …", self.substances, QtGui.QKeySequence("Ctrl+Shift+D"))
@@ -1661,7 +1661,7 @@ class MainWindow(QtWidgets.QMainWindow):
             groups = self._comparable([Path(f) for f in files])
             if not groups:
                 QtWidgets.QMessageBox.information(self, tr("Proben vergleichen"),
-                                                  tr("Keine DLS-, UV/Vis-, IR- oder Fluoreszenzdatei erkannt."))
+                                                  tr("Keine vergleichbare Datei sicher erkannt."))
                 return
             for method, ps in groups.items():
                 self.compare(method, ps)
