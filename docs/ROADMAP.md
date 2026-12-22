@@ -173,4 +173,6 @@ keine offene Beschreibung vorliegt.
 
 ## Stand
 
-- [ ] X1 · [ ] X2 · [ ] X3 · [ ] X4 · [ ] X5 · [ ] X6 · [ ] X7 · [ ] X8 · [ ] X9
+- [x] X1 · [x] X2 · [x] X3 · [x] X4 · [x] X5 · [x] X6 (vorläufig, ohne echte Messung) · [x] X7 · [x] X8 · [x] X9
+
+Offene Belege je Schritt stehen in `docs/VALIDIERUNG.md`.

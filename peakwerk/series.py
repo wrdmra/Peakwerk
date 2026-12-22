@@ -17,16 +17,23 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
-from . import __version__, wiederholung
+from . import __version__, vergleich, wiederholung
 
-METHODS = ("nmr", "ir", "chrom", "uv", "thermal", "xrd")
-LABELS = {"nmr": "¹H-NMR", "ir": "IR", "chrom": "HPLC/GC", "uv": "UV/Vis", "thermal": "Thermoanalyse", "xrd": "PXRD"}
+METHODS = ("nmr", "ir", "chrom", "uv", "thermal", "xrd", "dls", "pl", "raman", "cd", "cv")
+LABELS = {"nmr": "¹H-NMR", "ir": "IR", "chrom": "HPLC/GC", "uv": "UV/Vis", "thermal": "Thermoanalyse", "xrd": "PXRD",
+          "dls": "DLS", "pl": "Fluoreszenz", "raman": "Raman", "cd": "CD", "cv": "CV"}
 TEMPLATE = {"nmr": {"total_h": 0}, "ir": {"prom": 0.05, "baseline": False, "atr": False},
             "chrom": {"t_from": 0.0, "t_to": 0.0, "min_pct": 0.05, "snr": 10.0,  # t_to 0 = bis zum Ende
                       "channel": 1, "quant": None, "dilution": 1.0, "istd_conc": 0.0},
             "uv": {"lo": 200.0, "rel": 0.05},
             "thermal": {"kind": "auto", "min_loss": 0.5, "rate": 10.0, "mass": 0.0, "endo_up": False, "rel": 0.1},
-            "xrd": {"anode": "Cu Kα", "min_rel": 2.0, "instr": 0.0, "k": 0.9}}
+            "xrd": {"anode": "Cu Kα", "min_rel": 2.0, "instr": 0.0, "k": 0.9},
+            # Vorgaben wie in den Reitern (DLS: Kumulantenanalyse aus g2)
+            "dls": {"t": 25.0, "eta": 0.8872, "n": 1.33, "lam": 633.0, "theta": 173.0},
+            "pl": {"lo": 0.0, "rel": 0.1},
+            "raman": dict(vergleich.DEFAULTS["raman"]),
+            "cd": dict(vergleich.DEFAULTS["cd"]),
+            "cv": {k: vergleich.DEFAULTS["cv"][k] for k in ("ref", "ref_name", "cycle", "rel")}}
 IR_EXT = {".jdx", ".dx", ".jcamp", ".spa"}
 TABLE_EXT = {".csv", ".txt", ".asc", ".tsv", ".xy", ".dat"}
 KEYWORDS = {"chrom": {"hplc", "gc", "lc", "uplc", "chrom"}, "ir": {"ir", "ftir", "atr"}, "uv": {"uv", "vis", "uvvis"},
@@ -101,11 +108,17 @@ def scan(folder: Path) -> list[dict]:
     return out
 
 
-def _stamp(method: str, path: str, template: dict) -> str:
+def file_key(path) -> list[int]:
+    """[Änderungszeit in ns, Größe] der Messung (Ordner: über alle Dateien darin)."""
     p = Path(path)
-    mtime = max([q.stat().st_mtime for q in p.rglob("*") if q.is_file()] or [0]) if p.is_dir() else p.stat().st_mtime
+    stats = [q.stat() for q in p.rglob("*") if q.is_file()] if p.is_dir() else [p.stat()]
+    return [max((s.st_mtime_ns for s in stats), default=0), sum(s.st_size for s in stats)]
+
+
+def _stamp(method: str, path: str, template: dict) -> str:
     # Version: nach einem Update neu rechnen, sonst stünden alte Ergebnisse unter der neuen Programmversion im Bericht
-    return hashlib.sha1(json.dumps([method, str(p), mtime, template.get(method), __version__], sort_keys=True).encode()).hexdigest()
+    return hashlib.sha1(json.dumps([method, str(path), file_key(path), template.get(method), __version__],
+                                   sort_keys=True).encode()).hexdigest()
 
 
 def _nmr(path: str, p: dict) -> dict:
@@ -152,24 +165,39 @@ def _uv(path: str, p: dict) -> dict:
     x, y = core.load(Path(path))
     bands = core.bands(x, y, p.get("lo", 200.0), p.get("rel", 0.05))
     gap = core.band_gap(x, y, bands[-1].nm) if bands else None  # langwelligste Bande
-    return {"bands": [[round(b.nm, 1), round(b.a, 4)] for b in bands], "gap": None if gap is None else round(gap, 3)}
+    out = {"bands": [[round(b.nm, 1), round(b.a, 4)] for b in bands], "gap": None if gap is None else round(gap, 3)}
+    for key, direct in (("tauc_d", True), ("tauc_i", False)):  # wie im Reiter: automatischer Bereich, ohne Kubelka-Munk
+        t = core.tauc(x, y, direct)
+        out[key] = None if t is None else round(t.eg, 3)
+    return out
 
 
 def _thermal(path: str, p: dict) -> dict:
     from .thermal import core
 
-    t, y, kind = core.load(Path(path))
+    raw, kind, segs = core.read(Path(path))  # Segment wie im Reiter und im Vergleich; Wahl je Probe
+    i = p.get("segment")
+    i = core.default_segment(segs) if i is None or not 0 <= i < len(segs) else i
+    t, y = core.cut(raw, segs[i])
+    if len(t) < 10:
+        raise ValueError(f"Segment zu kurz in {path}")
+    choice = {"seg_kind": f"{segs[i].kind} {sum(s.kind == segs[i].kind for s in segs[:i + 1])}",
+              "own_segment": p.get("segment") is not None}
     kind = p.get("kind") if p.get("kind") in ("TGA", "DSC") else kind or core.guess_kind(y)
     if kind == "TGA":
         r = core.tga(t, y, p.get("min_loss", 0.5))
         return {"kind": "TGA", "steps": [[round(s.start, 1), round(s.end, 1), round(s.onset, 1), round(s.dtg_peak, 1),
                                           round(s.loss, 2)] for s in r.steps],
                 "td5": None if r.td5 is None else round(r.td5, 1), "residue": round(r.residue, 2),
-                "t_end": round(r.t_end, 1)}
+                "t_end": round(r.t_end, 1), **choice,
+                "values": {"dtg_max": max(r.steps, key=lambda s: s.loss).dtg_peak} if r.steps else {}}
     unit = core.signal_unit(Path(path))
     mass = 0.0 if unit == "W/g" else p.get("mass", 0.0)
-    ev = core.dsc(t, y, p.get("rate", 10.0), mass, bool(p.get("endo_up")), p.get("rel", 0.1), unit)
-    return {"kind": "DSC", "events": [[e.kind, round(e.onset, 1), round(e.peak, 1), round(e.end, 1),
+    cfg = vergleich.config("dsc", {**p, "mass": mass}, {"unit_w": unit})
+    ev, main = vergleich.choices("dsc", t, y, cfg)  # alle Übergänge und der gewählte, sonst die Vorgabe
+    values = {} if main is None else {"main_onset": main.onset, "main_peak": main.peak, "main_dh": main.enthalpy}
+    return {"kind": "DSC", **choice, "own_pick": p.get("pick") is not None, "at": main and main.peak,
+            "values": values, "events": [[e.kind, round(e.onset, 1), round(e.peak, 1), round(e.end, 1),
                                        None if e.enthalpy is None else round(e.enthalpy, 1)] for e in ev]}
 
 
@@ -179,10 +207,51 @@ def _xrd(path: str, p: dict) -> dict:
     lam = core.ANODES.get(p.get("anode", "Cu Kα"), core.ANODES["Cu Kα"])
     tt, y = core.load(Path(path), lam)
     refl = core.reflexes(tt, y, lam, p.get("min_rel", 2.0), p.get("instr", 0.0), p.get("k", 0.9))
-    return {"reflexes": [[round(r.two_theta, 3), round(r.d, 4), round(r.rel, 1), round(r.fwhm, 3)] for r in refl]}
+    anode = core.read(path, lam)[2].get("anode") or p.get("anode", "Cu Kα")
+    values = {}
+    if refl:  # stärkster Reflex wie im Vergleich
+        top = max(refl, key=lambda r: r.rel)
+        values = {"main_2theta": top.two_theta, "main_d": top.d, "main_fwhm": top.fwhm, "size": top.size_nm}
+    return {"reflexes": [[round(r.two_theta, 3), round(r.d, 4), round(r.rel, 1), round(r.fwhm, 3)] for r in refl],
+            "values": values, "anode": anode}
 
 
-EVALUATE = {"nmr": _nmr, "ir": _ir, "chrom": _chrom, "uv": _uv, "thermal": _thermal, "xrd": _xrd}
+def _dls(path: str, p: dict) -> dict:
+    from .dls import core
+
+    d = core.load(Path(path))
+    values = {}
+    for basis, short in (("intensity", "int"), ("volume", "vol"), ("number", "num")):
+        s = core.stats(d.d, d.dist[basis]) if basis in d.dist else None
+        if s:
+            values |= {f"mode_{short}": s.mode, f"mean_{short}": s.mean, f"d10_{short}": s.d10,
+                       f"d50_{short}": s.d50, f"d90_{short}": s.d90}
+    if d.tau is not None and (cu := core.cumulants(d.tau, d.g2, p["t"], p["eta"], p["n"], p["lam"], p["theta"])):
+        values |= {"zavg": cu.z, "pdi": cu.pdi}
+    return {"values": values}
+
+
+def _curve(method: str, path: str, p: dict) -> dict:
+    """PL, Raman, CD, CV: dieselbe Kennwertfunktion wie „Proben vergleichen“ (``vergleich.values``)."""
+    x, y, meta = vergleich.read(method, Path(path), settings=p)
+    if method == "pl":
+        from .pl import core
+
+        em = core.maxima(x, y, p["lo"], p["rel"])
+        top = max(em, key=lambda b: b.a, default=None)
+        return {"values": {"max": top and top.nm, "fwhm": top and core.fwhm(x, y, top.nm)}}
+    cfg = vergleich.config(method, p, meta)
+    keys = {"raman": ("band", "idig"), "cd": ("lp", "dep", "lm", "dem"), "cv": ("ehalf", "depeak")}[method]
+    out = {"values": dict(zip(keys, vergleich.values(method, x, y, cfg=cfg)))}
+    if method == "cv":
+        main = vergleich.choices("cv", x, y, cfg)[1]
+        out |= {"ref_name": p["ref_name"] if p["ref"] else "", "own_pick": p.get("pick") is not None,
+                "at": main and main.e_half}
+    return out
+
+
+EVALUATE = {"nmr": _nmr, "ir": _ir, "chrom": _chrom, "uv": _uv, "thermal": _thermal, "xrd": _xrd, "dls": _dls,
+            **{m: (lambda path, p, m=m: _curve(m, path, p)) for m in ("pl", "raman", "cd", "cv")}}
 
 
 def evaluate(sample: dict, template: dict, methods: tuple[str, ...] | None = None) -> tuple[dict, dict]:
@@ -224,28 +293,77 @@ def run(series: dict, progress: Callable[[int, int, str], bool] | None = None,
     Gibt die Zahl der neu ausgewerteten Methoden zurück."""
     fill(series)
     todo = [s for s in series["samples"] if not s.get("excluded") and (only is None or s["name"] in only)]
+    methods = active(series)
     done = 0
     for i, s in enumerate(todo):
         if progress and progress(i, len(todo), s["name"]) is False:
             break
-        tpl = template_for(series, s)
-        for m in active(series):
-            path = s["files"].get(m)
-            try:
-                stamp = _stamp(m, path, tpl) if path and Path(path).exists() else ""
-            except OSError:
-                stamp = ""
-            if stamp and s.get("stamp", {}).get(m) == stamp and m in s.get("status", {}):
-                continue  # Fortsetzen: gleiche Datei, gleiche Vorlage, schon ausgewertet (auch mit Fehler)
-            results, status = evaluate({"files": {m: path}}, tpl, (m,))
-            s.setdefault("results", {}).pop(m, None)
-            s["results"].update(results)
-            s.setdefault("status", {})[m] = status[m]
-            s.setdefault("stamp", {})[m] = stamp
-            done += status[m] != "fehlt"
+        for job in jobs(series, s, methods):
+            done += apply(s, job, work(job))
         if save:
             save()
     return done
+
+
+def jobs(series: dict, sample: dict, methods: tuple[str, ...]) -> list[dict]:
+    """Was für die Probe neu zu lesen ist, als Kopie: ``work`` rechnet damit auch in einem Hintergrundfaden."""
+    tpl = template_for(series, sample)
+    out = []
+    for m in methods:
+        path = sample["files"].get(m)
+        try:
+            stamp = _stamp(m, path, tpl) if path and Path(path).exists() else ""
+        except OSError:
+            stamp = ""
+        if stamp and sample.get("stamp", {}).get(m) == stamp and m in sample.get("status", {}):
+            continue  # Fortsetzen: gleiche Datei, gleiche Vorlage, schon ausgewertet (auch mit Fehler)
+        out.append({"method": m, "path": path, "template": json.loads(json.dumps(tpl)), "stamp": stamp})
+    return out
+
+
+def work(job: dict) -> tuple[dict, str, list | None]:
+    """Einen Auftrag auswerten: (Ergebnisse, Status, Dateischlüssel). Ändert keine Reihe."""
+    m, path = job["method"], job["path"]
+    try:
+        key = file_key(path) if path else None  # vor dem Lesen: spätere Änderungen fallen auf
+    except OSError:
+        key = None
+    results, status = evaluate({"files": {m: path}}, job["template"], (m,))
+    return results, status[m], key
+
+
+def apply(sample: dict, job: dict, done: tuple) -> bool:
+    """Ergebnis von ``work`` in die Probe übernehmen; True, wenn etwas ausgewertet wurde."""
+    m, (results, status, key) = job["method"], done
+    sample.setdefault("results", {}).pop(m, None)
+    sample["results"].update(results)
+    sample.setdefault("status", {})[m] = status
+    sample.setdefault("stamp", {})[m] = job["stamp"]
+    if key is not None:
+        sample.setdefault("sig", {})[m] = {"file": key, "set": job["template"].get(m), "version": __version__}
+    return status != "fehlt"
+
+
+def stale(series: dict, sample: dict, method: str, keys: dict | None = None) -> str:
+    """Warum das gespeicherte Ergebnis nicht mehr sicher zur Datei passt; "" wenn es passt. ``keys``: Zwischenspeicher
+    für ``file_key`` innerhalb eines Neuzeichnens."""
+    path = sample.get("files", {}).get(method)
+    if not path or not Path(path).exists():
+        return "Datei nicht gefunden"
+    sig = sample.get("sig", {}).get(method)
+    if not sig:
+        return "Stand nicht prüfbar (ältere Sitzung)"
+    keys = {} if keys is None else keys
+    try:
+        if path not in keys:
+            keys[path] = file_key(path)
+    except OSError:
+        return "Datei nicht gefunden"
+    if keys[path] != sig.get("file"):
+        return "Datei geändert"
+    if template_for(series, sample).get(method) != sig.get("set"):
+        return "Einstellung geändert"
+    return "" if sig.get("version") == __version__ else "mit anderer Programmversion ausgewertet"
 
 
 def active(series: dict) -> tuple[str, ...]:
@@ -277,6 +395,9 @@ def line(m: str, r: dict) -> str:
     if m == "xrd":
         top = sorted(r["reflexes"], key=lambda q: -q[2])[:8]
         return tr(f"{len(r['reflexes'])} Reflexe, stärkste 2θ: ") + ", ".join(f"{q[0]:.2f}°" for q in top)
+    if m in ("dls", "pl", "raman", "cd", "cv"):
+        return "; ".join(f"{tr(WHAT[k])} {format(v, TREND_FMT.get(k, '.4g'))}"
+                         for k, v in r["values"].items() if v is not None) or tr("keine")
     return ""
 
 
@@ -400,14 +521,26 @@ POSITIONAL = {
 }
 GLOBAL = {
     "chrom": lambda r: {"main_pct": r["main"][1], "main_rt": r["main"][0]} if r["main"] else {},
-    "uv": lambda r: {"gap": r["gap"], "lmax_main": _main_band(r["bands"])},
-    "thermal": lambda r: {"td5": r["td5"], "residue": r["residue"]} if r["kind"] == "TGA" else {},
+    "uv": lambda r: {"gap": r["gap"], "lmax_main": _main_band(r["bands"]),
+                     **{k: r[k] for k in ("tauc_d", "tauc_i") if k in r}},
+    "thermal": lambda r: ({"td5": r["td5"], "residue": r["residue"]} if r["kind"] == "TGA" else {}) | r.get("values", {}),
+    **{m: (lambda r: r.get("values", {})) for m in ("xrd", "dls", "pl", "raman", "cd", "cv")},
 }
+# Gleiche Spalte nur bei gleicher Definition: DLS je Gewichtung, Bandlücke je Bestimmungsart ein eigener Schlüssel
+_DLS = {f"{a}_{b}": f"{n} {t} (nm)" for a, n in (("mode", "Modus"), ("mean", "Mittelwert"), ("d10", "D10"),
+                                                  ("d50", "D50"), ("d90", "D90"))
+        for b, t in (("int", "nach Intensität"), ("vol", "nach Volumen"), ("num", "nach Anzahl"))}
 WHAT = {"integral": "Integral (H)", "pct": "Fläche (%)", "main_pct": "Hauptpeak (%)", "main_rt": "Hauptpeak (min)",
         "lmax": "λmax (nm)", "lmax_main": "λmax der stärksten Bande (nm)",
-        "band": "Bande (cm⁻¹)", "abs": "Absorption", "gap": "Bandlücke (eV)", "loss": "Masseverlust (%)",
+        "band": "Bande (cm⁻¹)", "abs": "Absorption", "gap": "Bandkante, Wendetangente (eV)", "loss": "Masseverlust (%)",
         "onset": "Onset (°C)", "peak": "Peak (°C)", "dh": "ΔH (J/g)", "td5": "Td5 (°C)", "residue": "Rückstand (%)",
-        "2theta": "2θ (°)", "rel": "rel. Intensität (%)", "fwhm": "Halbwertsbreite (°)"}
+        "2theta": "2θ (°)", "rel": "rel. Intensität (%)", "fwhm": "Halbwertsbreite (°)",
+        "tauc_d": "Bandlücke Tauc direkt (eV)", "tauc_i": "Bandlücke Tauc indirekt (eV)", **_DLS,
+        "zavg": "Z-Average (nm)", "pdi": "PDI", "max": "Emissionsmaximum (nm)",
+        "idig": "ID/IG", "lp": "λ(+) (nm)", "dep": "Δε(+)", "lm": "λ(−) (nm)", "dem": "Δε(−)", "ehalf": "E½ (V)",
+        "depeak": "ΔEp (mV)", "dtg_max": "DTG-Maximum (°C)", "main_onset": "Übergang: Onset (°C)",
+        "main_peak": "Übergang: Peak (°C)", "main_dh": "Übergang: ΔH (J/g)", "main_2theta": "stärkster Reflex 2θ (°)", "main_d": "stärkster Reflex d (Å)",
+        "main_fwhm": "stärkster Reflex FWHM (°)", "size": "Kristallitgröße (nm)"}
 UNIT_POS = {"ir": "cm⁻¹", "nmr": "ppm", "chrom": "min", "uv": "nm", "thermal": "°C", "xrd": "° 2θ"}
 
 
@@ -458,7 +591,10 @@ def trend(series: dict, key: str) -> list[tuple[str, float | None]]:
 
 # Nachkommastellen ohne Streuung, wie in den Tabellen der Reiter bzw. des Vergleichs
 TREND_FMT = {"lmax": ".1f", "lmax_main": ".1f", "band": ".0f", "gap": ".2f", "integral": ".2f", "pct": ".2f", "main_pct": ".1f", "main_rt": ".2f",
-             "2theta": ".2f", "onset": ".1f", "peak": ".1f", "td5": ".0f"}
+             "2theta": ".2f", "onset": ".1f", "peak": ".1f", "td5": ".0f", "tauc_d": ".2f", "tauc_i": ".2f",
+             **{k: ".1f" for k in _DLS}, "zavg": ".1f", "pdi": ".3f", "max": ".1f", "fwhm": ".3g", "idig": ".2f",
+             "lp": ".1f", "dep": ".2f", "lm": ".1f", "dem": ".2f", "ehalf": ".3f", "depeak": ".0f",
+             "dtg_max": ".1f", "main_onset": ".1f", "main_peak": ".1f", "main_dh": ".1f", "main_2theta": ".2f", "main_d": ".3f", "main_fwhm": ".3f", "size": ".0f"}
 REPLICATE_HEAD = ["Gruppe", "Wiederholt", "Kennwert", "Mittelwert ± SD", "Δ Referenzgruppe", "Einzelwerte"]
 
 
@@ -502,7 +638,7 @@ def replicates(series: dict) -> list[list[str]]:
 
 TABLE_HEAD = ["Probe", "Referenz", "¹H-NMR", "Signale", "IR-Gruppen", "Hauptpeak (min)", "Hauptpeak (%)", "Peaks",
               "UV/Vis", "Thermoanalyse", "PXRD", "Offene Prüfungen", "Temperatur (K)", "k (1/s)", "Gehalt (HPLC/GC)", "Gruppe",
-              "Wiederholt"]
+              "Wiederholt", "DLS, Fluoreszenz, Raman, CD, CV"]
 
 
 def table(series: dict) -> list[list[str]]:
@@ -521,7 +657,9 @@ def table(series: dict) -> list[list[str]]:
                      "; ".join(checks(series, s)) or "keine",
                      str(s.get("temperature") or ""), str(s.get("k") or ""),
                      content_text(ch) if ch else "", s.get("group", ""),
-                     wiederholung.repeat_text(series.get("repeat"), s["group"]) if s.get("group") else ""])
+                     wiederholung.repeat_text(series.get("repeat"), s["group"]) if s.get("group") else "",
+                     " | ".join(f"{LABELS[m]}: {line(m, r[m]) if m in r else st.get(m) or 'offen'}"
+                                for m in METHODS[6:] if s["files"].get(m))])
     return rows
 
 

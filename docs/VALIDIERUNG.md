@@ -888,6 +888,17 @@ leer 1618×845 → 1277×700, mit Beispielprojekt siehe `tests/test_fenstergroes
 NMR 1213 → 1025, CIF 1410 → 907, Molekül 1087 → 1067 px (Höhe 723 → 588); alle übrigen unter 900 px. Andere
 Windows-Skalierungen sind nicht gemessen.
 
+## Probenübersicht (X3)
+
+Jeder Wert kommt aus der Auswertefunktion der Messreihe bzw. des Vergleichs; gleich dem Einzelreiter nach Klick geprüft
+für NMR, IR, UV/Vis (auch Tauc), DLS, HPLC/GC, TG/DSC, PXRD, Raman, CD und CV mit künstlichen bzw. freien Dateien
+(`tests/test_uebersicht.py`). Fluoreszenz ist nicht gegen den Reiter verglichen.
+
+Messung mit 50 Proben × 5 Methoden (NMR, IR, UV/Vis, DLS, HPLC; 250 künstliche Dateien bzw. Kopien, Windows, offscreen),
+Zeit / längste Blockade der Oberfläche: Ordner durchsuchen und zuordnen 5,2 / 0,18 s; Auswerten 20,5 / 0,50 s;
+erneut ohne Änderung 0,12 s; Neuzeichnen 0,06 s; Sortieren und Filtern unter 0,01 s; Messung öffnen 0,05 s;
+Speichern 0,04 s; Laden 0,66 s.
+
 ## DSC: Scheinereignis zwischen zwei Peaks (22. Dezember 2026)
 
 Zwischen zwei Endothermen (bzw. Exothermen) meldete die Peaksuche die Rückkehr zur Grundlinie als eigenes Gegenereignis,

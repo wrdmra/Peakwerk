@@ -159,12 +159,13 @@ Teilchenkonzentration (nur CdSe, CdS, CdTe nach Yu 2003). Fluoreszenzstandards i
 dann Mittelwert ± Standardabweichung (n−1) mit n; Mittelkurve ± SD im gemeinsamen Bereich (DLS über die Summenkurve neu
 auf Klassen verteilt); Ausreißer nur als Hinweis (Grubbs, ab n = 4); Häkchen weg schließt aus, die Messung bleibt gelistet.
 
-## Messreihe (mehrere Proben)
+## Probenübersicht (mehrere Proben)
 
-**Menü → Probe → Messreihe** wertet Reaktionsreihen und Chargen gemeinsam aus. Zuerst **Ordner einlesen …** wählen.
-Jeder Unterordner wird zu einer Probe. Erkannt werden das erste ¹H-Experiment (Bruker), eine IR-Datei
-(JCAMP, SPA) und ein Chromatogramm (CSV/TXT mit „hplc“, „gc“ oder „lc“ im Namen). Mehrdeutige oder
-fehlende Dateien bleiben offen und lassen sich mit **Datei zuordnen …** setzen.
+**Menü → Probe → Probenübersicht** (früher „Messreihe“; alte Sitzungen bleiben lesbar) zeigt eine Zeile je Probe mit den
+Kennwerten aller Methoden mit Kurven, Mittelwert ± Streuung und n: **Ordner einlesen …**, Zuordnung Datei → Probe
+bestätigen, **Reihe auswerten**. Klick auf eine Zahl öffnet die Messung mit denselben Einstellungen; **Auftragen** setzt
+zwei Kennwerte gegeneinander (ohne Aussage über Ursachen). Wahl von Segment, Übergang und Redoxpaar kommt aus „Proben
+vergleichen“; ⟳ kennzeichnet veraltete Werte. MS, Abklingzeit, EPR, CIF und DC sind nicht enthalten.
 
 **Vorlage aus den Reitern übernehmen** übernimmt die Einstellungen aus NMR (H-Zahl), IR (Schwelle,
 Basislinie, ATR) und HPLC/GC (Zeitfenster, Mindestfläche, S/N). **Vorschau für diese Probe** zeigt das
