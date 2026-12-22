@@ -118,6 +118,9 @@ def rows(views: dict, why: dict, material: str, override: float = 0.0) -> list[t
     s = pl.STANDARDS[i - 1] if i > 0 else None
     disputed = tr("Standard {s} ist in der Literatur umstritten (Φ unsicher um mindestens den Faktor 2)"
                   ).format(s=s.name) if s and s.note.startswith("Umstritten") else ""
+    if p and p.result:
+        disputed = "; ".join(x for x in (tr("± {u} (95 %, Verdünnungsreihe)").format(u=f"{p.result.expanded:.2g}"),
+                                         disputed) if x)
     add("Quantenausbeute ΦF", p.phi if p else None, ".3g" if p and p.phi is not None and p.phi < 0.01 else ".3f",
         why.get("pl", "") if not p else disputed if p.phi is not None else
         tr("A(λex), Standard, A und F im Reiter Fluoreszenz eintragen und von dort übernehmen"))

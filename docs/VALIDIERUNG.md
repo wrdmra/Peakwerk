@@ -756,3 +756,22 @@ Rechengenauigkeit mit Normalgleichungen und Fehlerfortpflanzung in Matrixform ü
 Hinweis »am kleinsten« nach Summe der relativen Abweichungen (Almeida 2002). LOD/LOQ gewichtet mit der Streuung am
 kleinsten Standard (eigene Festlegung). **Ungeprüft:** kein publiziertes Zahlenbeispiel nachgerechnet, kein echter
 Kalibriersatz; die Buchgleichungen wurden nicht im Original nachgesehen.
+
+## X5 Quantenausbeute aus der Verdünnungsreihe (22. Dezember 2026)
+
+Rechenweg: Φ = Φref · (m/mref) · (n²/nref²), m = Steigung der integrierten Emission gegen 1 − 10⁻ᴬ (Gerade mit
+Achsenabschnitt). Einzelpunktform nach Brouwer, Pure Appl. Chem. 2011, 83, 2213, Gl. 1 (im Original gesehen);
+Steigungsform nach der Jobin-Yvon-Anleitung „A Guide to Recording Fluorescence Quantum Yields“ (gesehen, dort Gerade
+durch den Ursprung). Unsicherheit: relative Beiträge quadratisch addiert, k aus Student-t mit
+Welch-Satterthwaite-Freiheitsgraden (übliches GUM-Verfahren, GUM nicht nachgeschlagen). Würth u. a. 2011/2013: nur
+Zusammenfassungen gesehen.
+
+| Prüfung (`tests/test_pl_quantum.py`) | Ergebnis |
+|---|---|
+| Künstliche Reihe, Φ = 0,30, mit Untergrund | 0,3000 |
+| 2000 Simulationen (5 Punkte je Reihe): Deckung des 95-%-Bereichs | 95,3 % |
+| dieselben: Streuung von Φ / mittleres u | 0,00801 / 0,00805 |
+
+Offen: Die Abnahme „publiziertes Paar zweier Standards“ ist **nicht** erfüllt; veröffentlichte Rohdaten (Flächen und
+Absorptionen oder Steigungen zweier benannter Standards) wurden nicht gefunden. Keine Messung mit echtem Gerät, keine
+echte Korrekturkurve und keine echten Dateiköpfe geprüft. Systematische Fehler in A oder im Gerät stecken nicht in u.
