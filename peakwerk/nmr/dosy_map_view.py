@@ -6,7 +6,28 @@ import pyqtgraph as pg
 from PySide6 import QtCore as C, QtWidgets as W
 from .. import ui
 from ..i18n import tr, translated_items
-from . import dosy_map as dm
+from . import dosy, dosy_map as dm
+
+
+def correction_note(info, applied: bool) -> str:
+    """Was zu Pulsform und Δ bekannt ist, als Text unter dem Ergebnis."""
+    lines = [tr("TopSpin (AU-Programm dosy) rechnet den Integralfaktor der Pulsform schon in die difflist ein; "
+                "er wird nicht noch einmal angewendet.")]
+    if not info["known"]:
+        lines.append(tr(f"Pulsfolge {info['pulprog'] or '?'}: keine Δ-Korrektur bekannt, gerechnet mit Δ − δ/3."))
+        return " ".join(lines)
+    if info["integral"] is None:
+        lines.append(tr(f"Form {info['shape'] or '?'} nicht im Datensatz: für Δ als rechteckig angenommen."))
+    else:
+        lines.append(tr(f"Gradientenform {info['shape']}."))
+    old = info["big"] - info["delta"] / 3
+    change = (old / (old + info["shift"]) - 1) * 100
+    value = f"{info['shift'] * 1000:+.4f}"
+    if applied:
+        lines.append(tr(f"Δ-Korrektur {value} ms angewendet (D {change:+.2f} %)."))
+    else:
+        lines.append(tr(f"Δ-Korrektur {value} ms nicht angewendet; mit ihr änderte sich D um {change:+.2f} %."))
+    return " ".join(lines)
 
 
 class DosyMapPanel(W.QWidget):
@@ -30,6 +51,8 @@ class DosyMapPanel(W.QWidget):
         self.eta = W.QDoubleSpinBox(minimum=0, maximum=1000, decimals=3, specialValueText=tr("Nicht gesetzt"), suffix=" mPa·s")
         self.log = W.QCheckBox(tr("Logarithmische Intensität"))
         self.log.toggled.connect(self.show_decay)
+        self.shape = W.QCheckBox(tr("Δ-Korrektur Pulsform/Pause"))
+        self.shape.toggled.connect(lambda _: self.calculate() if self.peaks else None)
         self.table = self._table(self.HEADERS)
         self.components = self._table(["D (m²/s)", "± (m²/s)", "Signale (ppm)", "Radius (Å)"])
         self.table.currentCellChanged.connect(self.show_decay)
@@ -58,6 +81,7 @@ class DosyMapPanel(W.QWidget):
         buttons.addWidget(ui.button("Tabelle kopieren", self.copy_table))
         buttons.addWidget(ui.button("Bild speichern …", self.export_image))
         buttons.addWidget(self.log)
+        buttons.addWidget(self.shape)
         layout = W.QVBoxLayout(self)
         layout.addLayout(controls)
         split = W.QSplitter(C.Qt.Orientation.Horizontal)
@@ -87,7 +111,8 @@ class DosyMapPanel(W.QWidget):
 
     def state(self):
         return {"window":self.window.value(),"model":self.model.currentData(),"method":self.method.currentData(),"tolerance":self.tolerance.value(),
-                "temp":self.temp.value(),"eta":self.eta.value(),"log":self.log.isChecked(),"selected":self.selected}
+                "temp":self.temp.value(),"eta":self.eta.value(),"log":self.log.isChecked(),"selected":self.selected,
+                "shape":self.shape.isChecked()}
 
     def restore(self, state):
         for key in ("window","tolerance","temp","eta"):
@@ -101,12 +126,17 @@ class DosyMapPanel(W.QWidget):
             self.method.setCurrentIndex(index)
         self.log.setChecked(state.get("log",False))
         self.selected = state.get("selected")
+        self.shape.setChecked(state.get("shape",False))
 
     def calculate(self):
         if self.source is None:
             return
         try:
             spec, peaks, delta, big = self.source()
+            path = getattr(spec, "path", None)
+            info = dosy.correction(path) if path and dosy.is_dosy(path) else None
+            if info and self.shape.isChecked():
+                big += info["shift"]
             results = dm.fit_peaks(spec, peaks, delta=delta, big_delta=big, window_ppm=self.window.value(), model=self.model.currentData(), method=self.method.currentData())
             ppm, logd, z = dm.map_image(spec,delta,big)
         except (ValueError, OSError) as exc:
@@ -135,7 +165,10 @@ class DosyMapPanel(W.QWidget):
             self.show_decay()
         else:
             self.decay.clear()
-        self.status.setText(tr("Diffusionskarte: mono-exponentielle Spaltenanpassung, keine Auflösung überlappender Diffusionsanteile."))
+        text = tr("Diffusionskarte: mono-exponentielle Spaltenanpassung, keine Auflösung überlappender Diffusionsanteile.")
+        if info:
+            text += " " + correction_note(info, self.shape.isChecked())
+        self.status.setText(text)
 
     def clear(self):
         self.path, self.peaks = None, []

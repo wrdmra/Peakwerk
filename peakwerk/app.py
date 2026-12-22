@@ -1379,8 +1379,10 @@ class MainWindow(QtWidgets.QMainWindow):
             dialog.restore(self.tool_states.get(name, {}))
             if name == "dosy_dialog":
                 def source():
+                    from .nmr import dosy
                     rows, delta, big = self.views[0].dosy_rows()
-                    return rows, {"percent": False, "delta": delta*1000, "big": big*1000}, ["g (T/m)", "I"]
+                    shift = dosy.correction(self.views[0].ds.spec.path)["shift"]
+                    return rows, {"percent": False, "delta": delta*1000, "big": big*1000, "shift": shift*1000}, ["g (T/m)", "I"]
                 dialog.set_source(source, "Aus Spektrum übernehmen",
                                   key=lambda: self.views[0].ds.spec.path if self.views[0].ds else None)
                 dialog.map_panel.set_source(self.views[0].dosy_map_source)

@@ -14,7 +14,7 @@ from PySide6 import QtCore, QtWidgets
 from .. import ui
 from ..nmr.view import BLUE, PEAK_C, _fill, _table
 from ..plot import make_plot
-from . import core
+from . import core, solvents
 
 BAR_C = "#bdbdbd"
 BAR_EDGE = "#6b6b6b"
@@ -78,7 +78,16 @@ class DlsView(QtWidgets.QWidget):
         self.lam = QtWidgets.QDoubleSpinBox(decimals=1, minimum=200, maximum=2000, value=633.0, suffix=" nm")
         self.theta = QtWidgets.QDoubleSpinBox(decimals=1, minimum=1, maximum=179, value=173.0, suffix=" °")
         self.theta.setToolTip(tr("Streuwinkel (Zetasizer Rückstreuung 173°, klassisch 90°)"))
+        self.n.setDecimals(4)
+        self.solvent = KeyComboBox()
+        self.solvent.addItem("Von Hand", "")
+        for key, entry in solvents.SOLVENTS.items():
+            self.solvent.addItem(entry[0], key)
+        self.solvent.setToolTip(tr("η und n aus Stoffdaten bei der Temperatur (10–60 °C, n bei 633 nm). Gilt nur für die "
+                                   "Kumulanten; eine Größenverteilung aus der Datei wird nicht umgerechnet."))
+        self.solvent.currentIndexChanged.connect(lambda _: self._solvent_changed())
         f = QtWidgets.QFormLayout()
+        f.addRow("Dispersionsmittel", self.solvent)
         f.addRow("Temperatur", self.t)
         f.addRow("Viskosität η", self.eta)
         f.addRow("Brechungsindex n", self.n)
@@ -115,7 +124,10 @@ class DlsView(QtWidgets.QWidget):
             ui.Section("Darstellung", g),
             ui.Section("Messbedingungen (Kumulanten)", f))
         self.basis.currentIndexChanged.connect(lambda _: self.analyse())
-        for w in (self.t, self.eta, self.n, self.lam, self.theta):
+        self.t.valueChanged.connect(lambda _: self._solvent_changed())
+        for w in (self.eta, self.n):
+            w.valueChanged.connect(lambda _: self._by_hand())
+        for w in (self.lam, self.theta):
             w.valueChanged.connect(lambda _: self.analyse())
 
         self.table = _table(["Gewichtung", "Mittelwert / nm", "Modus / nm", "D10 / nm", "D50 / nm", "D90 / nm",
@@ -136,6 +148,21 @@ class DlsView(QtWidgets.QWidget):
         lay = QtWidgets.QHBoxLayout(self)
         lay.setContentsMargins(8, 6, 0, 0)
         lay.addWidget(split)
+
+    def _solvent_changed(self) -> None:
+        key = self.solvent.currentData()
+        if key and (value := solvents.properties(key, self.t.value())):
+            for w, v in zip((self.eta, self.n), value):
+                w.blockSignals(True)
+                w.setValue(v)
+                w.blockSignals(False)
+        self.analyse()
+
+    def _by_hand(self) -> None:
+        self.solvent.blockSignals(True)
+        self.solvent.setCurrentIndex(0)
+        self.solvent.blockSignals(False)
+        self.analyse()
 
     def set_axes(self, x: str | None = None, y: str | None = None) -> None:
         ui.select_axes(self, x, y)  # ohne Wirkung: Durchmesser und Anteil sind die einzigen Größen
@@ -285,6 +312,12 @@ class DlsView(QtWidgets.QWidget):
             hints.append(tr("Nur umgerechnete Verteilung ({x}) in der Datei: keine Intensitätsverteilung, kein "
                             "Z-Average, kein PDI. Messbedingungen sind Vorgabewerte, bitte prüfen.")
                          .format(x=", ".join(tr(core.BASES[k]) for k in d.dist)))
+        if solvent := self.solvent.currentData():
+            if solvents.properties(solvent, self.t.value()) is None:
+                hints.append(tr("Temperatur außerhalb 10–60 °C: η und n nicht angepasst, bitte von Hand eintragen"))
+            elif d.dist:
+                hints.append(tr("Dispersionsmittel wirkt nur auf die Kumulanten; die Verteilung aus der Datei ist nicht "
+                                "umgerechnet"))
         if key in d.std:
             hints.append(tr("Fehlerbalken: Standardabweichung aus der Datei"))
         self.info.setText(" · ".join(map(tr, hints)))
@@ -309,7 +342,7 @@ class DlsView(QtWidgets.QWidget):
             f"<h3>{tr('Experimentalteil')}</h3><p>{html.escape(self.exp_line())}</p>" if self.exp_line() else "",
             "<p>" + html.escape(self.metrics.text()) + "</p>",
             f"<p>{html.escape(tr(self.info.text()))}</p>" if self.info.text() else "",
-            f"<p>T = {self.t.value():.1f} °C, η = {self.eta.value():.4f} mPa·s, n = {self.n.value():.3f}, "
+            f"<p>{tr('Dispersionsmittel')}: {html.escape(self.solvent.currentText())}, T = {self.t.value():.1f} °C, η = {self.eta.value():.4f} mPa·s, n = {self.n.value():.3f}, "
             f"λ = {self.lam.value():.0f} nm, θ = {self.theta.value():.0f}°</p>",
             f"<h3>{tr('Verteilungen')}</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
         ]), self.path.name if self.path else "DLS")
@@ -322,6 +355,7 @@ class DlsView(QtWidgets.QWidget):
         return {"path": str(self.path) if self.path else None, "basis": self.basis.currentData(),
                 "view": self.mode.currentData(), "cum": self.cum.isChecked(),
                 "fit": self.fit.currentData(), "err": self.err.isChecked(), "label": self.label.isChecked(),
+                "solvent": self.solvent.currentData(),
                 **{k: getattr(self, k).value() for k in self._NUM}}
 
     def restore(self, s: dict, path: Path | None) -> None:
@@ -331,6 +365,9 @@ class DlsView(QtWidgets.QWidget):
             if k in s:
                 w.setValue(s[k])
             w.blockSignals(False)
+        self.solvent.blockSignals(True)  # gespeicherte η und n gelten, nicht neu rechnen
+        self.solvent.setCurrentIndex(max(0, self.solvent.findData(s.get("solvent", ""))))
+        self.solvent.blockSignals(False)
         ui.pick(self.mode, s.get("view", "hist"))
         self.cum.setChecked(s.get("cum", False))
         ui.pick(self.fit, s.get("fit", "gauss"))

@@ -142,11 +142,43 @@ def _solve(x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, float]:
     return beta, float(np.sum(res**2))
 
 
-def analyse(h0, g0, signals, mode: str = "nmr", guest_signal: bool = False, temperature: float = 298.15) -> Result:
+def _weighted(fit, sigma, h0, g0, signals, mode, guest_signal, temperature) -> Result:
+    """Gewichte 1/σ² je Signal: Daten durch σ teilen, anpassen, Koeffizienten, Kurven und Residuen zurückrechnen.
+    σ wird auf geometrisches Mittel 1 normiert, gleiche σ ergeben also genau den ungewichteten Fit (auch AICc)."""
+    y = np.atleast_2d(np.asarray(signals, float))
+    s = np.asarray(sigma, float).ravel()
+    if s.shape != (len(y),) or not np.all(np.isfinite(s) & (s > 0)):
+        raise ValueError("Je Signal eine Unsicherheit größer als 0 angeben")
+    s = s / np.exp(np.mean(np.log(s)))
+    r = fit(h0, g0, y / s[:, None], mode, guest_signal, temperature)
+    r.coef, r.coef_se, r.fit, r.residuals = (a * s[:, None] for a in (r.coef, r.coef_se, r.fit, r.residuals))
+    return r
+
+
+def noise_sigma(fit, h0, g0, signals, mode: str = "nmr", guest_signal: bool = False,
+                temperature: float = 298.15) -> np.ndarray:
+    """Rauschen je Signal aus den Residuen, dreimal nachgewichtet (iterativ gewichtete Ausgleichung);
+    ``fit`` ist ``analyse`` oder ``analyse_12``."""
+    y = np.atleast_2d(np.asarray(signals, float))
+    p = 2 + (guest_signal and mode != "nmr") + (fit is analyse_12)
+    sigma = None
+    for _ in range(3):
+        r = fit(h0, g0, y, mode, guest_signal, temperature, sigma)
+        sigma = np.sqrt(np.sum(r.residuals**2, axis=1) / max(y.shape[1] - p, 1))
+        # Untergrenze: ein (fast) exakt getroffenes Signal darf die übrigen nicht ausschalten
+        sigma = np.maximum(sigma, np.maximum(1e-6 * np.ptp(y, axis=1), 1e-12))
+    return sigma
+
+
+def analyse(h0, g0, signals, mode: str = "nmr", guest_signal: bool = False, temperature: float = 298.15,
+            sigma=None) -> Result:
     """``h0``, ``g0`` in mol/L je Punkt; ``signals``: Signale × Punkte. Ungeeignete Daten: ``ValueError``.
 
-    # shortcut: ungewichteter globaler Fit (gleiches Rauschen in allen Signalen), Gewichte je Signal bei Bedarf.
+    ``sigma``: Unsicherheit je Signal (Gewicht 1/σ²); ohne Angabe ungewichtet.
+    # shortcut: ein σ je Signal, nicht je Messpunkt.
     """
+    if sigma is not None:
+        return _weighted(analyse, sigma, h0, g0, signals, mode, guest_signal, temperature)
     from scipy.optimize import brentq, minimize_scalar
     from scipy.stats import t as student
 
@@ -254,10 +286,12 @@ def _design_12(lk1: float, lk2: float, h0, g0, mode: str, guest: bool) -> np.nda
 
 
 def analyse_12(h0, g0, signals, mode: str = "nmr", guest_signal: bool = False,
-               temperature: float = 298.15) -> Result:
+               temperature: float = 298.15, sigma=None) -> Result:
     """Wie ``analyse``, Modell 1:2. Globaler Fit von log K1 und log K2 aus mehreren Startwerten (Raster), Profilintervalle
     je Konstante (die andere jeweils neu angepasst). Warnt, wenn eine Konstante offen ist oder verschiedene Startwerte
     zu verschiedenen, statistisch gleichwertigen Lösungen führen."""
+    if sigma is not None:
+        return _weighted(analyse_12, sigma, h0, g0, signals, mode, guest_signal, temperature)
     from scipy.optimize import brentq, least_squares, minimize_scalar
     from scipy.stats import t as student
 

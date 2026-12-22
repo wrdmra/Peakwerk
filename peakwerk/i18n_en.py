@@ -4288,4 +4288,47 @@ EN.update({
         'Formula contains N but no N group recognised: check for amine (also as ammonium salt: broad continuum 2400-3200, ~1500-1600), heteroaromatic, amide or N-oxide',
     'Summenformel enthält {0}: diese Banden liegen meist unter 800 cm-1 bzw. sind schwach; C-Cl/C-Br/C-I werden daher aus der Summenformel abgeleitet (außer Gegenion eines Aminsalzes oder Sulfonylchlorid), ihre Lage im Molekül nur aus Fingerprint-Details, MS oder NMR':
         'Formula contains {0}: these bands mostly lie below 800 cm-1 or are weak; C-Cl/C-Br/C-I are therefore derived from the formula (except counter-ion of an amine salt or sulfonyl chloride), their position in the molecule only from fingerprint details, MS or NMR',
+    'TopSpin (AU-Programm dosy) rechnet den Integralfaktor der Pulsform schon in die difflist ein; er wird nicht noch einmal angewendet.':
+        'TopSpin (AU program dosy) already includes the integral factor of the gradient shape in the difflist; it is not applied again.',
+    'Pulsfolge {0}: keine Δ-Korrektur bekannt, gerechnet mit Δ − δ/3.': 'Pulse program {0}: no Δ correction known, using Δ − δ/3.',
+    'Form {0} nicht im Datensatz: für Δ als rechteckig angenommen.': 'Shape {0} not in the dataset: assumed rectangular for Δ.',
+    'Gradientenform {0}.': 'Gradient shape {0}.',
+    'Δ-Korrektur {0} ms angewendet (D {1} %).': 'Δ correction {0} ms applied (D {1} %).',
+    'Δ-Korrektur {0} ms nicht angewendet; mit ihr änderte sich D um {1} %.':
+        'Δ correction {0} ms not applied; with it D would change by {1} %.',
+    'Δ-Korrektur Pulsform/Pause': 'Δ correction shape/gap',
+    'Δ-Korrektur Pulsform/Pause (ms)': 'Δ correction shape/gap (ms)',
+    'Δ-Korrektur anwenden': 'Apply Δ correction',
+    'Rechteckäquivalent: Scheitelwert × Integralfaktor der Pulsform (SMSQ10.100: 0,900; SINE.100: 0,637).':
+        'Rectangle equivalent: peak value × integral factor of the shape (SMSQ10.100: 0.900; SINE.100: 0.637).',
+})
+EN.update({
+    'Von Hand': 'Manual', 'Dispersionsmittel': 'Dispersant', 'Wasser': 'Water', 'Toluol': 'Toluene', 'n-Hexan': 'n-Hexane',
+    'n-Heptan': 'n-Heptane', 'Cyclohexan': 'Cyclohexane', 'Methanol': 'Methanol', 'Ethanol': 'Ethanol',
+    'η und n aus Stoffdaten bei der Temperatur (10–60 °C, n bei 633 nm). Gilt nur für die Kumulanten; eine Größenverteilung aus der Datei wird nicht umgerechnet.':
+        'η and n from property data at the temperature (10–60 °C, n at 633 nm). Applies to the cumulants only; a size distribution from the file is not converted.',
+    'Temperatur außerhalb 10–60 °C: η und n nicht angepasst, bitte von Hand eintragen':
+        'Temperature outside 10–60 °C: η and n not updated, please enter them manually',
+    'Dispersionsmittel wirkt nur auf die Kumulanten; die Verteilung aus der Datei ist nicht umgerechnet':
+        'The dispersant affects the cumulants only; the distribution from the file is not converted',
+})
+EN.update({
+    'leer = gleich; z. B. 0,001; 0,01': 'empty = equal; e.g. 0.001; 0.01',
+    'Unsicherheit je Signal in dessen Einheit, durch Semikolon getrennt; Gewicht 1/σ²':
+        'Uncertainty per signal in its unit, separated by semicolons; weight 1/σ²',
+    'Gewichte aus dem Rauschen (Residuen)': 'Weights from the noise (residuals)',
+    'Unsicherheit je Signal': 'Uncertainty per signal',
+    'Je Signal eine Unsicherheit größer als 0 angeben': 'Enter one uncertainty larger than 0 per signal',
+    'Gewichtet mit 1/σ² je Signal, σ = {w}.': 'Weighted with 1/σ² per signal, σ = {w}.',
+    'Mit Zählstatistik gewichten (σ = √N)': 'Weight with counting statistics (σ = √N)',
+    'Unsicherheiten je Punkt müssen größer als 0 sein.': 'Uncertainties per point must be larger than 0.',
+})
+EN.update({
+    'Gewichtung der Kalibriergeraden (gilt für alle Substanzen der Methode)':
+        'Weighting of the calibration line (applies to all substances of the method)',
+    'Gewichtung': 'Weighting',
+    'Gewichtung 1/x und 1/x² braucht Konzentrationen größer als null (Nullpunkt entfernen)':
+        'Weighting 1/x and 1/x² needs concentrations larger than zero (remove the zero point)',
+    'Relative Abweichung je Standard': 'Relative deviation per standard',
+    'Summe der Beträge je Gewichtung: {0}. Am kleinsten mit {1}.': 'Sum of absolute values per weighting: {0}. Smallest with {1}.',
 })

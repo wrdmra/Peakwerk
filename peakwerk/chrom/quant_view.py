@@ -71,7 +71,12 @@ class QuantDialog(W.QDialog):
         self.result = W.QLabel(wordWrap=True)
         right = ui.column(self.plot, self.residuals, self.result)
 
-        head = ui.row(W.QLabel(tr("Einheit")), self.unit, W.QLabel(tr("Interner Standard")), self.istd)
+        self.weighting = W.QComboBox()
+        for i, name in enumerate(quant.WEIGHTS):
+            self.weighting.addItem(name, i)
+        self.weighting.setToolTip(tr("Gewichtung der Kalibriergeraden (gilt für alle Substanzen der Methode)"))
+        head = ui.row(W.QLabel(tr("Einheit")), self.unit, W.QLabel(tr("Interner Standard")), self.istd,
+                      W.QLabel(tr("Gewichtung")), self.weighting)
         head.addStretch(1)
         body = W.QHBoxLayout()
         body.addWidget(left, 2)
@@ -85,6 +90,7 @@ class QuantDialog(W.QDialog):
         self.load()
         self.unit.currentTextChanged.connect(self._head_changed)
         self.istd.currentIndexChanged.connect(self._head_changed)
+        self.weighting.currentIndexChanged.connect(self._head_changed)
         self.subs.itemChanged.connect(self._subs_changed)
         self.subs.currentCellChanged.connect(lambda row, *_: self.select(row))
         self.pts.itemChanged.connect(self._points_changed)
@@ -102,6 +108,9 @@ class QuantDialog(W.QDialog):
         for r, s in enumerate(self.method["substances"]):
             _set(self.subs, r, [s["name"], s["rt"], s["window"]])
         self._fill_istd()
+        self.weighting.blockSignals(True)
+        self.weighting.setCurrentIndex(int(self.method.get("weighting") or 0))
+        self.weighting.blockSignals(False)
         self._loading = False
         self._row = -1
         if self.method["substances"]:
@@ -150,7 +159,7 @@ class QuantDialog(W.QDialog):
             self.result.setText(tr("Interner Standard: braucht nur Name und Zeitfenster."))
             return
         try:
-            cal, x, y = quant.fit(s, istd)
+            cal, x, y = quant.fit(s, istd, self.weighting.currentIndex())
         except ValueError as e:
             self.result.setText(f"<i>{tr(str(e))}</i>")
             return
@@ -164,13 +173,26 @@ class QuantDialog(W.QDialog):
         unit = "c/c(ISTD)" if istd else self.method["unit"]
         self.result.setText(
             f"<b>y = {cal.slope:.5g}·x + {cal.intercept:.4g}</b> (R² = {cal.r2:.5f}, n = {cal.n})<br>"
-            f"{kind} {cal.slope:.5g}; s(y/x) = {cal.s_y:.4g}<br>LOD {cal.lod:.3g}, LOQ {cal.loq:.3g} ({unit})")
+            f"{kind} {cal.slope:.5g}; s(y/x) = {cal.s_y:.4g}<br>LOD {cal.lod:.3g}, LOQ {cal.loq:.3g} ({unit})"
+            f"<br>{self._deviations(s, istd, cal, x, y)}")
+
+    def _deviations(self, s, istd, cal, x, y) -> str:
+        parts = [f"{c:g}: {v:+.1f} %" for c, v in zip(x, quant.relative(cal, x, y)) if np.isfinite(v)]
+        lines = [f"{tr('Relative Abweichung je Standard')}: " + "; ".join(parts)]
+        sums = quant.compare(s, istd)
+        if len(sums) > 1:
+            best = min(sums, key=sums.get)
+            values = "; ".join(f"{quant.WEIGHTS[p]}: {v:.1f} %" for p, v in sums.items())
+            lines.append(tr(f"Summe der Beträge je Gewichtung: {values}. Am kleinsten mit {quant.WEIGHTS[best]}."))
+        return "<br>".join(lines)
 
     # ------------------------------------------------------------------ Eingaben
 
     def _head_changed(self, *_) -> None:
         self.method["unit"] = self.unit.currentText().strip() or quant.UNITS[0]
         self.method["istd"] = self.istd.currentData() or ""
+        if self.weighting.currentIndex() or "weighting" in self.method:  # alte Methoden bleiben unverändert
+            self.method["weighting"] = self.weighting.currentIndex()
         self.update_fit()
         self.view.quant_changed()
 

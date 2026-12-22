@@ -111,7 +111,8 @@ def parameters(path):
     # Bipolare Bruker-Programme (ledbpgp2s, dstebpgp3s …): P30 ist die halbe Gradientendauer, δ = 2·P30.
     if "bp" in str(acq.get("PULPROG", "")).strip("<> ").lower():
         delta *= 2
-    # shortcut: rechteckige Gradienten ohne Formfaktor; für geformte Pulse (SMSQ, Sinus) effektives b nachrüsten.
+    # Die difflist aus dem AU-Programm dosy ist schon rechteckäquivalent (Rampe × Integralfaktor der Form × gcalib),
+    # deshalb hier kein Formfaktor. Was in Δ − δ/3 fehlt (Form, bipolare Pause), liefert ``correction``.
     # D16 ist bei vielen Programmen Erholzeit; nur mit ausdrücklich dokumentierter Verwendung als δ übernehmen.
     if not delta and len(d) > 16 and str(acq.get("DOSYDELTA", "")).upper().strip("<>") == "D16":
         delta = float(d[16])
@@ -119,6 +120,70 @@ def parameters(path):
     if len(values) < 3 or not np.isfinite(values).all():
         raise ValueError("Mindestens drei gültige Gradientenstufen erforderlich.")
     return np.array(values), delta, big
+
+
+def form_integral(values) -> float:
+    """∫ f·(1−f) du über u = t/δ; f ist das normierte Zeitintegral der Gradientenform (Stützstellen je konstant).
+    Rechteck 1/6, halbe Sinuswelle 1/8."""
+    v = np.asarray(values, dtype=float)
+    if v.ndim != 1 or not v.size or not np.isfinite(v).all() or v.sum() <= 0:
+        raise ValueError("Ungültige Gradientenform.")
+    f = np.concatenate(([0.0], np.cumsum(v))) / v.sum()
+    a, b = f[:-1], f[1:]
+    m = (a + b) / 2
+    return float(np.mean(a * (1 - a) + 4 * m * (1 - m) + b * (1 - b)) / 6)  # Simpson, je Abschnitt exakt
+
+
+def read_shape(path) -> np.ndarray:
+    """Amplituden einer Bruker-Formdatei (JCAMP, ``lists/gp/<Name>``)."""
+    from pathlib import Path
+
+    values, inside = [], False
+    for line in Path(path).read_text(encoding="latin-1").splitlines():
+        if line.startswith("##"):
+            inside = line.startswith(("##XYDATA", "##XYPOINTS"))
+        elif inside and line.strip():
+            values.append(float(line.split(",")[0].split()[0]))
+    return np.array(values)
+
+
+def correction(path) -> dict:
+    """Vorschlag für Δ′ = Δ − δ/3 + shift (s) aus b = γ²∫F(t)²dt (Stejskal–Tanner) für Gradientenform und, bei
+    bipolaren Paaren, die Pause τ = D16 + P2 zwischen den Hälften: monopolar Δ′ = Δ − 2I·δ, bipolar
+    Δ′ = Δ − (1/4 + I/2)·δ − τ/2 mit I = ``form_integral``. Rechteck bipolar ergibt Δ − δ/3 − τ/2.
+    ``known`` ist False bei anderen Pulsfolgen (dann shift 0)."""
+    import re
+    from pathlib import Path
+
+    import nmrglue as ng
+
+    _, delta, big = parameters(path)
+    acq = ng.bruker.read_acqus_file(str(path))["acqus"]
+    pulprog = str(acq.get("PULPROG", "")).strip("<> ").lower()
+    names = acq.get("GPNAM", [])
+    shape = str(names[6]).strip("<> ") if len(names) > 6 else ""
+    info = dict(shift=0.0, delta=delta, big=big, pulprog=pulprog, shape=shape, integral=None, gap=0.0, known=False)
+    # shortcut: nur ledgp/stegp/ledbpgp/stebpgp (Aufbau in den Bruker-Pulsprogrammen gesehen); Doppel-Echo (dste…),
+    # oneshot u. a. erst mit eigener b-Formel.
+    match = re.match(r"(?:led|ste)(bp)?(?:es)?gp", pulprog)
+    if not match:
+        return info
+    info["known"] = True
+    integral = 1 / 6
+    file = Path(path) / "lists" / "gp" / shape
+    if shape and Path(shape).name == shape and file.is_file():
+        try:
+            integral = info["integral"] = form_integral(read_shape(file))
+        except ValueError:
+            pass
+    if match[1]:
+        d, p = acq.get("D", []), acq.get("P", [])
+        info["gap"] = (float(d[16]) if len(d) > 16 else 0.0) + (float(p[2]) * 1e-6 if len(p) > 2 else 0.0)
+        share = 0.25 + integral / 2
+    else:
+        share = 2 * integral
+    info["shift"] = (1 / 3 - share) * delta - info["gap"] / 2
+    return info
 
 
 def load(path):

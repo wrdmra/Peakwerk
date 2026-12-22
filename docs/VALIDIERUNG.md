@@ -719,3 +719,40 @@ DIB/DIBV5 (biXPelsPerMeter 11811); in Excel eingefügt 80,01 × 50,04 mm. Aus Da
 79,90 × 50,01 mm. Tabelle aus der Zwischenablage und als .xlsx in Excel: Zahlen sind Zahlen (−3,10 behält die Stellen),
 „=1+1“, „007“, „1-2“, „3/4“, CAS-Nummern bleiben Text, keine Formel. **Ungeprüft:** Word (lief bereits in einer fremden
 Instanz), LibreOffice, andere Dezimaltrennzeichen mit echtem Excel.
+## X1 DOSY: Pulsform und Δ (22. Dezember 2026)
+
+- **difflist:** Im Quelltext des Bruker-AU-Programms `dosy` (TopSpin 5.1.0, `prog/au/src.exam/dosy`) gelesen: je Stufe
+  Rampenwert × Integralfaktor der Form in `GPNAM6` × Gradientenkonstante, G/cm (»scaled to rectangular gradients«). Der
+  Formfaktor ist also eingerechnet; die Befürchtung »D zu klein« trifft für solche Listen nicht zu. Listen aus anderer
+  Quelle sind nicht geprüft.
+- **Δ′:** aus b = γ²∫F(t)²dt (Stejskal–Tanner) abgeleitet, mit I = ∫f(1−f)du: monopolar Δ − 2Iδ, bipolar
+  Δ − (¼ + I/2)δ − τ/2, τ = D16 + P2 (Aufbau in `ledbpgp2s`/`stebpgp1s` gesehen). Rechteck ergibt die bekannten
+  Δ − δ/3 und Δ − δ/3 − τ/2, halbe Sinuswelle monopolar Δ − δ/4; numerisch gegen ∫F² geprüft. SMSQ10.100 aus der
+  Bruker-Formdatei: Integralfaktor 0,9000 (Dateikopf 0,9), I = 0,1504, monopolar Δ − 0,301δ, bipolar Δ − 0,325δ.
+  Sinnaeve 2012 und Wu/Chen/Johnson 1995 wurden nicht im Original gesehen.
+- **Größe:** bei δ = 4 ms, Δ = 100 ms unter 0,2 % in D. **Ungeprüft:** keine echten DOSY-Daten und keine Referenzsubstanz
+  vorhanden; die Abnahme »D gegen publizierten Wert« steht aus. Doppel-Echo-Folgen (`dste…`) ohne Korrektur.
+
+## X1 DLS: Dispersionsmittel (22. Dezember 2026)
+
+Wasser, Toluol, n-Hexan, n-Heptan, Cyclohexan, Methanol: η aus dem NIST-WebBook (10–60 °C, 0,101325 MPa); die
+Interpolation trifft NIST bei 22,5 und 37,5 °C auf 0,1 %. Ethanol: Sotiriadou 2023, Gl. 13 (1,192 mPa·s bei 20 °C,
+1,084 bei 25 °C; das Erratum zu einem Koeffizienten der Arbeit wurde nicht im Original gesehen). n bei 633 nm aus
+refractiveindex.info, Temperaturgang über Lorentz–Lorenz aus der NIST-Dichte: Wasser 24 °C auf 1·10⁻⁴, Cyclohexan
+20→40 °C auf 1·10⁻³ gegen Messwerte. Ethanol: n ohne Temperaturgang. **Nicht aufgenommen** (keine einsehbare Quelle für
+η(T)): Chloroform, THF, DMSO, DMF. n gilt für 633 nm, bei anderer Laserwellenlänge von Hand eintragen.
+
+## X1 Gewichtete Anpassung (22. Dezember 2026)
+
+Titration: Gewicht 1/σ² je Signal (eingegeben oder aus den Residuen, dreimal nachgewichtet); Peakanpassung PXRD: 1/σ²
+je Punkt mit σ = √N, nur für .xrdml/.brml mit Zählwerten und Messzeit. Vorgabe ungewichtet, gleiche σ ergeben dieselben
+Zahlen (Test). Künstliche Daten; **ungeprüft** an echten Titrationen und Diffraktogrammen. Die Unsicherheiten der
+Parameter skalieren weiter mit der Reststreuung (relative Gewichte).
+
+## X1 Gewichtete HPLC/GC-Kalibrierung (22. Dezember 2026)
+
+Gewichtung 1, 1/x, 1/x² (Miller & Miller, Abschn. 5.10), Vorgabe 1 (unverändert). Gerade und s_x0 stimmen auf
+Rechengenauigkeit mit Normalgleichungen und Fehlerfortpflanzung in Matrixform überein (unabhängig gerechnet, Test).
+Hinweis »am kleinsten« nach Summe der relativen Abweichungen (Almeida 2002). LOD/LOQ gewichtet mit der Streuung am
+kleinsten Standard (eigene Festlegung). **Ungeprüft:** kein publiziertes Zahlenbeispiel nachgerechnet, kein echter
+Kalibriersatz; die Buchgleichungen wurden nicht im Original nachgesehen.

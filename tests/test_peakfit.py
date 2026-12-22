@@ -5,6 +5,7 @@ import numpy as np
 
 from peakwerk import peakfit
 from peakwerk.peakfit import fit_peaks
+import pytest
 
 FW_G = math.sqrt(math.pi / (4 * math.log(2)))
 
@@ -95,3 +96,32 @@ def test_rueckfall_bei_muell():
     assert not fit_peaks(x, x[:10], [{"x0": 1, "height": 1, "width": 1}]).ok
     r = fit_peaks(x, np.random.default_rng(3).normal(size=50), [{"x0": 5, "height": 1, "width": 1}])
     assert isinstance(r.ok, bool) and len(r.params) == 1  # Rauschen: keine Exception
+
+
+def test_gewichtung_nach_unsicherheit_je_punkt():
+    x = np.linspace(0, 10, 201)
+    true = 100 * np.exp(-4 * np.log(2) * (x - 5) ** 2)
+    y, sigma = true.copy(), np.ones_like(x)
+    y[95] += 40  # ein Ausreißer mit großer Unsicherheit darf die Höhe nicht mehr verschieben
+    sigma[95] = 1e4
+    peak = [{"x0": 5.0, "height": 90.0, "width": 1.0}]
+    plain = fit_peaks(x, y, peak, "gauss", "none")
+    weighted = fit_peaks(x, y, peak, "gauss", "none", sigma=sigma)
+    assert weighted.params[0]["height"] == pytest.approx(100, abs=1e-3)
+    assert plain.params[0]["height"] > 100.5
+    same = fit_peaks(x, y, peak, "gauss", "none", sigma=np.full_like(x, 7.0))
+    assert same.params[0]["height"] == pytest.approx(plain.params[0]["height"], rel=1e-6)
+    assert same.errors[0]["height"] == pytest.approx(plain.errors[0]["height"], rel=1e-4)
+
+
+def test_zaehlstatistik_aus_xrdml(tmp_path):
+    from peakwerk.xrd import core
+
+    p = tmp_path / "a.xrdml"
+    p.write_text('<xrdMeasurements><xrdMeasurement><scan><dataPoints><positions axis="2Theta"><startPosition>10'
+                 '</startPosition><endPosition>12</endPosition></positions><commonCountingTime>4</commonCountingTime>'
+                 '<counts unit="counts">100 400 0</counts></dataPoints></scan></xrdMeasurement></xrdMeasurements>',
+                 encoding="utf-8")
+    assert core.read(p)[1].tolist() == [25, 100, 0]
+    assert core.counting_sigma(p).tolist() == [2.5, 5, 0.25]
+    assert core.counting_sigma(tmp_path / "a.xy") is None

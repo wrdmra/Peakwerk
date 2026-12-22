@@ -219,17 +219,35 @@ def _dosy(rows: np.ndarray, p: dict) -> tuple[str, Plot]:
     from .nmr import dosy
 
     g = rows[:, 0] / 100 * p["gmax"] if p["percent"] else rows[:, 0]
-    f = dosy.fit_diffusion(g, rows[:, 1], p["delta"] / 1000, p["big"] / 1000)
+    shift = p.get("shift", 0.0)
+    big = (p["big"] + (shift if p.get("apply") else 0.0)) / 1000
+    f = dosy.fit_diffusion(g, rows[:, 1], p["delta"] / 1000, big)
     ok = rows[:, 1] > 0
-    b = dosy.b_value(g[ok], p["delta"] / 1000, p["big"] / 1000)
+    b = dosy.b_value(g[ok], p["delta"] / 1000, big)
     r = dosy.stokes_einstein_radius(f.d, p["temp"], p["eta"] / 1000)
     txt = (f"<b>D = {f.d * 1e10:.3f} ± {f.sd * 1e10:.3f} · 10⁻¹⁰ m²/s</b> (R² = {f.r2:.4f})<br>"
            f"hydrodynamischer Radius {r * 1e10:.2f} Å (Stokes-Einstein, {p['temp']:g} K, η = {p['eta']:g} mPa·s)")
+    if shift:
+        old = p["big"] - p["delta"] / 3
+        change = (old / (old + shift) - 1) * 100
+        txt += "<br>" + (tr(f"Δ-Korrektur {shift:+.4f} ms angewendet (D {change:+.2f} %).") if p.get("apply") else
+                         tr(f"Δ-Korrektur {shift:+.4f} ms nicht angewendet; mit ihr änderte sich D um {change:+.2f} %."))
     return txt, dict(x=b / 1e9, y=np.log(rows[ok, 1]), fx=b / 1e9, fy=np.log(f.i0) - f.d * b,
                      xlabel="b / 10⁹ s m⁻²", ylabel="ln I")
 
 
 class DosyDialog(TableFitDialog):
+    def import_measurements(self):
+        super().import_measurements()
+        key = self._current_key()
+        if self.origin is None or key is None:
+            return
+        from .nmr import dosy
+        from .nmr.dosy_map_view import correction_note
+
+        if dosy.is_dosy(key):
+            self.result.setText(correction_note(dosy.correction(key), self.params["apply"].isChecked()))
+
     def check_source(self):
         super().check_source()
         if self.source_key is not None:
@@ -262,8 +280,11 @@ def dosy_dialog(parent=None) -> TableFitDialog:
     params = [("percent", "Gradient in % von g_max", QtWidgets.QCheckBox()),
               ("gmax", "g_max (T/m)", _spin(0.5, 0.001, 100, 3)), ("delta", "δ Gradientenlänge (ms)", _spin(2.0, 0.01, 100, 2)),
               ("big", "Δ Diffusionszeit (ms)", _spin(100.0, 0.1, 5000, 1)), ("temp", "Temperatur (K)", _spin(298.15, 1, 1000, 2)),
-              ("eta", "Viskosität (mPa·s)", _spin(0.89, 0.001, 1000, 3))]
+              ("eta", "Viskosität (mPa·s)", _spin(0.89, 0.001, 1000, 3)),
+              ("shift", "Δ-Korrektur Pulsform/Pause (ms)", _spin(0.0, -100, 100, 4)),
+              ("apply", "Δ-Korrektur anwenden", QtWidgets.QCheckBox())]
     params[0][2].setChecked(True)
+    params[2][2].setToolTip(tr("Rechteckäquivalent: Scheitelwert × Integralfaktor der Pulsform (SMSQ10.100: 0,900; SINE.100: 0,637)."))
     return DosyDialog("DOSY-Auswertung …", ["Gradient", "Intensität"], params, _dosy,
                           "Signalintensität eines Peaks gegen den Gradienten (Integrale je Gradientenschritt).", parent)
 

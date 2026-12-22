@@ -205,3 +205,36 @@ def test_project_copy_and_series_amounts(tmp_path, monkeypatch):
     d.apply_to_selection()
     w.close()
     app.processEvents()
+
+
+@pytest.mark.parametrize("p", [1, 2])
+def test_gewichtete_gerade_gegen_unabhaengige_rechnung(p):
+    """Gegen Normalgleichungen und Fehlerfortpflanzung mit Matrizen (ohne die Formeln des Kerns)."""
+    x = np.array([0.1, 0.5, 1, 5, 10, 50.0])
+    y = np.array([0.23, 1.02, 2.11, 9.7, 20.9, 97.0])
+    w = x ** -float(p)
+    w /= w.mean()
+    a = np.column_stack((np.ones_like(x), x))
+    normal = np.linalg.inv(a.T @ (w[:, None] * a))
+    coef = normal @ a.T @ (w * y)
+    s2 = np.sum(w * (y - a @ coef) ** 2) / (len(x) - 2)
+    cal = quant.regress(x, y, p)
+    assert (cal.intercept, cal.slope) == pytest.approx(tuple(coef))
+    y0 = 4.0
+    x0 = (y0 - coef[0]) / coef[1]
+    grad = np.array([-1, -x0]) / coef[1]  # d x0 / d(a, b)
+    w0 = x0 ** -float(p) / np.mean(x ** -float(p))
+    var = s2 / w0 / coef[1] ** 2 + s2 * grad @ normal @ grad
+    got = quant.read_off(cal, x, y, y0, p=p)
+    assert got[:2] == pytest.approx((x0, np.sqrt(var)))
+    # relative Abweichungen: am unteren Ende kleiner als ungewichtet
+    plain = quant.regress(x, y)
+    assert np.abs(quant.relative(cal, x, y)).sum() < np.abs(quant.relative(plain, x, y)).sum()
+
+
+def test_gewichtung_nullpunkt_und_vorgabe():
+    s = {"name": "a", "points": [[0, 0.1], [1, 2.0], [2, 4.1], [4, 7.9]]}
+    with pytest.raises(ValueError, match="größer als null"):
+        quant.fit(s, False, 1)
+    assert list(quant.compare(s, False)) == [0]
+    assert quant.fit(s, False)[0] == quant.fit(s, False, 0)[0]

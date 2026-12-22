@@ -29,7 +29,7 @@ class PeakFitDialog(QtWidgets.QDialog):
     Darstellung der Ansicht (z. B. IR-Transmission). Angepasst wird nur der gerade sichtbare x-Bereich."""
 
     def __init__(self, plot: pg.PlotWidget, x, y, peaks: list[dict], to_plot: Callable | None = None,
-                 parent: QtWidgets.QWidget | None = None) -> None:
+                 parent: QtWidgets.QWidget | None = None, sigma=None) -> None:
         super().__init__(parent)
         self.setWindowTitle(tr("Peakanpassung"))
         self.setModal(False)
@@ -58,6 +58,10 @@ class PeakFitDialog(QtWidgets.QDialog):
         form = QtWidgets.QFormLayout()
         form.addRow("Linienform", self.shape)
         form.addRow("Grundlinie", self.baseline)
+        self.sigma = None if sigma is None else np.asarray(sigma, float)
+        self.weighted = QtWidgets.QCheckBox(tr("Mit Zählstatistik gewichten (σ = √N)"))
+        if self.sigma is not None:
+            form.addRow(self.weighted)
         self.run = ui.button("Anpassen", self.fit, "Angepasst wird der im Plot sichtbare Bereich", primary=True)
         self.copy = ui.button("Kopieren", self.copy_text, "Ergebnistabelle als Text in die Zwischenablage")
         self.apply = ui.button("Übernehmen", self.accept, "Kurven im Plot behalten und schließen")
@@ -115,7 +119,8 @@ class PeakFitDialog(QtWidgets.QDialog):
         try:
             pf = importlib.import_module("peakwerk.peakfit")  # lazy: scipy erst beim Anpassen
             res = pf.fit_peaks(self.x[m], self.y[m], [dict(p) for p in start], self.shape.currentData(),
-                               self.baseline.currentData())
+                               self.baseline.currentData(),
+                               **({"sigma": self.sigma[m]} if self.weighted.isChecked() else {}))
         except Exception as e:  # Rechenkern darf die Oberfläche nicht beenden
             self.info.setText(tr(f"Anpassung fehlgeschlagen: {e}"))
             return
@@ -153,7 +158,7 @@ class PeakFitDialog(QtWidgets.QDialog):
             self._clear_items()
 
 
-def open_peakfit(view, x, y, peaks: list[dict], to_plot: Callable | None = None) -> PeakFitDialog | None:
+def open_peakfit(view, x, y, peaks: list[dict], to_plot: Callable | None = None, sigma=None) -> PeakFitDialog | None:
     """Gemeinsamer Einstieg der Ansichten: alte Kurven entfernen, Dialog (nicht modal) öffnen."""
     automatic = getattr(view, "_deconvolution", None)
     if automatic is not None:
@@ -165,7 +170,7 @@ def open_peakfit(view, x, y, peaks: list[dict], to_plot: Callable | None = None)
     if len(np.atleast_1d(x)) < 10 or not peaks:
         QtWidgets.QMessageBox.information(view, tr("Peakanpassung"), tr("Zuerst ein Spektrum mit Peaks laden."))
         return None
-    dlg = PeakFitDialog(view.plot, x, y, peaks, to_plot, parent=view)
+    dlg = PeakFitDialog(view.plot, x, y, peaks, to_plot, parent=view, sigma=sigma)
     view._peakfit = dlg
     dlg.show()
     return dlg

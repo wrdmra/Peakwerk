@@ -48,6 +48,10 @@ class TitrationDialog(QtWidgets.QDialog):
         self.stock = QtWidgets.QLineEdit()
         self.constant = QtWidgets.QCheckBox("Gastlösung enthält den Wirt (konstant)")
         self.temperature = QtWidgets.QDoubleSpinBox(minimum=1, maximum=2000, decimals=2, value=298.15, suffix=" K")
+        self.sigma = QtWidgets.QLineEdit(placeholderText=tr("leer = gleich; z. B. 0,001; 0,01"))
+        self.sigma.setToolTip(tr("Unsicherheit je Signal in dessen Einheit, durch Semikolon getrennt; Gewicht 1/σ²"))
+        self.noise = QtWidgets.QCheckBox(tr("Gewichte aus dem Rauschen (Residuen)"))
+        self.noise.toggled.connect(lambda on: self.sigma.setEnabled(not on))
         form = QtWidgets.QFormLayout()
         form.addRow(tr("Modell"), self.model)
         form.addRow(tr("Messgröße"), self.kind)
@@ -60,6 +64,8 @@ class TitrationDialog(QtWidgets.QDialog):
         form.addRow(tr("Gastlösung"), self.stock)
         form.addRow("", self.constant)
         form.addRow(tr("Temperatur"), self.temperature)
+        form.addRow(tr("Unsicherheit je Signal"), self.sigma)
+        form.addRow("", self.noise)
         self.form = form
 
         self.where = QtWidgets.QLineEdit()
@@ -290,18 +296,26 @@ class TitrationDialog(QtWidgets.QDialog):
         return titration.dilution(a[:, 0], v0, host * scale, stock * scale, self.constant.isChecked())
 
     def calculate(self) -> None:
-        self.result = self.data = self.single = None
+        self.result = self.data = self.single = self.weights = None
         try:
             a = self.values()
             h0, g0 = self.concentrations(a)
             y = a[:, -self.signals.value():].T
             args = (h0, g0, y, "nmr" if self.kind.currentIndex() == NMR else "optisch", self.guest.isChecked(),
                     self.temperature.value())
+            fit = titration.analyse_12 if self.model.currentIndex() else titration.analyse
+            sigma = None
+            if self.noise.isChecked():
+                sigma = titration.noise_sigma(fit, *args)
+            elif self.sigma.text().strip():
+                try:
+                    sigma = [_number(v) for v in self.sigma.text().split(";") if v.strip()]
+                except ValueError:
+                    raise ValueError("Je Signal eine Unsicherheit größer als 0 angeben") from None
+            self.result = fit(*args, sigma)
             if self.model.currentIndex():
-                self.result = titration.analyse_12(*args)
-                self.single = titration.analyse(*args)
-            else:
-                self.result = titration.analyse(*args)
+                self.single = titration.analyse(*args, sigma)  # gleiche Gewichte, sonst sind die AICc nicht vergleichbar
+            self.weights = sigma
             self.data = y
             self.status.clear()
         except ValueError as e:
@@ -391,6 +405,9 @@ class TitrationDialog(QtWidgets.QDialog):
                     "Intervall: Profil (F-Test) in log K.") if res.log_k2 is None else
                  tr("1:2-Modell (Wirt:Gast; Thordarson, Chem. Soc. Rev. 2011), {n} Punkte, {s} Signale, {f} "
                     "Freiheitsgrade; Koeffizienten in {u}, ± Standardfehler. Intervalle: Profil (F-Test) in log K."))
+        if self.weights is not None:
+            parts.append("<p>" + tr("Gewichtet mit 1/σ² je Signal, σ = {w}.").format(
+                w="; ".join(f"{v:.3g}" for v in self.weights)) + "</p>")
         parts.append("<p>" + model.format(n=len(res.h0), s=len(res.coef), f=res.dof, u=unit)
                      + ("" if res.log_k2 is not None else f" AICc = {res.aicc:.1f}") + "</p>")
         return "".join(parts)
@@ -437,6 +454,7 @@ class TitrationDialog(QtWidgets.QDialog):
                 "rows": [r for r in self.rows() if any(r)], "v0": self.v0.text(), "host": self.host.text(),
                 "stock": self.stock.text(), "constant": self.constant.isChecked(), "where": self.where.text(),
                 "temperature": self.temperature.value(), "species": self.species.isChecked(),
+                "sigma": self.sigma.text(), "noise": self.noise.isChecked(),
                 "computed": self.result is not None}
 
     def restore(self, state: dict) -> None:
@@ -454,6 +472,8 @@ class TitrationDialog(QtWidgets.QDialog):
         self.constant.setChecked(state.get("constant", False))
         self.temperature.setValue(state.get("temperature", 298.15))
         self.species.setChecked(state.get("species", False))
+        self.sigma.setText(state.get("sigma", ""))
+        self.noise.setChecked(state.get("noise", False))
         if state.get("computed"):
             self.calculate()
 
