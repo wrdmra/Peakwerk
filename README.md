@@ -161,6 +161,12 @@ Lösungsmittel meist CDCl3; für Ladungen, Metalle und seltene Umgebungen unsich
 - **Kalibriergerade (UV/Vis) …:** Konzentration und Extinktion; Steigung, R², Nachweis- (3,3·s/m) und Bestimmungsgrenze (10·s/m),
   auf Wunsch die Konzentration einer Probe aus ihrer Extinktion. Im UV-Reiter lassen sich Konzentration und Absorbanz bei gewählter
   Wellenlänge sammeln; alle Punkte verwenden dieselbe Einheit und Wellenlänge und werden in der Sitzung gespeichert.
+- **Ansatzrechner …** (Menü Probe): Edukte, Reagenzien, Katalysatoren, Lösungsmittel und Produkte per SMILES, Formel
+  (auch Hydrate: `CuSO4·5H2O`), CAS-Nummer oder Name (PubChem nur beim Klick) oder von Hand. Je Zeile eine Vorgabe
+  (Äq., mol-%, mmol, Masse, Volumen; beim Lösungsmittel auch die Zielkonzentration), der Rest folgt aus Molmasse,
+  Dichte, Gehalt oder Lösungskonzentration. Limitierende Komponente, theoretische und erreichte Ausbeute, Skalieren,
+  Kopieren/CSV. Reaktionsschema als SVG/PNG/Bild, optional als Abbildung im Publikationsexport; Mengentext (Deutsch
+  oder Englisch) wird an die Durchführung angehängt. Kein Laborjournal; Dichten aus PubChem sind nur Vorschläge.
 - **Reaktionsverfolgung …** (auch im NMR-Reiter bei „Serie“): Umsatz aus Edukt- und Produktintegral (H-Zahlen je Signal),
   gegen internen Standard oder direkt eingefügte Zeit/Wert-Paare (UV/Vis, HPLC). Aus NMR: markierte Spektren (sonst alle
   dieses Kerns), Zeiten aus `DATE` der Bruker-Ordner (= Ende der Messung; mit `audita.txt` Messungsmitte) relativ zum
@@ -168,6 +174,12 @@ Lösungsmittel meist CDCl3; für Ladungen, Metalle und seltene Umgebungen unsich
   Residuen und AICc; Hinweis bei zu geringem Umsatz. k ist über −d[A]/dt = k·[A]ⁿ definiert (2. Ordnung: gleiche
   Anfangskonzentrationen bzw. 2A → P); ohne c₀ sind 0./2. Ordnung als k/[A]₀ bzw. k·[A]₀ angegeben. Ergebnis
   kopieren, CSV speichern, k 1. Ordnung in s⁻¹ samt Temperatur an Arrhenius/Eyring übergeben.
+- **Titration …** (1:1-Bindungskonstante K_a aus NMR, UV/Vis oder Fluoreszenz): Tabelle mit [H]0, [G]0 (M, mM, µM) oder
+  zugegebenen Volumina plus Startvolumen und Stammlösungen, bis 12 Signale, Einfügen aus Excel. Aus NMR: Lage (δ) je
+  ppm-Fenster aus den markierten 1D-Spektren; aus UV/Vis: Absorbanz bei gewählten Wellenlängen, ein Punkt je Spektrum.
+  Exakte quadratische Lösung, globaler Fit (nur log K nichtlinear); K_a mit 95-%-Profilintervall, ΔG (1 M),
+  Grenzverschiebungen bzw. ε·d, R², Residuen, Speziesverteilung; Warnungen, wenn die Konzentrationen K_a nicht
+  festlegen (dann nur Unter- oder Obergrenze) oder die Residuen gegen 1:1 sprechen. Kein 1:2-Modell.
 - **Arrhenius und Eyring …:** Geschwindigkeitskonstanten (1/s) bei mindestens drei Temperaturen: Eₐ, ln A, ΔH‡, ΔS‡ und ΔG‡ (298 K).
   Die Messreihe hat einen Tab für Temperatur (TE/TEMP in K, wenn verfügbar) und manuell eingetragenes k (1/s); beide erscheinen in der CSV.
 - **Substanz bei PubChem suchen …:** Name oder CAS liefert Formel, Molmasse und SMILES; „SMILES übernehmen“ trägt es in die NMR- und
@@ -490,6 +502,15 @@ Reiter **MS** (`peakwerk/ms/`), auch ohne Spektrum nutzbar:
   **EIC:** m/z-Liste mit Fenster in ppm (Vorgabe 10); „EIC aus Formel“ setzt [M+H]⁺ und [M+Na]⁺ (negativer Lauf: [M−H]⁻).
   **MS2:** Reiter „MS2“ mit Zeit und Vorläufer-m/z, Doppelklick zeigt das Fragmentspektrum.
   Direkteinspritzung bleibt ein gemitteltes Spektrum (Bereich = ganzer Lauf). Zeitbereich und EIC-Massen stehen in der Sitzung.
+- **MS/MS** (Reiter „MS/MS“ unter dem Spektrum; Kern `peakwerk/ms/fragments.py`): wertet das gezeigte Spektrum aus –
+  MS2-Scan eines Laufs oder eine Peakliste/MGF (Vorläufer-m/z aus `PEPMASS` bzw. von Hand). Vorläuferformel aus dem
+  SMILES-Feld (Probenmolekül wird eingetragen) oder dem Formelfeld. Je Peak (≥ 1 %): **mögliche** Teilformeln des
+  Vorläuferions (± ppm, mindestens 1 mDa, DBE ≥ −0,5, `+` gerade-, `+•` ungeradelektronisch), Neutralverlust und bei
+  bekannter Struktur eine mögliche Teilstruktur (Bruch von höchstens zwei Bindungen, ± 2 H), im Strukturbild
+  hervorgehoben. Ohne Formel nur Verluste aus der m/z-Differenz. Eine Referenz (MassBank-JSON, Peakliste oder ein im
+  Molekül-Reiter geladenes MassBank-Spektrum) wird gespiegelt gezeigt, mit Kosinus (Gewicht √Intensität).
+  Das sind Vorschläge, keine Identifizierung: Umlagerungen (z. B. SO₂-Abspaltung mit Neuverknüpfung) fehlen, und
+  Isomere erklären oft ähnlich viel. Nur einfach geladene Ionen, höchstens 100 Schweratome / 110 Bindungen.
 - **Elementaranalyse (CHNS):** C/H/N/S in % aus derselben Formel, optional mit Solvat (`0.5 H2O`, `1/3 CH2Cl2`);
   gefundene Werte (auch mit Dezimalkomma) werden gegen die übliche Grenze ± 0,4 % geprüft (grün/rot), dazu die Zeile
   `Anal. calcd for C13H18O2: C 75.69, H 8.80. Found: C 75.52, H 8.91.`

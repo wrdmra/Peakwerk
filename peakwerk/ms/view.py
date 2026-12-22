@@ -15,7 +15,8 @@ from PySide6 import QtCore, QtWidgets
 from .. import chem, ui
 from ..nmr.view import BLUE, _fill, _table
 from ..plot import make_plot
-from . import core, lcms, kendrick, adducts
+from . import core, lcms, kendrick, adducts, fragments
+from .msms_view import MsmsPanel
 
 ORANGE = "#e67e22"
 
@@ -215,6 +216,8 @@ class MsView(QtWidgets.QWidget):
         self.results.addTab(ui.column(ui.muted("Doppelklick zeigt das MS2-Spektrum; Klick ins Chromatogramm zurück zu MS1."),
                                       self.ms2_t, margins=(0, 6, 0, 0)), "MS2")
         self.results.setTabVisible(3, False)
+        self.msms = MsmsPanel(self)
+        self.results.addTab(self.msms, "MS/MS")
 
         vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
         top = QtWidgets.QWidget()  # Chromatogramm über dem Spektrum; bleibt ein Splitter-Teil wie in den anderen Reitern
@@ -266,11 +269,14 @@ class MsView(QtWidgets.QWidget):
         self._setup_run()
         self._show_spectrum(self.x, self.y)
         self.vb.autoRange()
+        if path.suffix.lower() == ".mgf" and (pre := fragments.mgf_precursor(path)):
+            self.msms.precursor.setText(f"{pre:.4f}")
 
     def _show_spectrum(self, x, y, label: str = "") -> None:
         self.x, self.y = x, y
         top = float(self.y.max(initial=0)) or 1.0
         self.peaks = core.pick(self.x, self.y)
+        self.msms.reset()
         self.name.setText(tr(f"<b>{ui.breakable(self.path.name)}</b><br>{len(self.x)} Punkte, "
                           f"{'Strichspektrum' if core.is_centroid(self.x) else 'Profil'}, {len(self.peaks)} Peaks"
                           + (f"<br>{label}" if label else "") + getattr(self, "notes", "")))
@@ -381,6 +387,9 @@ class MsView(QtWidgets.QWidget):
         k, t, p = self.run.ms2_list()[row]
         x, y = self.run.scan(k)
         self._show_spectrum(x, y, f"MS2 bei {t:.1f} s, Vorläufer {p:.4f}")
+        self.msms.scan = row
+        self.msms.precursor.setText(f"{p:.4f}" if np.isfinite(p) and p > 0 else "")
+        self.msms.ion.setCurrentText("[M-H]-" if self.run.polarity[k] < 0 else "[M+H]+")
         self.vb.autoRange()
 
     def _stick(self, x, h, color: str, own: bool = False) -> None:
@@ -396,7 +405,8 @@ class MsView(QtWidgets.QWidget):
         (a, b), _ = self.vb.viewRange()
         tops = [float(self.y[(self.x >= a) & (self.x <= b)].max(initial=0))] if len(self.x) else []
         tops.append(max(self.sticks.opts.get("height", []) or [0]))
-        self.vb.setYRange(0, (max(tops) or 1.0) * 1.1, padding=0)
+        low = min(self.msms.mirror.opts.get("height", []) or [0])  # gespiegelte Referenz unter der Achse
+        self.vb.setYRange(low * 1.1, (max(tops) or 1.0) * 1.15, padding=0)
 
     # ------------------------------------------------------------ Rechnen
 
@@ -527,6 +537,7 @@ class MsView(QtWidgets.QWidget):
             "<h3>Isotopenmuster (berechnet)</h3>" + ui.html_table(self.iso_t) if self.iso_t.rowCount() else "",
             f"<h3>Summenformel-Kandidaten ({html.escape(self.elements.text())}, ± {self.tol.value():g} ppm)</h3>"
             + ui.html_table(self.cand_t, 15) if self.cand_t.rowCount() else "",
+            "<h3>Mögliche Fragmente (MS/MS)</h3>" + ui.html_table(self.msms.table) if self.msms.table.rowCount() else "",
             "<h3>Stärkste Peaks</h3>" + ui.html_table(self.peak_t, 20) if self.peak_t.rowCount() else "",
         ]), self.path.name if self.path else "Massenspektrometrie")
 
@@ -573,7 +584,8 @@ class MsView(QtWidgets.QWidget):
                 "kendrick": self._kendrick_dialog.state() if self._kendrick_dialog else self._kendrick_state,
                 "lc": {"range": list(self.region.getRegion()), "eic": self.eic_text.text(), "ppm": self.eic_ppm.value(),
                        "bg": list(self.bg_region.getRegion()) if self.use_bg.isChecked() else None}
-                if self.run is not None and self.run.is_lc else None}
+                if self.run is not None and self.run.is_lc else None,
+                "msms": self.msms.state()}
 
     def restore(self, s: dict, path: Path | None) -> None:
         self._kendrick_state = s.get("kendrick", {})
@@ -607,4 +619,5 @@ class MsView(QtWidgets.QWidget):
             self._busy = False
             self._draw_eic()
             self._range_changed()
+        self.msms.restore(s.get("msms") or {})  # älteren Sitzungen fehlt der Schlüssel
         self.calculate()
