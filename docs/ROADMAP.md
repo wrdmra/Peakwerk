@@ -1,143 +1,145 @@
-# Peakwerk-Roadmap: von der Messung zur fertigen Abbildung
+# Peakwerk-Roadmap: eine Übersicht über alle Proben, Zahlen, denen man trauen kann
 
-Planungsstand 22. Dezember 2026 · Ausgangspunkt Release v2.13.0.
-Abgeschlossen: [V1–V9](ROADMAP_V1-V9.md), [R1–R10](ROADMAP_R1-R10.md), [Molekül-Arbeitsplatz M1–M7](ROADMAP_MOLEKUEL.md),
-[Planung bis 3.21.0](ROADMAP_2026.md).
+Planungsstand 22. Dezember 2026 · Ausgangspunkt Release v2.14.0.
+Abgeschlossen: [W1–W8](ROADMAP_W1-W8.md), [V1–V9](ROADMAP_V1-V9.md), [R1–R10](ROADMAP_R1-R10.md),
+[Molekül-Arbeitsplatz M1–M7](ROADMAP_MOLEKUEL.md), [Planung bis 3.21.0](ROADMAP_2026.md).
 
-**Ziel:** Ein Ordner voller Messungen wird ohne Umweg über Excel oder Origin zu belastbaren Werten (Mittelwert ± Streuung)
-und zu Abbildungen, die so in die Arbeit können.
+**Ziel:** Alle Proben eines Projekts stehen mit ihren Kennwerten in einer Tabelle, jede Zahl nennt ihre Unsicherheit und
+Herkunft, und das Ergebnis kommt ohne Umweg nach Word und Excel.
 
-Grundlage: Durchsicht des Codes und der 128 `shortcut:`-Kommentare, die bekannten Grenzen aus 2.13.0 und die echten
-DLS-, UV/Vis- und IR-Dateien (Quantenpunkte). Nutzen und Aufwand sind Einschätzungen.
+Grundlage: Durchsicht des Codes und der 135 `shortcut:`-Kommentare, die offenen Punkte aus W1–W8. Nutzen und Aufwand
+sind Einschätzungen.
 
 | Schritt | Schwerpunkt | Ergebnis im Labor | Aufwand |
 | --- | --- | --- | --- |
-| W1 | Abbildungen für die Arbeit | Bild in richtiger Breite und Schriftgröße, mehrere Teilbilder (a), (b), (c) in einem. | mittel |
-| W2 | Wiederholmessungen | Drei Messungen einer Probe werden ein Wert mit Streuung. | mittel |
-| W3 | IR lesbar, Ligandenaustausch | Bandennamen verdecken nichts mehr; „gebunden oder frei?“ mit Belegen. | mittel |
-| W4 | Ordner hineinziehen | Ein Probenordner öffnet alle Messungen im richtigen Reiter. | klein |
-| W5 | Spektren verrechnen | Leerprobe, Lösungsmittel und Streuuntergrund abziehen, innerer Filter korrigiert. | mittel |
-| W6 | Vergleich für alle Methoden | PXRD, Raman, CD, TGA/DSC, HPLC/GC und CV überlagern; Kennwert gegen Zeit oder Konzentration. | mittel |
-| W7 | Nanopartikel vertiefen | TEM-Größen neben DLS und PXRD, Ligandenanteil aus der TGA, Standards für das NIR. | mittel |
-| W8 | Bekannte Lücken und Pflege | Reste aus V1–V9, hängender Test, restliches Englisch. | laufend |
+| X1 | Bekannte Fehlerquellen | DOSY-Koeffizienten und DLS-Größen stimmen auch bei geformten Gradienten und anderen Lösungsmitteln. | klein |
+| X2 | Nach Word und Excel | Abbildung und Tabelle kopieren, einfügen, fertig. | klein |
+| X3 | Probenübersicht | Eine Tabelle: Zeile = Probe, Spalten = Größe, λmax, Bandlücke, Φ, Reinheit … über alle Methoden. | groß |
+| X4 | Rückgängig überall | Ein Fehlklick kostet in keinem Reiter mehr Arbeit. | mittel |
+| X5 | Quantenausbeute belastbar | Φ aus einer Verdünnungsreihe mit Unsicherheit statt aus einem Punkt. | mittel |
+| X6 | Liganden im NMR | Freier und gebundener Ligand unterschieden, Liganden je Partikel, Abgleich mit der TGA. | mittel |
+| X7 | Verläufe auswerten | Wachstum, Alterung und Kinetik direkt aus dem Vergleich, nicht nur eine Gerade. | klein |
+| X8 | Einstieg und Pflege | Beispielprojekt zum Ausprobieren, Reste aus W1–W8. | laufend |
 
-Empfehlung: W1 und W2 zuerst, weil sie jede Methode betreffen. W3 und W4 sind unabhängig davon. W6 baut auf W2 auf,
-W7 auf W2 und W5.
+Empfehlung: X1 zuerst, weil es Zahlen betrifft, die heute falsch sein können. X2 ist der kleinste Schritt mit täglichem
+Nutzen. X3 ist der größte Gewinn und baut auf Vergleich, Wiederholungen und Fundliste auf. X6 braucht X1.
 
-## W1 · Abbildungen für die Arbeit
+## X1 · Bekannte Fehlerquellen
 
-Heute speichert „Exportieren“ den Bildschirminhalt als SVG oder als PNG mit fest 2400 px. Breite, Schriftgröße und Liniendicke im
-gedruckten Bild sind damit Zufall, und mehrere Diagramme müssen in einem anderen Programm zusammengesetzt werden.
+- **DOSY:** Gerechnet wird mit rechteckigen Gradienten. Bei geformten Pulsen (SMSQ, Sinus) ist b kleiner, D käme dann zu klein
+  heraus. Zuerst klären, ob TopSpin den Formfaktor schon in die `difflist` einrechnet; danach Form aus den Parametern lesen und
+  effektives b benutzen, oder nur anzeigen, dass es schon berücksichtigt ist. Nie doppelt korrigieren.
+- **DLS:** Viskosität und Brechungsindex werden von Hand eingetragen, vorbelegt ist Wasser bei 25 °C. Auswahl gängiger
+  Lösungsmittel (Toluol, Hexan, Chloroform, Ethanol …) mit Temperaturabhängigkeit und Quelle. Eine fertige
+  Größenverteilung aus der Gerätedatei wird nicht stillschweigend umgerechnet.
+- **Gewichtete Anpassung** in Titration und Peakfit, wo Unsicherheiten je Punkt vorliegen.
+- **Kalibriergerade HPLC/GC:** Gewichtung 1/x wählbar, Residuen entscheiden sichtbar.
+- **Abnahme:** D einer Referenz mit publiziertem Wert und bekannter Pulsform; Viskositäten gegen Tabellenwerte bei
+  mindestens zwei Temperaturen; ohne neue Angaben bleiben alle bisherigen Ergebnisse gleich.
 
-- Exportdialog mit Vorschau: Breite in mm (einspaltig, zweispaltig, Textbreite, frei), Höhe, Schriftart und -größe in pt,
-  Liniendicke, Achsenbereich, Legende; Ausgabe als SVG, PDF und PNG mit richtiger dpi-Angabe. Hintergrund weiß, auch
-  im dunklen Design.
-- Einstellungen als Stil speichern, damit alle Bilder einer Arbeit gleich aussehen.
-- Mehrere Teilbilder zu einer Abbildung anordnen (Raster, Buchstaben, gemeinsame Achse), auch aus verschiedenen Methoden.
-- Strukturformel als Einsatz im Bild. Farben, die auch bei Rot-Grün-Schwäche und in Graustufen unterscheidbar sind.
-- Der Publikationsexport und das Nanopartikel-Blatt benutzen denselben Weg.
-- **Abnahme:** in PDF und SVG nachgemessen: Breite auf 0,5 mm, Schrift auf 0,2 pt genau; keine abgeschnittenen
-  Beschriftungen bei einspaltiger Breite in jeder Methode; Kurvenwerte im Bild gleich den Messwerten.
+## X2 · Nach Word und Excel
 
-## W2 · Wiederholmessungen
+Der Abbildungsdialog speichert Dateien, kann aber nichts in die Zwischenablage legen. Tabellen lassen sich nur an einigen
+Stellen kopieren, nach Excel geht es über CSV.
 
-Heute gibt es Unsicherheiten nur aus Anpassungen, nicht aus wiederholten Messungen.
+- „Bild kopieren“ im Abbildungsdialog: in der eingestellten Breite in mm und mit richtiger Auflösung.
+- Jede Ergebnistabelle: Strg+C und Rechtsklick kopieren so, dass Word eine Tabelle und Excel echte Zahlen erhält
+  (Dezimaltrennzeichen passend). Unsicherheiten auf Wunsch in eigener Spalte.
+- Excel-Datei (.xlsx) mit Kennwerten, Einzelwerten und Kurvendaten, ohne neue große Abhängigkeit.
+- **Abnahme:** Einfügen in Word und Excel am echten Rechner; Bildbreite in Word auf 0,5 mm; Zahlen in Excel rechenbar.
+  Damit wird auch das offene SVG aus W1 in Word geprüft.
 
-- Im Vergleich Dateien zu einer Probe gruppieren (Vorschlag aus dem Dateinamen, änderbar).
-- Kennwerte als Mittelwert ± Standardabweichung mit n; Einzelwerte bleiben sichtbar. Bei n = 1 keine Streuung angeben.
-- Mittelkurve mit Streuband; nur im gemeinsamen Bereich, nie über den Messbereich hinaus.
-- Ausreißer nur kennzeichnen. Weglassen kann sie der Nutzer, und das steht im Bericht.
-- Klar benennen, was gestreut hat: Wiederholmessung derselben Lösung oder neue Präparation. „Std Dev“ aus dem Zetasizer
-  und die Breite der Verteilung sind etwas anderes.
-- **Abnahme:** Mittelwerte und Streuungen gegen Handrechnung; Dateien mit verschiedener Schrittweite; Messreihe und
-  Vergleich liefern dieselben Zahlen.
+## X3 · Probenübersicht
 
-## W3 · IR lesbar, Ligandenaustausch
+Die Messreihe kennt nur ¹H, IR und HPLC/GC. Der Vergleich kann viele Dateien, aber immer nur eine Methode. Niemand zeigt
+alle Werte einer Probe neben denen der anderen.
 
-In Absorption drücken lange Bandennamen die Kurve zusammen. Der Vergleich nennt Banden als „neu“ oder „fehlt“, zieht
-aber keinen Schluss daraus.
+- Tabelle mit einer Zeile je Probe und wählbaren Kennwerten aller Methoden, mit Mittelwert ± Streuung und n. Leere
+  Felder heißen „nicht gemessen“, unsichere sind gekennzeichnet.
+- Füllen aus der Fundliste eines Projektordners; Zuordnung Datei → Probe als Vorschlag aus Ordner und Dateiname, gilt
+  erst nach Bestätigung.
+- Klick auf eine Zahl öffnet die Messung im Reiter mit genau den Einstellungen, aus denen sie stammt. Geänderte Dateien
+  und veraltete Werte fallen auf.
+- Zwei Kennwerte gegeneinander auftragen, z. B. Größe gegen Bandlücke. Sortieren und nach Eigenschaften filtern.
+- Die bestehende Messreihe geht darin auf, damit es nicht zwei Wege gibt. Alte Sitzungen bleiben lesbar.
+- **Abnahme:** jeder Wert gleich dem im Einzelreiter; ein Projekt mit 50 Proben und 5 Methoden bleibt flüssig (messen); die
+  vorhandenen echten NMR-, UV/Vis-, DLS- und IR-Dateien ohne Nacharbeit richtig zugeordnet.
 
-- Kurze Namen am Peak, voller Name in Tabelle und Tooltip; Beschriftungen weichen einander und der Kurve aus.
-- Freier Ligand gegen beladene Partikel, jede Aussage mit der Bande als Beleg: S–H (um 2550 cm⁻¹) verschwunden,
-  Carboxylat asymmetrisch/symmetrisch und deren Abstand Δν, N–H, Reste des alten Liganden (C–H, Oleat).
-- Die S–H-Bande ist schwach: Ihr Fehlen gilt nur als Hinweis, wenn sie im freien Liganden über dem Rauschen liegt.
-  Δν ist eine Regel aus Metallcarboxylaten (Deacon und Phillips) und wird auch so bezeichnet.
-- **Abnahme:** die echten IR-Dateien (freier Ligand, beladene Partikel); dazu publizierte Bandenlagen eines Thiols und eines
-  Carboxylat. Kein Text schneidet die Kurve im Standardfenster.
+## X4 · Rückgängig überall
 
-## W4 · Ordner hineinziehen
+Rückgängig gibt es für NMR (1D und 2D) und IR, sonst nicht.
 
-Ein hineingezogener Ordner geht heute immer an den NMR-Reiter. Gemischte Ordner öffnet nur die Messreihe, und die
-erwartet je Probe einen Unterordner.
+- Strg+Z und Strg+Y in allen Reitern sowie in Vergleich, Übersicht und Nanopartikel-Blatt, mit dem vorhandenen
+  Befehlsstapel. Der Menüeintrag nennt, was zurückgenommen wird.
+- Gilt für Einstellungen, Bereiche, gelöschte Peaks, Gruppen und entfernte Dateien. Laden einer Datei leert den Stapel nur
+  im betroffenen Reiter.
+- **Abnahme:** je Reiter eine Folge von zehn Änderungen vollständig zurück und wieder vor, Ergebnis Zahl für Zahl gleich.
 
-- Ordner durchsuchen (nur lesen, begrenzte Tiefe), Fund als Liste mit Häkchen und Methode zeigen, dann öffnen. Reine
-  Bruker-Ordner öffnen wie bisher ohne Rückfrage.
-- Mehrere Dateien derselben Methode: gleich als Vergleich oder als Wiederholungen (W2) anbieten.
-- Auf Wunsch einen Ordner beobachten und neue Messungen melden. Unfertig geschriebene Dateien abwarten, nichts
-  ungefragt öffnen.
-- **Abnahme:** gemischter Ordner mit allen Methoden aus `tests/data`; großer Ordner blockiert die Oberfläche nicht;
-  Inhalt und Zeitstempel im Ordner unverändert.
+## X5 · Quantenausbeute belastbar
 
-## W5 · Spektren verrechnen
+Heute stammt Φ aus einem Messpunkt je Probe und Standard und hat keine Unsicherheit.
 
-Differenzen gibt es für NMR und IR, nicht für UV/Vis, Fluoreszenz und Raman.
+- Verdünnungsreihe: integrierte Fluoreszenz gegen Absorptanz für Probe und Standard, Φ aus dem Verhältnis der Steigungen.
+  Punkte mit A über 0,1 und sichtbare Krümmung werden gekennzeichnet.
+- Unsicherheit aus Steigungen, Φ des Standards und Brechungsindex; der größte Beitrag wird genannt.
+- Korrekturkurve des Detektors laden und anwenden (im NIR entscheidend). Fehlt sie, steht das am Ergebnis. Eine schon im
+  Gerät korrigierte Messung wird nicht noch einmal korrigiert.
+- NIR-Standards an den Originalarbeiten prüfen, sobald die PDFs vorliegen.
+- **Abnahme:** künstliche Reihe mit bekanntem Φ; Unsicherheit gegen Simulation; ein publiziertes Paar zweier Standards.
 
-- Spektrum minus Faktor × Referenz (Leerprobe, Lösungsmittel) mit Regler und Vorschau. Rezept in der Sitzung, die Datei
-  bleibt unverändert.
-- UV/Vis: Streuuntergrund A = c·λ⁻ⁿ in einem bandenfreien Bereich anpassen und abziehen. Vorher/nachher sichtbar, weil
-  sich die Bandkante dadurch verschiebt.
-- Fluoreszenz: innerer Filter F·10^((A_ex + A_em)/2) mit den Absorptionen aus dem UV/Vis-Reiter, mit Gültigkeitsgrenze.
-  Raman-Lage des Lösungsmittels bei der eingestellten Anregung anzeigen, damit sie nicht als Emission gilt.
-- **Abnahme:** künstliche Spektren mit bekanntem Anteil; Formeln gegen die Originalarbeiten; die echten UV/Vis-
-  Dateien in zwei Lösungsmitteln.
+## X6 · Liganden im NMR
 
-## W6 · Vergleich für alle Methoden
+- Freien und gebundenen Liganden trennen: Linienbreite und Diffusionskoeffizient, dazu Anteile aus der Anpassung
+  überlagerter breiter und schmaler Signale. Ohne DOSY nur als Hinweis.
+- Liganden je Partikel und je nm² aus qNMR mit internem Standard, Kerndurchmesser und Teilchenkonzentration. Rechenweg und
+  Annahmen stehen dabei.
+- Im Nanopartikel-Blatt neben dem Wert aus der TGA, mit Unsicherheiten und Hinweis bei Widerspruch.
+- Breite Signale gebundener Liganden werden leicht unterschätzt (T2, Basislinie); das Programm warnt davor.
+- **Abnahme:** künstliche Spektren mit bekanntem Anteil; Handrechnung für die Belegung; publiziertes Beispiel, z. B. Oleat auf
+  CdSe oder PbS. Ohne echte Messung gilt der Schritt als vorläufig.
 
-Der Vergleich kennt DLS, UV/Vis, IR und Fluoreszenz. HPLC/GC überlagert nur im eigenen Reiter.
+## X7 · Verläufe auswerten
 
-- PXRD, Raman, CD, TGA/DSC, HPLC/GC und CV aufnehmen; Kennwerte aus denselben Funktionen wie im Einzelreiter.
-- Je Probe eine Größe eintragen (Zeit, Temperatur, Konzentration, pH) und Kennwerte dagegen auftragen, z. B. Größe gegen
-  Lagerzeit; Fehlerbalken aus W2, auf Wunsch Ausgleichsgerade.
-- Versetzte Darstellung (Wasserfall) mit Namen direkt an der Kurve.
-- **Abnahme:** Werte gleich denen der Einzelreiter für jede Methode; 20 Proben bleiben flüssig bedienbar (messen).
+Kennwert gegen Zeit kennt nur eine Gerade. Die Kinetik 0., 1. und 2. Ordnung steckt in der Reaktionsverfolgung.
 
-## W7 · Nanopartikel vertiefen
+- Dieselben Modelle im Vergleich anbieten, dazu einfache Sättigung und für Partikelwachstum d³ gegen t (LSW).
+- Modelle über AICc und Residuen vergleichen, keines als „richtig“ ausgeben. Wert zu einem Zeitpunkt nur innerhalb des Messbereichs.
+- Geschwindigkeitskonstanten bei mehreren Temperaturen mit Unsicherheit an Arrhenius/Eyring übergeben.
+- **Abnahme:** gleiche Ergebnisse wie die Reaktionsverfolgung; künstliche Daten mit bekannten Konstanten.
 
-- **TEM:** Durchmesserliste (CSV, Einfügen) als Histogramm mit Mittelwert, Streuung und n neben DLS. Nur gleiche
-  Gewichtungen vergleichen (Anzahl mit Anzahl). Keine Bilderkennung.
-- **PXRD:** Kristallitgröße nach Scherrer als eigene Zeile im Blatt.
-- **TGA:** Ligandenanteil und Belegungsdichte (Moleküle je nm²) aus Massenverlust, Durchmesser und Dichte, mit
-  Unsicherheit und den Annahmen (Kugel, Rest = Kern).
-- **NIR:** Quantenausbeute-Standards für Emission über 800 nm, nur mit belegtem Φ, Lösungsmittel und Quelle.
-- **Konzentration** aus Absorption nur für Materialien mit publizierter Formel (CdSe, CdS, CdTe nach Yu 2003).
-  Für Ag₂S kein Wert, solange keine belastbare Quelle gefunden ist.
-- **Abnahme:** jede Formel und jeder Standard an einem Zahlenbeispiel aus der Originalarbeit.
+## X8 · Einstieg und Pflege
 
-## W8 · Bekannte Lücken und Pflege
+- Beispielprojekt aus freien Testdaten, von der Startseite zu öffnen; zugleich der Ablauf für die Endprüfung nach einer Installation.
+- Vergleich: Segment bei TGA/DSC und Übergang bzw. Redoxpaar je Probe wählbar statt fester Vorgabe.
+- Bild: Linie durch „D50“ bei sehr schmalen Verteilungen; Kontextmenü „Export…“ auf Deutsch.
+- Englische Fachbegriffe einmal gegenlesen lassen.
+- `app.py` und `nmr/view.py` teilen, wenn X3 und X4 dort ohnehin eingreifen.
 
-- Seltener Hänger in `tests/test_mol_view.py::test_stoffdaten_und_vorhersage`: Ursache finden, nicht nur abbrechen.
-- DLS nennt die erkannte Kopfzeile unter dem Dateinamen wie die anderen Reiter.
-- Lebensdauer: gestreckte Exponentialfunktion für Partikel mit breiter Verteilung, neben den 1–3 Termen.
-- Titration: 1:2-Modell, wenn die Residuen gegen 1:1 sprechen.
-- Übrige deutsche Hinweistexte, Auswahllisten und die Kurzhilfe auf Englisch.
-- Von Hand prüfen: Ziehen direkt aus WinRAR, Einfügen in Word, zweiter Windows-Rechner.
-- `nmr/view.py` (2162 Zeilen) und `app.py` (1834) beim nächsten größeren Eingriff teilen, nicht als Selbstzweck.
+## Welche Daten welchen Schritt absichern
 
-## Wartet auf Daten
+Ohne diese Dateien läuft die Umsetzung mit künstlichen Daten, und das Ergebnis ist entsprechend vorläufig.
 
-Ohne echte Dateien ist hier keine Abnahme möglich: Wiederholmessungen (DLS, UV/Vis), Fluoreszenz und Lebensdauer der
-Quantenpunkte, TGA, TEM-Durchmesserliste, PXRD (auch Standard Si oder LaB₆), Raman, DOSY, HPLC mit Kalibriersatz,
-Kinetik-Reihe, Titration, LC-MS2, Varian/Agilent. W1 bis W6 lassen sich mit den vorhandenen und mit künstlichen Dateien
-umsetzen, W2 und W6 sind dann aber nicht an echten Wiederholungen geprüft. Bruker RAW4 bleibt ungelesen, solange keine offene Beschreibung vorliegt.
+| Datei | hilft bei |
+| --- | --- |
+| Drei Wiederholungen einer Probe (DLS, UV/Vis) | X3, Nachprüfung W2 |
+| DOSY, am besten auch einer bekannten Substanz | X1, X6 |
+| ¹H-NMR der Partikel und des freien Liganden, mit internem Standard | X6 |
+| TGA und TEM-Durchmesserliste derselben Partikel | X6, Nachprüfung W7 |
+| Fluoreszenz von Probe und Standard als Verdünnungsreihe, Korrekturkurve | X5 |
+| Reihe über die Zeit (UV/Vis, DLS) | X7 |
+| Zetapotenzial-Export vom Zetasizer | Aufnahme in den DLS-Reiter, erst mit Datei planbar |
+
+Weiter offen: Raman, HPLC mit Kalibriersatz, PXRD mit Standard, LC-MS2, Varian/Agilent. Bruker RAW4 bleibt ungelesen, solange
+keine offene Beschreibung vorliegt.
 
 ## Bewusst nicht geplant
 
 - Cloud, Benutzerkonten und Mehrbenutzerbetrieb: Messdaten bleiben lokal.
+- Elektronisches Laborjournal: Die Übersicht verweist auf Proben, sie ersetzt kein Journal.
 - Automatische Strukturaufklärung ohne Vorschläge: dafür gibt es AILSA (`nmr/`).
 - KI-Deutung ohne nachvollziehbaren Rechenweg.
 - Partikelerkennung in TEM-Bildern: dafür gibt es ImageJ.
 - Rietveld-Verfeinerung: Pawley reicht für Zelle und Phasenreinheit.
-- Neue Messmethoden: erst die vorhandenen bis zur fertigen Abbildung bringen.
 
 ## Regeln für alle Schritte
 
@@ -149,7 +151,4 @@ umsetzen, W2 und W6 sind dann aber nicht an echten Wiederholungen geprüft. Bruk
 
 ## Stand
 
-- [x] W1 · [x] W2 · [x] W3 · [x] W4 · [x] W5 · [x] W6 · [x] W7 · [x] W8 (22.12.2026)
-- Offen: SVG in Word, WinRAR und zweiter Rechner nur von Hand prüfbar; große Dateien nicht geteilt. W7: Yu 2003 und
-  NIR-Standards an Formeln und Zusammenfassungen geprüft, nicht an Zahlenbeispielen der Originalarbeiten.
-- W2, W5, W6, W7 und die neuen Modelle aus W8 sind nur mit künstlichen Dateien geprüft (siehe „Wartet auf Daten“).
+- [ ] X1 · [ ] X2 · [ ] X3 · [ ] X4 · [ ] X5 · [ ] X6 · [ ] X7 · [ ] X8
