@@ -1045,6 +1045,17 @@ Stufe unter 250 °C mit dem Solvat der Elementaranalyse verglichen (± 1,5 Gew.-
 eine DSC-Messung prüft den ersten Schmelzonset gegen den Smp. aus der Charakterisierung (± 3 °C). Ausgabe: Befunde mit „stimmt überein“, „Hinweis“ oder
 „Widerspruch“.
 
+## Quellen und Lizenzen der mitgelieferten Daten
+
+- **IR-Gruppenmodell:** trainiert mit Spektren aus dem NIST Chemistry WebBook und dem Chemotion Repository (Jung,
+  Tremouilhac, Punjabi, Huang u. a. 2024, *Chemotion IR*, KIT, https://doi.org/10.22000/OGoEQGlsZGElrgst,
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)) sowie Zenodo, Harvard Dataverse und RADAR4Chem. Das
+  Modell enthält Gewichte, keine Spektren. Einzelheiten: `peakwerk/ir/data/QUELLEN.md`.
+- **NMR-Tabellen und Referenzsignale:** abgeleitet aus nmrshiftdb2 (Steinbeck, Kuhn, Schlörer u. a.,
+  https://nmrshiftdb.nmr.uni-koeln.de). Einzelheiten: `peakwerk/nmr/data/QUELLEN.md`.
+- **NMR-Gruppenregeln:** aus AILSA, MIT-Lizenz, Copyright (c) 2026 Christoph Steinbeck (`peakwerk/nmr/vendor/LICENSE`).
+- **Beispielprojekt:** `peakwerk/beispiel/LIZENZEN.txt`.
+
 ## Entwicklung
 
 Für den lokalen Windows-Build PyInstaller in einer Umgebung ohne fremde DLL-Verzeichnisse im `PATH` starten.
