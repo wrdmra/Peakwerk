@@ -91,6 +91,8 @@ def classify(window, path: Path) -> str | None:
             if rez is None:
                 rez = tabelle.guess(text, next((m for m, cls in views.items() if isinstance(current, cls)), None))
                 sure = rez["named"] == rez["method"] or path.suffix.lower() == ".xy"
+            if not rez["y"]:  # Protokoll, in dem nur Wörter wie „Wavelength“ und „Absorption“ stehen
+                return None
             method = rez["method"]
         except (OSError, ValueError, IndexError):
             return None

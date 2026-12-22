@@ -266,3 +266,15 @@ def test_beobachten_meldet_und_oeffnet_nicht_selbst(window, tmp_path, monkeypatc
     assert ir.path == tmp_path / "neu.jdx"
     ordner_view.stop(window)
     assert window._watcher is None
+
+
+def test_protokoll_ist_keine_messung(tmp_path):
+    """SHELX-Bericht: „Wavelength“ und „Absorption“ im Text machen noch kein UV/Vis-Spektrum."""
+    lines = ["Crystal data and structure refinement for test.", "", "      Temperature                       100(2) K", "",
+             "      Wavelength                        0.71073 A", "",
+             "      Absorption coefficient            1.234 mm^-1", "",
+             "      Crystal size                      0.090 x 0.040 x 0.040 mm", "",
+             "      Theta range for data collection   2.204 to 27.494 deg.", "",
+             "      Limiting indices                  -23<=h<=23, -9<=k<=9, -30<=l<=30", ""]
+    (tmp_path / "bericht.txt").write_text("\n".join(lines * 3), encoding="utf-8")
+    assert [(f.method, f.sure) for f in ordner.scan(tmp_path).funde] == [(None, False)]
