@@ -52,7 +52,9 @@ def test_html_und_tsv_fuer_deutsches_excel():
 
 
 def test_strg_c_und_menue_in_jeder_tabelle():
-    ui.install_table_copy()
+    from peakwerk.app import MainWindow
+
+    window = MainWindow()  # sein Ereignisfilter gilt auch für Tabellen in Dialogen
     t = table(["a", "b"], [["1", "x"], ["2", "y"]])
     clipboard = app.clipboard()
     QTest.keyClick(t, QtCore.Qt.Key.Key_C, QtCore.Qt.KeyboardModifier.ControlModifier)
@@ -65,6 +67,7 @@ def test_strg_c_und_menue_in_jeder_tabelle():
     assert [a.text() for a in ui.table_menu(t).actions()] == ["Tabelle kopieren", "Auswahl kopieren"]
     event = QtGui.QContextMenuEvent(QtGui.QContextMenuEvent.Reason.Mouse, QtCore.QPoint(5, 5), QtCore.QPoint(5, 5))
     assert app.sendEvent(t.viewport(), event) and t.findChildren(QtWidgets.QMenu)
+    window.close()
 
 
 def test_eingabetabelle_kopiert_wie_bisher():
