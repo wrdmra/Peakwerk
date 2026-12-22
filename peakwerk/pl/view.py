@@ -298,7 +298,10 @@ class PlView(QtWidgets.QWidget, CorrectionMixin):
         self.analyse()
 
     def head_state(self, path: Path) -> bool | None:
-        return core.corrected_in_head(path)
+        try:
+            return core.head_corrected(path)
+        except OSError:
+            return None
 
     def series_files(self) -> list[Path]:
         return [Path(r["path"]) for rows in self.series.values() for r in rows if r.get("path")]

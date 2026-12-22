@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -14,9 +15,29 @@ from ..ms.core import read_spectrum
 from ..uv import core as uv
 from .. import tabelle
 
+@lru_cache(maxsize=64)
+def _read(path: str, stamp: tuple) -> tuple:
+    """(nm, Intensität, laut Kopf korrigiert); gemerkt, weil die Verdünnungsreihe bei jeder Eingabe alle Dateien braucht."""
+    return *_load(path), corrected_in_head(path)
+
+
 def load(path, correction: dict | None = None) -> tuple[np.ndarray, np.ndarray]:
     """nm (aufsteigend) und Intensität je nm. eV und cm⁻¹ laut Spaltenkopf werden mit dem Jacobi-Faktor
     zurückgerechnet. Nicht uv.load: Zählraten bis 100 würden dort als %T umgerechnet."""
+    st = Path(path).stat()
+    nm, y, corrected = _read(str(path), (st.st_mtime_ns, st.st_size))
+    # eine laut Kopf schon korrigierte Messung wird nicht noch einmal korrigiert
+    if correction and corrected is not True:
+        return apply_correction(nm, y, correction)
+    return nm.copy(), y.copy()
+
+
+def head_corrected(path) -> bool | None:
+    st = Path(path).stat()
+    return _read(str(path), (st.st_mtime_ns, st.st_size))[2]
+
+
+def _load(path) -> tuple[np.ndarray, np.ndarray]:
     x, y = read_spectrum(path)
     nm, factor = uv.nm_from_head(x, tabelle.column(tabelle.kopf(path), 0))
     if factor is not None:
@@ -24,9 +45,6 @@ def load(path, correction: dict | None = None) -> tuple[np.ndarray, np.ndarray]:
         nm, y = nm[keep], (y / factor)[keep]
         o = np.argsort(nm, kind="stable")
         nm, y = nm[o], y[o]
-    # eine laut Kopf schon korrigierte Messung wird nicht noch einmal korrigiert
-    if correction and corrected_in_head(path) is not True:
-        return apply_correction(nm, y, correction)
     return nm, y
 
 

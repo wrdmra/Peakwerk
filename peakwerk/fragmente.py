@@ -162,6 +162,8 @@ def build(res: gruppen.Result | None, ir_result: dict | None = None, formula: st
                 n in ir and ir[n]["p"] < P_ABSENT and (ir[n]["recall"] or 0) >= RECALL_SURE for n in ir_names):
             row.verdict = CONTRA
             row.ir = tr("fehlt") + ": " + _ir_text([(n, ir[n]) for n in ir_names])
+        elif ir and g.name.startswith("nitrile"):  # im Bereich der Aromaten: allein nur 15 % Präzision, zählt nur mit IR
+            continue
         elif g.confidence == "possible":
             row.verdict = OPEN
         rows.append(row)
