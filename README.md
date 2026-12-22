@@ -299,6 +299,8 @@ erst mit gepickten Kreuzpeaks. Es sind Hinweise, kein Beweis und keine Prozentza
 
 ## NMR
 
+- **Aus FID neu verarbeiten** (Bruker): eine in TopSpin eingestellte Phase (PHC0/PHC1) wird übernommen; jmod/APT behalten
+  beide Vorzeichen, die Dateikarte sagt anhand des Lösungsmittelsignals, welche Richtung C/CH2 ist.
 - **Öffnen:** Probenordner (mit den Experimentnummern 1, 2, …) oder einzelnes Experiment wählen bzw. ins Fenster ziehen.
   Liegt `pdata/1` vor, wird das TopSpin-Spektrum gelesen; sonst (oder mit „Aus FID neu verarbeiten“) wird die FID
   verarbeitet: Fensterfunktion wie in TopSpin (WDW: EM, GM, SINE, QSINE, TRAP mit LB, GB, SSB, TM1/TM2; Vorgabe und
@@ -486,6 +488,8 @@ C–O, NO2) bestimmt und mit den gefundenen (p ≥ 0,5) verglichen: „erwartet 
 Hintergrundabzug). Der Faktor k ist automatisch (kleinste Quadrate über den gemeinsamen Bereich) oder von Hand einstellbar.
 Referenz, Faktor, automatische Skalierung und Differenzschalter werden in der Auswertung gespeichert.
 
+CSV ohne Kopfzeile (auch `;` und Dezimalkomma): Randpunkte mit exakt 0 vor einem Sprung (Geräteartefakt) werden verworfen und gemeldet.
+
 ## MS (HRMS)
 
 Reiter **MS** (`peakwerk/ms/`), auch ohne Spektrum nutzbar:
@@ -537,6 +541,9 @@ Rf-Werte sind nicht vorhersagbar; alle Vorschläge sind experimentell zu prüfen
 Reiter **UV/Vis** (`peakwerk/uv/`): Spektrum als CSV/TXT (Wellenlänge in nm oder Wellenzahl in cm⁻¹, Extinktion oder
 %T – wird erkannt und umgerechnet; Tab, `;` oder `,`, auch Dezimalkomma). Auch Thermo/Galactic SPC (`.spc`) und
 JCAMP-DX (`##DATA TYPE=UV/VIS SPECTRUM`) lassen sich öffnen.
+- **Cary-WinUV-CSV** mit mehreren Spektren: Auswahl nach Namen (vorgewählt das erste, das keine Basislinie ist),
+  weitere Spektren der Datei überlagerbar; Extinktion über 3 wird als gesättigt markiert (ohne ε). Andere Leser melden
+  Dateien mit mehr als zwei Zahlenspalten.
 - **λmax** ab einer wählbaren Wellenlänge (Vorgabe 200 nm: darunter absorbieren Lösungsmittel und Küvette), mit
   Mindest-Prominenz; Werte im Spektrum beschriftet, Doppelklick in der Tabelle zoomt zur Bande.
 - **ε nach Lambert-Beer** (ε = A / (c · d)): Konzentration in mg/mL plus Summenformel/SMILES (Molmasse aus den
@@ -717,6 +724,8 @@ Malvern Zetasizer (`Size Classes (d.nm)`, `Intensity (Percent)`, `Volume (Percen
   Span = (D90 − D10)/D50, für jede Gewichtung in der Tabelle.
 - **Kumulantenanalyse** (ISO 22412) von g2(τ): Z-Average über Stokes-Einstein und PDI; Temperatur, Viskosität,
   Brechungsindex, Wellenlänge und Streuwinkel einstellbar (Vorgabe Wasser, 25 °C, 633 nm, 173°).
+- **Zetasizer-Tabellenexport** (Blöcke „Size | Mean | Std Dev“ nebeneinander, „Number %“ u. a.): wird zusammengesetzt und
+  nach Größe sortiert, Standardabweichung als Fehlerbalken. Ohne Intensitätsverteilung kein Z-Average/PDI.
 - **Experimentalteil:** `DLS (25 °C, 173°, 633 nm): Z-average 100 nm, PDI 0.20; intensity-weighted mean 105 nm, mode 106 nm, D10/D50/D90 = 68/100/148 nm, span 0.80.` – steht nach der PXRD-Zeile.
 
 ## Kristall (CIF)

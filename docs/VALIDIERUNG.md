@@ -436,3 +436,31 @@ abbildet. Benzotriazol: nur 3 Peaks.
 
 **Kosinus:** dieselbe Verbindung bei anderer Auflösung (R 7500 gegen 15000, 9 Paare) 0,997–1,000; verschiedene der 10
 Verbindungen höchstens 0,10. Ein Vergleich über verschiedene Geräte oder Kollisionsenergien ist nicht geprüft.
+## R2 Abnahme mit echten Gerätedateien (22. Dezember 2026)
+
+Echte Dateien aus eigener Messung, nur gelesen; keine davon liegt im Repository. Die Tests in
+`tests/test_geraeteformate.py` nutzen selbst erzeugte Dateien im gleichen Format mit erfundenen Zahlen.
+
+| Methode | Geräteformat | Sollwert | Abweichung |
+|---|---|---|---|
+| NMR ¹H/¹³C/⁷⁷Se, Peaklagen (1r) | Bruker pdata + peaklist.xml | TopSpin-Peaks über 5 % (616) | 575 gefunden (93 %), Median 0,08 Hz, größte 1,25 Hz |
+| NMR Integrale (13 Experimente) | pdata/intrng + integrals.txt | TopSpin-Integrale | höchstens 2,1 % (Integrale über 5 % des größten) |
+| NMR Integralbereiche | pdata/intrng | alle Dateien mit Bereichen (36) | alle gelesen |
+| NMR aus FID, ¹H (24) | Bruker fid, TopSpin-Phase | 1r aus TopSpin | Korrelation 0,996–0,999 (vorher mit eigener Autophase: dispersive Flanken) |
+| NMR aus FID, ¹³C zgpg30 (20) | wie oben | 1r | Korrelation 0,75–0,91 (nur Rauschen/LB); 422 von 422 Signalen mit gleichem Vorzeichen, Höhenverhältnis 0,99–1,00 |
+| NMR aus FID, ¹³C jmod (3) | wie oben | 1r | Korrelation 0,72–0,81 (Rauschen); 53 von 53 Vorzeichen gleich, Höhenverhältnis 1,00 (vorher bis 0,30, Vorzeichen falsch) |
+| NMR aus FID, ⁷⁷Se (6) | wie oben | 1r | Korrelation 0,94–0,99 |
+| NMR Referenzieren auf Lösungsmittel | Bruker 1r | TopSpin-Achse (SR) | ¹H Median 0,0002 ppm; ein Experiment 0,10 ppm (TopSpin-Achse weicht dort vom Restsignal ab); ¹³C größte 0,14 ppm |
+| NMR 2D HMBC (1) | pdata 2rr | – | lädt mit Kreuzpeaks und Projektionen; Kreuzpeaks ungeprüft (keine TopSpin-Liste) |
+| DLS (2) | Zetasizer-Tabellenexport, vier Spaltenblöcke | Inhalt der Datei | alle Klassen gelesen; keine Herstellerkennzahlen zum Vergleich (keine Intensitätsverteilung, kein Z-Average) |
+| UV/Vis (2) | Cary-WinUV-CSV, mehrere Spektren | Spalten der Datei | alle Spektren mit Namen gelesen; Werte gegen Cary-Software ungeprüft |
+| IR (2) | CSV `;`, Dezimalkomma, ohne Kopf, %T | Tabellenwerte L-Cystein (2550, 1520, 1580, 1400 cm⁻¹) | höchstens 11 cm⁻¹; das IR-Gruppenmodell nennt Thiol dabei nicht unter den ersten acht Gruppen |
+| Einkristall | SHELX .res und CIF derselben Struktur | gleiche Werte in beiden | Zelle, Z, R1 gleich, 263 Atome; Besetzung ≤ 0,004, Uiso ≤ 0,043 Å² (H, U gerundet); kein Vergleich mit dem checkCIF-Bericht |
+| DOSY | – | – | keine echten Daten vorhanden, ungeprüft |
+| HPLC | – | – | keine echten Daten vorhanden, ungeprüft |
+| PXRD | – | – | keine echten Daten vorhanden, ungeprüft |
+| Kinetik-Reihen | – | – | keine echten Daten vorhanden, ungeprüft |
+
+Durchlauf durch das Hauptfenster (offscreen): alle Dateien öffnen, auswerten, Sitzung speichern und laden, PDF-Berichte.
+Keine Ausnahme, keine blockierende Meldung, kein Schritt über 3 s (NMR 54 Experimente zusammen 39 s, übrige 9 s).
+Nicht geprüft: Varian/Agilent, Molfile aus ChemDraw, Projektkopie auf zweitem PC.

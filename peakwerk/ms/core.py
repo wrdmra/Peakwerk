@@ -616,6 +616,33 @@ def sniff(path: Path) -> bool:
     return False
 
 
+def _cells(line: str) -> list[str]:
+    # shortcut: ',' trennt nur, wenn weder Tab noch ';' vorkommt; sonst ist ',' Dezimalkomma (wie IR-Einfügen)
+    sep = "\t" if "\t" in line else ";" if ";" in line else "," if "," in line else None
+    cells = line.split(sep)
+    return cells if sep == "," else [c.replace(",", ".") for c in cells]
+
+
+def column_count(path: Path) -> int:
+    """Zahlenspalten der ersten Datenzeile einer Textdatei (0: andere Formate). ``read_spectrum`` liest davon nur die
+    ersten beiden; die Oberfläche weist darauf hin."""
+    if Path(path).suffix.lower() not in (".csv", ".txt", ".dat", ".asc", ".xy"):
+        return 0
+    with open(path, encoding="utf-8-sig", errors="replace") as f:
+        for line in f:
+            n = 0
+            for i, c in enumerate(_cells(line.rstrip("\n"))):
+                try:
+                    float(c)
+                    n += 1
+                except ValueError:
+                    if i < 2:  # keine Datenzeile
+                        break
+            if n >= 2:
+                return n
+    return 0
+
+
 def read_spectrum(path: Path) -> tuple[np.ndarray, np.ndarray]:
     """Zwei Spalten m/z, Intensität (CSV/TXT, Tab, ';' oder ','; auch Dezimalkomma). Kopfzeilen werden übersprungen.
     Originalformate: mzXML, mzML(.gz), MGF, JCAMP-DX (MASS SPECTRUM), AIA-MS (.cdf) über ``read_*``; Erkennung
@@ -633,11 +660,7 @@ def read_spectrum(path: Path) -> tuple[np.ndarray, np.ndarray]:
         return read_aia_ms(path)
     rows = []
     for line in Path(path).read_text(encoding="utf-8-sig", errors="replace").splitlines():
-        # shortcut: ',' trennt nur, wenn weder Tab noch ';' vorkommt; sonst ist ',' Dezimalkomma (wie IR-Einfügen)
-        sep = "\t" if "\t" in line else ";" if ";" in line else "," if "," in line else None
-        cells = line.split(sep)
-        if sep != ",":
-            cells = [c.replace(",", ".") for c in cells]
+        cells = _cells(line)
         try:
             row = float(cells[0]), float(cells[1])
         except (ValueError, IndexError):

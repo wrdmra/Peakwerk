@@ -620,8 +620,11 @@ def shelx(text: str) -> tuple[dict[str, str], list[dict[str, list[str]]]]:
     Symmetrieoperationen und Atomlagen. Liest CELL, ZERR, LATT, SYMM, SFAC, UNIT, FVAR, Atome und die R-Werte aus den
     REM-Zeilen einer .res. Die Kodierung 10·m + p (:func:`_fv`) gilt für Lagen, Besetzung und U-Werte. Atome in
     ``RESI n`` heißen wie im CIF von SHELXL ``Name_n``, damit gleiche Namen verschiedener Reste eindeutig bleiben.
-    shortcut: Ueq anisotroper Atome als Mittel von U11, U22, U33 und reitende H (U < 0) mit
-    0,03 Å² – genügt für Bild, Geometrie und Pulverdiagramm; für Verfeinerung SHELXL verwenden."""
+    Reitende H (U = −k) erhalten k·Ueq des letzten Nicht-H-Atoms (SHELXL-Konvention). Die Besetzung wird wie in der
+    CIF chemisch angegeben: SHELX schreibt für Atome auf speziellen Lagen die Besetzung einschließlich des Bruchteils
+    der Lage (z. B. 10,33333 auf einer dreizähligen Achse), hier mal Ordnung der Lagesymmetrie.
+    shortcut: Ueq anisotroper Atome als Mittel von U11, U22, U33 – genügt für Bild, Geometrie und Pulverdiagramm;
+    für Verfeinerung SHELXL verwenden."""
     raw = text.splitlines()
     lines: list[str] = []
     for ln in raw:  # Fortsetzungszeilen: '=' am Zeilenende
@@ -641,6 +644,7 @@ def shelx(text: str) -> tuple[dict[str, str], list[dict[str, list[str]]]]:
     an: dict[str, list[str]] = {"_atom_site_aniso_label": [], **{f"_atom_site_aniso_u_{ij}": [] for ij in ANISO}}
     part = 0
     resi = ""  # Nummer (ggf. mit Kette, „A:12“) des laufenden Rests; "" = Rest 0
+    parent_u = 0.02  # Ueq des letzten Nicht-H-Atoms für reitende H
     after = False  # nach HKLF folgen in einer .res nur noch R-Werte (REM) und Q-Peaks
     for ln in lines:
         tok = ln.split()
@@ -696,6 +700,10 @@ def shelx(text: str) -> tuple[dict[str, str], list[dict[str, list[str]]]]:
             if not 1 <= n <= len(sfac):
                 continue
             u = (sum(us[:3]) / 3 if len(us) >= 6 else us[0]) if us else 0.02
+            if u < 0:
+                u = -u * parent_u
+            elif sfac[n - 1] not in ("H", "D"):
+                parent_u = u
             name = f"{tok[0]}_{resi}" if resi else tok[0]
             for k, v in zip(at, (name, sfac[n - 1], x, y, z, sof, u if u > 0 else 0.03, part)):
                 at[k].append(str(v))
@@ -707,6 +715,11 @@ def shelx(text: str) -> tuple[dict[str, str], list[dict[str, list[str]]]]:
     if latt > 0:
         ops += [(-m, -t) for m, t in ops]
     ops += [(m, t + np.array(c)) for c in LATT_CENTRING.get(abs(latt), []) for m, t in list(ops)]
+    for i, occ in enumerate(at["_atom_site_occupancy"]):
+        p = np.array([float(at[f"_atom_site_fract_{k}"][i]) for k in "xyz"])
+        order = sum(bool(np.all(np.abs((m @ p + t - p + 0.5) % 1 - 0.5) < 2e-3)) for m, t in ops)
+        if order > 1:
+            at["_atom_site_occupancy"][i] = str(round(min(float(occ) * order, 1.0), 4))
     z = number(d.get("_cell_formula_units_z", "")) or 0
     if sfac and len(unit) == len(sfac) and z:
         d["_chemical_formula_sum"] = " ".join(f"{e}{n / z:g}" if n / z != 1 else e for e, n in zip(sfac, unit) if n)

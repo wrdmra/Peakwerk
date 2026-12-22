@@ -239,7 +239,7 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
         self.compare.clear()
         self._clear_analysis()
         self.name.setText(f"<b>{ui.breakable(path.name)}</b><br>{ui.breakable(str(path.parent))}"
-                          + (f"<br>{h}" if (h := core.hint(path)) else ""))
+                          + (f"<br>{translate(h)}" if (h := core.hint(path)) else ""))
         self.redraw(autorange=True)
 
     def measurement_absorbance(self) -> tuple[np.ndarray, np.ndarray]:

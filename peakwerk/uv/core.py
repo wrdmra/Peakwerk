@@ -3,6 +3,7 @@ Lambert-Beer, Zeile für den Experimentalteil."""
 
 from __future__ import annotations
 
+import csv
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -13,10 +14,62 @@ from ..ir.core import JCAMP_EXT, jcamp_type, read_jcamp
 from ..ms.core import read_spectrum
 
 
-def load(path: Path) -> tuple[np.ndarray, np.ndarray]:
+SATURATION = 3.0  # Extinktion, ab der weniger als 0,1 % Licht ankommt: Werte nicht mehr verlässlich (Streulicht)
+
+
+def _cary_head(head: list[str], unit: list[str]) -> bool:
+    """Cary WinUV: Zeile 1 „Name,,Name,,…“, Zeile 2 je Paar „Wavelength (nm),Abs“ bzw. „%T“."""
+    pairs = [unit[i:i + 2] for i in range(0, len(unit) - 1, 2) if unit[i].strip()]
+    return bool(pairs) and all(u[0].strip().lower() == "wavelength (nm)" and u[1].strip().lower() in ("abs", "%t", "%r")
+                               for u in pairs) and len(head) >= 2 and not any(c.strip() for c in head[1::2])
+
+
+def spectra(path: Path) -> list[tuple[str, np.ndarray, np.ndarray]]:
+    """Alle Spektren einer Cary-WinUV-CSV als (Name, nm aufsteigend, Extinktion); [] bei anderen Dateien. Die Einheit
+    steht in der Kopfzeile, die %T-Erkennung an den Werten entfällt. Am Ende folgt der Methodentext (wird ignoriert)."""
+    if Path(path).suffix.lower() != ".csv":
+        return []
+    rows = list(csv.reader(Path(path).read_text(encoding="cp1252", errors="replace").splitlines()))
+    if len(rows) < 3 or not _cary_head(rows[0], rows[1]):
+        return []
+    cols: list[list[tuple[float, float]]] = [[] for _ in range(len(rows[1]) // 2)]
+    for r in rows[2:]:
+        got = False
+        for i, c in enumerate(cols):
+            try:
+                v = float(r[2 * i]), float(r[2 * i + 1])
+            except (ValueError, IndexError):
+                continue
+            got = True
+            if np.isfinite(v).all():
+                c.append(v)
+        if not got:  # Leerzeile vor dem Methodentext
+            break
+    out: list[tuple[str, np.ndarray, np.ndarray]] = []
+    for i, c in enumerate(cols):
+        if len(c) < 2:
+            continue
+        name = (rows[0][2 * i].strip() if 2 * i < len(rows[0]) else "") or f"Spektrum {i + 1}"
+        while name in [n for n, _, _ in out]:  # gleiche Namen müssen in Liste und Sitzung unterscheidbar bleiben
+            name += "*"
+        x, y = np.array(sorted(c)).T
+        unit = rows[1][2 * i + 1].strip().lower()
+        out.append((name, x, _trans(y / 100) if unit == "%t" else y))
+    return out
+
+
+def default_name(names: list[str]) -> str:
+    """Vorgewählt: das erste Spektrum, das keine Geräte-Basislinie („Baseline 100%T“) ist."""
+    return next((n for n in names if "baseline" not in n.lower()), names[0])
+
+
+def load(path: Path, name: str | None = None) -> tuple[np.ndarray, np.ndarray]:
     """Wellenlänge in nm (aufsteigend) und Extinktion. Liegen die x-Werte über 5000, ist es eine Wellenzahl in cm⁻¹
     (wird umgerechnet; UV-Vis-NIR reicht in nm bis etwa 3300); Werte bis 130 mit Maximum über 5 gelten als %T. Auch Thermo/Galactic SPC und JCAMP-DX."""
     ext = Path(path).suffix.lower()
+    if multi := spectra(path):
+        by = {n: (x, y) for n, x, y in multi}
+        return by[name] if name in by else by[default_name(list(by))]
     if ext == ".spc":
         s = spc.read(path)
         x, y = spc.to_nm(s), s.y
@@ -55,11 +108,15 @@ def hint(path: Path) -> str:
 
 def sniff(path: Path) -> bool:
     """True für Thermo/Galactic SPC mit UV/Vis-Typ (.spc) und JCAMP-DX mit ``##DATA TYPE=UV/VIS …`` (.jdx/.dx/
-    .jcamp). Liest nur den Anfang, wirft nie, CSV/TXT → False."""
+    .jcamp), dazu die CSV von Cary WinUV. Liest nur den Anfang, wirft nie, andere CSV/TXT → False."""
     try:
         ext = Path(path).suffix.lower()
         if ext == ".spc":
             return spc.method(path) == "uv"
+        if ext == ".csv":
+            with open(path, encoding="cp1252", errors="replace") as f:
+                head, unit = (next(csv.reader([f.readline()]), []) for _ in range(2))
+            return _cary_head(head, unit)
         return ext in JCAMP_EXT and "UV" in jcamp_type(path)
     except Exception:  # noqa: BLE001 - sniff darf nie werfen
         return False
@@ -111,11 +168,12 @@ def molar(conc_mg_ml: float | None, molar_mass: float | None, conc_mol_l: float 
     return None
 
 
-def exp_line(bands_: list[Band], solvent: str = "") -> str:
+def exp_line(bands_: list[Band], solvent: str = "", sample: str = "") -> str:
     """'UV/Vis (MeCN): λmax (lg ε) = 254 (4.21), 310 nm (3.50).' – ohne ε nur die Wellenlängen."""
     if not bands_:
         return ""
-    head = f"UV/Vis{f' ({solvent})' if solvent else ''}: λmax"
+    info = ", ".join(t for t in (sample, solvent) if t)
+    head = f"UV/Vis{f' ({info})' if info else ''}: λmax"
     if all(b.lg_eps is not None for b in bands_):
         vals = [f"{b.nm:.0f} ({b.lg_eps:.2f})" for b in bands_]
         vals[-1] = vals[-1].replace(" (", " nm (", 1)

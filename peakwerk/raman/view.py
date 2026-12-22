@@ -109,7 +109,7 @@ class RamanView(QtWidgets.QWidget, BaselineMixin):
         self.reset_baseline()
         self.path = path
         self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.x.min():.0f}–{self.x.max():.0f} cm⁻¹, {len(self.x)} Punkte"
-                          + (f"<br>{h}" if (h := core.hint(path)) else "")))
+                          + (f"<br>{h}" if (h := core.hint(path)) else "")) + ui.column_note(path))
         self.analyse()
         self.vb.autoRange(padding=0.05)
 

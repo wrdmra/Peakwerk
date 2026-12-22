@@ -42,6 +42,16 @@ class UvView(QtWidgets.QWidget, BaselineMixin):
         self.name = QtWidgets.QLabel("Kein Spektrum geladen.")
         self.name.setObjectName("infoCard")
         self.name.setWordWrap(True)
+        self.spectrum = QtWidgets.QComboBox()
+        self.spectrum.setToolTip(tr("Spektrum der Datei, das ausgewertet wird"))
+        self.spectrum.currentIndexChanged.connect(lambda _: self._spectrum_changed())
+        self.overlay_list = QtWidgets.QListWidget()
+        self.overlay_list.setMaximumHeight(110)
+        self.overlay_list.setToolTip(tr("Weitere Spektren derselben Datei zum Vergleich einblenden"))
+        self.overlay_list.itemChanged.connect(lambda _: self._draw_overlays())
+        self._spectra: list[tuple[str, np.ndarray, np.ndarray]] = []
+        self._overlay_curves: list[pg.PlotDataItem] = []
+        self.sat = ui.Hint()
         self.solvent = KeyComboBox(editable=True)
         self.solvent.addItems(["MeCN", "MeOH", "EtOH", "CH2Cl2", "CHCl3", "H2O", "THF", "DMSO", "Hexan", "Toluol"])
         self.formula = QtWidgets.QLineEdit(placeholderText="Summenformel oder SMILES (für die Molmasse)")
@@ -78,6 +88,10 @@ class UvView(QtWidgets.QWidget, BaselineMixin):
         self.formula.editingFinished.connect(self.analyse)
         self.solvent.currentTextChanged.connect(lambda _: self.analyse())
         f = QtWidgets.QFormLayout()
+        f.addRow("Spektrum", self.spectrum)
+        f.addRow("Überlagern", self.overlay_list)
+        self._form = f
+        self._show_multi(False)
         f.addRow("Lösungsmittel", self.solvent)
         f.addRow("Formel", self.formula)
         f.addRow(self.mw)
@@ -102,7 +116,7 @@ class UvView(QtWidgets.QWidget, BaselineMixin):
         self.line_edit = ui.exp_text()
         self.gap = ui.Hint()
         self.metrics = ui.Metrics()
-        bottom = ui.column(self.metrics, self.table, self.gap, ui.exp_card(self.line_edit, self.exp_line),
+        bottom = ui.column(self.metrics, self.table, self.sat, self.gap, ui.exp_card(self.line_edit, self.exp_line),
             margins=(0, 6, 0, 0))
 
         self.vsplit = vsplit = QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
@@ -125,9 +139,60 @@ class UvView(QtWidgets.QWidget, BaselineMixin):
         if f:
             self.open_path(Path(f))
 
-    def open_path(self, path: Path) -> None:
+    def _show_multi(self, on: bool) -> None:
+        for w in (self.spectrum, self.overlay_list):
+            self._form.setRowVisible(w, on)
+
+    def _spectrum(self) -> str:
+        """Name des gewählten Spektrums; '' bei Dateien mit nur einem."""
+        return self.spectrum.currentText() if len(self._spectra) > 1 else ""
+
+    def _checked(self) -> list[str]:
+        return [it.text() for i in range(self.overlay_list.count())
+                if (it := self.overlay_list.item(i)).checkState() == QtCore.Qt.CheckState.Checked]
+
+    def _spectrum_changed(self) -> None:
+        if self.path and self.spectrum.currentIndex() >= 0:
+            self.open_path(self.path, self.spectrum.currentText())
+
+    def _draw_overlays(self) -> None:
+        for c in self._overlay_curves:
+            self.plot.removeItem(c)
+        self._overlay_curves = []
+        by = {n: (x, y) for n, x, y in self._spectra}
+        for i in range(self.overlay_list.count()):
+            it = self.overlay_list.item(i)
+            if it.checkState() == QtCore.Qt.CheckState.Checked and it.text() in by and it.text() != self._spectrum():
+                self._overlay_curves.append(self.plot.plot(*by[it.text()], pen=pg.mkPen(it.foreground().color(), width=1)))
+
+    def _fill_multi(self, path: Path, name: str | None) -> str | None:
+        """Auswahl- und Überlagerungsliste für ``path`` füllen; liefert den Namen des gewählten Spektrums."""
+        checked = self._checked() if path == self.path else []
+        self._spectra = core.spectra(path)
+        names = [n for n, _, _ in self._spectra]
+        if names and name not in names:
+            name = core.default_name(names)
+        for w in (self.spectrum, self.overlay_list):
+            w.blockSignals(True)
+            w.clear()
+        self.spectrum.addItems(names)
+        if names:
+            self.spectrum.setCurrentIndex(names.index(name))
+        for i, n in enumerate(names):
+            it = QtWidgets.QListWidgetItem(n)
+            it.setForeground(pg.mkColor(pg.intColor(i, hues=9, values=1, maxValue=190)))
+            it.setFlags(it.flags() | QtCore.Qt.ItemFlag.ItemIsUserCheckable)
+            it.setCheckState(QtCore.Qt.CheckState.Checked if n in checked else QtCore.Qt.CheckState.Unchecked)
+            self.overlay_list.addItem(it)
+        for w in (self.spectrum, self.overlay_list):
+            w.blockSignals(False)
+        self._show_multi(len(names) > 1)
+        return name if names else None
+
+    def open_path(self, path: Path, name: str | None = None) -> None:
         try:
-            self.x, self.y = core.load(path)
+            name = self._fill_multi(path, name)
+            self.x, self.y = core.load(path, name)
         except (OSError, ValueError) as e:
             QtWidgets.QMessageBox.warning(self, tr("UV/Vis"), tr(str(e)))
             return
@@ -135,7 +200,11 @@ class UvView(QtWidgets.QWidget, BaselineMixin):
         self.path = path
         self._tauc_range = None  # Fitbereich gehört zum vorigen Spektrum
         self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.x.min():.0f}–{self.x.max():.0f} nm, {len(self.x)} Punkte"
-                          + (f"<br>{h}" if (h := core.hint(path)) else "")))
+                          + (f"<br>{h}" if (h := core.hint(path)) else "")) + ("" if self._spectra else ui.column_note(path)))
+        if self._spectrum():
+            self.name.setText(self.name.text() + "<br>" + tr("Spektrum {a} ({b} in der Datei)")
+                              .format(a=ui.breakable(name), b=len(self._spectra)))
+        self._draw_overlays()
         self.curve.setData(self.x, self.y)
         self.vb.autoRange()
         self.analyse()
@@ -179,8 +248,12 @@ class UvView(QtWidgets.QWidget, BaselineMixin):
         self.bands = core.bands(self.x, self.y, self.lo.value(), self.rel.value())
         c = core.molar(self.conc.value(), mw, self.conc_m.value() * 1e-6)
         for b in self.bands:
-            b.eps = core.epsilon(b.a, c, self.d.value()) if c else None
-        _fill(self.table, [[f"{b.nm:.1f}", f"{b.a:.3f}", f"{b.eps:,.0f}".replace(",", " ") if b.eps else "–",
+            b.eps = core.epsilon(b.a, c, self.d.value()) if c and b.a <= core.SATURATION else None
+        top = float(self.y[self.x >= self.lo.value()].max(initial=0.0))
+        self.sat.setText(tr("Extinktion über {a}: Detektor gesättigt, Werte dort und ε nicht verlässlich (verdünnen "
+                            "oder kürzere Küvette).").format(a=f"{core.SATURATION:g}")
+                         if top > core.SATURATION and not self.km.isChecked() else "")
+        _fill(self.table, [[f"{b.nm:.1f}", f"{b.a:.3f}" + (" (!)" if b.a > core.SATURATION else ""), f"{b.eps:,.0f}".replace(",", " ") if b.eps else "–",
                             f"{b.lg_eps:.2f}" if b.lg_eps else "–"] for b in self.bands])
         self.plot.setLabel("left", tr("−lg R" if self.km.isChecked() else "Extinktion"))
         self.tauc_res = None
@@ -251,7 +324,7 @@ class UvView(QtWidgets.QWidget, BaselineMixin):
 
     def exp_line(self) -> str:
         medium = "diffuse reflectance" if self.km.isChecked() else self.solvent.currentText().strip()
-        s = core.exp_line(self.bands, medium)
+        s = core.exp_line(self.bands, medium, self._spectrum())
         if self.tauc_res:
             kind = "direct" if self.gap_mode.currentIndex() == 1 else "indirect"
             s = (s.rstrip(".") + "; " if s else f"UV/Vis ({medium}): ") + f"Eg(opt) = {self.tauc_res.eg:.2f} eV (Tauc, {kind})."
@@ -270,6 +343,7 @@ class UvView(QtWidgets.QWidget, BaselineMixin):
             "<h3>Banden</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
             f"<p>{html.escape(self.metrics.text())}</p>" if self.bands else "",
             f"<p>{html.escape(self.gap.text())}</p>" if self.gap.text() else "",
+            f"<p>{html.escape(self.sat.text())}</p>" if self.sat.text() else "",
         ]), self.path.name if self.path else "UV/Vis")
 
     def add_calibration_point(self, concentration, wavelength, unit):
@@ -315,7 +389,7 @@ class UvView(QtWidgets.QWidget, BaselineMixin):
                 window._tool_dialog.import_measurements()
 
     def state(self) -> dict:
-        return {"baseline_config": self.baseline_config, "deconvolution": self.deconvolution_config, "path": str(self.path) if self.path else None, "solvent": self.solvent.currentText(),
+        return {"baseline_config": self.baseline_config, "deconvolution": self.deconvolution_config, "path": str(self.path) if self.path else None, "spectrum": self._spectrum(), "overlay": self._checked(), "solvent": self.solvent.currentText(),
                 "formula": self.formula.text(), "conc": self.conc.value(), "conc_m": self.conc_m.value(),
                 "d": self.d.value(), "lo": self.lo.value(), "rel": self.rel.value(),
                 "gap_mode": self.gap_mode.currentIndex(), "km": self.km.isChecked(),
@@ -341,7 +415,11 @@ class UvView(QtWidgets.QWidget, BaselineMixin):
         self.solvent.setCurrentText(s.get("solvent", "MeCN"))
         self.formula.setText(s.get("formula", ""))
         if path:
-            self.open_path(path)
+            self.open_path(path, s.get("spectrum"))
+            for i in range(self.overlay_list.count()):
+                it = self.overlay_list.item(i)
+                it.setCheckState(QtCore.Qt.CheckState.Checked if it.text() in s.get("overlay", [])
+                                 else QtCore.Qt.CheckState.Unchecked)
         self._tauc_range = tuple(s["tauc_range"]) if s.get("tauc_range") else None
         self.restore_baseline(s)
         self.analyse()

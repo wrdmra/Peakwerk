@@ -657,6 +657,13 @@ class NmrView(QtWidgets.QWidget):
                           f"{s.solvent or 'Lösungsmittel unbekannt'}, Pulsprogramm {s.pulprog}<br>"
                           f"Quelle: {'aus FID verarbeitet' if s.from_fid else 'pdata/1 (TopSpin)'}"
                           + (f"<br>{s.title}" if s.title else ""))
+        if s.pulprog.lower().startswith(("jmod", "apt")) and s.nucleus == "13C":
+            sign = core.jmod_sign(s)
+            self.info.setText(self.info.text() + "<br>" + (
+                tr("J-moduliert: C und CH2 zeigen nach {a} (wie das Lösungsmittel), CH und CH3 nach {b}.")
+                .format(a=tr("oben") if sign > 0 else tr("unten"), b=tr("unten") if sign > 0 else tr("oben"))
+                if sign else
+                tr("J-moduliert: kein Lösungsmittelsignal, die Vorzeichen (CH/CH3 gegen CH2/C) sind nicht zugeordnet.")))
         for sb, val in ((self.ph0, s.ph0), (self.ph1, s.ph1)):
             sb.blockSignals(True)
             sb.setValue(val)
@@ -1965,7 +1972,7 @@ class NmrView(QtWidgets.QWidget):
         for ds in todo:
             self.list.setCurrentRow(next(i for i, d in enumerate(self.sets) if d is ds))
             s = ds.spec
-            if s.from_fid:
+            if s.from_fid and not s.use_topspin_phase():
                 s.autophase()
             s.baseline = True
             s.update()

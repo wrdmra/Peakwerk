@@ -37,6 +37,8 @@ class DlsView(QtWidgets.QWidget):
         self.plot.getPlotItem().getAxis("bottom").setLogMode(True)
         self.bars = pg.BarGraphItem(x=[], height=[], width=1, brush=BAR_C, pen=pg.mkPen(BLUE, width=0.8))
         self.plot.addItem(self.bars)
+        self.errors = pg.ErrorBarItem(x=np.zeros(0), y=np.zeros(0), pen=pg.mkPen(BLUE, width=1))
+        self.plot.addItem(self.errors)
 
         self.g2_plot, self.g2_vb = make_plot("τ / µs")
         self.g2_vb.invertX(False)
@@ -154,6 +156,10 @@ class DlsView(QtWidgets.QWidget):
             self.bars.setOpts(x=lx[m], height=d.dist[key][m], width=w[m])
         else:
             self.bars.setOpts(x=[], height=[], width=1)
+        if key in d.std:
+            self.errors.setData(x=lx[m], y=d.dist[key][m], height=2 * d.std[key][m], beam=0.3 * float(np.median(w)))
+        else:
+            self.errors.setData(x=np.zeros(0), y=np.zeros(0), height=np.zeros(0))  # sonst bleibt die alte Höhe stehen
         if self.st:
             for v, lab in ((self.st.d10, "D10"), (self.st.d50, "D50"), (self.st.d90, "D90")):
                 ln = pg.InfiniteLine(np.log10(v), pen=pg.mkPen(PEAK_C, width=1, style=QtCore.Qt.PenStyle.DashLine),
@@ -189,6 +195,12 @@ class DlsView(QtWidgets.QWidget):
             hints.append(f"Achsenabschnitt β = {cu.beta:.2f} klein: schwache Streuung oder Staub prüfen")
         if self.path and not d.dist:
             hints.append("Keine Größenverteilung in der Datei – nur Kumulanten")
+        if d.dist and "intensity" not in d.dist and d.tau is None:
+            hints.append(tr("Nur umgerechnete Verteilung ({x}) in der Datei: keine Intensitätsverteilung, kein "
+                            "Z-Average, kein PDI. Messbedingungen sind Vorgabewerte, bitte prüfen.")
+                         .format(x=", ".join(tr(core.BASES[k]) for k in d.dist)))
+        if key in d.std:
+            hints.append(tr("Fehlerbalken: Standardabweichung aus der Datei"))
         self.info.setText(" · ".join(hints))
         self.line_edit.setText(self.exp_line())
 

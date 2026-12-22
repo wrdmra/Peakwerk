@@ -68,6 +68,15 @@ class Section(QtWidgets.QWidget):
         self.body.setVisible(on)
 
 
+def column_note(path) -> str:
+    """Zusatz für die Dateikarte, wenn eine Textdatei mehr Zahlenspalten hat, als gelesen werden; sonst ''."""
+    from .ms.core import column_count
+
+    n = column_count(path)
+    return "" if n <= 2 else "<br>" + tr("Achtung: {n} Zahlenspalten in der Datei, gelesen wurden nur die ersten "
+                                        "beiden.").format(n=n)
+
+
 def breakable(text: str) -> str:
     """Dateinamen in der Seitenleiste umbrechbar machen: Nullbreiten-Leerzeichen nach _ - . / (Qt bricht sonst
     nur an Leerzeichen um, ein langes Wort würde die Spalte verbreitern)."""

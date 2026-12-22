@@ -72,16 +72,61 @@ def sniff(path: Path) -> bool:
     return False
 
 
+EDGE_HINT = "Randpunkte mit exakt 0 (Geräteartefakt) verworfen"
+
+
+def drop_edge_zeros(txt: str) -> str | None:
+    """Manche Geräte schreiben als ersten oder letzten Punkt exakt 0 (z. B. 0 %T), was Skala, Basislinie und
+    Bandenliste verfälscht. Verworfen wird ein Randpunkt mit y == 0, dessen Nachbar mehr als 20 % der gesamten
+    Spanne davon entfernt liegt. Liefert den bereinigten Text, ``None``, wenn nichts zu tun ist (auch JCAMP)."""
+    if "##" in txt[:500]:
+        return None
+    lines = txt.splitlines()
+    data: list[tuple[int, float]] = []
+    for i, ln in enumerate(lines):
+        ln = ln.strip()
+        if ";" in ln or "\t" in ln:
+            ln = ln.replace(",", ".")
+        p = [v for v in re.split(r"[;\t ]+|,(?=\s*[-\d.])", ln) if v]  # wie ir.py
+        try:
+            float(p[0])
+            data.append((i, float(p[1])))
+        except (ValueError, IndexError):
+            continue
+    if len(data) < 3:
+        return None
+    ys = [y for _, y in data]
+    jump = 0.2 * (max(ys) - min(ys))
+    bad = set()
+    for side in (data, data[::-1]):
+        for (i, y), (_, nxt) in zip(side, side[1:]):
+            if y != 0:
+                break
+            if abs(nxt) > jump:
+                bad.add(i)
+                break
+    return "\n".join(ln for i, ln in enumerate(lines) if i not in bad) + "\n" if bad else None
+
+
+def _cleaned(path: str | Path) -> str | None:
+    if Path(path).suffix.lower() not in (".csv", ".txt", ".dpt", ".asc", ".dat"):
+        return None
+    return drop_edge_zeros(Path(path).read_text(encoding="utf-8", errors="replace"))
+
+
 def hint(path: Path) -> str:
     """Hinweis zur Datei (z. B. mehrere Unterspektren), sonst ''."""
     try:
-        return spc.read(path).hint if Path(path).suffix.lower() == ".spc" else ""
+        if Path(path).suffix.lower() == ".spc":
+            return spc.read(path).hint
+        return EDGE_HINT if _cleaned(path) is not None else ""
     except (OSError, ValueError):
         return ""
 
 
 def as_text(path: str | Path) -> str | None:
-    """Text im Format der CSV-Leser für SPC/OPUS-Dateien, ``None`` für alles andere (normaler Textleser)."""
+    """Text im Format der CSV-Leser für SPC/OPUS-Dateien und für Textdateien mit Nullpunkten am Rand
+    (``drop_edge_zeros``), ``None`` für alles andere (normaler Textleser)."""
     p = Path(path)
     if is_opus(p):
         x, y = opus.read(p)
@@ -91,7 +136,7 @@ def as_text(path: str | Path) -> str | None:
         x, y = spc.to_cm1(s), s.y
         head = {spc.ABSORBANCE: "ABSORBANCE", spc.TRANSMITTANCE: "TRANSMITTANCE"}.get(s.fytype, "")
     else:
-        return None
+        return _cleaned(p)
     return head + "\n" + "\n".join(f"{a:.6f} {b:.8g}" for a, b in zip(x, y)) + "\n"
 
 
