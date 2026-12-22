@@ -50,3 +50,11 @@ def pytest_collection_modifyitems(items):
         fn = getattr(item, "function", None)
         if fn is not None and "MainWindow(" in inspect.getsource(fn):
             item.add_marker(pytest.mark.slow)
+
+
+def pytest_sessionfinish():
+    """Qt „offscreen“ stürzt beim Beenden ab, wenn noch eigene Daten in der Zwischenablage liegen (Windows nicht)."""
+    from PySide6 import QtWidgets
+
+    if app := QtWidgets.QApplication.instance():
+        app.clipboard().clear()

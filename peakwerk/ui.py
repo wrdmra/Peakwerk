@@ -636,37 +636,24 @@ def table_menu(t: QtWidgets.QTableView) -> QtWidgets.QMenu:
     return menu
 
 
-class _TableCopy(QtCore.QObject):
-    """Strg+C und Rechtsklick in jeder Tabelle. Beim Bearbeiten einer Zelle gehen beide an das Eingabefeld."""
-
-    def eventFilter(self, obj, e):  # noqa: N802
-        kind = e.type()
-        if kind in (QtCore.QEvent.Type.KeyPress, QtCore.QEvent.Type.ShortcutOverride):
-            if isinstance(obj, QtWidgets.QTableWidget) and e.matches(QtGui.QKeySequence.StandardKey.Copy):
-                if kind == QtCore.QEvent.Type.KeyPress:
-                    copy_table(obj)
-                e.accept()
-                return True
-        elif kind == QtCore.QEvent.Type.ContextMenu and isinstance(obj, QtWidgets.QWidget):
-            t = obj.parent()
-            if (isinstance(t, QtWidgets.QTableWidget) and obj is t.viewport()
-                    and t.contextMenuPolicy() == QtCore.Qt.ContextMenuPolicy.DefaultContextMenu and t.rowCount()):
-                table_menu(t).popup(e.globalPos())
-                return True
-        return False
-
-
-_table_copy: _TableCopy | None = None
-
-
-def install_table_copy() -> None:
-    global _table_copy
-    from shiboken6 import isValid
-
-    app = QtWidgets.QApplication.instance()
-    if _table_copy is None or not isValid(_table_copy):
-        _table_copy = _TableCopy(app)
-        app.installEventFilter(_table_copy)
+def table_event(obj, e) -> bool:
+    """Strg+C und Rechtsklick in jeder Tabelle; True, wenn erledigt. Beim Bearbeiten einer Zelle gehen beide an das
+    Eingabefeld. Aufruf aus dem Ereignisfilter des Hauptfensters: ein eigener Filter an der Anwendung überlebte das
+    Fenster und bekam beim Abbau halb zerstörte Objekte (Absturz 0xc0000374)."""
+    kind = e.type()
+    if kind in (QtCore.QEvent.Type.KeyPress, QtCore.QEvent.Type.ShortcutOverride):
+        if isinstance(obj, QtWidgets.QTableWidget) and e.matches(QtGui.QKeySequence.StandardKey.Copy):
+            if kind == QtCore.QEvent.Type.KeyPress:
+                copy_table(obj)
+            e.accept()
+            return True
+    elif kind == QtCore.QEvent.Type.ContextMenu and isinstance(obj, QtWidgets.QWidget):
+        t = obj.parent()
+        if (isinstance(t, QtWidgets.QTableWidget) and obj is t.viewport()
+                and t.contextMenuPolicy() == QtCore.Qt.ContextMenuPolicy.DefaultContextMenu and t.rowCount()):
+            table_menu(t).popup(e.globalPos())
+            return True
+    return False
 
 
 def tab_sheets(view: QtWidgets.QWidget) -> list[tuple[str, list[str], list[list]]]:

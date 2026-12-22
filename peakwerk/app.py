@@ -325,7 +325,6 @@ class MainWindow(QtWidgets.QMainWindow):
         self._backup_state = None
         # Ablegen über allen Teilfenstern; erst nach dem Aufbau, sonst laufen ~190 000 Aufbau-Ereignisse durch Python
         QtWidgets.QApplication.instance().installEventFilter(self)
-        ui.install_table_copy()
 
     def _connect_views(self) -> None:
         self._uniform_plots()
@@ -1587,7 +1586,7 @@ class MainWindow(QtWidgets.QMainWindow):
                     else:
                         dlg.add_paths([p.resolve() for p in paths])
                 return True
-        return super().eventFilter(obj, e)
+        return ui.table_event(obj, e) or super().eventFilter(obj, e)
 
     @staticmethod
     def _dropped(mime: QtCore.QMimeData) -> list[Path]:
