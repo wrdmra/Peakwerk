@@ -19,7 +19,7 @@ EN: dict[str, str] = {
     "Als bevorzugt markieren": "Mark as preferred",
     "Als intrng …": "Save as intrng …",
     "Als peaklist.xml …": "Save as peaklist.xml …",
-    "Analysieren": "Analyze",
+    "Analysieren": "Analyse",
     "Analyt": "Analyte",
     "Anpassen": "Fit",
     "Anpassungen zurücksetzen": "Reset adjustments",
@@ -33,7 +33,7 @@ EN: dict[str, str] = {
     "Atmosphäre": "Atmosphere",
     "Atom, Tabellenzeile oder Signal auswählen.": "Select an atom, table row, or signal.",
     "Atom, Tabellenzeile oder Signal auswählen. Gleichwertige Atome sind gemeinsam markiert.": "Select an atom, table row, or signal. Equivalent atoms are marked together.",
-    "Atomfarbe wählen …": "Choose atom color …",
+    "Atomfarbe wählen …": "Choose atom colour …",
     "Atomfilter": "Atom filter",
     "Atomfilter aktiv …": "Atom filter active …",
     "Atomfilter …": "Atom filter …",
@@ -47,13 +47,13 @@ EN: dict[str, str] = {
     "Ausgewählte entfernen": "Remove selected",
     "Aussehen": "Appearance",
     "Auswahl auf Reihen-Vorlage zurücksetzen": "Reset selection to series template",
-    "Auswerten ab": "Analyze from",
+    "Auswerten ab": "Analyse from",
     "Auswertung": "Analysis",
     "Auswertung speichern": "Save analysis",
     "Auswertung speichern unter …": "Save analysis as …",
     "Auswertung öffnen …": "Open analysis …",
     "Automatisch": "Automatic",
-    "Automatisch auswerten": "Analyze automatically",
+    "Automatisch auswerten": "Analyse automatically",
     "Automatische Phase": "Automatic phasing",
     "Banden ab": "Bands from",
     "Bandenbereiche anzeigen": "Show band regions",
@@ -84,8 +84,8 @@ EN: dict[str, str] = {
     "CCP4 speichern …": "Save as CCP4 …",
     "CD-Spektrum öffnen …": "Open CD spectrum …",
     "CSV speichern …": "Save CSV …",
-    "Charakterisierung": "Characterization",
-    "Charakterisierung für den Experimentalteil …": "Characterization for the experimental section …",
+    "Charakterisierung": "Characterisation",
+    "Charakterisierung für den Experimentalteil …": "Characterisation for the experimental section …",
     "Charge": "Charge",
     "Chromatogramm (HPLC/GC) öffnen …": "Open chromatogram (HPLC/GC) …",
     "Chromatogramm (LC-MS)": "Chromatogram (LC-MS)",
@@ -101,7 +101,7 @@ EN: dict[str, str] = {
     "Differenz": "Difference",
     "Diffraktogramm öffnen …": "Open diffractogram …",
     "Diffuse Reflexion (%R, Kubelka-Munk)": "Diffuse reflectance (%R, Kubelka–Munk)",
-    "Diffusion (DOSY) auswerten …": "Analyze diffusion (DOSY) …",
+    "Diffusion (DOSY) auswerten …": "Analyse diffusion (DOSY) …",
     "Doppelklick zeigt das MS2-Spektrum; Klick ins Chromatogramm zurück zu MS1.": "Double-click to show the MS2 spectrum; click the chromatogram to return to MS1.",
     "Doppelklick übernimmt die Formel.": "Double-click to use the formula.",
     "Doppelklick übernimmt m/z als gemessenen Wert.": "Double-click to use m/z as the measured value.",
@@ -148,7 +148,7 @@ EN: dict[str, str] = {
     "Fluoreszenzspektrum öffnen …": "Open fluorescence spectrum …",
     "Formel": "Formula",
     "Frequenz": "Frequency",
-    "Ganze Probe auswerten": "Analyze entire sample",
+    "Ganze Probe auswerten": "Analyse entire sample",
     "Ganze Struktur": "Whole structure",
     "Ganzes Spektrum": "Full spectrum",
     "Gerätebreite": "Instrumental broadening",
@@ -158,7 +158,7 @@ EN: dict[str, str] = {
     "Gilt für alle Spektren dieser Methode und bleibt nach dem Neustart erhalten.": "Applies to all spectra for this method and persists after restarting.",
     "Grundlinie": "Baseline",
     "Gruppenmodell: trainiert auf Transmissions- und ATR-Spektren": "Group model: trained on transmission and ATR spectra",
-    "Grün · passt     Orange · prüfen     Grau · offen     |     Bereiche sind Schätzungen.": "Green · matches     Orange · review     Gray · open     |     Ranges are estimates.",
+    "Grün · passt     Orange · prüfen     Grau · offen     |     Bereiche sind Schätzungen.": "Green · matches     Orange · review     Grey · open     |     Ranges are estimates.",
     "H ändern = kalibrieren · Klick markiert · Doppelklick zoomt": "Change H to calibrate · Click to select · Double-click to zoom",
     "HKL / FCF öffnen …": "Open HKL / FCF …",
     "HRMS-Zeile kopieren": "Copy HRMS line",
@@ -192,7 +192,7 @@ EN: dict[str, str] = {
     "Keine Messung geladen.": "No measurement loaded.",
     "Keine Referenz.": "No reference.",
     "Keine Verschiebungen im Text gefunden.": "No shifts found in the text.",
-    "Keine auswertbaren Kandidaten. SMILES eingeben oder eine andere Quelle aktivieren.": "No candidates to analyze. Enter SMILES or enable another source.",
+    "Keine auswertbaren Kandidaten. SMILES eingeben oder eine andere Quelle aktivieren.": "No candidates to analyse. Enter SMILES or enable another source.",
     "Keine sichtbaren Treffer. Atomfilter oder Ansicht ändern.": "No visible matches. Change the atom filter or view.",
     "Kennung": "Identifier",
     "Klick = Spektrum an der Stelle, Ziehen = Zeitbereich (gemittelt).": "Click = spectrum at that point; drag = time range (averaged).",
@@ -285,7 +285,7 @@ EN: dict[str, str] = {
     "Referenz entfernen": "Remove reference",
     "Referenz laden …": "Load reference …",
     "Referenzvergleich": "Reference comparison",
-    "Reihe auswerten": "Analyze series",
+    "Reihe auswerten": "Analyse series",
     "Reinheit Std.": "Standard purity",
     "Ringe und π–π-Kontakte": "Rings and π–π contacts",
     "SHELX läuft …": "SHELX is running …",
@@ -341,7 +341,7 @@ EN: dict[str, str] = {
     "Typ aus DEPT (wenn vorhanden), sonst aus dem editierten HSQC (CH2 negativ) bzw. aus ": "Type from DEPT (if available), otherwise from edited HSQC (CH2 negative) or from ",
     "UV/Vis-Spektrum öffnen …": "Open UV/Vis spectrum …",
     "Ueq / Å² mindestens": "Minimum Ueq / Å²",
-    "Untergrund (grau) abziehen": "Subtract background (gray)",
+    "Untergrund (grau) abziehen": "Subtract background (grey)",
     "Verarbeitung": "Processing",
     "Verbindung": "Compound",
     "Verfeinerungen vergleichen": "Compare refinements",
@@ -358,7 +358,7 @@ EN: dict[str, str] = {
     "Weitere CIF-, RES- oder INS-Dateien als Lauf B hinzufügen.": "Add more CIF, RES, or INS files as run B.",
     "Wellenlänge λ": "Wavelength λ",
     "Werkzeuge": "Tools",
-    "Wert ändern = normieren · rechts: Linienzerlegung": "Change value = normalize · right-click: line deconvolution",
+    "Wert ändern = normieren · rechts: Linienzerlegung": "Change value = normalise · right-click: line deconvolution",
     "Werte eintragen oder aus Excel/Textdatei einfügen (Strg+V):": "Enter values or paste from Excel/text file (Ctrl+V):",
     "Zeiteinheit": "Time unit",
     "Ziehen dreht, Mausrad zoomt, Doppelklick zeigt alles. Maus über einem Atom: Daten; ": "Drag to rotate, mouse wheel to zoom, double-click to show all. Hover over an atom for data; ",
@@ -437,7 +437,7 @@ EN.update({
     "Mindestens eine Masse erforderlich.": "At least one mass is required.", "Bitte alle Felder ausfüllen.": "Please complete all fields.",
     "Eingabefehler: {error}": "Input error: {error}", "Ergebnis kopieren": "Copy result",
     "DC-Laufmittel": "TLC eluents", "Stationäre Phase": "Stationary phase", "Laufmittel A": "Eluent A", "Laufmittel B": "Eluent B",
-    "Anteil A": "Ratio A", "Anteil B": "Ratio B", "Gesamtvolumen": "Total volume", "Kieselgel": "Silica gel",
+    "Anteil A": "Fraction A", "Anteil B": "Fraction B", "Gesamtvolumen": "Total volume", "Kieselgel": "Silica gel",
     "Aluminiumoxid": "Alumina", "Essigsäure": "Acetic acid", "Wasser": "Water", "Benzol": "Benzene",
     "Tetrachlormethan": "Carbon tetrachloride", "Ethylacetat": "Ethyl acetate", "Toluol": "Toluene",
     "Aceton": "Acetone", "Acetonitril": "Acetonitrile", "Dichlormethan": "Dichloromethane",
@@ -997,7 +997,7 @@ EN.update({
         "Measured values are only available for PubChem hits (CAS, name, CID, InChIKey).",
     "Daten: PubChem (NCBI/NLM). Quelle und Lizenz gelten je Einzelwert (siehe Quellenangabe); es gelten die "
     "PubChem-Nutzungsbedingungen (https://pubchem.ncbi.nlm.nih.gov/docs/programmatic-access).":
-        "Data: PubChem (NCBI/NLM). Source and license apply per value (see source); the PubChem terms of use apply "
+        "Data: PubChem (NCBI/NLM). Source and licence apply per value (see source); the PubChem terms of use apply "
         "(https://pubchem.ncbi.nlm.nih.gov/docs/programmatic-access).",
     "Kritische Temperatur": "Critical temperature", "Kritischer Druck": "Critical pressure",
     "Kritisches Volumen": "Critical volume", "Verdampfungsenthalpie": "Enthalpy of vaporization",
@@ -1054,7 +1054,7 @@ EN.update({
     'MassBank suchen': 'Search MassBank',
     'Im Reiter öffnen': 'Open in tab',
     'Titel': 'Title',
-    'Lizenz': 'License',
+    'Lizenz': 'Licence',
     'Einzelheiten': 'Details',
     'Abruf': 'Retrieved',
     'Keine Referenz gewählt': 'No reference selected',
@@ -1119,10 +1119,10 @@ EN.update({
     "Schematisches IR-Spektrum der erwarteten Gruppenbanden. Lage, Breite und Intensität sind Näherungen.":
         "Schematic IR spectrum of expected group bands. Positions, widths and intensities are approximations.",
     "Relative Absorption": "Relative absorption", "Linienbreite (Hz)": "Linewidth (Hz)",
-    "Transmission (normiert, %)": "Transmittance (normalized, %)",
-    "Normierte Transmission wie im IR-Modul": "Normalized transmittance as in the IR module",
+    "Transmission (normiert, %)": "Transmittance (normalised, %)",
+    "Normierte Transmission wie im IR-Modul": "Normalised transmittance as in the IR module",
     "Im IR-Reiter ist kein vergleichbares IR-Spektrum geöffnet.": "No comparable IR spectrum is open in the IR tab.",
-    "Messung und Vorhersage sind separat normiert.": "Measurement and prediction are normalized separately.",
+    "Messung und Vorhersage sind separat normiert.": "Measurement and prediction are normalised separately.",
     "Halbwertsbreite der simulierten NMR-Linien": "FWHM of simulated NMR lines",
     "Linienbreite der Darstellung, keine gemessene Linienbreite": "Display linewidth, independent of measured linewidth",
     "Aromatisch": "Aromatic", "Aliphatisch": "Aliphatic", "Alken": "Alkene", "Terminales Alkin": "Terminal alkyne",
@@ -1278,7 +1278,7 @@ EN.update({
     'Peak des internen Standards nicht gefunden': 'Internal standard peak not found',
     'ISTD-Konzentration der Probe fehlt': 'ISTD concentration of the sample is missing',
     'unter Nachweisgrenze': 'below the limit of detection',
-    'unter Bestimmungsgrenze': 'below the limit of quantitation',
+    'unter Bestimmungsgrenze': 'below the limit of quantification',
     'außerhalb des Kalibrierbereichs': 'outside the calibration range',
     'Struktur prüfen':
         'Check structure',
@@ -1396,7 +1396,7 @@ EN.update({
     'Nullpunkt': 'Zero shift',
     'Probenhöhe': 'Sample height',
     'Kα2 mitrechnen (Verhältnis 0,5)': 'Include Kα2 (ratio 0.5)',
-    'Raumgruppe / Auslöschungen': 'Space group / extinctions',
+    'Raumgruppe / Auslöschungen': 'Space group / systematic absences',
     'Verschiebung': 'Shift',
     'Untergrund (Chebyshev-Terme)': 'Background (Chebyshev terms)',
     '2θ von': '2θ from',
@@ -1746,8 +1746,6 @@ EN.update({
 # Beispielprojekt (R10)
 EN.update({
     'Beispiel öffnen': 'Open example',
-    'Mitgelieferte Messung: ¹H-NMR von Epicatechin': 'Bundled measurement: ¹H NMR of epicatechin',
-    'Beispiel: ¹H-NMR von Epicatechin (nmrXiv P33, CC0 1.0). Zum Behalten unter eigenem Namen speichern.': 'Example: ¹H NMR of epicatechin (nmrXiv P33, CC0 1.0). To keep it, save it under your own name.',
 })
 
 # Befunde und nachträglich gebaute Dialoge (R10)
@@ -1960,7 +1958,7 @@ EN.update({
     'Kein passendes Spektrum. Angezeigt werden die erwarteten Umgebungen.': 'No matching spectrum. The expected environments are shown.',
     'Funktionelle Gruppen': 'Functional groups',
     'Signale (δ)': 'Signals (δ)',
-    'NMRShiftDB2, offene Daten („open content license“; Name der Lizenz nicht geprüft), https://nmrshiftdb.nmr.uni-koeln.de/': 'NMRShiftDB2, open data (“open content license”; name of the licence not verified), https://nmrshiftdb.nmr.uni-koeln.de/',
+    'NMRShiftDB2, offene Daten („open content license“; Name der Lizenz nicht geprüft), https://nmrshiftdb.nmr.uni-koeln.de/': 'NMRShiftDB2, open data (“open content licence”; name of the licence not verified), https://nmrshiftdb.nmr.uni-koeln.de/',
 })
 
 # Werkzeuge NMR (R10)
@@ -2312,7 +2310,7 @@ EN.update({
 })
 
 EN.update({
-    'Probenbericht – {0}': 'Sample report – {0}', 'Gesamtprüfung': 'Overall check', 'Charakterisierung': 'Characterization',
+    'Probenbericht – {0}': 'Sample report – {0}', 'Gesamtprüfung': 'Overall check', 'Charakterisierung': 'Characterisation',
     'MS / Elementaranalyse': 'MS / elemental analysis',
 })
 
@@ -2412,9 +2410,9 @@ EN.update({
 
 # DLS-Verteilungskurve (V8a)
 EN.update({
-    'Intensitätsanteil / %': 'Intensity share / %',
-    'Volumenanteil / %': 'Volume share / %',
-    'Zahlenanteil / %': 'Number share / %',
+    'Intensitätsanteil / %': 'Intensity fraction / %',
+    'Volumenanteil / %': 'Volume fraction / %',
+    'Zahlenanteil / %': 'Number fraction / %',
     'Partikeldurchmesser / nm': 'Particle diameter / nm',
     'Keine Verteilungskurve: zu wenige besetzte Größenklassen': 'No distribution curve: too few occupied size classes',
     'Keine Verteilungskurve: mehrere getrennte Maxima': 'No distribution curve: several separate maxima',
@@ -3870,8 +3868,8 @@ EN.update({
     'Unbekannt: {0} (help zeigt alle Befehle)': 'Unknown: {0} (help shows all commands)',
     'Literatur && Bibliothek': 'Literature && library',
     'Integral Analyt': 'Integral analyte',
-    'Einwaage Analyt': 'Weighed mass analyte',
-    'Einwaage Standard': 'Weighed mass standard',
+    'Einwaage Analyt': 'Analyte mass',
+    'Einwaage Standard': 'Standard mass',
     'Reinheit Standard': 'Purity standard',
     'Molmasse Analyt': 'Molar mass analyte',
     'Molmasse Standard': 'Molar mass standard',
@@ -3897,9 +3895,9 @@ EN.update({
     'Im sichtbaren Bereich': 'In the visible range',
     '1H: erst auswerten': '1H: evaluate first',
     '13C, 19F, 31P: erst Peaks picken': '13C, 19F, 31P: pick peaks first',
-    'Linienzerlegung (sichtbarer Bereich)': 'Line decomposition (visible range)',
+    'Linienzerlegung (sichtbarer Bereich)': 'Line deconvolution (visible range)',
     'Serie: Integrale in allen Spektren': 'Series: integrals in all spectra',
-    'Einwaage (mg)': 'Weighed mass (mg)',
+    'Einwaage (mg)': 'Sample mass (mg)',
     '<b>{0}</b><br>{1}, {2} MHz, {3}, Pulsprogramm {4}<br>Quelle: {5}': '<b>{0}</b><br>{1}, {2} MHz, {3}, pulse program {4}<br>Source: {5}',
     '\nSimulation, 1. Ordnung': '\nSimulation, 1st order',
     'Integrale automatisch': 'Integrals automatic',
@@ -3933,7 +3931,7 @@ EN.update({
     'Integrale gesetzt': 'Integrals set',
     'Multipletts bestimmt': 'Multiplets determined',
     'Serie': 'Series',
-    'Linienzerlegung': 'Line decomposition',
+    'Linienzerlegung': 'Line deconvolution',
     'Keine TopSpin-Peakliste (pdata/1/peaklist.xml).': 'No TopSpin peak list (pdata/1/peaklist.xml).',
     'Zuerst Integralbereiche setzen.': 'Set integral regions first.',
     'Alles automatisch': 'Everything automatic',
@@ -4503,7 +4501,7 @@ EN.update({
     "Zerlegung": "Decomposition",
     "Schmale Linien": "Narrow lines",
     "Sichtbaren Bereich zerlegen": "Decompose visible range",
-    "Gebundenen Anteil aus der Zerlegung": "Bound fraction from the decomposition",
+    "Gebundenen Anteil aus der Zerlegung": "Bound fraction from the deconvolution",
     "qNMR mit internem Standard": "qNMR with internal standard",
     "Integral Nr. Ligand": "Integral no. ligand",
     "H im Ligandensignal": "H in ligand signal",
@@ -4579,7 +4577,7 @@ EN.update({
     "Teilchenkonzentration eintragen": "Enter the particle concentration",
     "NMR gebundener Anteil / %": "NMR bound fraction / %",
     "Liganden je Partikel (NMR)": "Ligands per particle (NMR)",
-    "Belegungsdichte NMR / nm⁻²": "Ligand density NMR / nm⁻²",
+    "Belegungsdichte NMR / nm⁻²": "Grafting density NMR / nm⁻²",
     "Veraltet: das NMR-Spektrum oder seine Integrale haben sich geändert – neu übernehmen":
         "Outdated: the NMR spectrum or its integrals have changed – apply again",
     "Signale nicht trennbar": "Signals not separable",
@@ -4609,4 +4607,32 @@ EN.update({
 EN.update({  # X4: Rückgängig überall
     "Bearbeiten": "Edit", "Änderung": "Change", "Bereich im Diagramm": "Range in plot", "IR-Analyse": "IR analysis",
     "Kreuzsignale": "Cross peaks", "2D-Integrale": "2D integrals",
+})
+
+
+EN.update({  # X8: Beispielprojekt
+    "Echte, frei lizenzierte Messungen: NMR, MS, PXRD, EPR und eine Kristallstruktur":
+        "Real, freely licensed measurements: NMR, MS, PXRD, EPR and a crystal structure",
+    "Beispielprojekt: unabhängige Messungen verschiedener Substanzen. Zum Behalten unter eigenem Namen speichern.":
+        "Example project: independent measurements of different substances. To keep it, save it under your own name.",
+    "Quellen und Lizenzen": "Sources and licences",
+    "Herkunft der Messungen im Beispielprojekt": "Origin of the measurements in the example project",
+})
+
+
+EN.update({  # X8: Segment, Übergang und Redoxpaar je Probe im Vergleich
+    "Übergang": "Transition", "Redoxpaar": "Redox couple",
+    "Gilt für die in der Liste markierte Probe; „Vorgabe“ wie im Reiter":
+        "Applies to the sample selected in the list; “Default” as in the method tab",
+    "{a}: {b} verschieden gewählt, keine Mittelwerte": "{a}: different {b} selected, no mean values",
+})
+
+
+EN.update({  # X8: schmaleres Fenster
+    "Simulation 1. Ordnung": "First-order simulation",
+})
+
+
+EN.update({
+    "berechneter Schmelzpunkt über dem Siedepunkt": "calculated melting point above the boiling point",
 })

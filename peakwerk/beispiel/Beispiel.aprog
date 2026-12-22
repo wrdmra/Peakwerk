@@ -253,7 +253,10 @@
  "smiles": "Oc1cc(O)c2c(c1)OC(c1ccc(O)c(O)c1)C(O)C2",
  "sim_struct": false,
  "candidates": "",
- "candidate_choice": {},
+ "candidate_choice": {
+  "use_2d": false,
+  "notes": {}
+ },
  "series": {
   "samples": [],
   "reference": "",
@@ -296,6 +299,8 @@
    }
   }
  },
+ "vergleich": {},
+ "blatt": {},
  "publication": {},
  "ir": {
   "baseline_config": null,
@@ -306,9 +311,12 @@
   "smiles": "Oc1cc(O)c2c(c1)OC(c1ccc(O)c(O)c1)C(O)C2",
   "atr": false,
   "baseline": false,
-  "trans": true,
+  "x_axis": "cm-1",
+  "y_axis": "T",
+  "axes_by_user": false,
   "prom": 0.05,
   "analysed": false,
+  "auswertung": "wrdmra/ir c267124",
   "diff": false,
   "diff_k": 0.0,
   "diff_auto": true,
@@ -316,12 +324,12 @@
  },
  "table_tools": {},
  "ms": {
-  "path": null,
-  "formula": "C15H14O6",
+  "path": "Messdaten/2/MS_Ethylbenzol/ethylbenzene_ei.jdx",
+  "formula": "C8H10",
   "iso": true,
   "adduct": "[M+Na]+",
-  "method": "ESI",
-  "found": "",
+  "method": "EI",
+  "found": "91.0000",
   "elements": "CHNO",
   "tol": 5.0,
   "solvate": "",
@@ -332,12 +340,27 @@
    "S": ""
   },
   "kendrick": {},
-  "lc": null
+  "lc": null,
+  "msms": {
+   "smiles": "Oc1cc(O)c2c(c1)OC(c1ccc(O)c(O)c1)C(O)C2",
+   "precursor": "",
+   "ion": "[M+H]+",
+   "ppm": 5.0,
+   "mda": 1.0,
+   "scan": null,
+   "done": false,
+   "ref": null
+  },
+  "x_axis": "min",
+  "y_axis": "rel",
+  "axes_by_user": false
  },
  "uv": {
   "baseline_config": null,
   "deconvolution": null,
   "path": null,
+  "spectrum": "",
+  "overlay": [],
   "solvent": "MeCN",
   "formula": "",
   "conc": 0.0,
@@ -350,7 +373,12 @@
   "tauc_range": null,
   "calibration_points": [],
   "calibration_unit": "µmol/L",
-  "calibration_nm": null
+  "calibration_nm": null,
+  "x_axis": "nm",
+  "y_axis": "A",
+  "axes_by_user": false,
+  "calc": null,
+  "blank": null
  },
  "chrom": {
   "path": null,
@@ -372,6 +400,9 @@
   },
   "dilution": 1.0,
   "istd_conc": 0.0,
+  "x_axis": "min",
+  "y_axis": "int",
+  "axes_by_user": false,
   "overlays": [],
   "normalize": false,
   "offset": false
@@ -383,6 +414,10 @@
   "atmosphere": "N2",
   "rate": 10.0,
   "mass": 0.0,
+  "x_axis": "C",
+  "y_axis": "percent",
+  "exo": "file",
+  "axes_by_user": false,
   "endo_up": false,
   "min_loss": 0.5,
   "rel": 0.1,
@@ -391,7 +426,7 @@
  "xrd": {
   "baseline_config": null,
   "deconvolution": null,
-  "path": null,
+  "path": "Messdaten/3/PXRD_Quarz/XRD-918-16_10.xrdml",
   "ref": null,
   "anode": "Cu Kα",
   "min_rel": 2.0,
@@ -400,7 +435,12 @@
   "tol": 0.2,
   "wh_selection": null,
   "cell": null,
-  "spacegroup": null
+  "spacegroup": null,
+  "phases": {},
+  "pawley": {},
+  "x_axis": "2theta",
+  "y_axis": "int",
+  "axes_by_user": false
  },
  "pl": {
   "baseline_config": null,
@@ -408,6 +448,9 @@
   "path": null,
   "ref": null,
   "ex": null,
+  "x_axis": "nm",
+  "y_axis": "int",
+  "axes_by_user": false,
   "solvent": "MeCN",
   "standard": 0,
   "n": 1.344,
@@ -419,7 +462,17 @@
   "phi_ref": 0.0,
   "n_ref": 1.333,
   "a_ref": 0.0,
-  "f_ref": 0.0
+  "f_ref": 0.0,
+  "u_phi_ref": 0.0,
+  "u_n": 0.002,
+  "raman": false,
+  "correction": null,
+  "series": {
+   "probe": [],
+   "standard": []
+  },
+  "calc": null,
+  "blank": null
  },
  "cv": {
   "path": null,
@@ -430,6 +483,11 @@
   "ref": 0.0,
   "ref_name": "Fc/Fc⁺",
   "offset": 4.8,
+  "x_axis": "V",
+  "y_axis": "auto",
+  "convention": "iupac",
+  "area": 0.0,
+  "axes_by_user": false,
   "diffusion": {}
  },
  "decay": {
@@ -437,6 +495,7 @@
   "irf": null,
   "unit": "ns",
   "n": 1,
+  "model": "exp",
   "lo": 0.0,
   "hi": 0.0,
   "solvent": "",
@@ -447,14 +506,20 @@
    "q": [],
    "v": [],
    "dynamic": true
-  }
+  },
+  "x_axis": "auto",
+  "y_axis": "log",
+  "axes_by_user": false
  },
  "epr": {
-  "path": null,
-  "nu": 9.4,
+  "path": "Messdaten/4/EPR_CuSO4/CuSO4_001.par",
+  "nu": 9.403,
   "rel": 0.1,
   "conditions": "",
-  "multiplet": true
+  "multiplet": true,
+  "x_axis": "mT",
+  "y_axis": "int",
+  "axes_by_user": false
  },
  "raman": {
   "baseline_config": null,
@@ -465,7 +530,12 @@
   "base": true,
   "width": 150.0,
   "lo": 100.0,
-  "rel": 0.05
+  "rel": 0.05,
+  "x_axis": "cm-1",
+  "y_axis": "int",
+  "axes_by_user": false,
+  "calc": null,
+  "blank": null
  },
  "cd": {
   "path": null,
@@ -474,10 +544,12 @@
   "conc": 0.0,
   "d": 1.0,
   "lo": 190.0,
-  "rel": 0.05
+  "rel": 0.05,
+  "y_axis": "mdeg",
+  "axes_by_user": false
  },
  "cif": {
-  "path": null,
+  "path": "Messdaten/5/CIF_FeN4/2242624.cif",
   "label": "",
   "grow": false,
   "h": true,
@@ -492,19 +564,19 @@
   "transparent": true,
   "rotation": [
    [
-    1.0,
-    0.0,
-    0.0
+    -0.00045542993446044856,
+    0.11771843220029643,
+    0.9930469089141153
    ],
    [
-    0.0,
-    1.0,
-    0.0
+    0.3351557032181206,
+    0.9356298636201488,
+    -0.11075835364661796
    ],
    [
-    0.0,
-    0.0,
-    1.0
+    -0.9421626437000894,
+    0.3327748924159491,
+    -0.03988011777329276
    ]
   ],
   "repeats": [
@@ -512,11 +584,17 @@
    1,
    1
   ],
-  "network": -1,
+  "network": 0,
   "peaks": false,
   "comparison": {
    "paths": [],
-   "selected": -1
+   "selected": -1,
+   "notes": [
+    ""
+   ],
+   "preferred": null,
+   "reason": "",
+   "status": []
   },
   "reflections": null,
   "map_slice": [
@@ -534,7 +612,7 @@
   ],
   "cell": false,
   "hb": true,
-  "poly": false,
+  "poly": true,
   "style": "Ellipsoide (50 %)",
   "packing": false,
   "measures": []
@@ -542,6 +620,12 @@
  "dls": {
   "path": null,
   "basis": null,
+  "view": "hist",
+  "cum": false,
+  "fit": "gauss",
+  "err": true,
+  "label": true,
+  "solvent": "",
   "t": 25.0,
   "eta": 0.8872,
   "n": 1.33,
@@ -581,9 +665,10 @@
  },
  "roles": {},
  "sample": {
-  "name": "Epicatechin (Beispiel)"
+  "name": "Beispielprojekt"
  },
  "tab": 0,
  "base": ".",
+ "tabellen": [],
  "portable": true
 }

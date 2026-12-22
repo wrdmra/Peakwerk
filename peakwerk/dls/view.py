@@ -268,7 +268,9 @@ class DlsView(QtWidgets.QWidget):
                                   (self.st.d90, "D90", (0, 0))):
                 ln = pg.InfiniteLine(np.log10(v), pen=pg.mkPen(LINE_C, width=1, style=QtCore.Qt.PenStyle.DashLine),
                                      label=lab, labelOpts={"position": 0.99, "color": LINE_C, "anchors": [anker, anker],
-                                                           "fill": (255, 255, 255, 215)})
+                                                           "fill": (255, 255, 255, 255 if lab == "D50" else 215)})
+                if lab == "D50":  # bei schmaler Verteilung liefen D10/D90 sonst durch die Beschriftung
+                    ln.setZValue(ln.zValue() + 1)
                 self.plot.addItem(ln)
                 self._marks.append(ln)
             # unsichtbar, nur für die Achsengrenze: Platz für die Beschriftungen über Balken und Kurve

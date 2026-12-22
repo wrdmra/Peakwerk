@@ -133,7 +133,8 @@ gezeichnet. Bei weiteren Diagrammen vor dem Export den sichtbaren Ausschnitt pr�
 
 Mehrere Dateien zusammen hineinziehen (oder **Menü → Probe → Proben vergleichen …**): Kurven übereinander mit Name, Farbe, Normierung und Versatz je Probe,
 darunter die Werte aus den Methodenreitern mit Differenz zur ersten Probe (IR: Bandenzuordnung mit „neu“/„fehlt“). Bild und Tabelle exportierbar, Teil der Sitzung.
-Auch PXRD, Raman, CD, TGA und DSC (getrennte Reiter), HPLC/GC und CV (keine Mittelkurve), mit den Vorgaben der Einzelreiter.
+Auch PXRD, Raman, CD, TGA und DSC (getrennte Reiter), HPLC/GC und CV (keine Mittelkurve), mit den Vorgaben der Einzelreiter. Je Probe wählbar: Segment (TG, DSC), Übergang (DSC),
+Redoxpaar (CV); Gruppenmittel nur bei gleicher Wahl.
 Versatz schreibt die Namen an die Kurven. „Größe je Probe“ (Zeit, Temperatur, Konzentration, pH, frei) eintragen oder aus den
 Namen vorschlagen lassen; „Kennwert gegen Größe“ mit Mittelwert ± SD und auf Wunsch Ausgleichsgerade (ab 3 Punkten).
 Bei der Größe Zeit „Modelle vergleichen“: Gerade, 0./1./2. Ordnung, Sättigung, für Teilchengrößen LSW (d³ gegen t),
@@ -262,9 +263,9 @@ nennt den nächsten. In Textfeldern gehört Strg+Z dem Text. Laden leert die Sch
 - **Befehlssuche (Strg+F)** oder **Menü → Befehl suchen …:** Menübefehle, Methoden und zuletzt geöffnete Dateien
   eintippen (deutsch oder englisch, „ae“ für „ä“, Wortreihenfolge egal), mit Pfeiltasten wählen, Enter, Esc.
 
-**Beispiel:** **Hilfe → Beispiel öffnen** (oder der Knopf auf der Startseite, Strg+0) lädt eine mitgelieferte echte
-¹H-Messung von Epicatechin samt Molekül (nmrXiv P33, CC0; `peakwerk/beispiel/QUELLE.md`). Zum Behalten unter eigenem
-Namen speichern.
+**Beispiel:** **Hilfe → Beispiel öffnen** (oder der Knopf auf der Startseite, Strg+0) lädt echte, frei lizenzierte
+Messungen (NMR, MS, PXRD, EPR, Kristallstruktur; `peakwerk/beispiel/QUELLE.md`), Quellen über den Verweis in der
+Statuszeile. Erwartete Werte nach einer Installation: `docs/VALIDIERUNG.md`. Zum Behalten unter eigenem Namen speichern.
 
 Im NMR-Bereich:
 

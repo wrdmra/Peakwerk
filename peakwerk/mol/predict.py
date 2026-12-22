@@ -273,5 +273,9 @@ def predict(m) -> Prediction:
         p.pc = round((0.113 + 0.0032 * n_atoms - pc_sum) ** -2, 3)
     if p.tm is not None:
         p.tm_c = round(p.tm - 273.15, 2)
+    if p.tm is not None and p.tb is not None and p.tm >= p.tb:
+        # viele OH-/COOH-Gruppen (Epicatechin, Citronensäure): die lineare Summe läuft davon, auch Tb, Tc … sind wertlos
+        return Prediction(ok=False, reasons=["berechneter Schmelzpunkt über dem Siedepunkt"], groups=groups,
+                          logp=p.logp, mr=p.mr, tpsa=p.tpsa, hbd=p.hbd, hba=p.hba, boiling_method=BOILING_METHOD)
     p.zustand = state(p.tm_c, p.tb_c, band(MAE_TM), band(MAE_TB))
     return p

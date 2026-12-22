@@ -48,6 +48,21 @@ TABLE_WORDS = {"neu", "fehlt", "Mittelwert ± SD", vergleich.OUT, vergleich.OUTL
                *wiederholung.REPEAT.values()}
 AT = {"dls": 100.0, "uv": 400.0, "ir": 1700.0, "pl": 500.0, "xrd": 30.0, "raman": 1000.0, "cd": 220.0, "tga": 100.0,
       "dsc": 100.0, "chrom": 5.0, "cv": 0.0}
+# Wahl je Probe und ihre Spalten- bzw. Feldbeschriftung
+PICKS = {"tga": "Segment", "dsc": "Übergang", "cv": "Redoxpaar"}
+
+
+def _segment_text(k: int, segs: list) -> str:
+    """Wie in der Segmentwahl des TG-Reiters."""
+    return f"{k + 1}: {segs[k].label().replace(segs[k].kind, tr(segs[k].kind), 1)}"
+
+
+def _item_text(method: str, item, cfg: dict) -> str:
+    if method == "dsc":
+        return f"{tr(item.kind)} {item.peak:.1f} °C"
+    return f"E1/2 = {item.e_half - cfg['ref']:.3f} V"
+
+
 # Einstellungen, die Werte ändern: (Schlüssel, Beschriftung, Art). Art: Liste = Auswahl, "text" = frei wählbar,
 # bool = Haken, (Stellen, Min, Max, Einheit) = Zahl. Vorgaben in ``vergleich.DEFAULTS``.
 SETTINGS = {
@@ -386,6 +401,8 @@ class CompareView(QtWidgets.QWidget):
             self.mass.editingFinished.connect(self._set_mass)
             f.addRow("Einwaage", self.mass)
             self.list.currentRowChanged.connect(lambda _: self._show_mass())
+        if self.method in PICKS:
+            self._choice_form(f)
         return f
 
     def _set_mass(self) -> None:
@@ -616,6 +633,7 @@ class CompareView(QtWidgets.QWidget):
         self.list.setCurrentRow(min(row, len(self.samples) - 1))
         self.list.blockSignals(False)
         self._show_repeat()
+        self._show_choice()
         if self.method == "dls":
             self.basis.blockSignals(True)
             self.basis.clear()
@@ -632,10 +650,10 @@ class CompareView(QtWidgets.QWidget):
         """(x, y, Angaben der Datei) oder der Fehlertext."""
         key = (s["path"], s["spectrum"], self.state.get("basis", "") if self.method == "dls" else "")
         cfg = vergleich.config(self.method, self.state)
-        full = key + tuple(cfg.get(k) for k in ("anode", "laser"))
+        full = key + tuple(cfg.get(k) for k in ("anode", "laser")) + (s.get("segment"),)
         if full not in self._cache:
             try:
-                self._cache[full] = vergleich.read(self.method, *key, self.state)
+                self._cache[full] = vergleich.read(self.method, *key, self.state, s.get("segment"))
             except (OSError, ValueError) as e:
                 self._cache[full] = str(e)
         return self._cache[full]
@@ -643,7 +661,8 @@ class CompareView(QtWidgets.QWidget):
     def _values(self, s: dict, x: np.ndarray, y: np.ndarray, cfg: dict) -> list:
         key = (s["path"], s["spectrum"], self.state.get("basis", ""),
                json.dumps({k: v for k, v in cfg.items() if k in vergleich.DEFAULTS.get(self.method, {})
-                           or k in ("lam", "mass", "unit_w")}, sort_keys=True), self.state.get("lo", 0.0))
+                           or k in ("lam", "mass", "unit_w", "pick")}, sort_keys=True), self.state.get("lo", 0.0),
+               s.get("segment"))
         if key not in self._vals:
             self._vals[key] = vergleich.values(self.method, x, y, self.state.get("lo", 0.0), cfg)
         return self._vals[key]
@@ -670,11 +689,14 @@ class CompareView(QtWidgets.QWidget):
                 problems.append(f"{s['name']}: {tr(raw)}")
                 continue
             x, y, meta = raw
-            cfg = vergleich.config(self.method, {**self.state, "mass": s.get("mass", 0.0)}, meta) if new else {}
+            own = {"mass": s.get("mass", 0.0), "pick": s.get("pick")}
+            cfg = vergleich.config(self.method, {**self.state, **own}, meta) if new else {}
             entry = {"name": s["name"], "x": x, "y": y, "group": s.get("group", ""), "on": s["on"], "cfg": cfg,
                      "q": s["q"] if isinstance(s.get("q"), (int, float)) else None}
             if self.method in vergleich.COLUMNS:
                 entry["v"] = self._values(s, x, y, cfg)
+            if self.method in PICKS:
+                self._describe(entry, s, x, y, cfg)
             self.entries.append(entry)
             if not s["on"]:
                 continue
@@ -704,7 +726,14 @@ class CompareView(QtWidgets.QWidget):
         if new:
             shown = self._convert(shown, xunit, yunit, problems)
         self.problems = problems
+        mixed = vergleich.mixed_groups(self.method, self.entries)
+        for e in self.entries:
+            e["mixed"] = e["group"] in mixed
+        for group in mixed:
+            problems.append(tr("{a}: {b} verschieden gewählt, keine Mittelwerte").format(
+                a=group, b=tr(PICKS[self.method])))
         means = self._group_curves(shown, problems) if self.means.isChecked() and self.method != "cv" else {}
+        means = {g: m for g, m in means.items() if "segment" not in mixed.get(g, ())}
         step = self.offset.value() / 100 * max((float(np.max(np.abs(y))) for _, _, y in shown), default=0.0)
         grouped = any(s.get("group") for s in self.samples)
         self.means.setEnabled(grouped and self.method != "cv")
@@ -942,6 +971,9 @@ class CompareView(QtWidgets.QWidget):
         self.plot.plot(x, y, pen=pen, name=name)
 
     def table_data(self) -> tuple[list[str], list[list[str]]]:
+        return self._with_choice(*self._table_data())
+
+    def _table_data(self) -> tuple[list[str], list[list[str]]]:
         if any(s.get("group") for s in self.samples) and getattr(self, "entries", []):
             repeat = self.state.get("repeat", {})
             if self.method == "ir":
@@ -972,6 +1004,90 @@ class CompareView(QtWidgets.QWidget):
                 value = by_name.get(r[col - 1], "–")
             out.append(r[:col] + [value] + r[col:])
         return head[:col] + [trend.axis_label(self.quantity())] + head[col:], out
+
+    def _describe(self, entry: dict, s: dict, x: np.ndarray, y: np.ndarray, cfg: dict) -> None:
+        """Geltendes Segment bzw. Übergang/Redoxpaar der Probe für Tabelle, Export und Mittelwerte."""
+        text, at = [], None
+        if "segments" in cfg:
+            text.append(_segment_text(cfg["segment"], cfg["segments"]))
+        if self.method in vergleich.PICK_TOL:
+            item = vergleich.choices(self.method, x, y, cfg)[1]
+            at = vergleich.position(self.method, item) if item else None
+            text.append(_item_text(self.method, item, cfg) if item else vergleich.NONE)
+        entry.update(choice=" · ".join(text), at=at, seg_kind=cfg.get("seg_kind"),
+                     own_segment=s.get("segment") is not None, own_pick=s.get("pick") is not None)
+
+    def _with_choice(self, head: list[str], rows: list[list[str]]) -> tuple[list[str], list[list[str]]]:
+        """Spalte mit Segment bzw. Übergang je Probe, sobald eine Probe nicht die Vorgabe nutzt."""
+        entries = getattr(self, "entries", [])
+        if not any(e.get("own_segment") or e.get("own_pick") for e in entries):
+            return head, rows
+        by_name = {e["name"]: e["choice"] for e in entries}
+        col = 2 if "Messung" in head else 1
+        out = []
+        for r in rows:  # Gruppenzeile: nur wenn alle Mitglieder dasselbe zeigen
+            if col == 2 and r[1] == "Mittelwert ± SD":
+                same = {e["choice"] for e in entries if e["group"] == r[0] and e["on"]}
+                value = same.pop() if len(same) == 1 else vergleich.NONE
+            else:
+                value = by_name.get(r[col - 1], vergleich.NONE)
+            out.append(r[:col] + [value] + r[col:])
+        label = "Übergang" if self.method == "dsc" else PICKS[self.method]
+        return head[:col] + [label] + head[col:], out
+
+    def _choice_form(self, f: QtWidgets.QFormLayout) -> None:
+        """Wahl für die markierte Probe (Sitzung und Rückgängig: Schlüssel „segment“ / „pick“ der Probe)."""
+        self.choice_boxes: dict[str, KeyComboBox] = {}
+        rows = (["segment"] if self.method in ("tga", "dsc") else []) + (["pick"] if self.method in ("dsc", "cv") else [])
+        for key in rows:
+            box = KeyComboBox()
+            box.setToolTip(tr("Gilt für die in der Liste markierte Probe; „Vorgabe“ wie im Reiter"))
+            box.setSizeAdjustPolicy(QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+            box.activated.connect(lambda _, k=key: self._set_choice(k))
+            self.choice_boxes[key] = box
+            f.addRow("Segment" if key == "segment" else PICKS[self.method], box)
+        self.list.currentRowChanged.connect(lambda _: self._show_choice())
+
+    def _show_choice(self) -> None:
+        i = self.list.currentRow()
+        s = self.samples[i] if 0 <= i < len(self.samples) else None
+        raw = self._raw(s) if s else None
+        for key, box in getattr(self, "choice_boxes", {}).items():
+            box.blockSignals(True)
+            box.clear()
+            box.addItem("Vorgabe", None)
+            if isinstance(raw, tuple):
+                x, y, meta = raw
+                if key == "segment":
+                    for k in range(len(meta["segments"])):
+                        box.addItem(_segment_text(k, meta["segments"]), k)
+                else:
+                    cfg = vergleich.config(self.method, {**self.state, "mass": s.get("mass", 0.0)}, meta)
+                    for item in vergleich.choices(self.method, x, y, cfg)[0]:
+                        box.addItem(_item_text(self.method, item, cfg), vergleich.position(self.method, item))
+            at = 0
+            if s and s.get(key) is not None:  # gespeicherte Lage: nächster Eintrag
+                near = [(abs(box.itemData(k) - s[key]), k) for k in range(1, box.count())]
+                at = min(near)[1] if near else 0
+            box.setCurrentIndex(at)
+            box.setEnabled(s is not None)
+            box.blockSignals(False)
+
+    def _set_choice(self, key: str) -> None:
+        i = self.list.currentRow()
+        if not 0 <= i < len(self.samples):
+            return
+        box = self.choice_boxes[key]
+        value = box.currentData()
+        if box.currentIndex() == 0:  # „Vorgabe“
+            self.samples[i].pop(key, None)
+        else:
+            self.samples[i][key] = value
+        if key == "segment":  # anderes Segment, andere Übergänge
+            self.samples[i].pop("pick", None)
+            self._file_axes()
+        self.refresh()
+        self._show_choice()
 
     def _fill_table(self) -> None:
         head, rows = self.table_data()

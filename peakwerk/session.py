@@ -239,6 +239,11 @@ def export_project(window, folder: Path, exclude=(), replace=None) -> Path:
                     shutil.copytree(src, dest, ignore=_reject_links)
                 else:
                     shutil.copy2(src, dest)
+                    partner = {".par": ".spc", ".spc": ".par", ".dsc": ".dta", ".dta": ".dsc"}.get(src.suffix.lower())
+                    if partner:  # Bruker EPR: Parameter und Werte liegen in zwei Dateien
+                        from .epr.core import _sibling
+                        if other := _sibling(src, partner):
+                            shutil.copy2(other, dest.parent / other.name)
             state[key] = rel.as_posix()
         (root / "Auswertung.aprog").write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
         root.rename(folder)

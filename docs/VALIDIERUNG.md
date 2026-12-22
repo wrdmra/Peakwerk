@@ -240,6 +240,9 @@ Schwefelkohlenstoff (keine Joback-Gruppe).
 - Typische grobe Fehler der Methode: Amide und Lactone (Formamid, Acetamid, γ-Butyrolacton: Tb 100–145 K zu niedrig),
   Schmelzpunkt symmetrischer oder starrer Moleküle (Benzol, Cyclohexan, Anthracen, Campher: 90–140 K zu niedrig),
   lange Fettsäuren und Phthalate (Tb/Tm zu hoch).
+- Ergänzt am 22. Dezember 2026: Bei vielen OH-/COOH-Gruppen läuft die Summe davon (Epicatechin: Tm 595 °C berechnet,
+  etwa 240 °C real). Liegt der berechnete Schmelzpunkt über dem Siedepunkt, erscheint kein Wert, sondern der Grund. Auch
+  ohne diesen Widerspruch sind Phenole mit mehreren OH-Gruppen und Steroide oft etwa 100 K zu hoch.
 - Gefunden und behoben: aromatischer Ring-Sauerstoff (Furan, Furfural) hatte keine Gruppe; Druck in
   Exponentenschreibweise („2.00E+01 mm Hg“) wurde nicht als verminderter Druck erkannt.
 - Datenqualität PubChem: einzelne Angaben ohne Druck verfälschen kleine Mediane (Laurinsäure: 91,4 °C neben 298,9 °C,
@@ -853,3 +856,34 @@ Kennwerte und sichtbare Kurven stimmen auf jedem Zwischenstand überein (auf 1e-
 | Ein Schritt zurück/vor, Median je Reiter | – | 4–76 ms (Maximum 331 ms, Molekül) |
 
 Die IR-Auswertung liegt im Schnappschuss; ohne diese Ausnahme dauerte ein IR-Schritt 0,9 s.
+
+## Endprüfung nach der Installation: Beispielprojekt
+
+Peakwerk starten, Startseite → „Beispiel öffnen“. Es darf keine Fehlermeldung erscheinen. Herkunft und Lizenzen: Verweis
+„Quellen und Lizenzen“ in der Statuszeile (`peakwerk/beispiel/QUELLE.md`). Dieselben Werte prüft `tests/test_beispiel.py`.
+
+| Reiter | Erwartet | Vergleichswert |
+|---|---|---|
+| NMR | 13 Multipletts; u. a. 2,45 / 2,64 / 3,96 / 4,69 / 5,67 / 5,85 ppm (±0,02) | Signallage von Epicatechin in DMSO-d6 |
+| MS | Methode EI, Basispeak m/z 91, Molekülion m/z 106 | Ethylbenzol, M = 106 |
+| PXRD | stärkster Reflex 26,62°, rel. 20 % bei 20,84° | Quarz (101) 26,64°, (100) 20,86° (Cu-Kα1) |
+| EPR | g = 2,147 (±0,001), eine Linie | Quellangabe zur Datei (g ≈ 2,147) |
+| CIF | P -1; a = 2,4473(10), b = 3,4688(14), c = 3,5144(13) Å | COD 2242624 |
+| MOL | C15H14O6 | Epicatechin |
+
+Die Messungen stammen von verschiedenen Substanzen: Hinweise wie „Summenformel weicht ab“ im CIF-Reiter sind richtig.
+Die automatische NMR-Auswertung ist nicht von Hand geprüft; die Werte zeigen, dass die Installation rechnet, nicht dass
+jede Zuordnung stimmt.
+
+## Vergleich: Wahl je Probe (X8)
+
+Segment (TG/DSC), Übergang (DSC) und Redoxpaar (CV) je Probe nutzen `thermal.cut`, `thermal.dsc` und `cv.couples` wie der
+Einzelreiter. Gruppenmittel nur, wenn die gewählten Lagen höchstens 10 °C bzw. 0,1 V auseinanderliegen und die Segmente
+gleich sind (Festlegung, nicht an Messreihen geprüft). Nur mit künstlichen Dateien getestet (`tests/test_vergleich_methoden.py`).
+
+## Fensterbreite (X8)
+
+Mindestgröße des Hauptfensters mit Windows-Schriften (Segoe UI Variable 10 pt, Skalierung 100 %), vorher → nachher:
+leer 1618×845 → 1277×700, mit Beispielprojekt siehe `tests/test_fenstergroesse.py` (≤ 1280×730). Breite je Reiter:
+NMR 1213 → 1025, CIF 1410 → 907, Molekül 1087 → 1067 px (Höhe 723 → 588); alle übrigen unter 900 px. Andere
+Windows-Skalierungen sind nicht gemessen.
