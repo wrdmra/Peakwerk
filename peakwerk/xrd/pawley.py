@@ -153,30 +153,36 @@ class _Model:
         return t + shift
 
     def solve(self, cell, shift, u, v, w, eta):
-        n, m = len(self.tt), len(self.hkl)
-        a = np.zeros((n, m + self.cheb.shape[1]))
-        a[:, m:] = self.cheb
-        lines = [(self.positions(cell, shift, self.lam), 1.0)]
-        if self.lam2:
-            lines.append((self.positions(cell, shift, self.lam2), 0.5))
-        for pos, rel in lines:
+        """(Modellmatrix, Koeffizienten, Zahl der genutzten Spalten); dünn besetzt, jeder Reflex reicht nur ±CUT·FWHM."""
+        from scipy.sparse import csc_matrix
+
+        n, m, terms = len(self.tt), len(self.hkl), self.cheb.shape[1]
+        rows, cols = [np.tile(np.arange(n), terms)], [np.repeat(np.arange(m, m + terms), n)]
+        vals = [self.cheb.T.ravel()]
+        for lam, rel in ((self.lam, 1.0), (self.lam2, 0.5)):
+            if not lam:
+                continue
+            pos = self.positions(cell, shift, lam)
             th = np.tan(np.radians(np.clip(pos, 0.1, 179) / 2))
             fwhm = np.sqrt(np.maximum(u * th * th + v * th + w, (0.5 * self.step) ** 2))
             lo = np.searchsorted(self.tt, pos - CUT * fwhm)
-            hi = np.searchsorted(self.tt, pos + CUT * fwhm)
-            for j in range(m):
-                if hi[j] > lo[j]:
-                    a[lo[j]:hi[j], j] += rel * _profile(self.tt[lo[j]:hi[j]], pos[j], fwhm[j], eta)
-        aw = a * self.sw[:, None]
-        yw = self.y * self.sw
-        norm = np.linalg.norm(aw, axis=0)
+            count = np.searchsorted(self.tt, pos + CUT * fwhm) - lo
+            j = np.repeat(np.arange(m), count)
+            i = np.arange(len(j)) + np.repeat(lo - np.cumsum(count) + count, count)
+            rows.append(i)
+            cols.append(j)
+            vals.append(rel * _profile(self.tt[i], pos[j], fwhm[j], eta))
+        a = csc_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))), shape=(n, m + terms))
+        an = a.copy()
+        an.data *= self.sw[an.indices]
+        norm = np.sqrt(np.asarray(an.power(2).sum(axis=0)).ravel())
         used = norm > 0
-        an = aw[:, used] / norm[used]
-        g = an.T @ an
+        norm[~used] = 1.0
+        an.data /= np.repeat(norm, np.diff(an.indptr))
+        g = (an.T @ an).toarray()
         # winzige Dämpfung: exakt zusammenfallende Reflexe (z. B. 333/511) teilen sich die Intensität
         g[np.diag_indices_from(g)] += 1e-8
-        coef = np.zeros(a.shape[1])
-        coef[used] = np.linalg.solve(g, an.T @ yw) / norm[used]
+        coef = np.linalg.solve(g, an.T @ (self.y * self.sw)) / norm
         return a, coef, int(used.sum())
 
 

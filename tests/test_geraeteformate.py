@@ -233,3 +233,55 @@ def test_dls_spektrum_ohne_kopf_abgelehnt(tmp_path):
 
     with pytest.raises(ValueError, match="Spektrum"):
         dls.load(_ir_csv(tmp_path / "a.csv"))
+
+
+def _transmission(path, n=1000, y=lambda x: 90 - 40 * np.exp(-((x - 1700) / 30) ** 2)):
+    x = np.linspace(400, 4000, n)
+    path.write_text("\n".join(f"{a:.4f};{b:.4f}".replace(".", ",") for a, b in zip(x, y(x))), encoding="utf-8")
+    return path
+
+
+def test_ir_ohne_kopf_am_inhalt_erkannt(tmp_path):
+    from peakwerk.ir import core as ir
+
+    assert ir.sniff(_transmission(tmp_path / "t.csv"))
+    # Banden nach oben (Raman oder Extinktion) und zu kurze Listen bleiben mehrdeutig
+    assert not ir.sniff(_transmission(tmp_path / "r.csv", y=lambda x: 1 + 90 * np.exp(-((x - 1000) / 9) ** 2)))
+    assert not ir.sniff(_transmission(tmp_path / "k.csv", n=50))
+
+
+def test_uv_tabelle_mit_mehreren_messspalten(tmp_path):
+    from peakwerk.uv import core as uv
+
+    f = tmp_path / "a.txt"
+    f.write_text("Messung vom Montag\nnm\tProbe A\tProbe B\n" + "\n".join(
+        f"{300 + 10 * i}\t0,{i}1\t0,{i}2" for i in range(9)) + "\n\nEnde\n", encoding="utf-8")
+    s = uv.spectra(f)
+    assert [n for n, _, _ in s] == ["Probe A", "Probe B"]
+    assert uv.load(f, "Probe B")[1][3] == 0.32 and uv.load(f)[1][3] == 0.31
+    g = tmp_path / "paare.csv"  # x-Spalte je Messung, ohne Kopf
+    g.write_text("\n".join(f"{500 - i},{i}.5,{500 - i},{i}.7" for i in range(4)), encoding="utf-8")
+    assert [(n, list(y)) for n, _, y in uv.spectra(g)] == [("Spalte 2", [3.5, 2.5, 1.5, 0.5]), ("Spalte 4", [3.7, 2.7, 1.7, 0.7])]
+    g.write_text("500,1\n510,2\n", encoding="utf-8")
+    assert uv.spectra(g) == []
+
+
+def test_hineinziehen_oeffnet_den_richtigen_reiter(tmp_path):
+    """Gerätedateien öffnen unabhängig vom gewählten Reiter richtig, auch von der Startseite."""
+    from PySide6 import QtWidgets
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    from peakwerk.app import MainWindow
+
+    w = MainWindow()
+    files = {"DlsView": _zetasizer(tmp_path / "d.txt"), "IrView": _transmission(tmp_path / "i.csv"), "UvView": tmp_path / "u.csv"}
+    _cary(files["UvView"])
+    for start in ("DlsView", "RamanView", None):
+        for name, f in files.items():
+            if start:
+                w._leave_start()
+                w.tabs.setCurrentWidget(next(v for v in w.views if type(v).__name__ == start))
+            else:
+                w.show_start()
+            w.open_paths([f])
+            assert type(w.tabs.currentWidget()).__name__ == name and w.tabs.currentWidget().path == f.resolve()

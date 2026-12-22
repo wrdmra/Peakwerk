@@ -11,7 +11,7 @@ import numpy as np
 
 from .. import spc
 from ..ir.core import JCAMP_EXT, jcamp_type, read_jcamp
-from ..ms.core import read_spectrum
+from ..ms.core import _cells, read_spectrum
 
 
 SATURATION = 3.0  # Extinktion, ab der weniger als 0,1 % Licht ankommt: Werte nicht mehr verlässlich (Streulicht)
@@ -25,13 +25,14 @@ def _cary_head(head: list[str], unit: list[str]) -> bool:
 
 
 def spectra(path: Path) -> list[tuple[str, np.ndarray, np.ndarray]]:
-    """Alle Spektren einer Cary-WinUV-CSV als (Name, nm aufsteigend, Extinktion); [] bei anderen Dateien. Die Einheit
-    steht in der Kopfzeile, die %T-Erkennung an den Werten entfällt. Am Ende folgt der Methodentext (wird ignoriert)."""
-    if Path(path).suffix.lower() != ".csv":
+    """Alle Spektren einer Textdatei mit mehreren Messspalten als (Name, nm aufsteigend, Extinktion); [] bei nur einem.
+    Cary-WinUV-CSV: Die Einheit steht in der Kopfzeile, die %T-Erkennung an den Werten entfällt. Am Ende folgt der
+    Methodentext (wird ignoriert). Andere Tabellen: ``_table``."""
+    if Path(path).suffix.lower() not in (".csv", ".txt", ".dat", ".asc", ".xy"):
         return []
     rows = list(csv.reader(Path(path).read_text(encoding="cp1252", errors="replace").splitlines()))
     if len(rows) < 3 or not _cary_head(rows[0], rows[1]):
-        return []
+        return _table(path)
     cols: list[list[tuple[float, float]]] = [[] for _ in range(len(rows[1]) // 2)]
     for r in rows[2:]:
         got = False
@@ -56,6 +57,54 @@ def spectra(path: Path) -> list[tuple[str, np.ndarray, np.ndarray]]:
         unit = rows[1][2 * i + 1].strip().lower()
         out.append((name, x, _trans(y / 100) if unit == "%t" else y))
     return out
+
+
+def _float(cell: str) -> float:
+    try:
+        return float(cell)
+    except ValueError:
+        return np.nan
+
+
+def _table(path: Path) -> list[tuple[str, np.ndarray, np.ndarray]]:
+    """Tabelle „x | y1 | y2 …“ oder Paare „x1 | y1 | x2 | y2 …“ mit beliebiger Kopfzeile; [] bei weniger als zwei
+    Messspalten."""
+    raw = Path(path).read_bytes()
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = raw.decode("cp1252", errors="replace")
+    head: list[str] = []
+    rows: list[list[float]] = []
+    for line in text.splitlines():
+        cells = [c.strip() for c in _cells(line)]
+        v = [_float(c) for c in cells]
+        if len(v) >= 3 and np.isfinite(v[0]) and np.isfinite(v[1:]).any():
+            rows.append(v)
+        elif rows:  # nach den Daten folgt nur noch Text
+            break
+        elif len(cells) >= 3:
+            head = cells
+    if len(rows) < 2:
+        return []
+    n = max(map(len, rows))
+    a = np.array([r + [np.nan] * (n - len(r)) for r in rows])
+    both = np.isfinite(a[:, 0]) & np.isfinite(a[:, 2])
+    pairs = n >= 4 and both.any() and np.allclose(a[both, 0], a[both, 2], atol=1.0)  # x-Spalte wiederholt sich
+    out: list[tuple[str, np.ndarray, np.ndarray]] = []
+    for i, j in ([(k, k + 1) for k in range(0, n - 1, 2)] if pairs else [(0, k) for k in range(1, n)]):
+        m = np.isfinite(a[:, i]) & np.isfinite(a[:, j])
+        if m.sum() < 2:
+            continue
+        name = (head[j] if j < len(head) else "") or (head[i] if pairs and i < len(head) else "") or f"Spalte {j + 1}"
+        while name in [k for k, _, _ in out]:
+            name += "*"
+        x, y = a[m, i], a[m, j]
+        if x.max() > 5000 and x.min() > 0:  # cm⁻¹ → nm
+            x = 1e7 / x
+        o = np.argsort(x)
+        out.append((name, x[o], to_absorbance(y[o])))
+    return out if len(out) > 1 else []
 
 
 def default_name(names: list[str]) -> str:

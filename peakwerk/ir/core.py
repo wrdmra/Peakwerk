@@ -57,7 +57,8 @@ def is_opus(path: Path) -> bool:
 
 def sniff(path: Path) -> bool:
     """True für Bruker OPUS (Magic ``0A 0A FE FE``, Endung .0/.1/…/.0000), Thermo/Galactic SPC mit IR-Typ (.spc) und
-    JCAMP-DX mit ``##DATA TYPE=INFRARED …`` (.jdx/.dx/.jcamp). Liest nur den Anfang, wirft nie, CSV/TXT → False."""
+    JCAMP-DX mit ``##DATA TYPE=INFRARED …`` (.jdx/.dx/.jcamp), dazu CSV/TXT, die eindeutig ein Transmissionsspektrum
+    sind (``_transmission``). Wirft nie."""
     try:
         path = Path(path)
         ext = path.suffix.lower()
@@ -67,9 +68,37 @@ def sniff(path: Path) -> bool:
             return spc.method(path) == "ir"
         if ext in JCAMP_EXT:
             return "INFRARED" in jcamp_type(path)
+        if ext in (".csv", ".txt", ".dpt", ".asc", ".dat"):
+            return _transmission(path)
     except Exception:  # noqa: BLE001 - sniff darf nie werfen
         pass
     return False
+
+
+def _transmission(path: Path) -> bool:
+    """Zwei Spalten über den ganzen mittleren IR-Bereich mit gleichmäßiger Schrittweite, die meisten Werte nahe dem
+    Höchstwert (Banden zeigen nach unten).
+    shortcut: Extinktionsspektren ohne Kopf sehen aus wie Raman; sie öffnen weiter im gewählten Reiter."""
+    if path.stat().st_size > 5_000_000:
+        return False
+    from ..ms.core import _cells
+
+    rows = []
+    for line in path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
+        cells = [c for c in _cells(line) if c.strip()]
+        try:
+            rows.append([float(c) for c in cells] if len(cells) == 2 else [])
+        except ValueError:
+            rows.append([])
+        if len(rows) == 60 and not any(rows):  # langer Textkopf: anderes Format
+            return False
+    a = np.array([r for r in rows if r])
+    if len(a) < 500 or len(a) < 0.9 * len(rows) or not np.isfinite(a).all():
+        return False
+    x, y = a.T
+    step = np.abs(np.diff(x))
+    return bool(300 <= x.min() <= 800 and 3500 <= x.max() <= 8000 and np.ptp(step) < 0.05 * np.median(step)
+                and -5 <= y.min() and y.max() <= 150 and np.median(y) > 0.5 * y.max())
 
 
 EDGE_HINT = "Randpunkte mit exakt 0 (Geräteartefakt) verworfen"
