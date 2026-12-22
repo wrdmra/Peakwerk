@@ -521,3 +521,30 @@ richtigen Strukturen unverändert.
 
 - DLS-, UV/Vis- und PL-Werte im Vergleich gleich denen der Einzelauswertung, IR-Bandenlagen gleich `ir.analyze` (`tests/test_vergleich.py`, künstliche Dateien).
 - Lokal mit echten Gerätedateien geprüft (nicht im Repo): 2 DLS (Modus 7,5 / 8,7 nm, D50 8,2 / 8,5 nm wie im Reiter), 2 IR, 9 Cary-Spektren (λmax wie im Reiter; ohne Maximum „–“).
+
+## Monokline Pulverindizierung (V7)
+
+Linienlagen (je 20, Cu Kα) simuliert aus publizierten Zellen: ZrO2 (COD 2108450), Paracetamol (COD 2104364), Aspirin
+(COD 1515581), Saccharose (tests/data/cif/sucrose.cif), CuO (COD 7212242), Diopsid (COD 1000007), Gips (COD 2300258),
+Schwefel (COD 9009891); Messfehler 0,01–0,02° 2θ, je Zelle und Fall 4 Zufallsreihen. Kriterium: Volumen ±1 % und
+b ±0,6 % unter den ersten drei Vorschlägen (Standardeinstellungen, alle Systeme).
+
+| Fremdlinien | Platz 1 | unter den ersten 3 |
+|---|---|---|
+| 0 | 32/32 | 32/32 |
+| 1 | 32/32 | 32/32 |
+| 2 | 32/32 | 32/32 |
+
+Laufzeit je Suche (alle Systeme, im Hintergrundthread) im Mittel 3,4 s, höchstens 4,2 s (Rechner nebenbei belastet). Grenzen: an echten
+monoklinen Messungen ungeprüft; keine triklinen Zellen.
+
+Gegenprobe mit 16 Zufallszellen (P und C, Achsen 5–14 Å, β 92–115°, c-Gleitspiegel, Linien unter 0,08° zusammengefasst):
+richtige Zelle auf Platz 1 bei vollständiger Liste 16/16, 20 % der Linien zufällig weggelassen 16/16, 40 % weggelassen
+15/16, 20 % weggelassen und Nullpunkt um 0,03° verschoben 15/16. Dort stand einmal eine falsche Zelle mit M20 ≥ 20 vorn.
+
+## Berichte bei englischer Oberfläche (V7)
+
+Alle Berichtsarten der Tests (PDF, HTML, CSV) bei englischer Oberfläche erzeugt und nach deutschen Wörtern und
+Umlauten durchsucht: vorher 729 Zeilen mit Treffern (132 verschiedene), nachher 22 (11 verschiedene). Verblieben: Eingaben der Testdaten
+(Probennamen, Pfade, Berichtskopf), einzelne Zeilen aus dem Hauptfenster (Vergleichsdaten), freie
+IR-Hinweise und Bandentexte aus `ir/vendor`. Zahlen stehen in beiden Sprachen mit Dezimalpunkt wie bisher.

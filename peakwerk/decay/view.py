@@ -224,7 +224,7 @@ class DecayView(QtWidgets.QWidget):
             tiles += [("kr", f"{core._sci(kr)} s⁻¹"), ("knr", f"{core._sci(knr)} s⁻¹")]
         self.metrics.set(tiles)
         info = [f"Untergrund {r.bg:.1f}"] + ([] if r.tail else [f"IRF-Verschiebung {r.shift:.3g} {u}"])
-        self.info.setText(" · ".join(info + r.warnings))
+        self.info.setText(" · ".join(map(tr, info + r.warnings)))
         self.line_edit.setText(self.exp_line())
 
     def _sv(self) -> core.SternVolmer | None:
@@ -307,11 +307,11 @@ class DecayView(QtWidgets.QWidget):
         import html
 
         ui.write_pdf(path, self.plot, "".join([
-            f"<h3>Experimentalteil</h3><p>{html.escape(self.exp_line())}</p>" if self.res else "",
+            f"<h3>{tr('Experimentalteil')}</h3><p>{html.escape(self.exp_line())}</p>" if self.res else "",
             f"<p>{html.escape(self.metrics.text())}</p>",
-            f"<p>{html.escape(self.info.text())}</p>",
-            "<h3>Komponenten</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
-        ]), self.path.name if self.path else "Lebensdauer")
+            f"<p>{html.escape(tr(self.info.text()))}</p>",
+            f"<h3>{tr('Komponenten')}</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
+        ]), self.path.name if self.path else tr("Lebensdauer"))
 
     def state(self) -> dict:
         return {"path": str(self.path) if self.path else None, "irf": str(self.irf_path) if self.irf_path else None,

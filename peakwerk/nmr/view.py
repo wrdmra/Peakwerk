@@ -1728,7 +1728,6 @@ class NmrView(QtWidgets.QWidget):
     def write_pdf(self, path: Path) -> None:
         """Bericht für das aktuelle 1D-Spektrum als PDF (A4): Kopfdaten, Spektrum, Zeile für den Experimentalteil,
         Integrale, Multipletts und Peaks."""
-        import datetime
         import html
 
         import pyqtgraph.exporters as ex
@@ -1744,9 +1743,9 @@ class NmrView(QtWidgets.QWidget):
         def table(head: list[str], rows: list[list[str]]) -> str:
             if not rows:
                 return ""
-            th = "".join(f"<th align='left'>{html.escape(h)}</th>" for h in head)
-            tr = "".join("<tr>" + "".join(f"<td>{html.escape(c)}</td>" for c in r) + "</tr>" for r in rows)
-            return f"<table border='1' cellspacing='0' cellpadding='3' width='100%'><tr>{th}</tr>{tr}</table>"
+            th = "".join(f"<th align='left'>{html.escape(tr(h))}</th>" for h in head)
+            body = "".join("<tr>" + "".join(f"<td>{html.escape(tr(c))}</td>" for c in r) + "</tr>" for r in rows)
+            return f"<table border='1' cellspacing='0' cellpadding='3' width='100%'><tr>{th}</tr>{body}</table>"
 
         top = max((abs(p.height) for p in ds.peaks), default=1.0)
         line = self.report.toPlainText() or self.peak_report.toPlainText()
@@ -1754,24 +1753,24 @@ class NmrView(QtWidgets.QWidget):
         sres, smsg = self._struct_result(ds)
         parts = [
             f"<h2>{html.escape(ds.name)}</h2>",
-            f"<p>{html.escape(s.nucleus)}, {s.mhz:.2f} MHz, {html.escape(s.solvent or 'Lösungsmittel unbekannt')}, "
-            f"Pulsprogramm {html.escape(s.pulprog)}<br>" + (f"{html.escape(s.title)}<br>" if s.title else "")
-            + f"Erstellt {datetime.datetime.now():%d.%m.%Y %H:%M} mit Peakwerk</p>",
+            f"<p>{html.escape(s.nucleus)}, {s.mhz:.2f} MHz, {html.escape(s.solvent or tr('Lösungsmittel unbekannt'))}, "
+            f"{tr('Pulsprogramm')} {html.escape(s.pulprog)}<br>" + (f"{html.escape(s.title)}<br>" if s.title else "")
+            + f"{html.escape(ui.created())}</p>",
             "<p><img src='spektrum.png' width='1000'></p>",
-            f"<h3>Experimentalteil</h3><p>{html.escape(line)}</p>" if line else "",
-            "<h3>Integrale</h3>" + table(["von", "bis", "Integral"],
+            f"<h3>{tr('Experimentalteil')}</h3><p>{html.escape(line)}</p>" if line else "",
+            f"<h3>{tr('Integrale')}</h3>" + table(["von", "bis", "Integral"],
                                          [[f"{hi:.3f}", f"{lo:.3f}", self._int_text(raw)] for lo, hi, raw in ds.integrals])
             if ds.integrals else "",
-            "<h3>Multipletts</h3>" + table(["δ", "Typ", "J (Hz)", "H"], [
+            f"<h3>{tr('Multipletts')}</h3>" + table(["δ", "Typ", "J (Hz)", "H"], [
                 [f"{m.center:.3f}" if m.kind != "m" else f"{m.hi:.2f}–{m.lo:.2f}", m.kind,
                  ", ".join(f"{j:.1f}" for j in m.js), "" if m.nh is None else f"{m.nh:.2f}"] for m in ds.mults])
             if ds.mults else "",
-            "<h3>Peaks</h3>" + table(["δ (ppm)", "rel. Höhe"], [[f"{p.ppm:.4f}", f"{p.height / top:.3f}"]
+            f"<h3>{tr('Peaks')}</h3>" + table(["δ (ppm)", "rel. Höhe"], [[f"{p.ppm:.4f}", f"{p.height / top:.3f}"]
                                                               for p in ds.peaks[:200]]) if ds.peaks else "",
-            "<h3>Fragmente</h3>" + table(["Fragment", "Signale (δ)", "Beleg"], [
+            f"<h3>{tr('Fragmente')}</h3>" + table(["Fragment", "Signale (δ)", "Beleg"], [
                 [f.name, ", ".join(f"{ds.mults[i].center:.2f}" for i in f.mult_indices), f.evidence]
                 for f in frags]) if frags else "",
-            f"<h3>Strukturabgleich</h3><p>{html.escape(smsg)}</p>" + table(["Umgebung", "erwartet (ppm)", "gemessen", "passt"], [
+            f"<h3>{tr('Strukturabgleich')}</h3><p>{html.escape(tr(smsg))}</p>" + table(["Umgebung", "erwartet (ppm)", "gemessen", "passt"], [
                 [f"{r.env.label} ({r.env.n}{'H' if r.env.nucleus == '1H' else ' C'})", f"{r.env.lo:.1f}–{r.env.hi:.1f}",
                  "—" if r.ppm is None else f"{r.ppm:.2f}",
                  "passt" if r.ok else "passt nicht" if r.ok is False else ""] for r in (sres.rows if sres else [])]) if smsg else "",

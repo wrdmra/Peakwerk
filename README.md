@@ -198,7 +198,8 @@ Lösungsmittel meist CDCl3; für Ladungen, Metalle und seltene Umgebungen unsich
   IR-Ansicht ein. **Struktur aus der COD laden …:** Suche in der Crystallography Open Database, die CIF-Datei wird im Benutzerdatenordner
   gespeichert und geöffnet. Beide senden nur den eingegebenen Suchtext, und erst auf „Suchen“ (Hinweis im Dialog).
 - **Englische Oberfläche:** Beim Menüpunkt „English interface (after restart)“ umschalten, gilt nach dem Neustart. Menüs, Knöpfe und
-  Beschriftungen sind übersetzt; zur Laufzeit erzeugte Hinweistexte, Auswahllisten und die Kurzhilfe bleiben deutsch.
+  Beschriftungen sind übersetzt, ebenso die PDF-, HTML- und CSV-Berichte (Dezimalpunkt). Teile der zur Laufzeit
+  erzeugten Hinweistexte, Auswahllisten und die Kurzhilfe bleiben deutsch.
 
 ## Sicherungen und Projektkopien
 
@@ -262,7 +263,8 @@ Treffer bleiben im Benutzerdatenordner (`pubchem/`) gespeichert und stehen danac
 2D-Strukturbild (wahlweise mit Atomnummern), Summenformel, molare und monoisotopische Masse, kanonischer SMILES, InChI,
 InChIKey, CID mit Link und CAS-Nummer. Ein Klick auf einen Wert kopiert ihn (lange Werte sind in der Mitte gekürzt, voll im
 Tooltip); das Molekül lässt sich als Molfile speichern. Was als SMILES lesbar ist,
-gilt als SMILES („CO“ ist Methanol). Aus einer SDF wird nur das erste Molekül gelesen.
+gilt als SMILES („CO“ ist Methanol). Enthält eine SDF mehrere Moleküle, stehen alle mit Nummer, Name und Formel
+in der Liste zur Auswahl (bis 500).
 
 **Stoffdaten** (bei PubChem-Treffern, im Hintergrund, 30 Tage gespeichert): Schmelz- und Siedepunkt als Median über die
 Angaben bei Normaldruck mit Anzahl und Spannweite; Angaben mit Zersetzung, Sublimation oder vermindertem Druck zählen nicht
@@ -650,6 +652,8 @@ Tab, `;` oder `,`, auch Dezimalkomma) oder AIA/ANDI-`.cdf` (netCDF-3, ASTM E1947
   und den gespeicherten COD-Dateien, auch als Gemisch bis drei Phasen. Je Phase: Punkte, getroffene starke Linien,
   erklärter Intensitätsanteil, Nullpunktversatz; nicht erklärte Reflexe werden aufgelistet. Keine Gewichtsanteile.
   Treffer lassen sich als Referenz übernehmen oder direkt verfeinern.
+- **Zelle bestimmen …:** Indizierung aus bis zu 20 Reflexen: kubisch, tetragonal, hexagonal, orthorhombisch, monoklin
+  (P/C); keine triklinen Zellen. Monoklin wird nur gesucht, wenn keine höhersymmetrische Zelle mit M20 ≥ 20 passt.
 - **Zelle verfeinern …:** Ganzprofilanpassung ohne Strukturmodell (Pawley) mit Startzelle aus Zellbestimmung,
   Elementarzelle, Referenz- oder beliebiger CIF; Raumgruppe bestimmt Kristallsystem und Auslöschungen. Pseudo-Voigt mit
   Caglioti-Breite, Nullpunkt oder Probenhöhe, Chebyshev-Untergrund, Kα2 (abschaltbar). Ergebnis: Gitterparameter und

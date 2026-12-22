@@ -355,3 +355,21 @@ def test_spaete_pubchem_antwort_ueberschreibt_nichts(tmp_path, monkeypatch):
     v.go.setEnabled(False)
     gate.set()
     assert wait_for(lambda: v.go.isEnabled()) and v.molecule.smiles == "c1ccccc1"
+
+
+def test_sdf_mit_mehreren_molekuelen(tmp_path):
+    app()
+    [a] = core.resolve("CCO")
+    [b] = core.resolve("CC(=O)c1ccccc1")
+    blocks = [core.molblock(a), "Rest\n\n\nkaputt\n", core.molblock(b)]
+    p = tmp_path / "zwei.sdf"
+    p.write_text("$$$$\n".join(blocks) + "$$$$\n")
+    v = view.MolView()
+    v.open_path(p)
+    assert [v.list.item(i).text().split(" · ")[1] for i in range(v.list.count())] == ["C2H6O", "C8H8O"]
+    assert v.list.item(1).text().startswith("3. ") and not v.list.isHidden() and "2" in v.status.text()
+    v.list.setCurrentRow(1)
+    assert v.molecule.formula == "C8H8O"
+    p.write_text(core.molblock(a) + "$$$$\n")
+    v.open_path(p)
+    assert v.list.isHidden() and v.list.count() == 1

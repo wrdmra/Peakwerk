@@ -474,7 +474,7 @@ class RefineDialog(_Dialog):
             self.status.setText(tr("Noch kein Ergebnis."))
             return
         ui.write_pdf(path, self.plot, "".join([
-            "<p>" + "<br>".join(html.escape(line) for line in res["report"].splitlines()) + "</p>",
+            "<p>" + "<br>".join(html.escape(tr(line)) for line in res["report"].splitlines()) + "</p>",
             "".join(f"<p>{html.escape(tr(w))}</p>" for w in res["warnings"]),
             f"<h3>{tr('Reflexe')}</h3>", ui.html_table(self.refl)]),
             self.view.path.name if self.view.path else "PXRD")

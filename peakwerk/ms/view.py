@@ -533,14 +533,14 @@ class MsView(QtWidgets.QWidget):
         line = self.line()
         ea = self.ea_line() if self._ea_found() else ""
         ui.write_pdf(path, self.plot, "".join([
-            f"<h3>Experimentalteil</h3><p>{html.escape(line)}</p>" if line else "",
-            f"<h3>Elementaranalyse</h3><p>{html.escape(ea)}</p>" if ea else "",
-            "<h3>Isotopenmuster (berechnet)</h3>" + ui.html_table(self.iso_t) if self.iso_t.rowCount() else "",
+            f"<h3>{tr('Experimentalteil')}</h3><p>{html.escape(line)}</p>" if line else "",
+            f"<h3>{tr('Elementaranalyse')}</h3><p>{html.escape(ea)}</p>" if ea else "",
+            f"<h3>{tr('Isotopenmuster (berechnet)')}</h3>" + ui.html_table(self.iso_t) if self.iso_t.rowCount() else "",
             f"<h3>Summenformel-Kandidaten ({html.escape(self.elements.text())}, ± {self.tol.value():g} ppm)</h3>"
             + ui.html_table(self.cand_t, 15) if self.cand_t.rowCount() else "",
-            "<h3>Mögliche Fragmente (MS/MS)</h3>" + ui.html_table(self.msms.table) if self.msms.table.rowCount() else "",
-            "<h3>Stärkste Peaks</h3>" + ui.html_table(self.peak_t, 20) if self.peak_t.rowCount() else "",
-        ]), self.path.name if self.path else "Massenspektrometrie")
+            f"<h3>{tr('Mögliche Fragmente (MS/MS)')}</h3>" + ui.html_table(self.msms.table) if self.msms.table.rowCount() else "",
+            f"<h3>{tr('Stärkste Peaks')}</h3>" + ui.html_table(self.peak_t, 20) if self.peak_t.rowCount() else "",
+        ]), self.path.name if self.path else tr("Massenspektrometrie"))
 
     def search(self) -> list[core.Candidate]:
         found = self._found()

@@ -1,6 +1,6 @@
 """Pulverindizierung aus 2θ-Lagen mit reziproken Gitterkoeffizienten.
 
-Kubisch (P/I/F), tetragonal, hexagonal und orthorhombisch; keine monoklinen oder triklinen Zellen.
+Kubisch (P/I/F), tetragonal, hexagonal, orthorhombisch und monoklin (P/C, siehe ``monoclinic``); keine triklinen Zellen.
 M20 nach de Wolff, bei weniger als 20 Linien entsprechend Mn. Fremdlinien werden getrennt gezählt.
 """
 from dataclasses import dataclass
@@ -8,8 +8,8 @@ from itertools import combinations
 from time import perf_counter
 import numpy as np
 
-# shortcut: keine monoklinen/triklinen Zellen; bei Bedarf Suche mit gemischten reziproken Termen nachrüsten.
-SYSTEMS = ("cubic", "tetragonal", "hexagonal", "orthorhombic")
+# shortcut: keine triklinen Zellen; bei Bedarf Dichotomie-Suche mit sechs reziproken Termen nachrüsten.
+SYSTEMS = ("cubic", "tetragonal", "hexagonal", "orthorhombic", "monoclinic")
 SPACEGROUPS = {"P": "P m -3 m", "I": "I m -3 m", "F": "F m -3 m"}
 
 
@@ -167,6 +167,11 @@ def _refine(system, centering, p, q, dq, tt, wavelength, lo, hi, tol, deadline):
         if np.max(abs(new-p)/p)<1e-8:
             p=new; break
         p=new
+    return _result(system, centering, p, coeff, q, dq, tt, wavelength, tol, _cell_from_params(system,p))
+
+
+def _result(system, centering, p, coeff, q, dq, tt, wavelength, tol, cell):
+    """Bewertung einer verfeinerten Zelle nach M20; ``None``, wenn mehr als zwei Linien unerklärt bleiben."""
     calc,_,all_q = _nearest(p,coeff,q)
     angles = np.degrees(2*np.arcsin(np.clip(wavelength*np.sqrt(calc)/2,0,1)))
     indexed = abs(angles-tt)<=tol
@@ -179,7 +184,6 @@ def _refine(system, centering, p, q, dq, tt, wavelength, lo, hi, tol, deadline):
     # eine Zelle mit ausgelassenen Reflexen wird aber nicht gegenüber einer vollständig indizierten bevorzugt.
     mean_error = max(float(np.mean(np.minimum(abs(calc-q),2*dq))),1e-12)
     m20 = float(q[-1]/(2*mean_error*count)*(n/len(q)))
-    cell = _cell_from_params(system,p)
     from .lattice import cell_volume
     volume = cell_volume(*cell)
     warning = "Nicht belastbar (M20 < 10)." if m20<10 else ""
@@ -187,11 +191,30 @@ def _refine(system, centering, p, q, dq, tt, wavelength, lo, hi, tol, deadline):
                        spacegroup=SPACEGROUPS[centering] if system=="cubic" else None)
 
 
+def _add_monoclinic(results, q, dq, tt, wavelength, a_range, tol, deadline, systems):
+    if any(r.m20 >= 20 for r in results):
+        results.warning = " · ".join(filter(None,(results.warning,
+                                                  "Monoklin nicht gesucht: höhersymmetrische Zelle mit M20 ≥ 20.")))
+        return
+    from . import monoclinic
+
+    found, complete = monoclinic.search(q, dq, tt, wavelength, a_range, tol, deadline)
+    if "orthorhombic" in systems:  # β = 90° ist die orthorhombische Zelle
+        found = [r for r in found if abs(r.cell[4]-90) > .15]
+    if not complete:
+        warning = "Monokline Suche abgebrochen (Zeitlimit)."
+        results.warning = " · ".join(filter(None,(results.warning,warning)))
+        for r in found:
+            r.warning = " · ".join(filter(None,(r.warning,warning)))
+    results.extend(found)
+
+
 def autoindex(two_thetas, wavelength, *, systems=SYSTEMS, tol_deg=.05, max_cells=10,
               a_range=(2.,30.), n_peaks=None, time_limit=5.):
-    """Indiziert höchstens die ersten 20 Reflexe; Alternativen nach M20, keine monoklinen/triklinen Zellen.
+    """Indiziert höchstens die ersten 20 Reflexe; Alternativen nach M20, keine triklinen Zellen.
 
-    Die orthorhombische Suche ist zeitbegrenzt; bei Abbruch bleiben abgeschlossene Kandidaten erhalten.
+    Die orthorhombische und die monokline Suche sind zeitbegrenzt; bei Abbruch bleiben abgeschlossene Kandidaten
+    erhalten. Monoklin (Grenze ``3·time_limit``) läuft nur, wenn keine höhersymmetrische Zelle mit M20 ≥ 20 passt.
     Zentrierungen P/I/F nur für kubische Zellen. Keine Anpassung des 2θ-Nullpunkts.
     """
     tt = np.asarray(two_thetas,float)
@@ -214,7 +237,10 @@ def autoindex(two_thetas, wavelength, *, systems=SYSTEMS, tol_deg=.05, max_cells
     dq = 2*np.sin(np.radians(tt))/wavelength**2*np.radians(tol_deg)
     dq = np.maximum(dq,1e-10)
     results = IndexResults()
-    for system in dict.fromkeys(systems):
+    for system in sorted(dict.fromkeys(systems), key=SYSTEMS.index):
+        if system == "monoclinic":
+            _add_monoclinic(results, q, dq, tt, wavelength, a_range, tol_deg, perf_counter()+3*time_limit, systems)
+            continue
         deadline = perf_counter()+time_limit if system=="orthorhombic" else float("inf")
         # Für die orthorhombische Suche Zeit für die abschließende Anpassung reservieren.
         screening_deadline = perf_counter()+time_limit*.65 if system=="orthorhombic" else deadline

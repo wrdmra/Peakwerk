@@ -603,7 +603,6 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
 
     def write_pdf(self, path: Path) -> None:
         """PDF-Bericht (A4): Spektrum, Experimentalzeile, Gruppen, Peaks, Hinweise."""
-        import datetime
         import html
 
         import pyqtgraph.exporters as ex
@@ -614,22 +613,22 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
         doc.addResource(QtGui.QTextDocument.ResourceType.ImageResource, QtCore.QUrl("spektrum.png"), e.export(toBytes=True))
 
         def table(head: list[str], rows: list[list[str]]) -> str:
-            th = "".join(f"<th align='left'>{html.escape(h)}</th>" for h in head)
-            tr = "".join("<tr>" + "".join(f"<td>{html.escape(c)}</td>" for c in r) + "</tr>" for r in rows)
-            return f"<table border='1' cellspacing='0' cellpadding='3' width='100%'><tr>{th}</tr>{tr}</table>"
+            th = "".join(f"<th align='left'>{html.escape(translate(h))}</th>" for h in head)
+            body = "".join("<tr>" + "".join(f"<td>{html.escape(translate(c))}</td>" for c in r) + "</tr>" for r in rows)
+            return f"<table border='1' cellspacing='0' cellpadding='3' width='100%'><tr>{th}</tr>{body}</table>"
 
         g = [[self.groups.item(r, c).text() for c in range(3)] for r in range(self.groups.rowCount())]
-        notes = [html.escape(n) for n in (self.res or {}).get("absent", []) + (self.res or {}).get("notes", [])]
+        notes = [html.escape(translate(n)) for n in (self.res or {}).get("absent", []) + (self.res or {}).get("notes", [])]
         doc.setHtml("".join([
             f"<h2>{html.escape(self.path.name if self.path else 'IR')}</h2>",
-            f"<p>Erstellt {datetime.datetime.now():%d.%m.%Y %H:%M} mit Peakwerk</p>",
+            f"<p>{html.escape(ui.created())}</p>",
             "<p><img src='spektrum.png' width='1000'></p>",
-            f"<h3>Experimentalteil</h3><p>{html.escape(self.exp_line())}</p>" if self.res else "",
-            "<h3>Funktionelle Gruppen</h3>" + table(["Gruppe", "p", "Belegbanden (cm⁻¹)"], g) if g else "",
-            f"<h3>Strukturabgleich ({html.escape(self.smiles.text())})</h3><p>{html.escape(self.struct_msg.text())}</p>"
+            f"<h3>{translate('Experimentalteil')}</h3><p>{html.escape(self.exp_line())}</p>" if self.res else "",
+            f"<h3>{translate('Funktionelle Gruppen')}</h3>" + table(["Gruppe", "p", "Belegbanden (cm⁻¹)"], g) if g else "",
+            f"<h3>{translate('Strukturabgleich')} ({html.escape(self.smiles.text())})</h3><p>{html.escape(translate(self.struct_msg.text()))}</p>"
             + table(["Gruppe", "Art", "Abgleich"], self.struct_rows) if self.struct_rows else "",
-            "<h3>Peaks</h3>" + table(["cm⁻¹", "Int.", "Form", "Zuordnung"], self._rows()) if self.peaks.rowCount() else "",
-            "<h3>Hinweise</h3><ul>" + "".join(f"<li>{n}</li>" for n in notes) + "</ul>" if notes else "",
+            f"<h3>{translate('Peaks')}</h3>" + table(["cm⁻¹", "Int.", "Form", "Zuordnung"], self._rows()) if self.peaks.rowCount() else "",
+            f"<h3>{translate('Hinweise')}</h3><ul>" + "".join(f"<li>{n}</li>" for n in notes) + "</ul>" if notes else "",
         ]))
         ui.save_pdf(doc, path)
 

@@ -475,18 +475,35 @@ class MolView(QtWidgets.QWidget):
             self.open_path(Path(name))
 
     def open_path(self, path) -> None:
-        # shortcut: aus einer SDF nur das erste Molekül; mehrere Einträge zur Auswahl bei Bedarf nachrüsten
+        """Molfile oder SDF; bei mehreren Einträgen steht jeder mit Nummer in der Trefferliste."""
         try:
             text = Path(path).read_bytes().decode("utf-8", errors="replace")
-            m = core.parse_local(text.split("$$$$")[0], "molfile")
-        except (OSError, ValueError) as e:
+        except OSError as e:
             self.status.setText(f"{Path(path).name}: {tr(str(e))}")
             return
-        if not m.name:
-            m.name = Path(path).stem
+        records = [b for b in re.split(r"^\$\$\$\$[^\n]*\n?", text, flags=re.M) if b.strip()] or [text]
+        found, error = [], ValueError("Molfile nicht lesbar.")
+        # shortcut: höchstens 500 Einträge (Liste und Strukturprüfung laufen im Oberflächenfaden), bei Bedarf seitenweise
+        for number, block in enumerate(records[:500], 1):
+            try:
+                m = core.parse_local(block, "molfile")
+            except ValueError as e:
+                error = e
+                continue
+            if not m.name:
+                m.name = Path(path).stem if len(records) == 1 else tr(f"Molekül {number}")
+            found.append((number, m))
+        if not found:
+            self.status.setText(f"{Path(path).name}: {tr(str(error))}")
+            return
         self.path = Path(path)
-        self.query.setText(m.smiles)
-        self._resolved(Path(path).name, [m])
+        self.query.setText(found[0][1].smiles)
+        self._resolved(Path(path).name, [m for _, m in found])
+        if len(records) > 1:
+            for row, (number, _) in enumerate(found):
+                item = self.list.item(row)
+                item.setText(f"{number}. {item.text()}")
+            self.status.setText(tr(f"{len(found)} von {len(records)} Molekülen gelesen – Auswahl in der Liste."))
 
     # Projektdatei
     def state(self) -> dict:

@@ -13,6 +13,7 @@ import hashlib
 import html
 import json
 import re
+import sys
 from collections.abc import Callable
 from pathlib import Path
 
@@ -250,20 +251,26 @@ def _unmatched(a: list[float], b: list[float], tol: float) -> list[float]:
     return [x for x in a if all(abs(x - y) > tol for y in b)]
 
 
+def tr(text: str) -> str:
+    """Übersetzen nur, wenn die Oberfläche geladen ist: die Stapelauswertung bleibt ohne Qt (dort deutsch)."""
+    i18n = sys.modules.get(f"{__package__}.i18n")
+    return i18n.tr(text) if i18n else text
+
+
 def line(m: str, r: dict) -> str:
     """Kurzfassung eines UV-, Thermo- oder PXRD-Ergebnisses für Tabelle, Bericht und Vorschau."""
     if m == "uv":
-        gap = f"; Kante {r['gap']:.2f} eV" if r["gap"] else ""
-        return "λmax " + (", ".join(f"{nm:.0f}" for nm, _ in r["bands"]) or "keine") + " nm" + gap
+        gap = tr(f"; Kante {r['gap']:.2f} eV") if r["gap"] else ""
+        return "λmax " + (", ".join(f"{nm:.0f}" for nm, _ in r["bands"]) or tr("keine")) + " nm" + gap
     if m == "thermal" and r["kind"] == "TGA":
         td5 = f"Td5 {r['td5']:.0f} °C; " if r["td5"] else ""
-        return (f"TGA: {td5}" + ", ".join(f"−{s[4]:.1f} % bei {s[3]:.0f} °C" for s in r["steps"])
-                + f"; Rest {r['residue']:.1f} % bei {r['t_end']:.0f} °C")
+        return (f"TGA: {td5}" + ", ".join(tr(f"−{s[4]:.1f} % bei {s[3]:.0f} °C") for s in r["steps"])
+                + tr(f"; Rest {r['residue']:.1f} % bei {r['t_end']:.0f} °C"))
     if m == "thermal":
-        return "DSC: " + (", ".join(f"{'endo' if e[0] == 'endo' else 'exo'} {e[2]:.1f} °C" for e in r["events"]) or "keine")
+        return "DSC: " + (", ".join(f"{'endo' if e[0] == 'endo' else 'exo'} {e[2]:.1f} °C" for e in r["events"]) or tr("keine"))
     if m == "xrd":
         top = sorted(r["reflexes"], key=lambda q: -q[2])[:8]
-        return f"{len(r['reflexes'])} Reflexe, stärkste 2θ: " + ", ".join(f"{q[0]:.2f}°" for q in top)
+        return tr(f"{len(r['reflexes'])} Reflexe, stärkste 2θ: ") + ", ".join(f"{q[0]:.2f}°" for q in top)
     return ""
 
 
@@ -285,16 +292,16 @@ def checks(series: dict, sample: dict) -> list[str]:
     """Offene Prüfungen einer Probe: fehlende/fehlerhafte Messungen, Hinweise, Abweichungen von der Referenz."""
     out = [sample["note"]] if sample.get("note") else []
     if sample.get("excluded"):
-        return out + ["ausgenommen"]
+        return out + [tr("ausgenommen")]
     for m in active(series):
         st = sample.get("status", {}).get(m)
         if st is None:
-            out.append(f"{LABELS[m]}: " + ("noch nicht ausgewertet" if sample["files"].get(m) else "fehlt"))
+            out.append(f"{LABELS[m]}: " + tr("noch nicht ausgewertet" if sample["files"].get(m) else "fehlt"))
         elif st != "ok":
-            out.append(f"{LABELS[m]}: {st}")
+            out.append(f"{LABELS[m]}: {tr(st)}")
     for name, _value, _half, _unit, note in sample.get("results", {}).get("chrom", {}).get("content") or []:
         if note:
-            out.append(f"HPLC/GC: {name} {note}")
+            out.append(f"HPLC/GC: {name} {tr(note)}")
     ref = _reference(series)
     if ref is None or ref is sample:
         return out
@@ -303,37 +310,37 @@ def checks(series: dict, sample: dict) -> list[str]:
         extra = [x for x, *_ in b["nmr"]["signals"] if all(abs(x - y) > SHIFT_TOL for y, *_ in a["nmr"]["signals"])]
         lost = [y for y, *_ in a["nmr"]["signals"] if all(abs(x - y) > SHIFT_TOL for x, *_ in b["nmr"]["signals"])]
         if extra:
-            out.append("¹H: zusätzliche Signale " + ", ".join(f"{x:.2f}" for x in extra) + " ppm")
+            out.append(tr("¹H: zusätzliche Signale " + ", ".join(f"{x:.2f}" for x in extra) + " ppm"))
         if lost:
-            out.append("¹H: fehlende Signale " + ", ".join(f"{x:.2f}" for x in lost) + " ppm")
+            out.append(tr("¹H: fehlende Signale " + ", ".join(f"{x:.2f}" for x in lost) + " ppm"))
     if "ir" in a and "ir" in b:
         ga, gb = {g for g, _ in a["ir"]["groups"]}, {g for g, _ in b["ir"]["groups"]}
         if gb - ga:
-            out.append("IR: zusätzlich " + ", ".join(sorted(gb - ga)))
+            out.append(tr("IR: zusätzlich " + ", ".join(map(tr, sorted(gb - ga)))))
         if ga - gb:
-            out.append("IR: fehlt " + ", ".join(sorted(ga - gb)))
+            out.append(tr("IR: fehlt " + ", ".join(map(tr, sorted(ga - gb)))))
     if "chrom" in a and "chrom" in b:
         new = [(rt, pct) for rt, pct in b["chrom"]["peaks"]
                if pct >= PCT_TOL and all(abs(rt - r) > RT_TOL for r, _ in a["chrom"]["peaks"])]
         if new:
-            out.append("HPLC/GC: neue Peaks " + ", ".join(f"{rt:.2f} min ({pct:.1f} %)" for rt, pct in new))
+            out.append(tr("HPLC/GC: neue Peaks " + ", ".join(f"{rt:.2f} min ({pct:.1f} %)" for rt, pct in new)))
         if a["chrom"]["main"] and b["chrom"]["main"] and abs(a["chrom"]["main"][1] - b["chrom"]["main"][1]) >= PCT_TOL:
-            out.append(f"HPLC/GC: Hauptpeak {b['chrom']['main'][1]:.1f} % statt {a['chrom']['main'][1]:.1f} %")
+            out.append(tr(f"HPLC/GC: Hauptpeak {b['chrom']['main'][1]:.1f} % statt {a['chrom']['main'][1]:.1f} %"))
     if "uv" in a and "uv" in b:
         pa, pb = [x for x, _ in a["uv"]["bands"]], [x for x, _ in b["uv"]["bands"]]
         if extra := _unmatched(pb, pa, UV_TOL):
-            out.append("UV/Vis: zusätzliche Banden " + ", ".join(f"{x:.0f}" for x in extra) + " nm")
+            out.append(tr("UV/Vis: zusätzliche Banden " + ", ".join(f"{x:.0f}" for x in extra) + " nm"))
         if lost := _unmatched(pa, pb, UV_TOL):
-            out.append("UV/Vis: fehlende Banden " + ", ".join(f"{x:.0f}" for x in lost) + " nm")
+            out.append(tr("UV/Vis: fehlende Banden " + ", ".join(f"{x:.0f}" for x in lost) + " nm"))
     if "thermal" in a and "thermal" in b:
         out += _thermal_checks(a["thermal"], b["thermal"])
     if "xrd" in a and "xrd" in b:
         ra = [x for x, _, rel, _ in a["xrd"]["reflexes"] if rel >= XRD_REL]
         rb = [x for x, _, rel, _ in b["xrd"]["reflexes"] if rel >= XRD_REL]
         if extra := _unmatched(rb, ra, TT_TOL):
-            out.append("PXRD: zusätzliche Reflexe " + ", ".join(f"{x:.2f}" for x in extra) + "° 2θ")
+            out.append(tr("PXRD: zusätzliche Reflexe " + ", ".join(f"{x:.2f}" for x in extra) + "° 2θ"))
         if lost := _unmatched(ra, rb, TT_TOL):
-            out.append("PXRD: fehlende Reflexe " + ", ".join(f"{x:.2f}" for x in lost) + "° 2θ")
+            out.append(tr("PXRD: fehlende Reflexe " + ", ".join(f"{x:.2f}" for x in lost) + "° 2θ"))
     return out
 
 
@@ -344,21 +351,21 @@ def _thermal_checks(a: dict, b: dict) -> list[str]:
     if a["kind"] == "TGA":  # Stufen über die Temperatur des DTG-Maximums zuordnen
         sa, sb = {x[3]: x[4] for x in a["steps"]}, {x[3]: x[4] for x in b["steps"]}
         if extra := _unmatched(list(sb), list(sa), T_TOL):
-            out.append("TGA: zusätzliche Stufen bei " + ", ".join(f"{x:.0f}" for x in extra) + " °C")
+            out.append(tr("TGA: zusätzliche Stufen bei " + ", ".join(f"{x:.0f}" for x in extra) + " °C"))
         if lost := _unmatched(list(sa), list(sb), T_TOL):
-            out.append("TGA: fehlende Stufen bei " + ", ".join(f"{x:.0f}" for x in lost) + " °C")
+            out.append(tr("TGA: fehlende Stufen bei " + ", ".join(f"{x:.0f}" for x in lost) + " °C"))
         for t, loss in sa.items():
             near = [(abs(t - u), v) for u, v in sb.items() if abs(t - u) <= T_TOL]
             if near and abs(min(near)[1] - loss) >= LOSS_TOL:
-                out.append(f"TGA: Stufe {t:.0f} °C verliert {min(near)[1]:.1f} % statt {loss:.1f} %")
+                out.append(tr(f"TGA: Stufe {t:.0f} °C verliert {min(near)[1]:.1f} % statt {loss:.1f} %"))
     else:
         pa, pb = [(e[0], e[2]) for e in a["events"]], [(e[0], e[2]) for e in b["events"]]
         for k, label in (("endo", "endotherme"), ("exo", "exotherme")):
             ta, tb = [t for kk, t in pa if kk == k], [t for kk, t in pb if kk == k]
             if extra := _unmatched(tb, ta, T_TOL):
-                out.append(f"DSC: zusätzliche {label} Signale " + ", ".join(f"{x:.0f}" for x in extra) + " °C")
+                out.append(tr(f"DSC: zusätzliche {label} Signale " + ", ".join(f"{x:.0f}" for x in extra) + " °C"))
             if lost := _unmatched(ta, tb, T_TOL):
-                out.append(f"DSC: fehlende {label} Signale " + ", ".join(f"{x:.0f}" for x in lost) + " °C")
+                out.append(tr(f"DSC: fehlende {label} Signale " + ", ".join(f"{x:.0f}" for x in lost) + " °C"))
     return out
 
 
@@ -483,36 +490,37 @@ FILES_HEAD = ["Probe", "Methode", "Datei", "Bytes", "SHA-256 (gekürzt)", "Progr
 def _csv(path: Path, head: list[str], rows: list[list[str]]) -> None:
     with open(path, "w", newline="", encoding="utf-8-sig") as f:
         w = csv.writer(f, delimiter=";")
-        w.writerow(head)
-        w.writerows([[("'" + c) if c.startswith(("=", "+", "-", "@")) else c for c in map(str, r)] for r in rows])
+        w.writerow([tr(c) for c in head])
+        w.writerows([[("'" + c) if c.startswith(("=", "+", "-", "@")) else c for c in (tr(str(v)) for v in r)] for r in rows])
 
 
 def sample_report(series: dict, sample: dict, include_head=False) -> str:
     esc = html.escape
     r = sample.get("results", {})
     body = [f"<h2>{esc(sample['name'])}</h2>",
-            f"<p>Referenz der Reihe: {esc(series.get('reference') or 'keine')}. Programm Peakwerk {__version__}.</p>"]
+            "<p>" + esc(tr(f"Referenz der Reihe: {series.get('reference') or tr('keine')}. Programm Peakwerk {__version__}.")) + "</p>"]
     if sample.get("excluded"):
-        body.append("<p><b>Von der Auswertung der Reihe ausgenommen.</b></p>")
+        body.append(f"<p><b>{tr('Von der Auswertung der Reihe ausgenommen.')}</b></p>")
     for m in active(series):
         st = sample.get("status", {}).get(m, "nicht ausgewertet" if sample["files"].get(m) else "fehlt")
-        body.append(f"<h3>{LABELS[m]}</h3><p>Datei: {esc(sample['files'].get(m) or '—')} · Status: {esc(st)}</p>")
+        body.append(f"<h3>{LABELS[m]}</h3><p>{tr('Datei')}: {esc(sample['files'].get(m) or '—')} · Status: {esc(tr(st))}</p>")
         if m == "nmr" and "nmr" in r:
             body.append(f"<p>{esc(r['nmr']['line'])}</p>")
         elif m == "ir" and "ir" in r:
-            body.append("<p>Gruppen (p ≥ 0,5): " + esc(", ".join(f"{g} ({p:.2f})" for g, p in r["ir"]["groups"]) or "keine")
-                        + "<br>Stärkste Banden: " + esc(", ".join(map(str, r["ir"]["bands"]))) + " cm⁻¹</p>")
+            body.append(f"<p>{tr('Gruppen (p ≥ 0,5)')}: " + esc(", ".join(f"{tr(g)} ({p:.2f})" for g, p in r["ir"]["groups"]) or tr("keine"))
+                        + f"<br>{tr('Stärkste Banden')}: " + esc(", ".join(map(str, r["ir"]["bands"]))) + " cm⁻¹</p>")
         elif m == "chrom" and "chrom" in r:
             body.append("<p>" + esc(", ".join(f"{rt:.2f} min {pct:.1f} %" for rt, pct in r["chrom"]["peaks"])) + "</p>")
             if r["chrom"].get("content"):
-                body.append(f"<p>Gehalt (95 %): {esc(content_text(r['chrom']))}</p>")
+                body.append(f"<p>{tr('Gehalt (95 %)')}: {esc(content_text(r['chrom']))}</p>")
         elif m in r:
             body.append(f"<p>{esc(line(m, r[m]))}</p>")
-        body.append(f"<p><small>Parameter: {esc(json.dumps(template_for(series, sample).get(m, {}), ensure_ascii=False))}</small></p>")
+        body.append(f"<p><small>{tr('Parameter')}: {esc(json.dumps(template_for(series, sample).get(m, {}), ensure_ascii=False))}</small></p>")
     if dev := deviations(series, sample):
-        body.append(f"<p><b>Einstellung weicht von der Reihe ab:</b> {esc(', '.join(dev))}</p>")
-    body.append("<h3>Offene Prüfungen</h3><ul>" + "".join(f"<li>{esc(c)}</li>" for c in checks(series, sample))
-                + "</ul>" if checks(series, sample) else "<h3>Offene Prüfungen</h3><p>keine</p>")
+        body.append(f"<p><b>{tr('Einstellung weicht von der Reihe ab')}:</b> {esc(', '.join(dev))}</p>")
+    title = f"<h3>{tr('Offene Prüfungen')}</h3>"
+    body.append(title + "<ul>" + "".join(f"<li>{esc(c)}</li>" for c in checks(series, sample)) + "</ul>"
+                if checks(series, sample) else title + f"<p>{tr('keine')}</p>")
     if include_head:
         from . import reporthead
         import base64

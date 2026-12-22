@@ -327,23 +327,22 @@ class CifView(QtWidgets.QWidget):
         if p.s is None or not p._vis.any():
             return ""
         subject = self.label.text().strip() or core.formula(self.d) or self.path.stem
-        title = "Kristallpackung" if self.packing.isChecked() else "Kristallstruktur"
-        parts = [f"{title} von {subject}."]
+        parts = [tr(f"Kristallpackung von {subject}.") if self.packing.isChecked() else tr(f"Kristallstruktur von {subject}.")]
         if self.packing.isChecked():
-            parts.append(f"Ausschnitt mit {' × '.join(map(str, p.counts))} Elementarzellen.")
+            parts.append(tr(f"Ausschnitt mit {' × '.join(map(str, p.counts))} Elementarzellen."))
         if p.ellipsoids:
             if p.s.aniso[p._vis].any():
-                parts.append(f"Die Auslenkungsellipsoide zeigen eine Aufenthaltswahrscheinlichkeit von {p.PROBABILITIES[p.style]} %.")
+                parts.append(tr(f"Die Auslenkungsellipsoide zeigen eine Aufenthaltswahrscheinlichkeit von {p.PROBABILITIES[p.style]} %."))
             if (~p.s.aniso[p._vis]).any():
-                parts.append("Isotrop verfeinerte Atome sind als Kugeln dargestellt.")
+                parts.append(tr("Isotrop verfeinerte Atome sind als Kugeln dargestellt."))
         else:
-            parts.append(f"Darstellung im Modell „{p.style}“.")
+            parts.append(tr(f"Darstellung im Modell „{p.style}“."))
         if "H" in p.s.elements and not any(p.s.elements[i] == "H" for i in p._atoms):
-            parts.append("Wasserstoffatome sind ausgeblendet.")
+            parts.append(tr("Wasserstoffatome sind ausgeblendet."))
         if p.fragment is not None or p.atom_filter:
-            parts.append("Die Ansicht zeigt eine Auswahl der Atome.")
+            parts.append(tr("Die Ansicht zeigt eine Auswahl der Atome."))
         if p.hb_item.xData is not None and len(p.hb_item.xData):
-            parts.append("Blau gestrichelte Linien markieren mögliche Wasserstoffbrücken.")
+            parts.append(tr("Blau gestrichelte Linien markieren mögliche Wasserstoffbrücken."))
         return " ".join(parts)
 
     def _show_caption(self):
@@ -680,11 +679,11 @@ class CifView(QtWidgets.QWidget):
             return
         _fill(self.table, [list(r) for r in core.table(self.d)])
         info = [x for x in (self.d.get("symmetry_note"), self.formula_check(), *core.checks(self.d)) if x]
-        self.info.setText("; ".join(info) + ("." if info else ""))
+        self.info.setText("; ".join(map(tr, info)) + ("." if info else ""))
         self.text.setText(self.exp_line())
         q = checks.report(self.d, self.lps, self.struct, *self._geometry)
         levels = (marked("OK", "ok"), marked("Prüfen", "warn"), marked("Auffällig", "bad"))
-        _fill(self.quality_table, [[name, value, f"{levels[lv]} · {hint}"] for name, value, lv, hint in q])
+        _fill(self.quality_table, [[tr(name), value, f"{tr(levels[lv])} · {tr(hint)}"] for name, value, lv, hint in q])
         colours = (("#d5f5e3", "#1e5631", "gut"), ("#fdebd0", "#5a3a00", "prüfen"), ("#fadbd8", "#7b1d16", "auffällig"))
         for r, (*_x, lv, _h) in enumerate(q):
             bg, fg, word = colours[lv]
@@ -704,22 +703,23 @@ class CifView(QtWidgets.QWidget):
 
         ui.write_pdf(path, self.plot if self.struct else None, "".join([
             f"<p><i>{html.escape(self.figure_caption())}</i></p>",
-            f"<h3>Experimentalteil</h3><p>{html.escape(self.exp_line())}</p>",
-            f"<p>{html.escape(self.info.text())}</p>" if self.info.text() else "",
-            "<h3>Kristalldaten</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
-            "<h3>Lokale Plausibilitätsprüfung</h3><p>Geometrie des angezeigten Modells. "
-            "Besetzungen und Ellipsoide einschließlich Nebenlagen. Kein offizieller checkCIF-Bericht.</p>"
+            f"<h3>{tr('Experimentalteil')}</h3><p>{html.escape(self.exp_line())}</p>",
+            f"<p>{html.escape(tr(self.info.text()))}</p>" if self.info.text() else "",
+            f"<h3>{tr('Kristalldaten')}</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
+            f"<h3>{tr('Lokale Plausibilitätsprüfung')}</h3><p>"
+            + tr("Geometrie des angezeigten Modells. Besetzungen und Ellipsoide einschließlich Nebenlagen. "
+                 "Kein offizieller checkCIF-Bericht.") + "</p>"
             + ui.html_table(self.quality_table) if self.quality_table.rowCount() else "",
             self.comparison.report(),
-            "<h3>Q-Peaks (Bruchkoordinaten)</h3>" + ui.html_table(self.peak_table) if self.peak_table.rowCount() else "",
-            "<h3>Bindungslängen (ohne H)</h3>" + ui.html_table(self.bond_table) if self.bond_table.rowCount() else "",
-            "<h3>Wasserstoffbrücken</h3>" + ui.html_table(self.hb_table) if self.hb_table.rowCount() else "",
-            f"<h3>Geometrische Kontaktvorschläge ({html.escape(self.pack_info.text() or 'Struktur ohne Packung')})</h3>"
+            f"<h3>{tr('Q-Peaks (Bruchkoordinaten)')}</h3>" + ui.html_table(self.peak_table) if self.peak_table.rowCount() else "",
+            f"<h3>{tr('Bindungslängen (ohne H)')}</h3>" + ui.html_table(self.bond_table) if self.bond_table.rowCount() else "",
+            f"<h3>{tr('Wasserstoffbrücken')}</h3>" + ui.html_table(self.hb_table) if self.hb_table.rowCount() else "",
+            f"<h3>{tr('Geometrische Kontaktvorschläge')} ({html.escape(tr(self.pack_info.text() or 'Struktur ohne Packung'))})</h3>"
             + ui.html_table(self.neighbor_table, len(self.neighbors)) if self.neighbors else "",
-            "<h3>Ringe</h3>" + ui.html_table(self.ring_table) if self.ring_table.rowCount() else "",
-            "<h3>Mögliche π–π-Kontakte (Geometrie)</h3>" + ui.html_table(self.contact_table) if self.contact_table.rowCount() else "",
-            "<h3>Messungen</h3>" + ui.html_table(self.measure_table) if self.measure_table.rowCount() else "",
-        ]), self.path.name if self.path else "Kristallstruktur")
+            f"<h3>{tr('Ringe')}</h3>" + ui.html_table(self.ring_table) if self.ring_table.rowCount() else "",
+            f"<h3>{tr('Mögliche π–π-Kontakte (Geometrie)')}</h3>" + ui.html_table(self.contact_table) if self.contact_table.rowCount() else "",
+            f"<h3>{tr('Messungen')}</h3>" + ui.html_table(self.measure_table) if self.measure_table.rowCount() else "",
+        ]), self.path.name if self.path else tr("Kristallstruktur"))
 
     def state(self) -> dict:
         return {"path": str(self.path) if self.path else None, "label": self.label.text(),

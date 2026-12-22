@@ -393,9 +393,9 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
             if shift:
                 tiles.append(("Mittlere Verschiebung", f"{np.mean(shift):+.3f}°"))
             if miss:
-                out.append(f"Fehlen gegenüber der Referenz: {', '.join(miss)}°")
+                out.append(tr(f"Fehlen gegenüber der Referenz: {', '.join(miss)}°"))
             if self.extra:
-                out.append(f"Nicht in der Referenz (Fremdphase?): {', '.join(f'{e.two_theta:.2f}' for e in self.extra)}°")
+                out.append(tr(f"Nicht in der Referenz (Fremdphase?): {', '.join(f'{e.two_theta:.2f}' for e in self.extra)}°"))
         self.metrics.set(tiles)
         return " · ".join(out)
 
@@ -406,10 +406,10 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
         import html
 
         ui.write_pdf(path, self.plot, "".join([
-            f"<h3>Experimentalteil</h3><p>{html.escape(self.exp_line())}</p>" if self.refl else "",
+            f"<h3>{tr('Experimentalteil')}</h3><p>{html.escape(self.exp_line())}</p>" if self.refl else "",
             f"<p>{html.escape(self.metrics.text())}. {html.escape(self._summary())}</p>" if self.refl else "",
-            f"<p>Referenz: {html.escape(self.ref_path.name)}</p>" if self.ref_path else "",
-            "<h3>Reflexe</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
+            f"<p>{tr('Referenz')}: {html.escape(self.ref_path.name)}</p>" if self.ref_path else "",
+            f"<h3>{tr('Reflexe')}</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
         ]), self.path.name if self.path else "PXRD")
 
     # ------------------------------------------------------------ Sitzung
