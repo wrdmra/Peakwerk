@@ -242,6 +242,7 @@ class MainWindow(QtWidgets.QMainWindow):
                      ).setShortcutContext(QtCore.Qt.ShortcutContext.ApplicationShortcut)
         pr.addAction("Messreihe (mehrere Proben) …", self.series_dialog)
         pr.addAction("Proben vergleichen (DLS, UV/Vis, IR, Fluoreszenz) …", self.compare_samples)
+        pr.addAction("Nanopartikel-Blatt …", self.nanoparticle_sheet)
         pr.addAction("Ansatzrechner …", lambda: self._tool("ansatz_dialog"))
         pr.addAction("Substanzdatenbank und Fremdsignale …", self.substances, QtGui.QKeySequence("Ctrl+Shift+D"))
         wz = m.addMenu("Werkzeuge")
@@ -304,6 +305,8 @@ class MainWindow(QtWidgets.QMainWindow):
         i18n.translate_tree(self)  # englische Oberfläche, falls gewählt (nur beim Start)
         self.vergleich: dict[str, dict] = {}  # „Proben vergleichen“ je Methode, Teil der Sitzung
         self._vergleich_dialog = None
+        self.blatt: dict = {}  # Nanopartikel-Blatt: Quellen und Auswahl, Teil der Sitzung
+        self._blatt_dialog = None
         self._temp_noted = False
         self._saved = self._state()  # leeres Fenster gilt als unverändert
         self._backup: Path | None = None
@@ -716,6 +719,10 @@ class MainWindow(QtWidgets.QMainWindow):
             self._vergleich_dialog.close()
             self._vergleich_dialog.deleteLater()
             self._vergleich_dialog = None
+        if self._blatt_dialog:
+            self._blatt_dialog.close()
+            self._blatt_dialog.deleteLater()
+            self._blatt_dialog = None
         try:
             errors = session.load(self, p, *choices)
         except Exception as e:
@@ -1632,6 +1639,15 @@ class MainWindow(QtWidgets.QMainWindow):
         dlg = self._compare_window()
         dlg.show()
         dlg.raise_()
+
+    def nanoparticle_sheet(self) -> None:
+        if self._blatt_dialog is None:
+            from .blatt_view import SheetDialog
+
+            self._blatt_dialog = SheetDialog(self)
+            i18n.translate_tree(self._blatt_dialog)
+        self._blatt_dialog.show()
+        self._blatt_dialog.raise_()
 
     def show_help(self) -> None:
         """Kurzhilfe der aktiven Methode (F1)."""

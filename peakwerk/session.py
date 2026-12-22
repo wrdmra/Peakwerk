@@ -84,6 +84,7 @@ def to_dict(window, base: Path) -> dict:
             "candidate_choice": window.candidate_choice,
             "series": window.series,
             "vergleich": copy.deepcopy(window.vergleich),  # Kopie: Speichern schreibt die Pfade um
+            "blatt": copy.deepcopy(window.blatt),  # Nanopartikel-Blatt
             "publication": window.publication,
             "ir": ir.state(), "table_tools": window.table_tool_state(),
             "ms": window.views[2].state(), "uv": window.views[3].state(), "chrom": window.views[4].state(),
@@ -135,6 +136,10 @@ def _sources(data):
     for overlay in (data.get("chrom") or {}).get("overlays") or []:  # überlagerte Chromatogramme
         if overlay.get("path"):
             yield overlay, "path"
+    for slot in ((data.get("blatt") or {}).get("slots") or {}).values():  # Nanopartikel-Blatt
+        for key in ("path", "ref"):
+            if slot.get(key):
+                yield slot, key
     for entry in (data.get("vergleich") or {}).values():  # Proben vergleichen
         for s in entry.get("samples") or []:
             if s.get("path"):
@@ -418,4 +423,12 @@ def _restore(window, data: dict, path: Path) -> list[str]:
         if samples:
             window.vergleich[method] = {**entry, "samples": [
                 {"spectrum": "", "name": Path(s["path"]).stem, "on": True, "color": i, **s} for i, s in enumerate(samples)]}
+    sheet = data.get("blatt")  # fehlt bis 2.12
+    window.blatt = dict(sheet) if isinstance(sheet, dict) else {}
+    slots = window.blatt.get("slots")
+    window.blatt["slots"] = {k: v for k, v in slots.items() if isinstance(v, dict) and v.get("path")
+                             } if isinstance(slots, dict) else {}
+    errors += [f"{v['path']}: nicht gefunden" for v in window.blatt["slots"].values() if not Path(v["path"]).exists()]
+    if not window.blatt["slots"] and len(window.blatt) == 1:
+        window.blatt = {}
     return errors

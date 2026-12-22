@@ -125,12 +125,12 @@ def ir_peaks(x: np.ndarray, y: np.ndarray, prom: float = 0.05) -> list[dict]:
     return irlib.peaks(x.tolist(), y.tolist(), prom)
 
 
-def ir_table(samples: list[tuple[str, np.ndarray, np.ndarray]], tol: float = 10.0, top: int = 10
-             ) -> tuple[list[str], list[list[str]]]:
+def ir_table(samples: list[tuple[str, np.ndarray, np.ndarray]], tol: float = 10.0, top: int = 10,
+             peaks: list | None = None) -> tuple[list[str], list[list[str]]]:
     """Zeile je Bande: die ``top`` stärksten jeder Probe, zugeordnet zur ersten innerhalb ``tol`` cm⁻¹ (je Bande
     höchstens eine, kleinster Abstand zuerst). Gesucht wird in allen Banden, damit eine nur schwächer gewordene
     Bande nicht als verschwunden gilt. „neu“: in der ersten Probe keine; „fehlt“: in dieser Probe keine."""
-    peaks = [ir_peaks(x, y) for _, x, y in samples]
+    peaks = peaks or [ir_peaks(x, y) for _, x, y in samples]  # Blatt: Banden aus dem IR-Reiter
     strong = [{p["cm-1"] for p in sorted(pk, key=lambda p: -p["rel_int"])[:top]} for pk in peaks]
     head = ["Probe 1 / cm⁻¹"] if len(samples) < 2 else [f"{samples[0][0]} / cm⁻¹"]
     for name, _, _ in samples[1:]:
