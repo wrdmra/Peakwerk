@@ -213,7 +213,7 @@ class RamanView(QtWidgets.QWidget, CorrectionMixin):
         self.bs = core.bands(self.x, self.yc, self.lo.value(), self.rel.value())
         ir, self.ir_note = core.ir_compare(self.bs, self.ir_bands())
         _fill(self.table, [[f"{b.nu:.0f}", f"{100 * b.rel:.0f}", b.label, "–" if b.fwhm is None else f"{b.fwhm:.0f}",
-                            "–" if i is None else f"{i:.0f}", core.assign(b.nu)] for b, i in zip(self.bs, ir)])
+                            "–" if i is None else f"{i:.0f}", ", ".join(map(tr, core.assign(b.nu).split(", ")))] for b, i in zip(self.bs, ir)])
         for b in self.bs:
             t = pg.TextItem(f"{b.nu:.0f}" + ("" if unit == "cm-1" else " cm⁻¹"), color=PEAK_C, anchor=(0.5, 1.2))
             t.setPos(*map(float, self.plot_xy(b.nu, np.interp(b.nu, self.x, self.yc))))

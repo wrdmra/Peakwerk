@@ -163,6 +163,8 @@ def _achse(u: _Umbau, a, stil: Stil, k: float) -> None:
 
     u.zurueck.insert(len(u.zurueck) - 1, label)
     a.setStyle(tickFont=font, tickTextOffset=3, tickLength=-4, autoExpandTextSpace=True, autoReduceTextSpace=True)
+    if a.orientation in ("bottom", "top"):  # die letzte Zahl darf in den rechten Rand ragen statt zu entfallen
+        a.setStyle(hideOverlappingLabels=int(stil.px * 1.6))
     for name, setter in (("_pen", a.setPen), ("_textPen", a.setTextPen)):
         alt = getattr(a, name)
         neu = pg.mkPen("#000000", width=stil.linie * stil.einheit / 72 * k)
@@ -296,7 +298,8 @@ def _fest(u: _Umbau, root, w: float, h: float, stil: Stil, farbe, k: float, bere
             u.setze(a.showLabel, a.label.isVisible(), False)
     for p in pls:  # oben und rechts Platz für die äußersten Achsenzahlen
         alt = p.layout.getContentsMargins()
-        u.setze(lambda m, p=p: p.layout.setContentsMargins(*m), alt, (2.0, stil.px * 0.7, stil.px * 1.2, 2.0))
+        links = 2.0 if p.getAxis("left").isVisible() else stil.px * 1.6  # ohne y-Achse fehlt ihr Platz
+        u.setze(lambda m, p=p: p.layout.setContentsMargins(*m), alt, (links, stil.px * 0.7, stil.px * 1.6, 2.0))
     root.setGeometry(QtCore.QRectF(0, 0, w, h))
     _layout(root)
     _umbauen(u, root, stil, farbe, k)

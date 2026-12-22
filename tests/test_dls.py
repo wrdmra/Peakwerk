@@ -102,6 +102,7 @@ def test_reiter_und_sitzung(tmp_path):
     v = next(view for view in w.views if isinstance(view, DlsView))
     assert isinstance(v, DlsView)
     v.open_path(p)
+    assert "Kopfzeile: Size" in v.name.text().replace("\u200b", "")
     assert v.cu.z == pytest.approx(100, rel=1e-3) and v.st.d50 == pytest.approx(100, rel=0.01)
     assert v.table.rowCount() == 2 and v.g2_plot.isVisibleTo(v)
     assert 10 < len(v.bars.opts["x0"]) < 70 and np.all(v.bars.opts["height"] > 0)

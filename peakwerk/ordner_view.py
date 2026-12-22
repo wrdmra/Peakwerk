@@ -7,6 +7,7 @@ import threading
 from pathlib import Path
 
 from PySide6 import QtCore, QtWidgets
+from shiboken6 import isValid
 
 from . import i18n, ordner, ui, vergleich
 from .i18n import tr, KeyComboBox
@@ -37,6 +38,10 @@ class Job(QtCore.QThread):
     def __init__(self, parent, fn) -> None:
         super().__init__(parent)
         self.fn, self.cancel, self.result, self.error = fn, threading.Event(), None, ""
+
+    def start(self) -> None:
+        ui.when_finished(lambda: isValid(self) and self.isRunning())
+        super().start()
 
     def run(self) -> None:
         try:

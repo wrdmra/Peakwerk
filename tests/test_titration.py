@@ -1,4 +1,4 @@
-"""Titration 1:1: Kern gegen Massenwirkungsgesetz, Handrechnung und Simulationen; Dialog."""
+"""Titration 1:1 und 1:2: Kern gegen Massenwirkungsgesetz, Handrechnung und Simulationen; Dialog."""
 import os
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -111,6 +111,91 @@ def test_1_zu_2_faellt_in_den_residuen_auf():
 def test_eingaben(h, g, y, text):
     with pytest.raises(ValueError, match=text):
         ti.analyse(h, g, y)
+
+
+# ----------------------------------------------------------------- 1:2
+def mass_balance(k1, k2, h0, g0):
+    """[HG]/H0, [HG2]/H0 allein aus den Gleichgewichten, freies G durch Bisektion der Massenbilanz."""
+    out = []
+    for h, g in zip(h0, g0):
+        lo, hi = 0.0, g
+        for _ in range(200):
+            x = (lo + hi) / 2
+            q = 1 + k1 * x + k1 * k2 * x * x
+            lo, hi = (lo, x) if x + h * (k1 * x + 2 * k1 * k2 * x * x) / q > g else (x, hi)
+        q = 1 + k1 * lo + k1 * k2 * lo * lo
+        out.append((k1 * lo / q, k1 * k2 * lo * lo / q))
+    return np.array(out).T
+
+
+H12, G12 = np.full(25, 1e-3), np.linspace(0, 8e-3, 25)
+
+
+def data_12(k1, k2, noise=0.0005, seed=5):
+    f1, f2 = mass_balance(k1, k2, H12, G12)
+    y = np.array([7 + 0.5 * f1 + 1.1 * f2, 3 - 0.3 * f1 - 0.1 * f2])
+    return y + np.random.default_rng(seed).normal(0, noise, y.shape)
+
+
+def test_massenbilanz_exakt():
+    k1, k2 = 1e4, 1e3
+    h, hg, hg2, g = ti.species_12(k1, k2, H12, G12)
+    assert h + hg + hg2 == pytest.approx(H12, rel=1e-12) and g + hg + 2 * hg2 == pytest.approx(G12, rel=1e-9, abs=1e-18)
+    assert hg[1:] == pytest.approx(k1 * h[1:] * g[1:], rel=1e-9) and hg2[1:] == pytest.approx(k2 * hg[1:] * g[1:], rel=1e-9)
+    f1, f2 = mass_balance(k1, k2, H12, G12)
+    assert hg / H12 == pytest.approx(f1, rel=1e-8) and hg2 / H12 == pytest.approx(f2, rel=1e-8)
+    assert ti.species_12(k1, 1e-9, H12, G12)[1] == pytest.approx(ti.complex_conc(k1, H12, G12), rel=1e-8)
+
+
+def test_1_zu_2_findet_k1_k2_und_ist_besser_als_1_zu_1():
+    y = data_12(1e4, 8e2)
+    r, single = ti.analyse_12(H12, G12, y), ti.analyse(H12, G12, y)
+    assert r.log_k == pytest.approx(4.0, abs=0.08) and r.log_k2 == pytest.approx(np.log10(8e2), abs=0.08)
+    assert r.log_k_lo <= 4.0 <= r.log_k_hi and r.log_k2_lo <= np.log10(8e2) <= r.log_k2_hi
+    assert 0 < r.log_k_se < 0.2 and 0 < r.log_k2_se < 0.2 and r.aicc < single.aicc - 20
+    assert not any("nicht bestimmt" in t for t, _ in r.warnings)
+
+
+def test_1_zu_1_daten_bevorzugen_1_zu_1_und_k2_bleibt_offen():
+    f1 = ti.complex_conc(1e3, H12, G12) / H12
+    y = 7 + 0.5 * f1 + np.random.default_rng(6).normal(0, 0.001, 25)
+    r, single = ti.analyse_12(H12, G12, y), ti.analyse(H12, G12, y)
+    assert single.aicc < r.aicc
+    assert any("nicht bestimmt" in t for t, v in r.warnings)
+
+
+def test_k2_gegen_null_gleich_1_zu_1():
+    f1 = ti.complex_conc(1e3, H12, G12) / H12
+    y = 7 + 0.5 * f1 + np.random.default_rng(7).normal(0, 0.0003, 25)
+    r, single = ti.analyse_12(H12, G12, y), ti.analyse(H12, G12, y)
+    h, hg, hg2, g = ti.species_12(single.k, 1e-6, H12, G12)
+    assert hg / H12 == pytest.approx(single.hg / H12, abs=1e-6) and np.max(hg2 / H12) < 1e-5
+    assert np.sum(r.residuals**2) <= np.sum(single.residuals**2) * (1 + 1e-6)
+
+
+def test_1_zu_2_dialog_und_sitzung_alt_neu():
+    _app()
+    from peakwerk.titration_view import TitrationDialog
+
+    d = TitrationDialog()
+    y = data_12(1e4, 8e2)
+    d.signals.setValue(2)
+    d.set_rows([[f"{h * 1000:.6g}", f"{g * 1000:.6g}", "", f"{a:.6f}", f"{b:.6f}"] for h, g, a, b in zip(H12, G12, *y)])
+    d.model.setCurrentIndex(1)
+    d.species.setChecked(True)
+    d.calculate()
+    text = d.text.toPlainText()
+    assert d.result.log_k2 == pytest.approx(2.9, abs=0.1), d.status.text()
+    assert "K1 = " in text and "K2 = " in text and "AICc 1:2" in text and "Thordarson" in text
+    assert d.csv_rows()[0][3] == "[HG2] / M"
+    state = d.state()
+    e = TitrationDialog()
+    e.restore(state)
+    assert e.text.toPlainText() == text
+    del state["model"]  # Sitzung aus einer älteren Version
+    f = TitrationDialog()
+    f.restore(state)
+    assert f.result.log_k2 is None and "K_a" in f.text.toPlainText()
 
 
 # ----------------------------------------------------------------- Dialog

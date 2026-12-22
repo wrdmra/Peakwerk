@@ -208,15 +208,18 @@ Lösungsmittel meist CDCl3; für Ladungen, Metalle und seltene Umgebungen unsich
   ppm-Fenster aus den markierten 1D-Spektren; aus UV/Vis: Absorbanz bei gewählten Wellenlängen, ein Punkt je Spektrum.
   Exakte quadratische Lösung, globaler Fit (nur log K nichtlinear); K_a mit 95-%-Profilintervall, ΔG (1 M),
   Grenzverschiebungen bzw. ε·d, R², Residuen, Speziesverteilung; Warnungen, wenn die Konzentrationen K_a nicht
-  festlegen (dann nur Unter- oder Obergrenze) oder die Residuen gegen 1:1 sprechen. Kein 1:2-Modell.
+  festlegen (dann nur Unter- oder Obergrenze) oder die Residuen gegen 1:1 sprechen. Modell **1:2 (Wirt:Gast)** mit K1, K2
+  aus der exakten Massenbilanz (Thordarson 2011), mehreren Startwerten, Profilintervallen, Vergleich zu 1:1 (AICc,
+  Residuen) und Warnung, wenn eine Konstante nicht bestimmt ist.
 - **Arrhenius und Eyring …:** Geschwindigkeitskonstanten (1/s) bei mindestens drei Temperaturen: Eₐ, ln A, ΔH‡, ΔS‡ und ΔG‡ (298 K).
   Die Messreihe hat einen Tab für Temperatur (TE/TEMP in K, wenn verfügbar) und manuell eingetragenes k (1/s); beide erscheinen in der CSV.
 - **Substanz bei PubChem suchen …:** Name oder CAS liefert Formel, Molmasse und SMILES; „SMILES übernehmen“ trägt es in die NMR- und
   IR-Ansicht ein. **Struktur aus der COD laden …:** Suche in der Crystallography Open Database, die CIF-Datei wird im Benutzerdatenordner
   gespeichert und geöffnet. Beide senden nur den eingegebenen Suchtext, und erst auf „Suchen“ (Hinweis im Dialog).
 - **Englische Oberfläche:** Beim Menüpunkt „English interface (after restart)“ umschalten, gilt nach dem Neustart. Menüs, Knöpfe und
-  Beschriftungen sind übersetzt, ebenso die PDF-, HTML- und CSV-Berichte (Dezimalpunkt). Teile der zur Laufzeit
-  erzeugten Hinweistexte, Auswahllisten und die Kurzhilfe bleiben deutsch.
+  Beschriftungen sind übersetzt, ebenso die PDF-, HTML- und CSV-Berichte (Dezimalpunkt). Auch Hinweise,
+  Auswahllisten, Gruppennamen und die Kurzhilfe sind übersetzt; vereinzelte zusammengesetzte Texte, Dateiinhalte und
+  gespeicherte Namen bleiben deutsch.
 
 ## Sicherungen und Projektkopien
 
@@ -746,6 +749,9 @@ Reiter **Lebensdauer** (`peakwerk/decay/`): Abklingkurve (TCSPC, Zeit/Counts als
 umgerechnet, µs/ms für Phosphoreszenz wählbar), logarithmisch mit Residuen.
 - **Fit** mit 1–3 Exponentialtermen, Poisson-gewichtet, χ²; ohne IRF als Tail-Fit ab dem Maximum, mit IRF
   (Streulicht-Messung) als Reconvolution mit IRF-Verschiebung. Fitbereich über Felder oder durch Ziehen.
+- **Gestreckte Exponentialfunktion** (Modell „Gestreckt (β)“): I = I0·exp(−(t/τ)^β), 0,1 ≤ β ≤ 1, mit ⟨τ⟩ = (τ/β)·Γ(1/β)
+  ± Standardfehler; „Modelle vergleichen“ stellt χ², AICc und BIC aller Modelle nebeneinander (kein Modell wird als richtig
+  ausgegeben). Ohne IRF ist t = 0 das Maximum; kr/knr aus ⟨τ⟩ sind nur Näherungen.
 - **Ergebnis:** τ, Amplituden, Intensitätsanteile, Amplituden- und Intensitätsmittel; mit Φ die Raten kr = Φ/τ und
   knr = (1−Φ)/τ. „Aus Fluoreszenz übernehmen“ holt Φ, Emissionsmaximum, λex und Lösungsmittel.
 - **Stern-Volmer** (Knopf im Abschnitt „Probe & Raten“): Löschreihe [Q] (mmol/L) gegen τ oder I eintragen, Gerade

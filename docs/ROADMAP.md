@@ -149,4 +149,7 @@ umsetzen, W2 und W6 sind dann aber nicht an echten Wiederholungen geprüft. Bruk
 
 ## Stand
 
-- [ ] W1 · [ ] W2 · [ ] W3 · [ ] W4 · [ ] W5 · [ ] W6 · [ ] W7 · [ ] W8
+- [x] W1 · [x] W2 · [x] W3 · [x] W4 · [x] W5 · [x] W6 · [x] W7 · [x] W8 (22.12.2026)
+- Offen: SVG in Word, WinRAR und zweiter Rechner nur von Hand prüfbar; große Dateien nicht geteilt. W7: Yu 2003 und
+  NIR-Standards an Formeln und Zusammenfassungen geprüft, nicht an Zahlenbeispielen der Originalarbeiten.
+- W2, W5, W6, W7 und die neuen Modelle aus W8 sind nur mit künstlichen Dateien geprüft (siehe „Wartet auf Daten“).

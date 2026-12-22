@@ -164,7 +164,8 @@ class DlsView(QtWidgets.QWidget):
         parts = [f"{len(d.d)} Größenklassen, {d.d.min():.3g}–{d.d.max():.4g} nm"] if len(d.d) else []
         if d.tau is not None:
             parts.append(f"g2(τ) mit {len(d.tau)} Punkten")
-        self.name.setText(f"<b>{ui.breakable(path.name)}</b><br>" + ", ".join(tr(h) for h in parts))
+        self.name.setText(f"<b>{ui.breakable(path.name)}</b><br>" + ", ".join(tr(h) for h in parts)
+                          + ui.head_note(path))
         self.basis.blockSignals(True)
         keep = self.basis.currentData()
         self.basis.clear()
@@ -224,19 +225,29 @@ class DlsView(QtWidgets.QWidget):
         self.fitted, why = (core.fit_distribution(d.d, d.dist[key], kind) if key in d.dist and kind != "none"
                             else (None, ""))
         self.fit_line.setData(*(core.fit_curve(self.fitted, d.d) if self.fitted else ([], [])))
-        if self.st and self.label.isChecked():
+        top = 0.0
+        if self.st:
             top = float(np.max(y + (d.std[key] if err else 0), initial=max(self.fitted.height if self.fitted else 0.0, 100.0 if cum else 0.0)))
+        if self.st and self.label.isChecked():
             t = pg.TextItem(core.mean_text(self.st.mean, i18n.LANG == "en"), color="#222222", anchor=(1, 0))
             t.setToolTip(tr(MEAN_TIP))
             t.setPos(float(core.bins(d.d)[1][d.dist[key] > 0].max()), top)
             self.plot.addItem(t, ignoreBounds=True)
             self._marks.append(t)
         if self.st:
-            for v, lab in ((self.st.d10, "D10"), (self.st.d50, "D50"), (self.st.d90, "D90")):
+            # Beschriftung am oberen Rand, nie über eine Nachbarlinie: D10 endet an seiner Linie, D90 beginnt an
+            # seiner, D50 sitzt eine Zeile tiefer mittig darauf. Anker zählen in Texthöhen, gilt so auch im Export.
+            for v, lab, anker in ((self.st.d10, "D10", (1, 0)), (self.st.d50, "D50", (0.5, -1)),
+                                  (self.st.d90, "D90", (0, 0))):
                 ln = pg.InfiniteLine(np.log10(v), pen=pg.mkPen(LINE_C, width=1, style=QtCore.Qt.PenStyle.DashLine),
-                                     label=lab, labelOpts={"position": 0.95, "color": LINE_C})
+                                     label=lab, labelOpts={"position": 0.99, "color": LINE_C, "anchors": [anker, anker],
+                                                           "fill": (255, 255, 255, 215)})
                 self.plot.addItem(ln)
                 self._marks.append(ln)
+            # unsichtbar, nur für die Achsengrenze: Platz für die Beschriftungen über Balken und Kurve
+            room = pg.PlotCurveItem([np.log10(self.st.d50)] * 2, [0.0, 1.3 * top], pen=None)
+            self.plot.addItem(room)
+            self._marks.append(room)
         self._fill_table()
         if d.tau is not None:
             self.g2_plot.show()

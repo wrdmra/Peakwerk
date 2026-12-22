@@ -360,8 +360,8 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
                 self.compare.clear()
         lo, hi = 0.0, (100.0 if tr else 1.0)
         self.diff_curve.setData([], [])
-        if not self.diff_cb.isChecked() and "<br><b>Differenz" in self.compare.text():
-            self.compare.setText(self.compare.text().split("<br><b>Differenz")[0])
+        if not self.diff_cb.isChecked() and f"<br><b>{translate('Differenz')}" in self.compare.text():
+            self.compare.setText(self.compare.text().split(f"<br><b>{translate('Differenz')}")[0])
         if self.diff_cb.isChecked() and self.ref:
             lo, hi = self._draw_difference(xs, ys, tr, lo, hi)
         self.vb.y_base = 100.0 if tr else 0.0
@@ -508,7 +508,7 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
             return lo, hi
         d = 100 * (1 - d) if tr else d
         self.diff_curve.setData(self._x(x), d)
-        self.compare.setText(self.compare.text().split("<br><b>Differenz")[0] + f"<br><b>Differenz (grün): Probe − {k:.3f} · Referenz</b>")
+        self.compare.setText(self.compare.text().split(f"<br><b>{translate('Differenz')}")[0] + "<br><b>" + translate(f"Differenz (grün): Probe − {k:.3f} · Referenz") + "</b>")
         return min(lo, float(d.min())), max(hi, float(d.max()))
 
     def mode(self) -> str:
@@ -610,6 +610,7 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
                 self._build_result = f"Aufbau abgebrochen: {e}"
 
         self._build = threading.Thread(target=run, daemon=True)
+        ui.when_finished(self._build.is_alive)
         self._build.start()
         self.compare.setText(translate("NIST-Bibliothek wird im Hintergrund aufgebaut …"))
         self._timer = QtCore.QTimer(self, interval=5000)
@@ -785,10 +786,10 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
 
     def _render_analysis(self):
         r = self.res
-        _fill(self.groups, [[g["group"], f"{g['p']:.2f}", ", ".join(f"{e['cm-1']} ({e['band']})" for e in g["evidence"])]
+        _fill(self.groups, [[translate(g["group"]), f"{g['p']:.2f}", ", ".join(f"{e['cm-1']} ({translate(e['band'])})" for e in g["evidence"])]
                             for g in r["groups"] if g["p"] >= 0.2])
         _fill(self.peaks, [[str(p["cm-1"]), f"{p['rel_int']:.2f}", p["shape"],
-                            p["candidates"][0]["group"] if p["candidates"] else "—"] for p in r["peaks"]])
+                            translate(p["candidates"][0]["group"]) if p["candidates"] else "—"] for p in r["peaks"]])
         extra = r.get("absent", []) + r.get("notes", [])
         for x in measurement.xh_readings(r["peaks"], self.mode()):  # alle Deutungen, keine Auswahl
             extra.append(f"Breite Bande {x['range']}, möglich: {x['reading']}"
@@ -801,7 +802,7 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
         likely = [g["group"] for g in r["groups"] if g["p"] >= 0.8]
         tiles = [("Banden", str(len(r["peaks"]))),
                  ("Stärkste", ", ".join(str(p["cm-1"]) for p in top) + " cm⁻¹" if top else "–"),
-                 ("Wahrscheinliche Gruppen", ", ".join(likely[:3]) + (" …" if len(likely) > 3 else "") if likely else "–")]
+                 ("Wahrscheinliche Gruppen", ", ".join(map(translate, likely[:3])) + (" …" if len(likely) > 3 else "") if likely else "–")]
         if "DBE" in r:
             tiles.append(("DBE", f"{r['DBE']:g}"))
         self.metrics.set(tiles)

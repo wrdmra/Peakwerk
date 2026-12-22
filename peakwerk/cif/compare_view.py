@@ -179,7 +179,7 @@ class CompareView(QtWidgets.QWidget):
                               f"Protokoll: {log.name if log else 'keine .lst gefunden'}"))
         self.run_note.setText(self.meta.get(self._paths[k], {}).get("note", ""))
         mine = bool(self.preferred) and self.preferred[0] == self._paths[k]
-        self.prefer.setText("Markierung aufheben" if mine else "Als bevorzugt markieren")
+        self.prefer.setText(tr("Markierung aufheben" if mine else "Als bevorzugt markieren"))
         self.reason.setText(self.preferred[1] if mine else "")
 
     def _save_note(self):
