@@ -182,11 +182,8 @@ def image(plot):
         return plot
     trace = isinstance(plot, Trace)
     if not trace and not hasattr(plot, "spec"):
-        from pyqtgraph.exporters import ImageExporter
-        exporter = ImageExporter(plot.getPlotItem())
-        exporter.parameters()["width"] = 2400
-        exporter.parameters()["background"] = G.QColor("white")
-        return exporter.export(toBytes=True)
+        from . import abbildung
+        return abbildung.bild(plot.getPlotItem(), 170)
 
     s = None if trace else plot.spec
     two = not trace and not hasattr(plot, "mults")

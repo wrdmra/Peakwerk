@@ -966,17 +966,19 @@ class MainWindow(QtWidgets.QMainWindow):
         if not hasattr(v, "plot"):
             QtWidgets.QMessageBox.information(self, tr("Exportieren"), tr("Diese Ansicht hat kein Spektrum."))
             return
-        if isinstance(v, NmrView):
-            item = v.panel2d.center.scene() if v.center.currentIndex() == 1 else v.plot.getPlotItem()
-        else:
-            item = v.plot.getPlotItem()
-        crystal = isinstance(v, CifView)
-        formats = "PNG (*.png);;SVG (*.svg)" + (";;PDF (*.pdf)" if crystal else "")
-        f, selected = QtWidgets.QFileDialog.getSaveFileName(self, "Kristallbild exportieren" if crystal else "Spektrum exportieren",
-                                                           settings().value("last_dir", ""), formats)
-        if not f:
-            return
-        if isinstance(v, CifView):  # Kristall: wie auf dem Bildschirm, mit Namen und Legende
+        if not isinstance(v, CifView):
+            from .abbildung_view import exportieren
+
+            if isinstance(v, NmrView) and v.center.currentIndex() == 1:
+                item = v.panel2d.center.ci
+            else:
+                item = v.plot.getPlotItem()
+            f = exportieren(self, item, self.tabs.tabText(self.tabs.currentIndex()))
+        else:  # Kristall: wie auf dem Bildschirm, mit Namen und Legende
+            f, selected = QtWidgets.QFileDialog.getSaveFileName(self, "Kristallbild exportieren", settings().value("last_dir", ""),
+                                                                "PNG (*.png);;SVG (*.svg);;PDF (*.pdf)")
+            if not f:
+                return
             if not f.lower().endswith((".png", ".svg", ".pdf")):
                 f += ".pdf" if selected.startswith("PDF") else ".svg" if selected.startswith("SVG") else ".png"
                 if Path(f).exists() and QtWidgets.QMessageBox.question(self, tr("Ersetzen"), tr(f"{f} ersetzen?")) != QtWidgets.QMessageBox.StandardButton.Yes:
@@ -986,8 +988,8 @@ class MainWindow(QtWidgets.QMainWindow):
             except (OSError, ValueError) as exc:
                 QtWidgets.QMessageBox.warning(self, tr("Kristallbild"), tr(str(exc)))
                 return
-        else:
-            ui.save_plot_image(item, f)
+        if not f:
+            return
         self.statusBar().showMessage(tr(f"Exportiert: {f}"), 5000)
 
     def _export_molecule(self, v: MolView) -> None:

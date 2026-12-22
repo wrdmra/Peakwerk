@@ -11,6 +11,21 @@ from PySide6 import QtCore, QtGui, QtWidgets
 pg.setConfigOptions(antialias=True, background="w", foreground="#5f5e5b")
 
 
+def _abbildungsdialog(scene) -> None:
+    """Rechtsklick „Export…“: unser Dialog statt des pyqtgraph-Wegs (dessen SVG-Export mit dieser Qt-Version
+    abstürzt)."""
+    from .abbildung_view import exportieren
+
+    item = scene.contextMenuItem
+    while item is not None and not isinstance(item, pg.PlotItem):
+        item = item.parentItem()
+    if item is not None and scene.views():
+        exportieren(scene.views()[0], item)
+
+
+pg.GraphicsScene.showExportDialog = _abbildungsdialog
+
+
 class SpectrumViewBox(pg.ViewBox):
     """Im Modus ``zoom`` zieht Linksziehen ein Zoomfenster auf; sonst liefert es einen x-Bereich
     an ``on_range``. Ein Klick liefert x an ``on_click``. Doppelklick: ganzes Spektrum."""
@@ -164,9 +179,9 @@ class ClippedAxis(pg.AxisItem):
     limits: tuple[float, float] | None = None
     a, b = 1.0, 0.0  # Beschriftung = a · Plotkoordinate + b (Einheitenwahl; die Daten bleiben unverändert)
 
-    def __init__(self, *args, **kw):
-        super().__init__(*args, **kw)
-        self.setSIPrefixEnableRanges(((0.0, 1e-3), (1e9, float("inf"))))  # sonst steht A = 0,8 als „800 (x0.001)“ da
+    def getSIPrefixEnableRanges(self):  # noqa: N802
+        # sonst steht A = 0,8 als „800 (x0.001)“ da; setSIPrefixEnableRanges reicht nicht, setLabel setzt es zurück
+        return (0.0, 1e-3), (1e9, float("inf"))
 
     def affine(self, a: float = 1.0, b: float = 0.0) -> None:
         self.a, self.b = float(a), float(b)

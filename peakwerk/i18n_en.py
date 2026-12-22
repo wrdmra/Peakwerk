@@ -2503,6 +2503,54 @@ EN.update({
     '– (Einwaage fehlt: Signal in mW)': '– (sample mass missing: signal in mW)',
 })
 
+EN.update({
+    'Abbildung exportieren': 'Export figure',
+    'Diagramm': 'Plot',
+    'Einspaltig (85 mm)': 'Single column (85 mm)',
+    'Zweispaltig (170 mm)': 'Double column (170 mm)',
+    'Textbreite (160 mm)': 'Text width (160 mm)',
+    'Frei': 'Custom',
+    'wie am Bildschirm': 'as on screen',
+    'farbfehlsichtig sicher': 'colour-blind safe',
+    'Graustufen mit Linienarten': 'Greyscale with line styles',
+    'oben rechts': 'top right',
+    'oben links': 'top left',
+    'unten rechts': 'bottom right',
+    'unten links': 'bottom left',
+    'Stil': 'Style',
+    'Stil speichern': 'Save style',
+    'Schrift': 'Font',
+    'Liniendicke': 'Line width',
+    'x-Bereich': 'x range',
+    'y-Bereich': 'y range',
+    'Farben': 'Colours',
+    'Legende zeigen': 'Show legend',
+    'PNG-Auflösung': 'PNG resolution',
+    'Teilbild hinzufügen …': 'Add panel …',
+    'Spalten: ': 'Columns: ',
+    'Buchstaben (a), (b) …': 'Letters (a), (b) …',
+    'Gemeinsame x-Achse': 'Shared x axis',
+    'Teilbilder': 'Panels',
+    'Strukturformel einsetzen': 'Insert structural formula',
+    'Speichern …': 'Save …',
+    'Für den Stil einen Namen eingeben.': 'Enter a name for the style.',
+    'Stil gespeichert.': 'Style saved.',
+    'Achsenbereich: bitte Zahlen eingeben.': 'Axis range: please enter numbers.',
+    'Achsenbereich: Anfang und Ende sind gleich.': 'Axis range: start and end are equal.',
+    'Abbildung speichern': 'Save figure',
+    'DOSY-Karte': 'DOSY map',
+    'Vergleich': 'Comparison',
+    'Keine Teilbilder': 'No panels',
+    'Breite, Höhe und Schriftgröße müssen größer als 0 sein': 'Width, height and font size must be greater than 0',
+    'Bild zu groß – Auflösung oder Maße verkleinern': 'Image too large – reduce resolution or size',
+    'log-Achse: Grenzen müssen größer als 0 sein': 'Log axis: limits must be greater than 0',
+})
+
+EN.update({
+    'Passt nicht ins Bild: {0}': 'Does not fit into the figure: {0}',
+    '{0}-Bereich': '{0} range',
+})
+
 # Wiederholmessungen (W2)
 EN.update({
     'keine Angabe': 'not stated',
@@ -2677,4 +2725,14 @@ EN.update({
     'Die Basislinie wird danach angewendet.': 'The baseline is applied afterwards.',
     '<b>λmax</b> {a} → {b} · <b>Bandkante</b> {c} → {d}': '<b>λmax</b> {a} → {b} · <b>Band edge</b> {c} → {d}',
     'Raman-Streuung des Lösungsmittels (nur Anzeige): {w}': 'Solvent Raman scattering (display only): {w}',
+})
+
+
+EN.update({
+    'Beschriftungen im Bild': 'Labels in figure',
+    'oben mittig': 'top centre',
+    'Legende': 'Legend',
+    'Strukturformel': 'Structural formula',
+    'Wegen Überlappung ausgeblendete Beschriftungen: {0}': 'Labels hidden because of overlap: {0}',
+    'Verdeckt Daten: {0}': 'Covers data: {0}',
 })
