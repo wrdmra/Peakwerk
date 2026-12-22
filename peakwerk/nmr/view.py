@@ -116,7 +116,8 @@ class NmrView(QtWidgets.QWidget):
         head = QtWidgets.QLabel("Spektren")
         head.setObjectName("paneTitle")
         left = ui.column(
-            ui.row(head, ui.button("Datei …", self.open_file_dialog, "JEOL (.jdf), NMRPipe (.fid/.ft/.ft1) oder JCAMP-DX öffnen"),
+            head,  # eigene Zeile: neben den Knöpfen war die Spalte zu breit für 1280 px
+            ui.row(ui.button("Datei …", self.open_file_dialog, "JEOL (.jdf), NMRPipe (.fid/.ft/.ft1) oder JCAMP-DX öffnen"),
                    ui.button("Öffnen …", self.open_dialog, "Bruker-Probenordner oder Experiment, Varian-/Agilent-Ordner öffnen",
                              primary=True)),
             self.list_stack,
@@ -307,12 +308,14 @@ class NmrView(QtWidgets.QWidget):
         self.total_h = QtWidgets.QSpinBox(minimum=0, maximum=500, specialValueText="H aus Integralen")
         self.total_h.setToolTip(tr("Gesamtzahl H laut Summenformel (0: aus den Integralen bestimmen)"))
         self.struct_sum = ui.muted("")
+        self.struct_sum.setMinimumHeight(34)  # zwei Zeilen: Umbruch zählt sonst nicht zur Mindesthöhe
         self.mult_table = self.sig_table = _table(
             ["δ (ppm)", "Typ", "J (Hz)", "H", "Fragment", "Strukturumgebung", "Literatur", "typische Gruppe"])
         self.sig_table.itemChanged.connect(self._mult_edited)
         self.sig_table.itemSelectionChanged.connect(self._signal_selected)
         self.sig_table.setAlternatingRowColors(True)
-        self.sim = QtWidgets.QCheckBox("Simulation 1. Ordnung einblenden")
+        self.sig_table.setMinimumHeight(80)  # im niedrigen Fenster sonst nur die Kopfzeile
+        self.sim = QtWidgets.QCheckBox("Simulation 1. Ordnung")
         self.sim.setToolTip(tr("Spektrum aus δ, J und H der Tabelle (Lorentzlinien) violett überlagern"))
         self.sim.toggled.connect(lambda: self.redraw())
         self.sim_struct = QtWidgets.QCheckBox("Simulation aus Struktur")
@@ -333,11 +336,12 @@ class NmrView(QtWidgets.QWidget):
                              "in einem Schritt"),
                    self.smiles, stretch_last=True),
             ui.row(self.total_h, self.cal_btn, ui.button("Molekül und Signale …", self.show_assignment,
-                   "SMILES als nummerierte Struktur mit NMR-Zuordnungen öffnen"), self.struct_sum, stretch_last=True),
+                   "SMILES als nummerierte Struktur mit NMR-Zuordnungen öffnen")),
+            self.struct_sum,
             self.sig_table,
             ui.row(ui.button("Ausgewählte entfernen", lambda: self._remove(
-                self.sig_table, (self.ds.mults or self.ds.peaks) if self.ds else [])), self.sim, self.sim_struct,
-                   self._sig_hint),
+                self.sig_table, (self.ds.mults or self.ds.peaks) if self.ds else [])), self.sim, self.sim_struct),
+            self._sig_hint,  # eigene Zeile: passt so auf 1280 px
             margins=(0, 6, 0, 0))
 
     def _peak_page(self) -> QtWidgets.QWidget:
@@ -351,7 +355,8 @@ class NmrView(QtWidgets.QWidget):
         self.peak_table = _table(["δ (ppm)", "Hz", "rel. Höhe", "Breite ½ (Hz)"])
         return ui.column(
             ui.row(ui.button("Peaks picken", self._pick, "Im sichtbaren Bereich"), "min.", self.peak_min,
-                   self.psign, self.no_solvent),
+                   self.psign),
+            ui.row(self.no_solvent),
             self.peak_table,
             ui.row(ui.button("Löschen", lambda: self._set(peaks=[])), ui.button("Peakliste kopieren", self._copy_peaks),
                    ui.button("Aus TopSpin", self._peaks_from_topspin, "Peaks aus pdata/1/peaklist.xml übernehmen"),
@@ -372,8 +377,8 @@ class NmrView(QtWidgets.QWidget):
                        core.read_intrng(self.ds.spec.path) if self.ds else []), "Bereiche aus pdata/1/intrng"),
                    ui.button("Als intrng …", self._save_intrng, "Integralbereiche im TopSpin-Format speichern"),
                    ui.button("Ausgewählte entfernen", lambda: self._remove(
-                       self.int_table, self.ds.integrals if self.ds else [])),
-                   ui.muted("Wert ändern = normieren · rechts: Linienzerlegung")),
+                       self.int_table, self.ds.integrals if self.ds else []))),
+            ui.row(ui.muted("Wert ändern = normieren · rechts: Linienzerlegung")),
             tables, margins=(0, 6, 0, 0))
 
     def _lit_page(self) -> QtWidgets.QWidget:

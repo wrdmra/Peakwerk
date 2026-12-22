@@ -216,5 +216,5 @@ def test_grosse_molekuele_bekommen_mehr_hoehe():
     heights = []
     for smi in ("CCO", "OC1Cc2c(O)cc(O)cc2OC1c1ccc(O)c(O)c1"):
         panel.set_molecule(core.resolve(smi)[0])
-        heights.append(panel.pages["1H"].structure.height())
+        heights.append(panel.pages["1H"].structure.maximumHeight())
     assert heights[0] == 200 < heights[1] <= 280

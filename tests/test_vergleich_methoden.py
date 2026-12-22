@@ -337,3 +337,77 @@ def test_ordner_gibt_neue_methoden_in_den_vergleich(tmp_path, window, monkeypatc
     assert window.open_path(tmp_path)
     assert seen.count("thermal") == 4 and seen.count("xrd") == 2
     assert {m: len(window.vergleich[m]["samples"]) for m in window.vergleich} == {"xrd": 2, "tga": 2, "dsc": 2}
+
+
+def _dsc_zwei_segmente(path):
+    """Zweimal Aufheizen (Segmentspalte); zwei Endotherme, im zweiten Lauf bei anderen Temperaturen."""
+    t = np.linspace(30, 300, 2000)
+    rows = []
+    for seg, (a, b) in ((1, (100, 200)), (2, (120, 230))):
+        q = -5 * _g(t, a, 4) - 3 * _g(t, b, 4)
+        rows += [f"{T:.3f},{v:.6f},{seg}\n" for T, v in zip(t, q)]
+    path.write_text("Temperature (°C),DSC (mW),Segment\n" + "".join(rows), encoding="utf-8")
+    return path
+
+
+def _spalte(view, name):
+    head, rows = view.table_data()
+    return [r[head.index(name)] for r in rows]
+
+
+def test_dsc_segment_und_uebergang_je_probe(tmp_path, window):
+    a, b = (_dsc_zwei_segmente(tmp_path / f"{n}.csv") for n in "ab")
+    window.compare("dsc", [a, b])
+    view = window._vergleich_dialog.view("dsc")
+    head, rows = view.table_data()
+    assert "Übergang" not in head  # Vorgabe: Tabelle wie bisher
+    assert [float(v) for v in _spalte(view, "Peak / °C")] == pytest.approx([100, 100], abs=1)
+
+    view.list.setCurrentRow(1)
+    box = view.choice_boxes["pick"]
+    assert box.count() == 4  # Vorgabe und die drei Ereignisse des Reiters (Endo, Scheinexo dazwischen, Endo)
+    box.setCurrentIndex(3)
+    box.activated.emit(3)
+    assert [float(v) for v in _spalte(view, "Peak / °C")] == pytest.approx([100, 200], abs=1)
+    view.choice_boxes["segment"].setCurrentIndex(2)
+    view.choice_boxes["segment"].activated.emit(2)  # 2. Lauf, Wahl des Übergangs gilt neu
+    assert "pick" not in view.samples[1]
+    assert [float(v) for v in _spalte(view, "Peak / °C")] == pytest.approx([100, 120], abs=1)
+
+    view.list.selectAll()
+    view.group_selected(name="Probe")
+    assert _spalte(view, "Peak / °C")[0] == "–" and "keine Mittelwerte" in view.info.text()
+    view.samples[0]["segment"] = 1
+    view.refresh()
+    assert _spalte(view, "Peak / °C")[0].startswith("120") and "keine Mittelwerte" not in view.info.text()
+    # Export und Sitzung tragen die Wahl
+    view.write_csv(tmp_path / "t.csv")
+    assert "Übergang" in (tmp_path / "t.csv").read_text(encoding="utf-8-sig")
+    session.save(window, tmp_path / "s.aprog")
+    window.vergleich = {}
+    assert window.load(tmp_path / "s.aprog")
+    assert [s["segment"] for s in window.vergleich["dsc"]["samples"]] == [1, 1]
+
+
+def test_cv_redoxpaar_je_probe(tmp_path, window):
+    e = np.concatenate([np.linspace(-0.2, 1.2, 1000), np.linspace(1.2, -0.2, 1000)])
+    i = 1e-6 * 20 * e
+    i[:1000] += 1e-6 * (10 * _g(e[:1000], 0.33, 0.04) + 6 * _g(e[:1000], 0.83, 0.04))
+    i[1000:] -= 1e-6 * (9 * _g(e[1000:], 0.27, 0.04) + 5 * _g(e[1000:], 0.77, 0.04))
+    a, b = (_write(tmp_path / f"{n}.csv", e, i, ("Potential (V)", "Current (A)")) for n in "ab")
+    window.compare("cv", [a, b])
+    view = window._vergleich_dialog.view("cv")
+    assert [float(v) for v in _spalte(view, "E1/2 / V")] == pytest.approx([0.80, 0.80], abs=0.02)  # größeres ipa
+    view.list.selectAll()
+    view.group_selected(name="Probe")
+    view.list.setCurrentRow(1)
+    box = view.choice_boxes["pick"]
+    assert box.count() == 3
+    box.setCurrentIndex(1)
+    box.activated.emit(1)
+    assert view.samples[1]["pick"] == pytest.approx(0.30, abs=0.02)
+    assert _spalte(view, "E1/2 / V")[0] == "–"  # verschiedene Paare: kein Mittelwert
+    assert not trend.points("cv", [{**x, "q": 1.0} for x in view.entries], 0, 0.0)[0]
+    box.setCurrentIndex(0)
+    box.activated.emit(0)
+    assert "pick" not in view.samples[1] and _spalte(view, "E1/2 / V")[0].startswith("0.8")

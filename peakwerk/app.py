@@ -163,6 +163,7 @@ def logging_hook(previous):
 
 
 class MainWindow(QtWidgets.QMainWindow):
+    _sources_button = None  # Statuszeile, nur beim Beispielprojekt sichtbar
     update_found = QtCore.Signal(str, str)
 
     def __init__(self) -> None:
@@ -593,7 +594,7 @@ class MainWindow(QtWidgets.QMainWindow):
         head.setObjectName("paneTitle")
         box = ui.column(head, self.start_empty, self.start_list,
                         ui.row(ui.button("Auswertung öffnen …", self.load_dialog, "Gespeicherte Auswertung (.aprog)"),
-                               ui.button("Beispiel öffnen", self.open_example, "Mitgelieferte Messung: ¹H-NMR von Epicatechin"),
+                               ui.button("Beispiel öffnen", self.open_example, "Echte, frei lizenzierte Messungen: NMR, MS, PXRD, EPR und eine Kristallstruktur"),
                                ui.muted("Strg+1 bis 9: Methode wählen · Strg+0: diese Seite"), stretch_last=True),
                         margins=(28, 20, 28, 20))
         box.setMaximumWidth(860)
@@ -744,10 +745,30 @@ class MainWindow(QtWidgets.QMainWindow):
             self.load(Path(f))
 
     def open_example(self) -> None:
-        """Mitgelieferte echte Messung samt Molekül (Herkunft: ``beispiel/QUELLE.md``)."""
+        """Mitgelieferte echte Messungen (Herkunft und Lizenzen: ``beispiel/QUELLE.md``, ``LIZENZEN.txt``)."""
         if self.load(Path(__file__).parent / "beispiel" / "Beispiel.aprog", example=True):
-            self.statusBar().showMessage(tr("Beispiel: ¹H-NMR von Epicatechin (nmrXiv P33, CC0 1.0). "
+            if not self._sources_button:
+                # Verweis statt Knopf: ein Knopf macht die Statuszeile und damit das Fenster höher
+                self._sources_button = QtWidgets.QLabel(f'<a href="#">{tr("Quellen und Lizenzen")}</a>')
+                self._sources_button.setToolTip(tr("Herkunft der Messungen im Beispielprojekt"))
+                self._sources_button.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.LinksAccessibleByMouse
+                                                             | QtCore.Qt.TextInteractionFlag.LinksAccessibleByKeyboard)
+                self._sources_button.linkActivated.connect(lambda _: self._show_sources())
+                self.statusBar().addPermanentWidget(self._sources_button)
+            self._sources_button.show()
+            self.statusBar().showMessage(tr("Beispielprojekt: unabhängige Messungen verschiedener Substanzen. "
                                             "Zum Behalten unter eigenem Namen speichern."), 15000)
+
+    def _show_sources(self) -> None:
+        folder = Path(__file__).parent / "beispiel"
+        box = QtWidgets.QDialog(self)
+        box.setWindowTitle(tr("Quellen und Lizenzen"))
+        text = QtWidgets.QPlainTextEdit("\n\n".join((folder / n).read_text(encoding="utf-8")
+                                                    for n in ("QUELLE.md", "LIZENZEN.txt")))
+        text.setReadOnly(True)
+        QtWidgets.QVBoxLayout(box).addWidget(text)
+        box.resize(720, 520)
+        box.show()
 
     def load(self, p: Path, *, recovery=False, example=False) -> bool:
         if not self._confirm_changes("Vor dem Öffnen speichern?"):
@@ -778,6 +799,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self.history.rebase()  # Öffnen ist kein Rückgängig-Schritt
         self._clear_backup()
         self.session_path = None if errors or recovery or example else p  # nie in den Beispielordner speichern
+        if self._sources_button:
+            self._sources_button.hide()
         self._saved = None if recovery else self._state()
         if not (recovery or example):
             self._remember(p)

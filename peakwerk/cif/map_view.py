@@ -77,9 +77,15 @@ class MapView(QtWidgets.QWidget):
         layout = QtWidgets.QVBoxLayout(self)
         top = QtWidgets.QHBoxLayout()
         for widget in (ui.button("HKL / FCF öffnen …", self.choose), self.mode, self.axis, QtWidgets.QLabel("Konturen"),
-                       *self.levels_sigma, self.iso, self.opacity, self.export, self.picture, self.external):
+                       *self.levels_sigma):
             top.addWidget(widget)
+        top.addStretch(1)
         layout.addLayout(top)
+        second = QtWidgets.QHBoxLayout()  # zwei Zeilen: in einer war der Reiter breiter als 1280 px
+        for widget in (self.iso, self.opacity, self.export, self.picture, self.external):
+            second.addWidget(widget)
+        second.addStretch(1)
+        layout.addLayout(second)
         layout.addWidget(self.plot, 1)
         bottom = QtWidgets.QHBoxLayout()
         bottom.addWidget(self.slider, 1)

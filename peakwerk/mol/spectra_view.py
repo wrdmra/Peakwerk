@@ -99,9 +99,9 @@ class _Page(QtWidgets.QWidget):
         super().__init__()
         self.plot, self.vb = make_plot(xlabel)
         self.vb.invertX(invert)
-        self.plot.setMinimumHeight(172 if annotate else 180)  # die Werkzeugzeile über dem Bild braucht 8 px
+        self.plot.setMinimumHeight(132 if annotate else 140)  # klein genug für 760 px Fensterhöhe
         self.table = QtWidgets.QTableWidget(0, len(columns))
-        self.table.setMinimumHeight(115)
+        self.table.setMinimumHeight(90)
         self.table.setHorizontalHeaderLabels([tr(c) for c in columns])
         self.table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.verticalHeader().setVisible(False)
@@ -124,9 +124,9 @@ class _Page(QtWidgets.QWidget):
             self.copy_button = ui.button(tr("Bild kopieren"), self.copy_image, "Struktur mit Verschiebungen in die Zwischenablage")
             self.save_button = ui.button(tr("Bild speichern …"), lambda: self.save_dialog(), "Als SVG oder PNG speichern")
             self.structure = _Structure()
-            self.structure.setFixedHeight(200)
+            self._structure_height(200)
             self.structure.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding,
-                                         QtWidgets.QSizePolicy.Policy.Fixed)
+                                         QtWidgets.QSizePolicy.Policy.Preferred)
             lay.addLayout(ui.row(title, legend, self.source, self.copy_button, self.save_button))
             lay.addWidget(self.structure)
             esc = QtGui.QShortcut(QtGui.QKeySequence(QtCore.Qt.Key.Key_Escape), self)
@@ -155,11 +155,16 @@ class _Page(QtWidgets.QWidget):
         self.plot.clear()
         self.marks = []
 
+    def _structure_height(self, height: int) -> None:
+        """Höchstens ``height``; im niedrigen Fenster darf das Molekül bis 130 px schrumpfen."""
+        self.structure.setMinimumHeight(130)
+        self.structure.setMaximumHeight(height)
+
     def show_svg(self, svg: str) -> None:
         self.structure.load(QtCore.QByteArray(svg.encode("utf-8")) if svg else QtCore.QByteArray())
         self.structure.renderer().setAspectRatioMode(QtCore.Qt.AspectRatioMode.KeepAspectRatio)
         # große Moleküle bekommen mehr Höhe, damit die Zahlen lesbar bleiben
-        self.structure.setFixedHeight(max(200, min(280, self.structure.sizeHint().height())))
+        self._structure_height(max(200, min(280, self.structure.sizeHint().height())))
         self.structure.update()
 
     def image(self) -> QtGui.QImage:

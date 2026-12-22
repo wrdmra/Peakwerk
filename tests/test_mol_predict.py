@@ -160,3 +160,8 @@ def test_furan_sauerstoff_als_ring_ether():
     p = predict.predict(m)
     assert p.ok and p.groups.get("-O- (Ring)") == 1
     assert p.tb_joback == pytest.approx(198.2 + 2 * 26.73 + 2 * 26.73 + 31.22, abs=0.01)
+
+
+def test_schmelzpunkt_ueber_siedepunkt_ergibt_keinen_wert():
+    p = _p("OC1Cc2c(O)cc(O)cc2OC1c1ccc(O)c(O)c1")  # Epicatechin: wäre 595 °C
+    assert not p.ok and p.tm_c is None and p.tb_c is None and p.logp and "über dem Siedepunkt" in p.reasons[0]

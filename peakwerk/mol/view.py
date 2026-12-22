@@ -121,7 +121,7 @@ class MolView(QtWidgets.QWidget):
             ui.Section("Kennungen", ui.column(ui.muted(tr("Klick auf einen Wert kopiert ihn.")), form)),
             ui.Section("Stoffdaten", ui.column(self.data, self.data_note)),
             ui.Section("Vorhersage", ui.column(self.pred)),
-            ui.Section("Darstellung", ui.column(self.numbers)), width=340)
+            ui.Section("Darstellung", ui.column(self.numbers)), width=320)
         line = QtWidgets.QHBoxLayout()
         line.addWidget(self.query, 1)
         line.addWidget(self.go)

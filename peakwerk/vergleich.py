@@ -52,15 +52,16 @@ def config(method: str, settings: dict | None, meta: dict | None = None) -> dict
     for k, v in (settings or {}).items():
         if k in base and isinstance(v, (int, float) if not isinstance(base[k], str) else str):
             out[k] = v
-    if "mass" in (settings or {}):
-        out["mass"] = settings["mass"]
+    for k in ("mass", "pick"):  # je Probe
+        if k in (settings or {}):
+            out[k] = settings[k]
     return {**out, **(meta or {})}
 
 
-def read(method: str, path, spectrum: str = "", basis: str = "", settings: dict | None = None
-         ) -> tuple[np.ndarray, np.ndarray, dict]:
-    """x, y und Angaben aus der Datei (Wellenlänge, Laser, Einheit, Zeit) wie im Einzelreiter. ``ValueError`` bei
-    unlesbarer Datei."""
+def read(method: str, path, spectrum: str = "", basis: str = "", settings: dict | None = None,
+         segment: int | None = None) -> tuple[np.ndarray, np.ndarray, dict]:
+    """x, y und Angaben aus der Datei (Wellenlänge, Laser, Einheit, Zeit) wie im Einzelreiter; ``segment`` nur
+    TGA/DSC (None: Vorgabe des Reiters). ``ValueError`` bei unlesbarer Datei."""
     c = config(method, settings)
     try:
         if method == "xrd":
@@ -76,15 +77,17 @@ def read(method: str, path, spectrum: str = "", basis: str = "", settings: dict 
             return x, y, {"unit": unit} if unit else {}
         if method in ("tga", "dsc"):
             raw, kind, segs = thermal.read(path)
-            # shortcut: immer das Vorgabesegment (erstes Aufheizen); Wahl je Probe nachrüsten, wenn gebraucht
-            seg = segs[thermal.default_segment(segs)]
+            i = thermal.default_segment(segs) if segment is None or not 0 <= segment < len(segs) else segment
+            seg = segs[i]
+            nth = sum(s.kind == seg.kind for s in segs[:i + 1])  # „2. Aufheizen“ ist in jeder Datei dasselbe
             x, y = thermal.cut(raw, seg)
             if len(x) < 10:
                 raise ValueError(f"Segment zu kurz in {path}")
             kind = kind or thermal.guess_kind(y)
             if kind != method.upper():
                 raise ValueError(f"Datei ist eine {kind}-Messung: TGA und DSC werden getrennt verglichen.")
-            return x, y, {"time": thermal.cut_time(raw, seg), "unit_w": thermal.signal_unit(path)}
+            return x, y, {"time": thermal.cut_time(raw, seg), "unit_w": thermal.signal_unit(path), "segment": i,
+                          "segments": segs, "seg_kind": f"{seg.kind} {nth}"}
         if method == "chrom":
             cols = chrom.channels(path)
             column = next((j for j, n in cols if n == spectrum), cols[0][0] if cols else 1)
@@ -207,20 +210,60 @@ def _new_values(method: str, x: np.ndarray, y: np.ndarray, c: dict) -> list[floa
         main = max(r.steps, key=lambda s: s.loss, default=None)
         return [r.td5, main.dtg_peak if main else None, r.residue]
     if method == "dsc":
-        ev = thermal.dsc(x, y, c["rate"], dsc_mass(c), c["endo_up"], c["rel"], c.get("unit_w", ""))
-        # erstes Endotherm (Schmelzpunkt wie in der Experimentalzeile), sonst erstes Ereignis
-        e = next((e for e in ev if e.kind == "endo"), ev[0] if ev else None)
+        e = choices(method, x, y, c)[1]
         return [e.onset, e.peak, e.enthalpy] if e else [None] * 3
     if method == "chrom":
         p = chrom.main_peak(chrom.find(x, y, c["t_from"], c["t_to"] or None, c["min_pct"], c["snr"]))
         return [p.rt, p.pct] if p else [None, None]
-    cycle = min(int(c["cycle"]), max(1, len(cv.sweeps(x)) // 2))
-    pairs = [p for p in cv.couples(cv.peaks(x, y, c["rel"], cycle)) if p.e_half is not None]
-    ref = c["ref"]
-    if ref and c["ref_name"].startswith("Fc"):  # internes Ferrocen (± 50 mV) ist nicht die Probe
-        pairs = [p for p in pairs if abs(p.e_half - ref) > 0.05] or pairs
-    main = max(pairs, key=lambda p: abs(p.ipa or 0), default=None)
-    return [round(main.e_half - ref, 3) + 0.0, main.dep_mv] if main else [None, None]
+    main = choices(method, x, y, c)[1]
+    return [round(main.e_half - c["ref"], 3) + 0.0, main.dep_mv] if main else [None, None]
+
+
+# Gewählter Übergang bzw. Redoxpaar gilt als derselbe, wenn er höchstens so weit entfernt liegt (°C bzw. V).
+# shortcut: feste Fenster, einstellbar machen, wenn Peaks stärker wandern oder dichter liegen
+PICK_TOL = {"dsc": 10.0, "cv": 0.1}
+
+
+def position(method: str, item) -> float:
+    """Lage eines wählbaren Eintrags: Peaktemperatur (DSC) bzw. E1/2 ohne Bezug (CV)."""
+    return item.peak if method == "dsc" else item.e_half
+
+
+def choices(method: str, x: np.ndarray, y: np.ndarray, c: dict) -> tuple[list, object]:
+    """Wählbare Übergänge (DSC) bzw. Redoxpaare (CV) wie im Einzelreiter und der geltende: ``c["pick"]`` (Lage),
+    sonst die Vorgabe; None, wenn die Probe dort nichts hat."""
+    if method == "dsc":
+        items = thermal.dsc(x, y, c["rate"], dsc_mass(c), c["endo_up"], c["rel"], c.get("unit_w", ""))
+        # Vorgabe: erstes Endotherm (Schmelzpunkt wie in der Experimentalzeile), sonst erstes Ereignis
+        main = next((e for e in items if e.kind == "endo"), items[0] if items else None)
+    else:
+        cycle = min(int(c["cycle"]), max(1, len(cv.sweeps(x)) // 2))
+        items = [p for p in cv.couples(cv.peaks(x, y, c["rel"], cycle)) if p.e_half is not None]
+        ref, pairs = c["ref"], items
+        if ref and c["ref_name"].startswith("Fc"):  # internes Ferrocen (± 50 mV) ist nicht die Probe
+            pairs = [p for p in items if abs(p.e_half - ref) > 0.05] or items
+        main = max(pairs, key=lambda p: abs(p.ipa or 0), default=None)
+    if (pick := c.get("pick")) is not None:
+        main = min((i for i in items if abs(position(method, i) - pick) <= PICK_TOL[method]),
+                   key=lambda i: abs(position(method, i) - pick), default=None)
+    return items, main
+
+
+def mixed_groups(method: str, entries: list[dict]) -> dict[str, set[str]]:
+    """Gruppen, deren Mitglieder verschieden gewählt sind (Segment, Übergang, Redoxpaar): darüber wird nicht
+    gemittelt. Gruppe → {"segment", "pick"}. Ohne eigene Wahl ändert sich nichts."""
+    out: dict[str, set[str]] = {}
+    for name, members in grouped(entries):
+        on = [e for e in members if e["on"]]
+        if not name or len(on) < 2:
+            continue
+        if any(e.get("own_segment") for e in on) and len({e.get("seg_kind") for e in on}) > 1:
+            out.setdefault(name, set()).add("segment")
+        if any(e.get("own_pick") for e in on):
+            at = [e.get("at") for e in on]
+            if None in at or max(at) - min(at) > PICK_TOL[method]:
+                out.setdefault(name, set()).add("pick")
+    return out
 
 
 def values(method: str, x: np.ndarray, y: np.ndarray, lo: float = 0.0, cfg: dict | None = None
@@ -335,7 +378,8 @@ def group_stats(method: str, members: list[dict], lo: float = 0.0, apart: set[in
                 ) -> tuple[list, list]:
     """(Kennwerte je Messung, Statistik je Spalte über die eingeblendeten)."""
     vals = [e["v"] if "v" in e else values(method, e["x"], e["y"], lo, e.get("cfg")) for e in members]
-    stat = [wiederholung.stats([] if i in apart and len(members) > 1 else
+    mixed = any(e.get("mixed") for e in members)  # verschiedene Wahl je Probe: kein Mittelwert
+    stat = [wiederholung.stats([] if mixed or i in apart and len(members) > 1 else
                                [v[i] for v, e in zip(vals, members) if e["on"]])
             for i in range(len(COLUMNS[method]))]
     return vals, stat
@@ -350,7 +394,8 @@ def group_table(method: str, entries: list[dict], lo: float = 0.0, repeat: dict 
     rows, ref = [], None
     for name, members in grouped(entries):
         vals, stat = group_stats(method, members, lo, apart)
-        used = [[v[i] for v, e in zip(vals, members) if e["on"]] for i in range(len(cols))]
+        mixed = any(e.get("mixed") for e in members)
+        used = [[v[i] for v, e in zip(vals, members) if e["on"] and not mixed] for i in range(len(cols))]
         kind = wiederholung.repeat_text(repeat, name) if name else ""
         row = [name or members[0]["name"], "Mittelwert ± SD" if name else "", "", kind]
         for i, (_, f) in enumerate(cols):
