@@ -45,6 +45,16 @@ def load(method: str, path, spectrum: str = "", basis: str = "") -> tuple[np.nda
     return x[o], y[o]
 
 
+def dls_std(path, basis: str) -> np.ndarray | None:
+    """Standardabweichung je Klasse (nach d sortiert wie ``load``), wenn die Datei sie enthält und nicht normiert
+    werden muss."""
+    try:
+        d = dls.load(path)
+    except (OSError, ValueError):
+        return None
+    return d.std[basis][np.argsort(d.d, kind="stable")] if basis in d.std else None
+
+
 def bases(paths) -> list[str]:
     """Gewichtungen, die in den DLS-Dateien vorkommen, in der Reihenfolge Intensität, Volumen, Anzahl."""
     found = set()

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import datetime
-from .i18n import tr
+from .i18n import tr, KeyComboBox
 from . import marks
 
 from PySide6 import QtCore, QtGui, QtWidgets
@@ -194,6 +194,23 @@ def column(*items, margins: tuple[int, int, int, int] = (0, 0, 0, 0)) -> QtWidge
         else:
             lay.addWidget(it)
     return w
+
+
+def choice(options, tip: str = "") -> KeyComboBox:
+    """Auswahlliste aus (Schlüssel, Beschriftung); ``currentData()`` liefert den Schlüssel."""
+    c = KeyComboBox()
+    for key, text in options:
+        c.addItem(text, key)
+    if tip:
+        c.setToolTip(tr(tip))
+    return c
+
+
+def pick(combo: QtWidgets.QComboBox, key: str) -> None:
+    """Eintrag mit Schlüssel ``key`` wählen (Sitzung laden), ohne Signal; unbekannt → der erste (Vorgabe)."""
+    combo.blockSignals(True)
+    combo.setCurrentIndex(max(0, combo.findData(key)))
+    combo.blockSignals(False)
 
 
 def muted(text: str) -> QtWidgets.QLabel:

@@ -104,7 +104,7 @@ def test_reiter_und_sitzung(tmp_path):
     v.open_path(p)
     assert v.cu.z == pytest.approx(100, rel=1e-3) and v.st.d50 == pytest.approx(100, rel=0.01)
     assert v.table.rowCount() == 2 and v.g2_plot.isVisibleTo(v)
-    assert 10 < len(v.bars.opts["x"]) < 70 and np.all(v.bars.opts["height"] > 0)
+    assert 10 < len(v.bars.opts["x0"]) < 70 and np.all(v.bars.opts["height"] > 0)
     v.basis.setCurrentIndex(v.basis.findData("number"))
     assert v.st.d50 == pytest.approx(60, rel=0.01) and "number-weighted mean" in v.exp_line()
     v.t.setValue(40)  # wärmer bei gleicher Viskosität: größerer Durchmesser

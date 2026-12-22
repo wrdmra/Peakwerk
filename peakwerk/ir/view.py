@@ -73,9 +73,14 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
         self.formula = QtWidgets.QLineEdit(placeholderText="z. B. C8H8O (optional)")
         self.atr = QtWidgets.QCheckBox("ATR-Korrektur")
         self.base = QtWidgets.QCheckBox("Basislinie (Gummiband)")
-        self.trans = QtWidgets.QCheckBox("Als Transmission anzeigen")
-        self.trans.setChecked(True)
-        self.trans.toggled.connect(lambda _: self.redraw())  # Signalwert wäre sonst „autorange“
+        self.axes_by_user = False  # True: Achsen selbst gewählt, keine Vorauswahl mehr aus der Datei
+        redraw = lambda: self.redraw()  # noqa: E731  Signalwert wäre sonst „autorange“
+        self.y_axis = ui.axis_combo(self, {"T": "Transmission %", "A": "Absorption A"}, redraw,
+                                    "Werte sind auf die stärkste Bande normiert")
+        self.x_axis = ui.axis_combo(self, {"cm-1": "Wellenzahl / cm⁻¹", "um": "Wellenlänge / µm"}, redraw,
+                                    "Nur die Darstellung; Banden und Tabellen bleiben in cm⁻¹")
+        self._xs = np.empty(0)  # Wellenzahlen der Messkurve, unabhängig von der x-Achse
+        self._x_drawn = "cm-1"
         self.diff_cb = QtWidgets.QCheckBox("Referenz abziehen (Differenz)")
         self.diff_cb.setToolTip(translate("Probe − k·Referenz (grün), z. B. Lösungsmittel- oder Hintergrundabzug; die Referenz zuerst überlagern"))
         self.diff_k = QtWidgets.QDoubleSpinBox(decimals=3, minimum=0.0, maximum=100.0, singleStep=0.05, specialValueText="automatisch")
@@ -94,8 +99,10 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
         settings.addRow(self.diff_cb)
         settings.addRow("Faktor k", self.diff_k)
         settings.addRow(ui.button("Peakanpassung …", self.open_peakfit, "Banden mit Voigt/Gauß/Lorentz anpassen"))
-        for cb in (self.atr, self.base, self.trans, self.regions_cb):
+        for cb in (self.atr, self.base, self.regions_cb):
             settings.addRow(cb)
+        settings.addRow("y-Achse", self.y_axis)
+        settings.addRow("x-Achse", self.x_axis)
         self.compare = ui.muted("")
         compare = QtWidgets.QVBoxLayout()
         for text, fn, tip in (("Referenz überlagern …", self.reference_dialog,
@@ -172,9 +179,11 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
     def open_peakfit(self) -> None:
         from ..peakfit_view import open_peakfit
 
-        x, y = (np.asarray(a if a is not None else [], float) for a in self.curve.getData())
+        x, y = self.shown_cm()
+        if x is None:
+            x = y = np.empty(0)
         peaks = [{"x0": float(p["cm-1"]), "width": 20.0} for p in (self.res or {}).get("peaks", [])]
-        if self.trans.isChecked():  # Transmission → Absorbanz (Peaks nach oben); Kurven zurück in Transmission
+        if self.transmission():  # Transmission → Absorbanz (Peaks nach oben); Kurven zurück in Transmission
             y, back = 100 - y, lambda a: 100 - a
         else:
             back = None
@@ -184,8 +193,30 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
 
     def _zoom_peak(self, row: int, _col: int = 0) -> None:
         c = float(self.peaks.item(row, 0).text())
-        self.vb.setXRange(c - 60, c + 60, padding=0)
+        ends = self._x([c - 60, c + 60])
+        self.vb.setXRange(float(ends.min()), float(ends.max()), padding=0)
         self._fit_y()
+
+    def transmission(self) -> bool:
+        return self.y_axis.currentData() == "T"
+
+    def set_axes(self, x: str | None = None, y: str | None = None) -> None:
+        ui.select_axes(self, x, y)
+
+    def _x(self, cm):
+        """Wellenzahl → Koordinate der x-Achse (und zurück)."""
+        return core.x_from_cm(cm, self.x_axis.currentData())
+
+    def plot_xy(self, x, y):
+        """Für Peakanpassung und Entfaltung: y liegt schon in der angezeigten Größe vor."""
+        return self._x(x), y
+
+    def shown_cm(self):
+        """(Wellenzahl, angezeigte y-Werte) der Messkurve; (None, None) ohne Spektrum."""
+        y = self.curve.yData
+        if y is None or len(y) != len(self._xs):
+            return None, None
+        return self._xs.copy(), np.asarray(y, float).copy()
 
     def paste_clipboard(self, text: str | None = None) -> None:
         """Zwei Spalten aus der Zwischenablage als CSV im Benutzerdatenordner ablegen und öffnen."""
@@ -244,11 +275,10 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
 
     def measurement_absorbance(self) -> tuple[np.ndarray, np.ndarray]:
         """Aktuell angezeigte Messkurve als normierte Absorption, unabhängig vom Darstellungsmodus."""
-        if self.path is None or self.curve.xData is None or self.curve.yData is None:
+        x, y = self.shown_cm()
+        if self.path is None or x is None:
             return np.empty(0), np.empty(0)
-        x = np.asarray(self.curve.xData, float).copy()
-        y = np.asarray(self.curve.yData, float).copy()
-        return x, 1.0 - y / 100.0 if self.trans.isChecked() else y
+        return x, 1.0 - y / 100.0 if self.transmission() else y
 
     def baseline_input(self):
         if not self.path:
@@ -268,7 +298,7 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
         if data is None:  # _load meldet unlesbare Dateien selbst
             return open_deconvolution(self,[],[])
         x,y,_=data
-        return open_deconvolution(self,x,y,lambda a:100*(1-a) if self.trans.isChecked() else a)
+        return open_deconvolution(self,x,y,lambda a:100*(1-a) if self.transmission() else a)
 
     def _load(self, atr: bool | None = None):
         try:
@@ -301,15 +331,26 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
         if data is None:
             return
         xs, ys, _ = data
-        tr = self.trans.isChecked()
+        tr = self.transmission()
         y = [100 * (1 - v) for v in ys] if tr else ys  # normierte Absorbanz → „Transmission“ (Peaks nach unten)
         self.plot.setLabel("left", translate("T (normiert, %)" if tr else "A (normiert)"))
-        self.curve.setData(xs, y)
+        unit = self.x_axis.currentData()
+        self.plot.setLabel("bottom", translate(core.X_UNITS[unit]))
+        self.vb.invertX(unit == "cm-1")  # µm: Wellenlänge läuft wie üblich nach rechts
+        for region, (a, b, _) in zip(self.regions, BANDS):
+            region.setRegion(sorted(self._x([a, b]).tolist()))
+        if unit != self._x_drawn:
+            self._x_drawn, autorange = unit, True
+            for dlg in (getattr(self, "_peakfit", None), getattr(self, "_deconvolution", None)):
+                if dlg is not None:
+                    dlg._clear_items()  # Fitkurven lägen noch in der alten Achse
+        self._xs = np.asarray(xs, float)
+        self.curve.setData(self._x(xs), y)
         self.ref_curve.setData([], [])
         if self.ref:
             try:
                 rx, ry, _ = irlib.load(str(self.ref))  # wie die Referenz in irlib.compare
-                self.ref_curve.setData(rx, [100 * (1 - v) for v in ry] if tr else ry)
+                self.ref_curve.setData(self._x(rx), [100 * (1 - v) for v in ry] if tr else ry)
             except (Exception, SystemExit):
                 self.ref = None
                 self.compare.clear()
@@ -352,7 +393,7 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
             return
         lo, hi = float(y.min()), float(y.max())
         h = max(self.vb.rect().height(), 100.0)
-        strip, tr = self._strip(), self.trans.isChecked()
+        strip, tr = self._strip(), self.transmission()
         r = (hi - lo or 1.0) * h / max(h - strip - 8, 40.0)
         if tr:
             self.vb.setYRange(lo - strip / h * r, hi + 8 / h * r, padding=0)
@@ -373,14 +414,21 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
         px, py = (abs(v) for v in self.vb.viewPixelSize())
         if not px or not py:
             return
-        tr = self.trans.isChecked()
-        vis = sorted(((p, t) for p, t in texts if lo <= p["cm-1"] <= hi), key=lambda q: -q[0]["cm-1"])
+        tr = self.transmission()
+        inverted = self.vb.xInverted()
+
+        def pos(p) -> float:  # Bandenlage in Plotkoordinaten
+            return float(self._x(p["cm-1"]))
+
+        def px_from_left(p) -> float:
+            return (hi - pos(p) if inverted else pos(p) - lo) / px
+
+        vis = sorted(((p, t) for p, t in texts if lo <= pos(p) <= hi), key=lambda q: px_from_left(q[0]))
         room = int((hi - lo) / px / 13)
         if len(vis) > room:  # zu viele: die stärksten beschriften
             keep = {id(p) for p, _ in sorted(vis, key=lambda q: -q[0]["rel_int"])[:room]}
             vis = [(p, t) for p, t in vis if id(p) in keep]
-        # x-Achse läuft rückwärts (hohe Wellenzahl links): Pixel ab linkem Rand = (hi - x) / px
-        xs = [hi - u * px for u in spread([(hi - p["cm-1"]) / px for p, _ in vis], 13)]
+        xs = [hi - u * px if inverted else lo + u * px for u in spread([px_from_left(p) for p, _ in vis], 13)]
         strip = self._strip()
         font = label_font()
         sgn = 1 if tr else -1  # Transmission: Beschriftung unten, Text läuft nach unten
@@ -398,7 +446,7 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
             knee = foot + sgn * 12 * py
             end = tip - sgn * 3 * py
             end = end if (end - knee) * sgn > 0 else knee
-            lx += [x, x, p["cm-1"], p["cm-1"]]
+            lx += [x, x, pos(p), pos(p)]
             ly += [foot, foot + sgn * 4 * py, knee, end]
             conn += [1, 1, 1, 0]
         line = pg.PlotCurveItem(lx, ly, pen=pg.mkPen(LEAD_C, width=1), connect=np.array(conn))
@@ -444,7 +492,7 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
             self.compare.setText(translate(f"<i>Differenz nicht möglich: {e}</i>"))
             return lo, hi
         d = 100 * (1 - d) if tr else d
-        self.diff_curve.setData(x, d)
+        self.diff_curve.setData(self._x(x), d)
         self.compare.setText(self.compare.text().split("<br><b>Differenz")[0] + f"<br><b>Differenz (grün): Probe − {k:.3f} · Referenz</b>")
         return min(lo, float(d.min())), max(hi, float(d.max()))
 
@@ -690,7 +738,8 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
     def state(self):
         return {"baseline_config": self.baseline_config,"deconvolution": self.deconvolution_config,"path": str(self.path) if self.path else None, "ref": str(self.ref) if self.ref else None,
                 "formula": self.formula.text(), "smiles": self.smiles.text(), "atr": self.atr.isChecked(),
-                "baseline": self.base.isChecked(), "trans": self.trans.isChecked(), "prom": self.prom.value(),
+                "baseline": self.base.isChecked(), "x_axis": self.x_axis.currentData(),
+                "y_axis": self.y_axis.currentData(), "axes_by_user": self.axes_by_user, "prom": self.prom.value(),
                 "analysed": self.res is not None, "diff": self.diff_cb.isChecked(),
                 "diff_k": self.diff_k.value(), "diff_auto": self.diff_k.value() == 0,
                 "peaks": [p["cm-1"] for p in self.res["peaks"]] if self.res is not None else None}
@@ -700,7 +749,8 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
         self.smiles.setText(state.get("smiles", ""))
         self.atr.setChecked(state.get("atr", False))
         self.base.setChecked(state.get("baseline", False))
-        self.trans.setChecked(state.get("trans", True))
+        ui.pick(self.x_axis, state.get("x_axis", "cm-1"))
+        ui.pick(self.y_axis, state.get("y_axis") or ("T" if state.get("trans", True) else "A"))
         self.prom.setValue(state.get("prom", 0.05))
         self.diff_k.setValue(0 if state.get("diff_auto", False) else state.get("diff_k", 0))
         self.diff_cb.setChecked(state.get("diff", False))
@@ -715,6 +765,7 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
                     self._render_analysis()
             if self.path and ref:
                 self.set_reference(ref)
+        self.axes_by_user = state.get("axes_by_user", False)
         self.undo_stack.clear()
 
     def _render_analysis(self):

@@ -17,6 +17,15 @@ from .. import tabelle
 JCAMP_EXT = (".jdx", ".dx", ".jcamp")
 
 
+X_UNITS = {"cm-1": "Wellenzahl / cm⁻¹", "um": "λ / µm"}
+
+
+def x_from_cm(cm, unit: str):
+    """Wellenzahl (cm⁻¹) → cm⁻¹ oder µm (= 10⁴/ν̃). Die Abbildung ist ihre eigene Umkehrung."""
+    cm = np.asarray(cm, float)
+    return 1e4 / cm if unit == "um" else cm
+
+
 def jcamp_type(path: Path) -> str:
     """Wert von ``##DATA TYPE=`` (groß) aus den ersten KB; '' ohne JCAMP-Kopf oder bei Fehler."""
     try:

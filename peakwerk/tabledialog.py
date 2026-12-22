@@ -284,7 +284,7 @@ def _calib(rows: np.ndarray, p: dict) -> tuple[str, Plot]:
 
 def calibration_dialog(parent=None) -> TableFitDialog:
     return TableFitDialog("Kalibriergerade (UV/Vis)", ["c", "A"], [("unknown", "Probe A (optional)", _spin(0.0, 0.0, 100, 4))],
-                          _calib, "Konzentration (beliebige Einheit) und Extinktion bei der Messwellenlänge.", parent)
+                          _calib, "Konzentration (beliebige Einheit) und Absorption bei der Messwellenlänge.", parent)
 
 
 # ------------------------------------------------------------------ Reaktionsverfolgung

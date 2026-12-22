@@ -37,6 +37,8 @@ class PeakFitDialog(QtWidgets.QDialog):
         self.x, self.y = np.asarray(x, float), np.asarray(y, float)
         self.peaks = peaks
         self.to_plot = to_plot or (lambda a: a)
+        # Ansichten mit umstellbaren Achsen: (x, y) → Plotkoordinaten
+        self.axes = getattr(parent, "plot_xy", None) or (lambda x, y: (self._x(x), y))  # x_map: nur x umgerechnet (PXRD)
         self.result = None
         self.items: list[pg.PlotDataItem] = []
 
@@ -99,12 +101,9 @@ class PeakFitDialog(QtWidgets.QDialog):
 
     def _range(self) -> tuple[float, float]:
         (a, b), _ = self.plot.getPlotItem().getViewBox().viewRange()
-        a, b = min(a, b), max(a, b)
-        if getattr(self.plot, "x_map", None):  # x-Achse der Ansicht ist umgerechnet (PXRD: d, Q)
-            shown = self.plot.x_map(self.x)
-            sel = self.x[(shown >= a) & (shown <= b)]
-            return (sel.min(), sel.max()) if sel.size else (1.0, 0.0)
-        return a, b
+        shown = np.asarray(self.axes(self.x, self.y)[0], float)
+        x = self.x[(shown >= min(a, b)) & (shown <= max(a, b))]  # sichtbarer Bereich in Rechengrößen
+        return (float(x.min()), float(x.max())) if x.size else (1.0, 0.0)
 
     def fit(self) -> None:
         lo, hi = self._range()
@@ -137,7 +136,7 @@ class PeakFitDialog(QtWidgets.QDialog):
         self._line(xs, self.to_plot(np.asarray(res.curve, float)), "#d62728", 1.8)
 
     def _line(self, xs, ys, color: str, width: float, style=QtCore.Qt.PenStyle.SolidLine) -> None:
-        it = self.plot.plot(self._x(xs), ys, pen=pg.mkPen(color, width=width, style=style))
+        it = self.plot.plot(*self.axes(xs, ys), pen=pg.mkPen(color, width=width, style=style))
         self.items.append(it)
 
     def _x(self, xs):

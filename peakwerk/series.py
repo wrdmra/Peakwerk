@@ -144,7 +144,7 @@ def _chrom(path: str, p: dict) -> dict:
 def _uv(path: str, p: dict) -> dict:
     from .uv import core
 
-    # shortcut: Extinktion/%T wie in der Oberfläche; Kubelka-Munk und Tauc nur dort, Kante als Wendetangente
+    # shortcut: Absorption/%T wie in der Oberfläche; Kubelka-Munk und Tauc nur dort, Kante als Wendetangente
     x, y = core.load(Path(path))
     bands = core.bands(x, y, p.get("lo", 200.0), p.get("rel", 0.05))
     gap = core.band_gap(x, y, bands[-1].nm) if bands else None  # langwelligste Bande
@@ -387,7 +387,7 @@ GLOBAL = {
     "thermal": lambda r: {"td5": r["td5"], "residue": r["residue"]} if r["kind"] == "TGA" else {},
 }
 WHAT = {"integral": "Integral (H)", "pct": "Fläche (%)", "main_pct": "Hauptpeak (%)", "main_rt": "Hauptpeak (min)",
-        "lmax": "λmax (nm)", "abs": "Extinktion", "gap": "Bandlücke (eV)", "loss": "Masseverlust (%)",
+        "lmax": "λmax (nm)", "abs": "Absorption", "gap": "Bandlücke (eV)", "loss": "Masseverlust (%)",
         "onset": "Onset (°C)", "peak": "Peak (°C)", "dh": "ΔH (J/g)", "td5": "Td5 (°C)", "residue": "Rückstand (%)",
         "2theta": "2θ (°)", "rel": "rel. Intensität (%)", "fwhm": "Halbwertsbreite (°)"}
 UNIT_POS = {"nmr": "ppm", "chrom": "min", "uv": "nm", "thermal": "°C", "xrd": "° 2θ"}

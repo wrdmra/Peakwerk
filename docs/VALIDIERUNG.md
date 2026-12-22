@@ -581,3 +581,14 @@ Geprüft in `tests/test_achsen.py`; die Umrechnungen ändern nur die Darstellung
 | EPR | g = 71,4477·ν[GHz]/B[mT] (h/μB, CODATA): 9,4 GHz, 335,39 mT → 2,0025 |
 | CV | 1 µA auf 0,5 cm² = 0,002 mA cm⁻² |
 | DSC/TGA | 10 mW bei 5 mg = 2 W/g; 50 % von 8 mg = 4 mg |
+
+## V8a Achsenwahl und DLS-Verteilungskurve (22. Dezember 2026)
+
+- Umrechnungen (`tests/test_achsen.py`): 500 nm = 2,4797 eV = 20000 cm⁻¹ (hc = 1239,84198 eV·nm, CODATA 2018);
+  A = 1 → 10 %T; 2000 cm⁻¹ = 5 µm; Raman 1000 cm⁻¹ bei 532 nm → 561,89 nm; θ = 32 980·ΔA, [θ] = 3298,2·Δε;
+  Jacobi-Faktor erhält die Fläche der Emission (relativ 1e-5).
+- DLS an einer echten Zetasizer-Anzahlverteilung (lokal; die acht besetzten Klassen auch als Testdaten): Mittelwert
+  8,73 nm; Gauß Höhe 30,2 %, Lage 8,67 nm, σ 1,61 nm, R² 0,981; Lognormal Höhe 30,0 %, Median 8,44 nm,
+  σ(ln d) 0,196, R² 0,997. Kleinste Quadrate ungewichtet über alle 70 Klassen.
+- Grenzen: Die Kurve beschreibt die Klassenanteile des Geräts, sie ist keine eigene Inversion; ihre Parameter haben
+  keine angegebene Unsicherheit.

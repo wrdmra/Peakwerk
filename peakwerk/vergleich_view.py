@@ -12,13 +12,19 @@ from PySide6 import QtCore, QtWidgets
 
 from . import i18n, tabelle, ui, vergleich
 from .i18n import tr, KeyComboBox
+from .ir import core as irc
 from .nmr.view import _fill, _table
 from .plot import make_plot
 
 # Okabe-Ito: auch bei Farbfehlsichtigkeit unterscheidbar (Gelb wäre auf Weiß zu blass). Ab der achten Probe
 # zusätzlich gestrichelt.
 COLORS = ("#0072b2", "#d55e00", "#009e73", "#cc79a7", "#e69f00", "#56b4e9", "#000000")
-XLABEL = {"dls": "d / nm", "uv": "λ / nm", "ir": "Wellenzahl / cm⁻¹", "pl": "λ / nm"}
+XLABEL = {"dls": "Partikeldurchmesser / nm", "uv": "λ / nm", "ir": "Wellenzahl / cm⁻¹", "pl": "λ / nm"}
+# Achsenwahl je Methode: (Schlüssel, Beschriftung); der erste ist die Vorgabe
+_NM_AXIS = (("nm", "Wellenlänge / nm"), ("eV", "Energie / eV"), ("cm-1", "Wellenzahl / cm⁻¹"))
+X_AXES = {"uv": _NM_AXIS, "pl": _NM_AXIS, "ir": (("cm-1", "Wellenzahl / cm⁻¹"), ("um", "Wellenlänge / µm"))}
+Y_AXES = {"uv": (("A", "Absorption A"), ("T", "Transmission %T"), ("eps", "ε / L mol⁻¹ cm⁻¹")),
+          "ir": (("T", "Transmission %"), ("A", "Absorption A"))}
 UNITS = {"dls": "nm", "uv": "nm", "ir": "cm⁻¹", "pl": "nm"}
 AT = {"dls": 100.0, "uv": 400.0, "ir": 1700.0, "pl": 500.0}
 
@@ -112,17 +118,48 @@ class CompareView(QtWidgets.QWidget):
             self.basis = KeyComboBox()
             self.basis.currentIndexChanged.connect(lambda _: self._set("basis", self.basis.currentData()))
             form.addRow("Gewichtung", self.basis)
+        self.axes_by_user = state.get("axes_by_user", False)
+        for attr, key, axes, label in (("y_axis", "y_axis", Y_AXES, "y-Achse"), ("x_axis", "x_axis", X_AXES, "x-Achse")):
+            if method not in axes:
+                continue
+            saved = state.get(key)
+            if key == "y_axis" and method == "ir" and not saved:  # alte Sitzung: Haken „Als Transmission“
+                saved = "T" if state.get("trans", True) else "A"
+            combo = ui.axis_combo(self, dict(axes[method]), lambda k=key: self._set(k, getattr(self, k).currentData()))
+            ui.pick(combo, saved)
+            combo.activated.connect(lambda _: self._by_user())
+            setattr(self, attr, combo)
+            form.addRow(label, combo)
+        if method == "uv":
+            ui.set_available(self.y_axis, {"eps": "Im Vergleich nicht verfügbar: Konzentration je Probe unbekannt"})
+        if method == "dls":
+            self.mode = ui.choice((("curve", "Kurve"), ("hist", "Histogramm"), ("both", "beides")))
+            ui.pick(self.mode, state.get("view", "curve"))
+            self.mode.currentIndexChanged.connect(lambda _: self._set("view", self.mode.currentData()))
+            self.cum = QtWidgets.QCheckBox("Summenkurve")
+            self.cum.setChecked(state.get("cum", False))
+            self.cum.toggled.connect(lambda on: self._set("cum", on))
+            form.addRow("Darstellung als", self.mode)
+            self.fit = ui.choice((("gauss", "Gauß"), ("lognormal", "Lognormal"), ("none", "keine")),
+                                 "Angepasste Kurve über den Histogrammen")
+            ui.pick(self.fit, state.get("fit", "gauss"))
+            self.fit.currentIndexChanged.connect(lambda _: self._set("fit", self.fit.currentData()))
+            self.err = QtWidgets.QCheckBox("Fehlerbalken (Std Dev)")
+            self.err.clicked.connect(lambda on: self._set("err", on))  # ohne Klick: nur bei einer Probe
+            self.label = QtWidgets.QCheckBox("Mittelwert in der Legende")
+            self.label.setChecked(state.get("label", True))
+            self.label.toggled.connect(lambda on: self._set("label", on))
+            form.addRow("Anpassung", self.fit)
+            form.addRow(self.err)
+            form.addRow(self.label)
+            form.addRow(self.cum)
         if method == "ir":
-            self.trans = QtWidgets.QCheckBox("Als Transmission anzeigen")
-            self.trans.setChecked(state.get("trans", True))
-            self.trans.toggled.connect(lambda on: self._set("trans", on))
             self.tol = QtWidgets.QDoubleSpinBox(decimals=0, minimum=1, maximum=100, suffix=" cm⁻¹",
                                                 value=state.get("tol", 10.0))
             self.tol.setToolTip(tr("Banden gelten als dieselbe, wenn ihr Abstand höchstens so groß ist"))
             self.tol.valueChanged.connect(lambda v: self._set("tol", v))
             self.top = QtWidgets.QSpinBox(minimum=1, maximum=50, value=state.get("top", 10))
             self.top.valueChanged.connect(lambda v: self._set("top", v))
-            form.addRow(self.trans)
             form.addRow("Toleranz", self.tol)
             form.addRow("Stärkste Banden", self.top)
         if method == "pl":
@@ -158,6 +195,12 @@ class CompareView(QtWidgets.QWidget):
         lay.setContentsMargins(8, 6, 0, 0)
         lay.addWidget(split)
         self.rebuild()
+
+    def set_axes(self, x: str | None = None, y: str | None = None) -> None:
+        ui.select_axes(self, x, y)
+
+    def _by_user(self) -> None:
+        self.axes_by_user = self.state["axes_by_user"] = True
 
     # ------------------------------------------------------------ Proben
 
@@ -266,6 +309,12 @@ class CompareView(QtWidgets.QWidget):
 
     def refresh(self) -> None:
         norm, at = self.state.get("norm", "none"), self.at.value()
+        xunit = self.x_axis.currentData() if self.method in X_AXES else ""
+        yunit = self.y_axis.currentData() if self.method in Y_AXES else ""
+        percent = self.method == "uv" and yunit == "T"  # 10^−A einer normierten Kurve wäre keine Transmission
+        self.norm.setEnabled(not percent)
+        if percent:
+            norm = "none"
         self.at.setEnabled(norm == "at")
         self.curves, shown, problems, saturated = [], [], [], []
         for s in self.samples:
@@ -279,32 +328,60 @@ class CompareView(QtWidgets.QWidget):
             self.curves.append((s["name"], x, y))
             if self.method == "uv" and float(np.max(y[x >= 200], initial=0.0)) > vergleich.uv.SATURATION:
                 saturated.append(s["name"])
+            if self.method == "pl":  # Dichte je eV bzw. cm⁻¹ (Jacobi-Faktor), erst danach normieren
+                y = y * vergleich.uv.jacobian(x, xunit)
             f = vergleich.factor(x, y, norm, at)
             if f is None:
                 problems.append(tr("{a}: bei {b} nicht normierbar, unverändert").format(a=s["name"],
                                                                                         b=f"{at:g} {UNITS[self.method]}"))
-            shown.append((s, x, y * (f or 1.0)))
-        trans = self.method == "ir" and self.trans.isChecked()
-        if trans:
-            shown = [(s, x, 100 * (1 - y)) for s, x, y in shown]
+            y = y * (f or 1.0)
+            if percent:
+                y = vergleich.uv.y_from_a(y, "T")
+            elif self.method == "ir" and yunit == "T":
+                y = 100 * (1 - y)
+            shown.append((s, x, y))
+        self.problems = problems
         step = self.offset.value() / 100 * max((float(np.max(np.abs(y))) for _, _, y in shown), default=0.0)
+        if self.method == "dls":
+            errors = self.state.get("err", len(shown) <= 1)
+            self.err.setChecked(errors)
         self.plot.clear()
         self.legend.clear()
         for i, (s, x, y) in enumerate(shown):
             color = COLORS[s["color"] % len(COLORS)]
             pen = pg.mkPen(color, width=1.4, style=QtCore.Qt.PenStyle.DashLine if s["color"] >= len(COLORS)
                            else QtCore.Qt.PenStyle.SolidLine)
-            kw = {"symbol": "o", "symbolSize": 4, "symbolBrush": color, "symbolPen": None} if self.method == "dls" else {}
-            self.plot.plot(np.log10(x) if self.method == "dls" else x, y + i * step, pen=pen, name=s["name"], **kw)
-        unit = ("Anteil / %" if self.method == "dls" else "Extinktion" if self.method == "uv" else
-                ("T (normiert, %)" if trans else "A (normiert)") if self.method == "ir" else "Emission")
-        self.plot.setLabel("left", tr(unit) + (" · " + tr("normiert") if norm != "none" else ""))
+            if self.method == "dls":
+                self._draw_dls(s, x, y, i * step, pen, color, norm)
+                continue
+            shown_x = (irc.x_from_cm if self.method == "ir" else vergleich.uv.x_from_nm)(x, xunit)
+            self.plot.plot(shown_x, y + i * step, pen=pen, name=s["name"])
+        if self.method in X_AXES:
+            self.plot.setLabel("bottom", tr((irc.X_UNITS if self.method == "ir" else vergleich.uv.X_UNITS)[xunit]))
+        if self.method == "ir":
+            self.vb.invertX(xunit == "cm-1")
+            unit = "T (normiert, %)" if yunit == "T" else "A (normiert)"
+        elif self.method == "uv":
+            unit = vergleich.uv.Y_UNITS[yunit]
+        elif self.method == "pl":
+            unit = "Intensität / a. u." if norm == "none" else "Intensität"
+        else:
+            unit = vergleich.dls.SHARE.get(self.state.get("basis"), "Anteil / %")
+        label = tr(unit) + (" · " + tr("normiert") if norm != "none" else "")
+        if self.method == "dls" and self.cum.isChecked():
+            if norm == "none":
+                label += " · " + tr("Summe / %")
+            else:
+                problems.append(tr("Summenkurve nur ohne Normierung"))
+        if percent:
+            problems.append(tr("Transmission wird nicht normiert."))
+        self.plot.setLabel("left", label)
         self.vb.autoRange()
         self._fill_table()
         if self.method == "dls" and len(shown) < sum(s["on"] for s in self.samples):
             problems.append(tr("Proben ohne diese Gewichtung stehen nicht im Bild und in der Tabelle."))
         if saturated:
-            problems.append(tr("Extinktion über {a}: Detektor gesättigt, Werte dort und ε nicht verlässlich (verdünnen "
+            problems.append(tr("Absorption über {a}: Detektor gesättigt, Werte dort und ε nicht verlässlich (verdünnen "
                                "oder kürzere Küvette).").format(a=f"{vergleich.uv.SATURATION:g}")
                             + " " + ", ".join(saturated))
         self.info.setText(" · ".join(problems))
@@ -322,6 +399,42 @@ class CompareView(QtWidgets.QWidget):
         self.table.setHorizontalHeaderLabels([tr(h) for h in head])
         _fill(self.table, [[tr(c) if c in ("neu", "fehlt") else c for c in r] for r in rows])
         self.table.resizeColumnsToContents()
+
+    def _draw_dls(self, s: dict, d: np.ndarray, p: np.ndarray, base: float, pen, color: str, norm: str) -> None:
+        """Histogramme liegen halbtransparent übereinander (eigene Umrandung je Probe), Kurven mit Klassenmitten."""
+        mode, name = self.mode.currentData(), s["name"]
+        basis = self.state.get("basis", "")
+        if self.label.isChecked() and (st := vergleich.dls.stats(d, p)):
+            name += " · " + vergleich.dls.mean_text(st.mean, i18n.LANG == "en")
+        if mode != "curve":
+            lo, hi = vergleich.dls.bins(d)
+            m = p > 0
+            fill = pg.mkColor(color)
+            fill.setAlpha(80)
+            bars = pg.BarGraphItem(x0=lo[m], x1=hi[m], y0=base, height=p[m], brush=fill, pen=pen)
+            self.plot.addItem(bars)
+            self.legend.addItem(bars, name)
+            std = vergleich.dls_std(s["path"], basis) if self.err.isChecked() else None
+            if std is not None:
+                self.plot.addItem(pg.ErrorBarItem(x=np.log10(d)[m], y=p[m] + base, top=std[m],
+                                                  bottom=np.minimum(std[m], p[m]), pen=pg.mkPen(color, width=1),
+                                                  beam=0.3 * float(np.median((hi - lo)[m]))))
+            kind = self.fit.currentData()
+            if kind != "none":
+                fit, why = vergleich.dls.fit_distribution(d, p / (np.sum(p) / 100), kind)
+                if fit:
+                    scale = np.sum(p) / 100  # y ist ggf. normiert: an Anteilen anpassen, dann zurückskalieren
+                    cx, cy = vergleich.dls.fit_curve(fit, d)
+                    self.plot.plot(cx, cy * scale + base, pen=pg.mkPen(pg.mkColor(color).darker(130), width=2))
+                else:
+                    self.problems.append(f"{s['name']}: {tr(why)}")
+        if mode != "hist":
+            o = vergleich.dls.occupied(d, p)
+            self.plot.plot(np.log10(d[o]), p[o] + base, pen=pen, symbol="o", symbolSize=4, symbolBrush=color,
+                           symbolPen=None, name=name if mode == "curve" else None)
+        if self.cum.isChecked() and norm == "none":
+            cx, cy = vergleich.dls.cumulative(d, p)
+            self.plot.plot(cx, cy + base, pen=pg.mkPen(color, width=1.2, style=QtCore.Qt.PenStyle.DotLine))
 
     # ------------------------------------------------------------ Export
 

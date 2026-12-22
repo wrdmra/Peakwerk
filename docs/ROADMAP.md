@@ -134,4 +134,4 @@ Nutzerwunsch vom 22. Dezember 2026, baut auf V8 auf.
 
 ## Stand
 
-- [x] V1 · [x] V2 · [x] V3 · [x] V4 · [x] V5 · [x] V6 · [x] V7 · [ ] V8 · [ ] V9
+- [x] V1 · [x] V2 · [x] V3 · [x] V4 · [x] V5 · [x] V6 · [x] V7 · [x] V8 · [ ] V9

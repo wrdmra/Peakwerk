@@ -23,7 +23,7 @@ Bei LC-MS stehen TIC, EIC und MS2 zur Auswertung von Scan-Zeit, m/z-Fenstern und
 Eingaben und Spektrum werden in der .aprog-Auswertung gespeichert; der PDF-Bericht mit Strg+P enthält Spektrum und Ergebnisse.""",
     "UvView": """Die UV/Vis-Auswertung bestimmt Absorptionsbanden, Extinktionskoeffizienten und optische Bandlücken.
 Öffne CSV/TXT, Thermo/Galactic-SPC (.spc) oder JCAMP-DX im UV/Vis-Format.
-Das Programm erkennt Wellenlänge oder Wellenzahl sowie Extinktion oder %T; λmax lässt sich ab einer wählbaren Wellenlänge bestimmen.
+Das Programm erkennt Wellenlänge oder Wellenzahl sowie Absorption oder %T; λmax lässt sich ab einer wählbaren Wellenlänge bestimmen.
 Mit Konzentration und Schichtdicke werden ε nach Lambert-Beer, Absorptionskante und Bandlücke berechnet; Tauc-Auswertung ist ebenfalls möglich.
 Für Festkörper kann diffuse Reflexion mit Kubelka-Munk ausgewertet werden; Ergebnisse und Spektrum bleiben in der .aprog-Auswertung.
 Der PDF-Bericht wird mit Strg+P erstellt.""",

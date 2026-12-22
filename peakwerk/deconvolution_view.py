@@ -103,8 +103,8 @@ class DeconvolutionDialog(PeakFitDialog):
         self.model_plot.plot(xs, self.result.y, pen="#202020")
         self.model_plot.plot(xs, base, pen=pg.mkPen("#888888", style=QtCore.Qt.PenStyle.DashLine))
         for i,comp in enumerate(c.fit.components):
-            lower=self.plot.plot(self._x(xs),self.to_plot(base),pen=None)
-            upper=self.plot.plot(self._x(xs),self.to_plot(base+comp),pen=pg.mkPen(colors[i%len(colors)],width=1))
+            lower=self.plot.plot(*self.axes(xs,self.to_plot(base)),pen=None)
+            upper=self.plot.plot(*self.axes(xs,self.to_plot(base+comp)),pen=pg.mkPen(colors[i%len(colors)],width=1))
             color=QtGui.QColor(colors[i%len(colors)])
             color.setAlpha(70)
             fill=pg.FillBetweenItem(lower,upper,brush=pg.mkBrush(color))

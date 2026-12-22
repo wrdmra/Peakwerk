@@ -29,6 +29,12 @@ class CdView(QtWidgets.QWidget):
         self._marks: list[pg.TextItem] = []
         self.absorption: Callable[[], tuple[np.ndarray, np.ndarray] | None] = lambda: None  # setzt das Hauptfenster
 
+        self.axes_by_user = False  # True: Achse selbst gewählt, keine Vorauswahl mehr aus der Datei
+        self._unit = ""
+        self.y_axis = ui.axis_combo(self, {"mdeg": "Elliptizität θ / mdeg", "delta_eps": "Δε",
+                                           "theta": "molare Elliptizität [θ]"}, self.analyse,
+                                    "Nur die Darstellung; Cotton-Effekte und Tabelle bleiben in Δε")
+
         self.plot, self.vb = make_plot("λ / nm")
         self.vb.invertX(False)
         self.plot.getPlotItem().showAxis("left")
@@ -62,10 +68,12 @@ class CdView(QtWidgets.QWidget):
         f.addRow("Schichtdicke", self.d)
         f.addRow("Auswerten ab", self.lo)
         f.addRow("Prominenz", self.rel)
+        g = QtWidgets.QFormLayout()
+        g.addRow("y-Achse", self.y_axis)
         side = ui.inspector(
             ui.column(ui.button("CD-Spektrum öffnen …", self.open_dialog,
                                 "CSV/TXT: Wellenlänge (nm), CD (mdeg, ΔA oder Δε)", primary=True), self.name),
-            ui.Section("Probe & Auswertung", f))
+            ui.Section("Probe & Auswertung", f), ui.Section("Darstellung", g))
 
         self.table = _table(["λ / nm", "Δε / L mol⁻¹ cm⁻¹", "[θ] / deg cm² dmol⁻¹", "g_abs"])
         self.info = ui.Hint()
@@ -85,6 +93,9 @@ class CdView(QtWidgets.QWidget):
         lay.setContentsMargins(8, 6, 0, 0)
         lay.addWidget(split)
 
+    def set_axes(self, x: str | None = None, y: str | None = None) -> None:
+        ui.select_axes(self, x, y)  # x bleibt die Wellenlänge
+
     def open_dialog(self) -> None:
         start = ui.settings().value("last_dir", "")
         f, _ = QtWidgets.QFileDialog.getOpenFileName(self, "CD-Spektrum öffnen", start,
@@ -99,9 +110,9 @@ class CdView(QtWidgets.QWidget):
             QtWidgets.QMessageBox.warning(self, tr("CD"), tr(str(e)))
             return
         self.path = path
+        self._unit = ""
         self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.x.min():.0f}–{self.x.max():.0f} nm, {len(self.x)} Punkte") + ui.column_note(path))
         self.analyse()
-        self.vb.autoRange(padding=0.08)
 
     def analyse(self) -> None:
         for t in self._marks:
@@ -113,8 +124,14 @@ class CdView(QtWidgets.QWidget):
         de = core.to_delta_eps(self.y, self.unit.currentText(), c, d)
         self.converted = de is not None
         self.de = de if de is not None else self.y
-        self.plot.setLabel("left", tr("Δε / L mol⁻¹ cm⁻¹" if self.converted else f"CD / {self.unit.currentText()}"))
-        self.curve.setData(self.x, self.de)
+        file_unit = self.unit.currentText()
+        ui.set_available(self.y_axis, {
+            key: "" if core.shown(self.y[:1], file_unit, key, c, d) is not None else "Braucht Konzentration und Schichtdicke"
+            for key in core.Y_UNITS})
+        unit = self.y_axis.currentData()
+        y = core.shown(self.y, file_unit, unit, c, d)
+        self.plot.setLabel("left", tr(core.Y_UNITS[unit]))
+        self.curve.setData(self.x, y)
         self.bs = core.cotton(self.x, self.de, self.lo.value(), self.rel.value())
         if self.converted:
             core.g_factor(self.bs, self.absorption(), c, d)
@@ -123,8 +140,8 @@ class CdView(QtWidgets.QWidget):
                             "–" if b.g is None else f"{b.g:+.2e}"] for b in self.bs])
         for b in self.bs:
             t = pg.TextItem(f"{b.nm:.0f}", color=PEAK_C, anchor=(0.5, 1.2) if b.value > 0 else (0.5, -0.2))
-            t.setPos(b.nm, b.value)
-            self.plot.addItem(t)
+            t.setPos(b.nm, float(np.interp(b.nm, self.x, y)))
+            self.plot.addItem(t, ignoreBounds=True)
             self._marks.append(t)
         zc = core.zero_crossings(self.x, self.de, self.lo.value(), self.rel.value())
         u = " L mol⁻¹ cm⁻¹" if self.converted else f" {self.unit.currentText()}"
@@ -142,6 +159,9 @@ class CdView(QtWidgets.QWidget):
             info.append("g_abs: UV/Vis-Spektrum derselben Lösung im UV/Vis-Reiter öffnen")
         self.info.setText("; ".join(tr(h) for h in info) + ("." if info else ""))
         self.line_edit.setText(self.exp_line())
+        if unit != self._unit:
+            self._unit = unit
+            self.vb.autoRange(padding=0.08)
 
     def exp_line(self) -> str:
         return core.exp_line(self.bs, self.solvent.currentText(), self.conc.value() * 1e-6, self.converted,
@@ -160,7 +180,8 @@ class CdView(QtWidgets.QWidget):
     def state(self) -> dict:
         return {"path": str(self.path) if self.path else None, "unit": self.unit.currentText(),
                 "solvent": self.solvent.currentText(), "conc": self.conc.value(), "d": self.d.value(),
-                "lo": self.lo.value(), "rel": self.rel.value()}
+                "lo": self.lo.value(), "rel": self.rel.value(),
+                "y_axis": self.y_axis.currentData(), "axes_by_user": self.axes_by_user}
 
     def restore(self, s: dict, path: Path | None) -> None:
         for w, k, dflt in ((self.conc, "conc", 0.0), (self.d, "d", 1.0), (self.lo, "lo", 190.0), (self.rel, "rel", 0.05)):
@@ -171,6 +192,8 @@ class CdView(QtWidgets.QWidget):
             w.blockSignals(True)
             w.setCurrentText(s.get(k, dflt))
             w.blockSignals(False)
+        ui.pick(self.y_axis, s.get("y_axis", "mdeg"))
+        self.axes_by_user = s.get("axes_by_user", False)
         if path:
             self.open_path(path)
         self.analyse()

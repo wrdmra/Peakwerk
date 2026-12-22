@@ -242,6 +242,100 @@ def load(path: str | Path, row: int = 0) -> Data:
     return out
 
 
+SHARE = {"intensity": "Intensitätsanteil / %", "volume": "Volumenanteil / %", "number": "Zahlenanteil / %"}
+
+
+@dataclass
+class Fit:
+    kind: str  # "gauss" (linear in d) oder "lognormal"
+    height: float  # Anteil im Scheitel, %
+    center: float  # Gauß: Lage in nm; Lognormal: Median in nm
+    sigma: float  # Gauß: σ in nm; Lognormal: σ von ln d
+    r2: float
+
+    def __call__(self, d):
+        d = np.asarray(d, float)
+        u = d - self.center if self.kind == "gauss" else np.log(d / self.center)
+        return self.height * np.exp(-u ** 2 / (2 * self.sigma ** 2))
+
+
+def fit_distribution(d: np.ndarray, p: np.ndarray, kind: str = "gauss") -> tuple[Fit | None, str]:
+    """Verteilungskurve durch die Klassenanteile: (Fit, '') oder (None, Grund). Ungewichtete kleinste Quadrate über
+    alle Klassen (die Standardabweichung ist teils 0 und taugt nicht als Gewicht)."""
+    d, p = np.asarray(d, float), np.asarray(p, float)
+    o = np.argsort(d)
+    d, p = d[o], p[o]
+    if (p > 0).sum() < 4:
+        return None, "Keine Verteilungskurve: zu wenige besetzte Größenklassen"
+    from scipy.optimize import least_squares
+    from scipy.signal import find_peaks
+
+    # zweites Maximum, das sich um mehr als 10 % des größten abhebt: eine einzelne Glockenkurve wäre irreführend
+    if len(find_peaks(np.concatenate([[0.0], p, [0.0]]), prominence=0.1 * p.max())[0]) > 1:
+        return None, "Keine Verteilungskurve: mehrere getrennte Maxima"
+    ld = np.log(d)
+    w = p / p.sum()
+    if kind == "gauss":
+        mu = float(np.sum(w * d))
+        start = [p.max(), mu, max(float(np.sqrt(np.sum(w * (d - mu) ** 2))), 1e-3 * mu)]
+    else:
+        mu = float(np.sum(w * ld))
+        start = [p.max(), float(np.exp(mu)), max(float(np.sqrt(np.sum(w * (ld - mu) ** 2))), 1e-3)]
+    res = least_squares(lambda q: Fit(kind, *q, 0.0)(d) - p, start,
+                        bounds=([0, d[0], 1e-9], [np.inf, d[-1], np.inf]))
+    fit = Fit(kind, *map(float, res.x), 0.0)
+    fit.r2 = float(1 - np.sum((fit(d) - p) ** 2) / np.sum((p - p.mean()) ** 2))
+    if fit.r2 < 0.9:
+        return None, "Keine Verteilungskurve: Anpassung zu schlecht (R² < 0,9)"
+    return fit, ""
+
+
+def fit_curve(fit: Fit, d: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Glatte Kurve (log10 d, Anteil) auf dichtem logarithmischem Raster, nur wo sie sichtbar ist."""
+    x = np.linspace(np.log10(d.min()), np.log10(d.max()), 3000)
+    y = fit(10 ** x)
+    m = y > 1e-3 * fit.height
+    return x[m], y[m]
+
+
+def mean_text(mean: float, english: bool = False) -> str:
+    """Bildbeschriftung „d = 8,73 nm“ (Mittelwert Σ d·p / Σ p der gewählten Gewichtung)."""
+    s = f"d = {mean:.2f} nm"
+    return s if english else s.replace(".", ",")
+
+
+def _edges(x: np.ndarray) -> np.ndarray:
+    """Klassengrenzen zu aufsteigenden logarithmierten Klassenmitten (geometrische Mitte der Nachbarn)."""
+    mid = (x[1:] + x[:-1]) / 2
+    return np.concatenate([[2 * x[0] - mid[0]], mid, [2 * x[-1] - mid[-1]]])
+
+
+def bins(d: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """log10-Grenzen (links, rechts) jeder Größenklasse in der Reihenfolge von ``d`` (für das Histogramm)."""
+    o = np.argsort(d)
+    x = np.log10(np.asarray(d, float)[o])
+    e = _edges(x) if len(x) > 1 else np.array([x[0] - 0.025, x[0] + 0.025])
+    lo, hi = np.empty(len(x)), np.empty(len(x))
+    lo[o], hi[o] = e[:-1], e[1:]
+    return lo, hi
+
+
+def occupied(d: np.ndarray, p: np.ndarray) -> np.ndarray:
+    """Indizes (nach d sortiert) vom ersten bis zum letzten besetzten Kanal, je eine leere Klasse daneben; die
+    übrigen Nullklassen würden die Achse auf den ganzen Messbereich aufziehen."""
+    o = np.argsort(d)
+    i = np.nonzero(p[o] > 0)[0]
+    return o[max(i[0] - 1, 0):i[-1] + 2] if len(i) else o[:0]
+
+
+def cumulative(d: np.ndarray, p: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Summenkurve über die Klassengrenzen: (log10 d, Anteil unterhalb in %), wie in ``stats``."""
+    lo, hi = bins(d)
+    o = occupied(d, p)
+    p = p * (100 / p.sum())
+    return np.concatenate([[lo[o][0]], hi[o]]), np.concatenate([[0.0], np.cumsum(p[o])])
+
+
 def stats(d: np.ndarray, p: np.ndarray) -> Stats | None:
     """Kennzahlen einer Verteilung (Klassenmitten ``d`` in nm, Anteile ``p``). Die Perzentile kommen aus der
     Summenkurve über die Klassengrenzen (geometrische Mitte benachbarter Klassen, also logarithmische Klassen)."""
@@ -251,8 +345,7 @@ def stats(d: np.ndarray, p: np.ndarray) -> Stats | None:
     d, p = d[o], p[o] / p.sum()
     ld = np.log(d)
     if len(d) > 1:
-        mid = (ld[1:] + ld[:-1]) / 2
-        e = np.concatenate([[2 * ld[0] - mid[0]], mid, [2 * ld[-1] - mid[-1]]])
+        e = _edges(ld)
     else:
         e = np.array([ld[0], ld[0]])
     c = np.concatenate([[0.0], np.cumsum(p)])

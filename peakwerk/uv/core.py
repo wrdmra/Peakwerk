@@ -1,4 +1,4 @@
-"""UV/Vis ohne GUI: Spektrum lesen (nm, Extinktion oder %T), Banden (λmax), Extinktionskoeffizient nach
+"""UV/Vis ohne GUI: Spektrum lesen (nm, Absorption oder %T), Banden (λmax), Extinktionskoeffizient nach
 Lambert-Beer, Zeile für den Experimentalteil."""
 
 from __future__ import annotations
@@ -15,7 +15,34 @@ from ..ms.core import _cells, read_spectrum
 from .. import tabelle
 
 
-SATURATION = 3.0  # Extinktion, ab der weniger als 0,1 % Licht ankommt: Werte nicht mehr verlässlich (Streulicht)
+SATURATION = 3.0  # Absorption, ab der weniger als 0,1 % Licht ankommt: Werte nicht mehr verlässlich (Streulicht)
+
+
+HC_EV_NM = 1239.84198  # h·c in eV·nm (CODATA 2018)
+X_UNITS = {"nm": "λ / nm", "eV": "E / eV", "cm-1": "ν̃ / cm⁻¹"}
+Y_UNITS = {"A": "Absorption A", "T": "Transmission %T", "eps": "ε / L mol⁻¹ cm⁻¹", "norm": "Absorption (normiert)"}
+
+
+def x_from_nm(nm, unit: str):
+    """Wellenlänge (nm) → nm, eV oder cm⁻¹. Alle drei Abbildungen sind ihre eigene Umkehrung (auch zurück)."""
+    nm = np.asarray(nm, float)
+    return nm if unit == "nm" else HC_EV_NM / nm if unit == "eV" else 1e7 / nm
+
+
+def jacobian(nm, unit: str):
+    """Faktor |dλ/dx| für spektrale Dichten (Emission je nm → je eV oder je cm⁻¹): λ²/hc bzw. λ²/10⁷."""
+    nm = np.asarray(nm, float)
+    return np.ones_like(nm) if unit == "nm" else nm ** 2 / (HC_EV_NM if unit == "eV" else 1e7)
+
+
+def y_from_a(a, unit: str, c_mol_l: float = 0.0, d_cm: float = 1.0, top: float = 1.0):
+    """A = lg(I₀/I) → A, %T = 100·10^−A, ε = A/(c·d) oder A/``top``."""
+    a = np.asarray(a, float)
+    if unit == "T":
+        return 100 * 10.0 ** -a
+    if unit == "eps":
+        return a / (c_mol_l * d_cm)
+    return a / (top or 1.0) if unit == "norm" else a
 
 
 def _cary_head(head: list[str], unit: list[str]) -> bool:
@@ -26,7 +53,7 @@ def _cary_head(head: list[str], unit: list[str]) -> bool:
 
 
 def spectra(path: Path) -> list[tuple[str, np.ndarray, np.ndarray]]:
-    """Alle Spektren einer Textdatei mit mehreren Messspalten als (Name, nm aufsteigend, Extinktion); [] bei nur einem.
+    """Alle Spektren einer Textdatei mit mehreren Messspalten als (Name, nm aufsteigend, Absorption); [] bei nur einem.
     Cary-WinUV-CSV: Die Einheit steht in der Kopfzeile, die %T-Erkennung an den Werten entfällt. Am Ende folgt der
     Methodentext (wird ignoriert). Andere Tabellen: ``_table``."""
     if tabelle.lookup(path):
@@ -113,7 +140,7 @@ def default_name(names: list[str]) -> str:
 
 
 def load(path: Path, name: str | None = None) -> tuple[np.ndarray, np.ndarray]:
-    """Wellenlänge in nm (aufsteigend) und Extinktion. Liegen die x-Werte über 5000, ist es eine Wellenzahl in cm⁻¹
+    """Wellenlänge in nm (aufsteigend) und Absorption. Liegen die x-Werte über 5000, ist es eine Wellenzahl in cm⁻¹
     (wird umgerechnet; UV-Vis-NIR reicht in nm bis etwa 3300); Werte bis 130 mit Maximum über 5 gelten als %T. Auch Thermo/Galactic SPC und JCAMP-DX."""
     ext = Path(path).suffix.lower()
     if multi := spectra(path):
@@ -142,7 +169,7 @@ def load(path: Path, name: str | None = None) -> tuple[np.ndarray, np.ndarray]:
 
 
 def _trans(t: np.ndarray) -> np.ndarray:
-    """Transmission (Bruchteil oder %) → Extinktion."""
+    """Transmission (Bruchteil oder %) → Absorption."""
     t = t / 100 if t.max() > 1.5 else t
     return -np.log10(np.clip(t, 1e-4, None))
 
@@ -181,7 +208,7 @@ def to_absorbance(y: np.ndarray) -> np.ndarray:
 @dataclass
 class Band:
     nm: float
-    a: float  # Extinktion im Maximum
+    a: float  # Absorption im Maximum
     eps: float | None = None  # L·mol⁻¹·cm⁻¹
 
     @property
@@ -190,7 +217,7 @@ class Band:
 
 
 def bands(x: np.ndarray, y: np.ndarray, lo: float = 200.0, rel: float = 0.05) -> list[Band]:
-    """Maxima oberhalb ``lo`` nm mit Prominenz ≥ ``rel`` × größte Extinktion, aufsteigend nach Wellenlänge.
+    """Maxima oberhalb ``lo`` nm mit Prominenz ≥ ``rel`` × größte Absorption, aufsteigend nach Wellenlänge.
     Unter 200 nm absorbieren Lösungsmittel und Küvette; die Kante dort ist kein Maximum."""
     from scipy.signal import find_peaks
     x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
@@ -259,14 +286,14 @@ class Tauc:
 
 
 def kubelka_munk(a: np.ndarray) -> np.ndarray:
-    """F(R) = (1−R)²/2R aus der beim Laden berechneten „Extinktion“ −lg R (diffuse Reflexion in %)."""
+    """F(R) = (1−R)²/2R aus der beim Laden berechneten „Absorption“ −lg R (diffuse Reflexion in %)."""
     r = np.clip(10.0 ** -np.asarray(a, float), 1e-6, 1.0)
     return (1 - r) ** 2 / (2 * r)
 
 
 def tauc(x: np.ndarray, y: np.ndarray, direct: bool = True, km: bool = False, lo: float | None = None,
          hi: float | None = None) -> Tauc | None:
-    """Tauc-Auftragung (F·hν)^n gegen hν, n = 2 (direkt erlaubt) oder 1/2 (indirekt); F = Extinktion oder
+    """Tauc-Auftragung (F·hν)^n gegen hν, n = 2 (direkt erlaubt) oder 1/2 (indirekt); F = Absorption oder
     Kubelka-Munk. Gerade im Bereich lo..hi (eV); ohne Bereich der Anstieg der niederenergetischsten Kante zwischen
     20 % und 70 % der Höhe – shortcut: automatische Kante nur für eine klare Kante, sonst Bereich ziehen.
     Eg = Schnitt der Geraden mit der Energieachse."""

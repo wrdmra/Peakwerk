@@ -83,6 +83,14 @@ def baseline(x: np.ndarray, y: np.ndarray, width: float = 150.0) -> np.ndarray:
     return background(x, y, width)
 
 
+X_UNITS = {"cm-1": "Raman-Verschiebung / cm⁻¹", "nm": "λ / nm"}
+
+
+def scattered_nm(shift_cm, laser_nm: float):
+    """Raman-Verschiebung (cm⁻¹, Stokes positiv) → Wellenlänge des Streulichts in nm."""
+    return 1e7 / (1e7 / laser_nm - np.asarray(shift_cm, float))
+
+
 @dataclass
 class Band:
     nu: float
