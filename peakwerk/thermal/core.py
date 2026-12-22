@@ -9,6 +9,8 @@ from pathlib import Path
 
 import numpy as np
 
+from .. import tabelle
+
 
 def _cells(line: str) -> list[str]:
     sep = "\t" if "\t" in line else ";" if ";" in line else "," if "," in line else None
@@ -96,7 +98,7 @@ def read(path: Path) -> tuple[np.ndarray, str, list[Segment]]:
     time_col = seg_col = None
     tpm = 1.0
     header = False
-    for line in Path(path).read_text(encoding="utf-8-sig", errors="replace").splitlines():
+    for line in tabelle.read_text(path).splitlines():
         cells = _cells(line)
         try:
             # mit Kopfzeile bleiben leere Zellen als Lücke stehen, sonst verrutschen die Spalten

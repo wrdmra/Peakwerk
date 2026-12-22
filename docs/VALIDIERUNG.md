@@ -480,3 +480,10 @@ Nicht geprüft: Varian/Agilent, Molfile aus ChemDraw, Projektkopie auf zweitem P
 
 Laufzeit je Spektrum im Mittel 0,5 s, höchstens 2,4 s (Rechner nebenbei belastet). Grenze: beurteilt wird nur die
 negative Fläche, nicht die Linienform; kleine Phasenfehler unter der Schwelle bleiben stehen.
+## V4 Tabellen öffnen (22. Dezember 2026)
+
+- Zehn künstlich verdrehte Tabellen (Semikolon/Dezimalkomma, Tab, Textkopf, Einheitenzeile, x nicht in Spalte 1, leere
+  Spalten, absteigendes x, Fußtext, UTF-16, cp1252) werden mit der Vorbelegung richtig gelesen (Abweichung ≤ 1e-5).
+- Sechs echte Gerätedateien (DLS-TXT, IR-CSV, UV/Vis-CSV) öffnen beim Ablegen ohne Rückfrage.
+- IR/Raman-Vorschlag und Methodenerkennung sind Faustregeln aus dem Zahlenbereich, nur an synthetischen Daten geprüft.
+- `.xlsx` (nur erstes Blatt) nur an einer selbst erzeugten Mappe geprüft, nicht an einer echten Excel-Datei.

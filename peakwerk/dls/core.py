@@ -11,6 +11,8 @@ from pathlib import Path
 
 import numpy as np
 
+from .. import tabelle
+
 KB = 1.380649e-23  # J/K
 BASES = {"intensity": "Intensität", "volume": "Volumen", "number": "Anzahl"}
 
@@ -189,7 +191,7 @@ def load(path: str | Path, row: int = 0) -> Data:
     shortcut: Zeilenexport nur aus der Beschreibung des Formats nachgebaut (Spaltennamen werden nach Schlüsselwort
     erkannt, nicht nach fester Liste); mit echter Gerätedatei prüfen.
     """
-    lines = [ln for ln in Path(path).read_text(encoding="utf-8-sig", errors="replace").splitlines() if ln.strip()]
+    lines = [ln for ln in tabelle.read_text(path).splitlines() if ln.strip()]
     if blocks := _blocks(lines, Path(path).name):
         return blocks
     rw = _rowwise(lines, row, Path(path).name)

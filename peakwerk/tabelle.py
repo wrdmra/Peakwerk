@@ -1,0 +1,397 @@
+"""Beliebige Messtabellen ohne GUI: Trennzeichen, Dezimalzeichen, Kopfzeilen und Spalten raten und die Datei in die
+Form bringen, die die Methodenleser verstehen. Das Original bleibt unverändert: Je Datei wird nur die Leseregel
+gemerkt (``REGELN``), alle Textleser holen den Inhalt über ``read_text``. So wirken Neuladen, „Zuletzt geöffnet“ und
+Sitzungen ohne umgeschriebene Kopie."""
+
+from __future__ import annotations
+
+import csv
+import re
+import zipfile
+from pathlib import Path
+
+import numpy as np
+
+SUFFIXES = (".csv", ".txt", ".dat", ".asc", ".xy", ".dpt", ".xlsx")
+METHODS = ("ir", "raman", "uv", "pl", "cd", "ms", "xrd", "chrom", "thermal", "cv", "decay", "epr", "dls")
+MULTI = ("uv", "chrom", "dls")  # Methoden, die mehrere y-Spalten auf einmal anzeigen
+# Einheiten zur Auswahl (erste = Vorgabe); ohne Eintrag gibt es nichts zu wählen
+X_UNITS = {"ir": ("cm⁻¹", "µm", "nm"), "uv": ("nm", "cm⁻¹"), "chrom": ("min", "s"), "epr": ("mT", "G"), "cv": ("V", "mV")}
+Y_UNITS = {"ir": ("auto", "%T", "Extinktion"), "uv": ("auto", "Extinktion", "%T"), "thermal": ("TGA", "DSC"),
+           "dls": ("Intensity", "Volume", "Number")}
+SEPS = ("\t", ";", None, ",")  # None = Leerraum; Reihenfolge entscheidet bei Gleichstand
+LIMIT = 50_000_000  # Bytes; größere Dateien werden nicht als Tabelle geraten
+
+REGELN: dict[str, dict] = {}  # aufgelöster Pfad → Leseregel
+
+
+def decode(raw: bytes) -> str:
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return raw.decode("utf-16", errors="replace")
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return raw.decode("cp1252", errors="replace")
+
+
+def _xlsx(path: Path) -> str:
+    """Werte des ersten Blatts als Tab-Text (nur zipfile und xml; Formeln mit dem gespeicherten Ergebnis)."""
+    import xml.etree.ElementTree as ET
+
+    ns = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+    with zipfile.ZipFile(path) as z:
+        if sum(i.file_size for i in z.infolist()) > 4 * LIMIT:
+            raise ValueError(f"{path.name}: Arbeitsmappe zu groß")
+        names = z.namelist()
+        shared = []
+        if "xl/sharedStrings.xml" in names:
+            shared = ["".join(t.text or "" for t in si.iter(ns + "t"))
+                      for si in ET.fromstring(z.read("xl/sharedStrings.xml")).findall(ns + "si")]
+        sheet = ET.fromstring(z.read("xl/workbook.xml")).find(f"{ns}sheets/{ns}sheet")
+        rid = sheet.get("{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id")
+        target = next(r.get("Target") for r in ET.fromstring(z.read("xl/_rels/workbook.xml.rels")) if r.get("Id") == rid)
+        target = target.lstrip("/") if target.startswith("/") else "xl/" + target
+        out = []
+        for row in ET.fromstring(z.read(target)).iter(ns + "row"):
+            cells: list[str] = []
+            for c in row.findall(ns + "c"):
+                ref = re.match(r"[A-Z]*", c.get("r", "")).group()
+                col = 0
+                for ch in ref:
+                    col = col * 26 + ord(ch) - 64
+                cells += [""] * (col - 1 - len(cells))
+                v = c.findtext(ns + "v") or ""
+                if c.get("t") == "s":
+                    v = shared[int(v)]
+                elif c.get("t") == "inlineStr":
+                    v = "".join(t.text or "" for t in c.iter(ns + "t"))
+                cells.append(re.sub(r"[\t\r\n]+", " ", v))
+            out.append("\t".join(cells))
+    return "\n".join(out)
+
+
+def lines(path: Path) -> list[str]:
+    path = Path(path)
+    if path.stat().st_size > LIMIT:
+        raise ValueError(f"{path.name}: Datei zu groß")
+    if path.suffix.lower() == ".xlsx":
+        try:
+            return _xlsx(path).splitlines()
+        except (zipfile.BadZipFile, KeyError, IndexError, StopIteration, AttributeError, SyntaxError) as e:
+            raise ValueError(f"{path.name}: keine lesbare .xlsx-Datei") from e
+    return decode(path.read_bytes()).splitlines()
+
+
+def split(line: str, sep: str | None) -> list[str]:
+    if sep is None:
+        return line.split()
+    try:
+        return [c.strip() for c in next(csv.reader([line], delimiter=sep), [])]
+    except csv.Error:
+        return [c.strip() for c in line.split(sep)]
+
+
+def number(cell: str, dec: str = ".") -> float:
+    try:
+        v = float(cell.replace(",", ".") if dec == "," else cell)
+    except ValueError:
+        return np.nan
+    return v if np.isfinite(v) else np.nan
+
+
+def _decimal(rows: list[list[str]], sep: str | None) -> str:
+    if sep == ",":
+        return "."
+    return "," if any(re.fullmatch(r"[-+]?\d*,\d+([eE][-+]?\d+)?", c) for r in rows[:300] for c in r) else "."
+
+
+def _start(rows: list[list[str]], dec: str) -> int:
+    """Erste Datenzeile: zwei Zahlen, und die nächste nicht leere Zeile hat auch zwei (sonst Kopf wie „Scan 1 2“)."""
+    full = [(i, sum(np.isfinite(number(c, dec)) for c in r) >= 2) for i, r in enumerate(rows) if any(r)]
+    for k, (i, ok) in enumerate(full):
+        if ok and (k + 1 == len(full) or full[k + 1][1]):
+            return i
+    return len(rows)
+
+
+def _data(rows: list[list[str]], start: int, x: int, dec: str) -> list[list[str]]:
+    """Datenzeilen ab ``start`` bis zum ersten Text in der x-Spalte (Fußtext, Methodenblock)."""
+    out = []
+    for r in rows[start:]:
+        cell = r[x] if x < len(r) else ""
+        if not cell:
+            continue
+        if not np.isfinite(number(cell, dec)):
+            if out and cell.lower() not in ("nan", "inf", "-inf"):
+                break
+            continue
+        out.append(r)
+    return out
+
+
+def _numeric(data: list[list[str]], dec: str) -> list[int]:
+    """Spalten, die überwiegend Zahlen enthalten (leere und Textspalten fallen weg)."""
+    width = max(map(len, data), default=0)
+    count = [sum(j < len(r) and np.isfinite(number(r[j], dec)) for r in data) for j in range(width)]
+    return [j for j, n in enumerate(count) if n > 0.2 * len(data) and n >= 2]
+
+
+def names(rows: list[list[str]], start: int, width: int) -> list[str]:
+    """Spaltennamen aus den bis zu zwei Kopfzeilen mit mehreren Zellen direkt über den Daten."""
+    head = [r for r in rows[:start] if sum(map(bool, r)) >= 2][-2:]
+    return [" ".join(h[j] for h in head if j < len(h) and h[j]) for j in range(width)]
+
+
+def signature(rows: list[list[str]], rez: dict) -> str:
+    """Trennzeichen, Dezimalzeichen, Spaltenzahl und letzte Kopfzeile: daran erkennt eine Vorlage gleiche Dateien."""
+    data = _data(rows, rez["skip"], rez["x"], rez["dec"])
+    head = next((r for r in reversed(rows[:rez["skip"]]) if any(r)), [])
+    return "|".join([repr(rez["sep"]), rez["dec"], str(max(map(len, data[:50]), default=0)),
+                     ";".join(head).strip("; ").lower()])
+
+
+def has_header(sig: str) -> bool:
+    return bool(sig.split("|", 3)[3])
+
+
+def _rows(text: list[str], sep: str | None) -> list[list[str]]:
+    return [split(ln, sep) for ln in text]
+
+
+def _best_sep(text: list[str]) -> str | None:
+    def score(sep):
+        rows = _rows(text[:400], sep)
+        dec = _decimal(rows, sep)
+        return sum(sum(np.isfinite(number(c, dec)) for c in r) >= 2 for r in rows)
+
+    return max(SEPS, key=score)  # max behält bei Gleichstand das erste
+
+
+X_NAMES = (r"wavelength|wellenl|wavenumber|wellenzahl|cm-1|cm⁻¹|shift|m/z|2\s*-?theta|2θ|time|zeit|temp|potential|"
+           r"volt|field|feld|d\.nm|size|größe|\bnm\b|^x\b")
+
+
+def _is_index(v: np.ndarray) -> bool:
+    """Laufende Nummer (0, 1, 2 … oder 1, 2, 3 …)."""
+    return len(v) > 2 and v[0] in (0, 1) and bool(np.all(np.diff(v) == 1))
+
+
+def _x_column(head: list[str], data: list[list[str]], cols: list[int], dec: str) -> int:
+    """Spalte mit passender Überschrift, sonst die erste monotone (laufende Nummern zuletzt)."""
+    named = [j for j in cols if re.search(X_NAMES, head[j].lower())]
+    if named:
+        return named[0]
+    mono, index = [], []
+    for j in cols:
+        v = np.array([number(r[j], dec) for r in data if j < len(r)])
+        d = np.diff(v[np.isfinite(v)])
+        if len(d) and ((d > 0).all() or (d < 0).all()):
+            (index if _is_index(v) else mono).append(j)
+    return (mono or index or cols or [0])[0]
+
+
+def guess_method(head: list[str], x: np.ndarray, y: np.ndarray, header_text: str = "") -> tuple[str | None, str | None]:
+    """(Methode aus der Überschrift, Vorschlag aus dem Zahlenbereich); beides kann None sein. Nur ein Vorschlag."""
+    t = (" ".join(head) + " " + header_text).lower()
+    named = None
+    for key, pattern in (("raman", r"raman"), ("ms", r"m/z"), ("xrd", r"2\s*-?theta|2θ"), ("cv", r"potential|ewe|\be\s*[/(\[]\s*m?v\b|\bvs\.?\s*(ag|sce|fc|nhe|she|rhe)"),
+                         ("thermal", r"temp.*(mass|weight|gewicht|dsc|heat)|\bdsc\b|\btga\b"), ("dls", r"d\.nm"),
+                         ("chrom", r"retention|\bmau\b|(time|zeit)\W*min\b"), ("epr", r"\[m?t\]|\(m?t\)|gauss"),
+                         ("cd", r"mdeg|ellipt|delta ?eps|Δε"), ("decay", r"counts.*\bns\b|\bns\b.*counts|lifetime|(time|zeit)\W*(ns|ps|µs)\b"),
+                         ("pl", r"emission|fluores|excitation"),
+                         ("ir", r"(wavenumber|wellenzahl|cm-1|cm⁻¹).*(%t|transm|absorb|extink)|transmittance"),
+                         ("uv", r"(wavelength|wellenl|\bnm\b).*(abs|extink|%t|transm)")):
+        if re.search(pattern, t):
+            named = key
+            break
+    if len(x) < 2:
+        return named, None
+    lo, hi = float(x.min()), float(x.max())
+    step = np.abs(np.diff(x))
+    med = float(np.median(step))
+    even = med > 0 and float(np.percentile(step, 95) - np.percentile(step, 5)) < 0.2 * med
+    top = float(np.nanmax(y)) if np.isfinite(y).any() else 0.0
+    mid = float(np.nanmedian(y)) if np.isfinite(y).any() else 0.0
+    guess = None
+    if not even and lo >= 10 and hi <= 20000:
+        guess = "ms"
+    elif hi <= 180 and lo >= 0 and med <= 0.1:
+        guess = "xrd"
+    elif 180 <= lo and hi <= 1200 and med <= 5:
+        guess = "uv" if top <= 10 else "pl"
+    elif 0 <= lo < 4500 and 1000 < hi <= 8000:
+        # IR (Extinktion oder %T) gegen Raman: IR beginnt bei 350–800 cm⁻¹ und reicht bis etwa 4000, Werte sind
+        # Extinktion (≤ 6) oder %T mit Banden nach unten; Raman beginnt oft tiefer und zählt Intensitäten.
+        ir_range = 300 <= lo <= 800 and hi >= 3500
+        guess = "ir" if ir_range and (top <= 6 or (top <= 150 and mid > 0.5 * top)) else "raman"
+    return named, guess
+
+
+def guess(text: list[str], method: str | None = None, **fixed) -> dict:
+    """Vorbelegte Leseregel. ``fixed`` (sep, dec, skip) gewinnt über das Geratene. Methode: Überschrift, sonst
+    ``method`` (passender offener Reiter), sonst Vorschlag aus dem Zahlenbereich."""
+    sep = fixed["sep"] if "sep" in fixed else _best_sep(text)
+    rows = _rows(text, sep)
+    dec = fixed.get("dec") or _decimal(rows, sep)
+    start = fixed["skip"] if "skip" in fixed else _start(rows, dec)
+    first = next((r for r in rows[start:] if any(r)), [])
+    lead = next((j for j, c in enumerate(first) if np.isfinite(number(c, dec))), 0)
+    data = _data(rows, start, lead, dec)
+    cols = _numeric(data, dec)
+    head = names(rows, start, max(map(len, data), default=0))
+    x = _x_column(head, data, cols, dec)
+    data = _data(rows, start, x, dec)
+
+    def column(j):
+        return np.array([number(r[j], dec) if j < len(r) else np.nan for r in data])
+
+    ys = [j for j in cols if j != x]
+    xv = column(x) if data else np.empty(0)
+    # Paare „x | y | x | y“: wiederholte x-Spalten sind keine Messwerte
+    ys = [j for j in ys if not (len(ys) > 1 and np.array_equal(column(j), xv, equal_nan=True))] or ys
+    ys = [j for j in ys if not _is_index(column(j))] or ys
+    after = [j for j in ys if j > x] or ys
+    y0 = after[0] if after else x
+    finite = np.isfinite(xv)
+    named, ranged = guess_method([head[x], head[y0]] if head else [], xv[finite], column(y0)[finite] if data else xv,
+                                 " ".join(text[:start]))
+    m = named or method or ranged or "ir"  # die Überschrift zählt mehr als der offene Reiter, der mehr als der Bereich
+    rez = {"method": m, "sep": sep, "dec": dec, "skip": start, "x": x, "y": ys if m in MULTI else after[:1],
+           "named": named, "width": len({x, *ys}), "xunit": "", "yunit": ""}
+    return units(rez, head, xv)
+
+
+def units(rez: dict, head: list[str], x: np.ndarray) -> dict:
+    """Einheiten der gewählten Methode aus Überschrift bzw. Zahlenbereich vorbelegen."""
+    m = rez["method"]
+    xh = head[rez["x"]].lower() if rez["x"] < len(head) else ""
+    yh = " ".join(head[j] for j in rez["y"] if j < len(head)).lower()
+    xu = X_UNITS.get(m, ("",))[0]
+    top = float(np.nanmax(x)) if np.isfinite(x).any() else 0.0
+    if m == "ir":
+        xu = "µm" if "µm" in xh or "micro" in xh or 0 < top < 30 else "nm" if "(nm)" in xh else xu
+    elif m == "uv" and (re.search(r"cm-1|cm⁻¹|wavenumber|wellenzahl", xh) or top > 5000):
+        xu = "cm⁻¹"
+    elif m == "chrom" and (re.search(r"\b(s|sec|sek)\b", xh) or (not re.search("min", xh) and top > 200)):
+        xu = "s"
+    elif m == "epr" and (re.search(r"\b(g|gauss)\b", xh) or top > 1000):
+        xu = "G"
+    elif m == "cv" and ("mv" in xh or top > 50):
+        xu = "mV"
+    yu = Y_UNITS.get(m, ("",))[0]
+    if m in ("ir", "uv"):
+        yu = "%T" if "%t" in yh or "transm" in yh else "Extinktion" if re.search(r"abs|extink", yh) else "auto"
+    elif m == "thermal":
+        yu = "DSC" if re.search(r"dsc|heat|wärme|mw|w/g", yh) else "TGA"
+    elif m == "dls":
+        yu = "Number" if re.search(r"number|anzahl", yh) else "Volume" if "vol" in yh else "Intensity"
+    return dict(rez, xunit=xu, yunit=yu)
+
+
+def columns(text: list[str], rez: dict) -> tuple[list[str], np.ndarray, list[np.ndarray]]:
+    """(Spaltennamen, x, y-Spalten) in Dateireihenfolge, umgerechnet nach der gewählten Einheit."""
+    rows = _rows(text, rez["sep"])
+    data = _data(rows, rez["skip"], rez["x"], rez["dec"])
+    head = names(rows, rez["skip"], max(map(len, data), default=0))
+
+    def column(j):
+        return np.array([number(r[j], rez["dec"]) if j < len(r) else np.nan for r in data], dtype=float)
+
+    x = column(rez["x"])
+    ys = [column(j) for j in rez["y"]]
+    keep = np.isfinite(x) & np.any([np.isfinite(y) for y in ys], axis=0) if ys else np.zeros(len(x), bool)
+    x, ys = x[keep], [y[keep] for y in ys]
+    out = []
+    for j in rez["y"]:
+        name = head[j] if j < len(head) else ""
+        if not name and 0 < j - 1 < len(head):
+            name = head[j - 1]  # Name steht über der x-Spalte des Paars
+        out.append(name)
+    m, xu = rez["method"], rez["xunit"]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        if m == "ir" and xu in ("µm", "nm"):
+            x = (1e4 if xu == "µm" else 1e7) / x
+        elif m == "uv" and xu == "cm⁻¹":
+            x = 1e7 / x
+        if m == "uv" and rez["yunit"] == "%T":
+            ys = [-np.log10(np.clip(y / 100, 1e-4, None)) for y in ys]
+    return out, x, ys
+
+
+def normalized(text: list[str], rez: dict) -> str:
+    """Tab-Text mit Dezimalpunkt und einer Kopfzeile, die der Leser der Methode versteht."""
+    found, x, ys = columns(text, rez)
+    if len(x) < 2:
+        raise ValueError("Mit dieser Wahl gibt es keine zwei Datenpunkte.")
+    m, xu, yu = rez["method"], rez["xunit"], rez["yunit"]
+    head = [{"ir": "Wavenumber (cm-1)", "raman": "Raman shift (cm-1)", "uv": "Wavelength (nm)", "pl": "Wavelength (nm)",
+             "cd": "Wavelength (nm)", "ms": "m/z", "xrd": "2Theta", "chrom": f"Time ({xu})",
+             "thermal": "Temperature (°C)", "cv": f"Potential ({xu})", "decay": "Time", "epr": f"Field ({xu})",
+             "dls": "Size (d.nm)"}[m]]
+    for i, name in enumerate(found):
+        name = re.sub(r"[\t\r\n;]+", " ", name).strip()
+        if m in ("uv", "chrom"):
+            name = name if name and not np.isfinite(number(name, ",")) else f"Spalte {rez['y'][i] + 1}"
+        elif m == "ir":
+            name = {"%T": "Transmittance %T", "Extinktion": "Absorbance"}.get(yu, "Intensity")
+        elif m == "thermal":
+            name = "Mass (%)" if yu == "TGA" else "DSC (mW)"
+        elif m == "dls":
+            known = next((w for w in ("Intensity", "Volume", "Number") if w.lower()[:3] in name.lower()), None)
+            name = f"{(known if len(found) > 1 and known else yu)} (Percent)"
+        else:
+            name = {"ms": "Intensity", "cv": "Current", "cd": "CD (mdeg)", "xrd": "Counts", "decay": "Counts",
+                    "epr": "Signal"}.get(m, "Intensity")
+        head.append(name)
+
+    def cell(v):
+        return repr(float(v)) if np.isfinite(v) else ""
+
+    body = ["\t".join([cell(v), *(cell(y[i]) for y in ys)]) for i, v in enumerate(x) if np.isfinite(v)]
+    return "\n".join(["\t".join(head), *body]) + "\n"
+
+
+def key(path) -> str:
+    return str(Path(path).resolve())
+
+
+def lookup(path) -> dict | None:
+    """Gemerkte Leseregel der Datei, solange ihr Aufbau noch passt."""
+    rez = REGELN.get(key(path)) if REGELN else None
+    if rez is None:
+        return None
+    try:
+        return rez if signature(_rows(lines(path), rez["sep"]), rez) == rez["sig"] else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def remember(path, rez: dict) -> dict:
+    rez = dict(rez, sig=signature(_rows(lines(path), rez["sep"]), rez))
+    REGELN[key(path)] = rez
+    return rez
+
+
+def from_template(text: list[str], template: dict) -> dict | None:
+    """Leseregel aus einer Vorlage, wenn Kopfzeile und Spaltenstruktur übereinstimmen, sonst None."""
+    try:
+        rows = _rows(text, template["sep"])
+        rez = dict(template, skip=_start(rows, template["dec"]) + template.get("offset", 0))
+        rez.pop("offset", None)
+        return rez if signature(rows, rez) == template["sig"] else None
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def template(text: list[str], rez: dict) -> dict:
+    """Vorlage aus einer Leseregel: Kopfzeilenzahl nur als Abweichung von der erkannten ersten Datenzeile."""
+    rows = _rows(text, rez["sep"])
+    out = dict(rez, offset=rez["skip"] - _start(rows, rez["dec"]), sig=signature(rows, rez))
+    out.pop("skip")
+    return out
+
+
+def read_text(path, encoding: str = "utf-8-sig", errors: str = "replace") -> str:
+    """Wie ``Path.read_text``, aber für Dateien mit Leseregel die daraus erzeugte Tabelle."""
+    rez = lookup(path)
+    return Path(path).read_text(encoding=encoding, errors=errors) if rez is None else normalized(lines(path), rez)

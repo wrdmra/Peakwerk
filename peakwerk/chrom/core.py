@@ -10,11 +10,12 @@ from pathlib import Path
 import numpy as np
 
 from ..ms.core import _netcdf, read_spectrum
+from .. import tabelle
 
 
 def _time_unit(path: Path) -> str | None:
     """„s“ oder „min“ aus der ersten Spalte der Kopfzeilen („Time (s)“, „[min]“, „Zeit/sec“, „Retention Time min“)."""
-    for ln in reversed(Path(path).read_text(encoding="utf-8-sig", errors="replace").splitlines()):
+    for ln in reversed(tabelle.read_text(path).splitlines()):
         if re.match(r"^\s*[-+]?\.?\d", ln):
             continue  # Zahlenzeile
         cell = re.split(r"[\t;,]", ln)[0].strip().strip('"').lower()
@@ -66,7 +67,7 @@ def sniff(path: Path) -> bool:
 def _cells(path: Path) -> list[list[str]]:
     """Zeilen einer Tabelle, getrennt wie in ``ms.core.read_spectrum``."""
     out = []
-    for line in Path(path).read_text(encoding="utf-8-sig", errors="replace").splitlines():
+    for line in tabelle.read_text(path).splitlines():
         sep = "\t" if "\t" in line else ";" if ";" in line else "," if "," in line else None
         cells = line.split(sep)
         out.append(cells if sep == "," else [c.replace(",", ".") for c in cells])

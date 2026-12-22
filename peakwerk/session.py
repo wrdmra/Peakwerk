@@ -17,6 +17,7 @@ from .nmr import core, core2d, dosy, relax
 from .nmr import literature as lit
 from .nmr.view import Dataset
 from .nmr.view2d import Dataset2D
+from . import tabelle
 
 VERSION = 1
 METHODS = ((2, "ms", ()), (3, "uv", ()), (4, "chrom", ()), (5, "thermal", ()), (6, "xrd", ("ref",)),
@@ -66,7 +67,7 @@ def to_dict(window, base: Path) -> dict:
     stored = [d for d in v.sets if d not in diffs] + [d for d in diffs if d.diff and id(d.diff[0]) in where and id(d.diff[1]) in where]
     current = stored.index(v.sets[row]) if 0 <= row < len(v.sets) and v.sets[row] in stored else row
     qnmr ={k: sb.value() for k, sb in v.q.items()} | {"purity": v.q_purity.value()}
-    return {"version": VERSION, "nmr": nmr, "nmr_diff": nmr_diff, "current": current, "qnmr": qnmr,
+    data = {"version": VERSION, "nmr": nmr, "nmr_diff": nmr_diff, "current": current, "qnmr": qnmr,
             "smiles": v.smiles.text(), "sim_struct": v.sim_struct.isChecked(),
             "candidates": window.candidate_text,
             "candidate_choice": window.candidate_choice,
@@ -86,6 +87,10 @@ def to_dict(window, base: Path) -> dict:
             "dls": window.views[14].state(), "dc": window.views[15].state(), "mol": window.views[16].state(),
             "roles": {k: r for i, k in KEYS.items() if (r := window.decided(window.views[i]))},
             "sample": window.sample, "tab": window.tabs.currentIndex(), "base": str(base)}
+    # Leseregeln der Tabellen mitspeichern; als Quelle in _sources wandern ihre Pfade mit Projektkopien mit
+    data["tabellen"] = [{"path": st[k], "rez": rez} for st, k in _sources(data)
+                        if st[k] and (rez := tabelle.REGELN.get(tabelle.key(st[k])))]
+    return data
 
 
 def save(window, path: Path) -> None:
@@ -105,6 +110,9 @@ def _sources(data):
     """Alle Messpfade als (Behälter, Schlüssel); gemeinsam für Kopie, Pfadauflösung und Wiederherstellung."""
     for experiment in data["nmr"]:
         yield experiment, "path"
+    for entry in data.get("tabellen") or []:
+        if entry.get("path"):
+            yield entry, "path"
     for key in ("path", "ref"):
         if (data.get("ir") or {}).get(key):
             yield data["ir"], key
@@ -275,6 +283,9 @@ def _restore(window, data: dict, path: Path) -> list[str]:
     old_base = data.get("base", str(path.parent))
     for state, key in _sources(data):  # verschobene Ordner: auch Reflexe und Vergleichsläufe wiederfinden
         state[key] = str(_find(state[key], old_base, path.parent))
+    for entry in data.get("tabellen") or []:  # vor den Reitern: sie lesen ihre Dateien mit diesen Regeln
+        if entry.get("path") and isinstance(entry.get("rez"), dict):
+            tabelle.REGELN[tabelle.key(entry["path"])] = entry["rez"]
     v = window.views[0]
     errors = []
     made = []  # je gespeichertem nmr-Eintrag das Dataset (1D), sonst None; Quellen der Differenzen

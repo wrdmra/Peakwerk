@@ -12,6 +12,7 @@ import numpy as np
 from .. import spc
 from ..ir.core import JCAMP_EXT, jcamp_type, read_jcamp
 from ..ms.core import _cells, read_spectrum
+from .. import tabelle
 
 
 SATURATION = 3.0  # Extinktion, ab der weniger als 0,1 % Licht ankommt: Werte nicht mehr verlässlich (Streulicht)
@@ -28,6 +29,8 @@ def spectra(path: Path) -> list[tuple[str, np.ndarray, np.ndarray]]:
     """Alle Spektren einer Textdatei mit mehreren Messspalten als (Name, nm aufsteigend, Extinktion); [] bei nur einem.
     Cary-WinUV-CSV: Die Einheit steht in der Kopfzeile, die %T-Erkennung an den Werten entfällt. Am Ende folgt der
     Methodentext (wird ignoriert). Andere Tabellen: ``_table``."""
+    if tabelle.lookup(path):
+        return _table(path)
     if Path(path).suffix.lower() not in (".csv", ".txt", ".dat", ".asc", ".xy"):
         return []
     rows = list(csv.reader(Path(path).read_text(encoding="cp1252", errors="replace").splitlines()))
@@ -69,11 +72,8 @@ def _float(cell: str) -> float:
 def _table(path: Path) -> list[tuple[str, np.ndarray, np.ndarray]]:
     """Tabelle „x | y1 | y2 …“ oder Paare „x1 | y1 | x2 | y2 …“ mit beliebiger Kopfzeile; [] bei weniger als zwei
     Messspalten."""
-    raw = Path(path).read_bytes()
-    try:
-        text = raw.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        text = raw.decode("cp1252", errors="replace")
+    rez = tabelle.lookup(path)
+    text = tabelle.normalized(tabelle.lines(path), rez) if rez else tabelle.decode(Path(path).read_bytes())
     head: list[str] = []
     rows: list[list[float]] = []
     for line in text.splitlines():
