@@ -1730,13 +1730,11 @@ class NmrView(QtWidgets.QWidget):
         Integrale, Multipletts und Peaks."""
         import html
 
-        import pyqtgraph.exporters as ex
+        from .. import abbildung
 
         ds = self.ds
         s = ds.spec
-        e = ex.ImageExporter(self.plot.getPlotItem())
-        e.parameters()["width"] = 3000  # rund 450 dpi im PDF, scharf auch beim Hineinzoomen
-        img = e.export(toBytes=True)
+        img = abbildung.bild(self.plot.getPlotItem(), 170)
         doc = QtGui.QTextDocument()
         doc.addResource(QtGui.QTextDocument.ResourceType.ImageResource, QtCore.QUrl("spektrum.png"), img)
 

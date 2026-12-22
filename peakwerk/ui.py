@@ -332,7 +332,7 @@ def write_report(path, title: str, intro: str, sections: list[tuple[str, object,
 
     import re
 
-    import pyqtgraph.exporters as ex
+    from . import abbildung
 
     # Titel und Zwischenüberschriften des Probenberichts kommen deutsch aus dem Hauptfenster
     intro = re.sub(r"<h3>(.*?)</h3>", lambda m: f"<h3>{tr(m[1])}</h3>", intro)
@@ -345,9 +345,7 @@ def write_report(path, title: str, intro: str, sections: list[tuple[str, object,
             if isinstance(plot, QtGui.QImage):  # fertiges Bild (Strukturbild)
                 data = plot
             else:
-                e = ex.ImageExporter(plot.getPlotItem())
-                e.parameters()["width"] = 3000  # rund 450 dpi im PDF, scharf auch beim Hineinzoomen
-                data = e.export(toBytes=True)
+                data = abbildung.bild(plot.getPlotItem(), 170)
             doc.addResource(QtGui.QTextDocument.ResourceType.ImageResource, QtCore.QUrl(f"plot{k}.png"), data)
             img = f"<p><img src='plot{k}.png' width='1000'></p>"
         # ab dem zweiten Abschnitt neue Seite: sonst steht die Überschrift unten, das Bild auf der nächsten Seite
@@ -393,18 +391,6 @@ def save_pdf(doc: QtGui.QTextDocument, path) -> None:
     del w
     if not out.pos() or not out.commit():
         raise OSError(f"{path}: {out.errorString()}")
-
-
-def save_plot_image(item, f: str) -> None:
-    """Diagramm als SVG oder druckfähiges PNG (2400 px breit) speichern."""
-    import pyqtgraph.exporters as ex
-
-    if f.lower().endswith(".svg"):
-        ex.SVGExporter(item).export(f)
-    else:
-        e = ex.ImageExporter(item)
-        e.parameters()["width"] = 2400
-        e.export(f if f.lower().endswith(".png") else f + ".png")
 
 
 def html_table(t: QtWidgets.QTableWidget, n: int = 1000) -> str:

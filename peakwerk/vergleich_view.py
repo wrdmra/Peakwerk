@@ -652,10 +652,8 @@ class CompareView(QtWidgets.QWidget):
     # ------------------------------------------------------------ Export
 
     def export_image(self) -> None:
-        f, _ = QtWidgets.QFileDialog.getSaveFileName(self, tr("Spektrum exportieren"),
-                                                     ui.settings().value("last_dir", ""), "PNG (*.png);;SVG (*.svg)")
-        if f:
-            ui.save_plot_image(self.plot.getPlotItem(), f)
+        from .abbildung_view import exportieren
+        exportieren(self, self.plot.getPlotItem(), tr("Vergleich"))
 
     def export_table(self) -> None:
         f, _ = QtWidgets.QFileDialog.getSaveFileName(self, tr("Tabelle exportieren"),

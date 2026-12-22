@@ -601,6 +601,17 @@ Raman-Leser jetzt ohne Laserwellenlänge ablehnt, statt nm als cm⁻¹ zu lesen.
 (eV, cm⁻¹, %T, K, mW, µs/ms, d, Q) liefern dieselben Werte wie in der Grundeinheit (`tests/test_kopfzeile.py`).
 Kopfformen echter Geräte je Methode sind damit nicht belegt.
 
+## W1 Abbildungen (22. Dezember 2026)
+
+An den geschriebenen Dateien nachgemessen (`tests/test_abbildung.py`, offscreen mit Windows-Schriften):
+
+- Breiten 85/170/160/123,4 mm bei 7/8/9,5 pt: SVG-Breite und PDF-MediaBox innerhalb 0,5 mm (Qt rundet das PDF-Blatt auf ganze pt, höchstens 0,18 mm), Schrift in SVG und PDF innerhalb 0,2 pt.
+- PNG: Pixelzahl aus mm und dpi, dpi in den Metadaten.
+- Kurvenpunkte aus dem SVG zurückgerechnet: Abweichung von den Messwerten unter 1 % der y-Spanne.
+- 14 Methodenreiter und 2D-NMR bei 85 × 60 mm: keine Achsentitel, Achsenzahlen oder Peakmarken außerhalb des Bildes. Überlappende Marken werden beim Export ausgeblendet (stärkster Peak bleibt), Linienbeschriftungen versetzt.
+- SVG mit Edge (headless) angesehen: Ausschnitte, Schrift und Balken wie im PNG.
+- Nicht geprüft: Anzeige der SVG/PDF in Word, Illustrator und Inkscape.
+
 
 ## Wiederholmessungen (W2)
 

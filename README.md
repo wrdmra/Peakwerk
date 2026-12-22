@@ -468,7 +468,7 @@ Fernkopplungen).
 Multipletts, Literaturtext, qNMR-Eingaben, 2D-Schwellen und Kreuzpeaks, IR-Einstellungen, IR-Differenzreferenz,
 Williamson–Hall-Auswahl und Tabellenwerte aus DOSY, UV-Kalibrierung und Arrhenius/Eyring. Die Spektren werden beim Öffnen wieder
 aus den Bruker-Ordnern gelesen (auch wenn Ordner und Auswertung zusammen verschoben wurden). Beim Beenden fragt das
-Programm nach, wenn etwas ungespeichert ist. **Strg+E** exportiert das Spektrum als PNG (2400 px) oder SVG.
+Programm nach, wenn etwas ungespeichert ist. **Strg+E** („Bild exportieren …“) öffnet den Abbildungsdialog: Breite in mm (85/170/160/frei), Schrift und Linien in pt, Achsenbereich, Farben (farbfehlsichtig sicher, Graustufen), Teilbilder (a), (b) …, Strukturformel und benannte Stile; Ausgabe SVG, PDF oder PNG mit dpi-Angabe (Enter übernimmt die letzten Einstellungen).
 **Menü → Berichte → Bericht als PDF** (Strg+P) schreibt für das aktuelle 1D-Spektrum eine A4-Seite mit Kopfdaten, Spektrum,
 Zeile für den Experimentalteil, Integralen, Multipletts und Peaks. **Menü → Exportieren → 1D-Spektrum als JCAMP-DX exportieren** schreibt ein `.jdx` (JCAMP-DX 5.01) für MestReNova, ACD/Labs
 und Datenbanken. NMR-Spektren als JCAMP-DX (`.jdx`, `.dx`; x in Hz oder ppm) lassen sich auch öffnen –

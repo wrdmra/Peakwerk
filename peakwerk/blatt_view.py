@@ -355,7 +355,7 @@ class SheetDialog(QtWidgets.QDialog):
     def document(self) -> QtGui.QTextDocument:
         import datetime
 
-        import pyqtgraph.exporters as ex
+        from . import abbildung
 
         doc = QtGui.QTextDocument()
         cells, wide = [], ""
@@ -363,15 +363,9 @@ class SheetDialog(QtWidgets.QDialog):
             if not plot.getPlotItem().listDataItems() and not any(
                     isinstance(it, pg.BarGraphItem) for it in plot.getPlotItem().items):
                 continue
-            size = plot.size()
-            if key == "ir":  # für die volle Seitenbreite zeichnen, sonst würde die Schrift mitvergrößert
-                plot.resize(990, 340)
-                QtWidgets.QApplication.sendPostedEvents()
-            e = ex.ImageExporter(plot.getPlotItem())
-            e.parameters()["width"] = 1500
+            breite, hoehe = (168, 58) if key == "ir" else (56, 45)  # wie die Spaltenbreiten unten (150 dpi)
             doc.addResource(QtGui.QTextDocument.ResourceType.ImageResource, QtCore.QUrl(f"plot{i}.png"),
-                            e.export(toBytes=True))
-            plot.resize(size)
+                            abbildung.bild(plot.getPlotItem(), breite, hoehe))
             if key == "ir":  # eigene Zeile über die volle Breite: Banden bleiben lesbar
                 wide = f"<tr><td colspan='3'><img src='plot{i}.png' width='990'></td></tr>"
             else:

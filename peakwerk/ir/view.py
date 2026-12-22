@@ -668,12 +668,11 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
         """PDF-Bericht (A4): Spektrum, Experimentalzeile, Gruppen, Peaks, Hinweise."""
         import html
 
-        import pyqtgraph.exporters as ex
+        from .. import abbildung
 
-        e = ex.ImageExporter(self.plot.getPlotItem())
-        e.parameters()["width"] = 3000  # rund 450 dpi im PDF, scharf auch beim Hineinzoomen
         doc = QtGui.QTextDocument()
-        doc.addResource(QtGui.QTextDocument.ResourceType.ImageResource, QtCore.QUrl("spektrum.png"), e.export(toBytes=True))
+        doc.addResource(QtGui.QTextDocument.ResourceType.ImageResource, QtCore.QUrl("spektrum.png"),
+                        abbildung.bild(self.plot.getPlotItem(), 170))
 
         def table(head: list[str], rows: list[list[str]]) -> str:
             th = "".join(f"<th align='left'>{html.escape(translate(h))}</th>" for h in head)

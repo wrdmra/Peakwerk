@@ -196,13 +196,12 @@ class DosyMapPanel(W.QWidget):
         W.QApplication.clipboard().setText("\n".join("\t".join(row) for row in [translated_items(self.HEADERS),*self.rows()]))
 
     def export_image(self,path=None):
-        from pyqtgraph.exporters import ImageExporter, SVGExporter
+        item = self.map.getPlotItem()
         if not path or isinstance(path,bool):
-            path,_=W.QFileDialog.getSaveFileName(self,tr("Bild speichern …"),"","PNG (*.png);;SVG (*.svg)")
-        if path:
-            if str(path).lower().endswith(".svg"):
-                SVGExporter(self.map.getPlotItem()).export(str(path))
-            else:
-                exporter = ImageExporter(self.map.getPlotItem())
-                exporter.parameters()["width"] = 2400
-                exporter.export(str(Path(path).with_suffix(".png")))
+            from ..abbildung_view import exportieren
+            exportieren(self, item, tr("DOSY-Karte"))
+            return
+        from .. import abbildung
+        if abbildung.format_von(path) == "png":
+            path = Path(path).with_suffix(".png")
+        abbildung.speichern([item], path, abbildung.Stil(breite=170, hoehe=110))
