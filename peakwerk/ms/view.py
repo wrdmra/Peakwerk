@@ -465,7 +465,7 @@ class MsView(QtWidgets.QWidget):
         if found:
             d = core.ppm(found, calc)
             ok = "#1e8449" if abs(d) <= self.tol.value() else "#c0392b"
-            txt += f"<br>gefunden {found:.4f}: <b style='color:{ok}'>{d:+.1f} ppm</b>"
+            txt += f"<br>gefunden {found:.4f}: <b style='color:{ok}'>{marked(f'{d:+.1f} ppm', 'ok' if abs(d) <= self.tol.value() else 'bad')}</b>"
             tiles += [("gefunden", f"{found:.4f}"), ("Abweichung", f"{d:+.1f} ppm", ok)]
         elif self.found.text().strip():
             txt += "<br>Ungültiges m/z. Bitte eine positive, endliche Zahl eingeben."
