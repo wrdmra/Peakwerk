@@ -534,3 +534,190 @@ class Metrics(QtWidgets.QWidget):
     def text(self) -> str:
         """Kacheln als eine Zeile, z. B. für PDF-Berichte."""
         return "; ".join(f"{tr(i[0])}: {tr(i[1])}" for i in getattr(self, "items", []))
+
+
+# ------------------------------------------------------------ Tabellen kopieren und nach Excel
+
+
+def table_content(t: QtWidgets.QTableView, selection: bool = True) -> tuple[list[str] | None, list[list[str]], bool]:
+    """(Kopfzeile, Zeilen, nur_bearbeitbar) der sichtbaren Zellen; mit ``selection`` nur die Auswahl, falls es eine
+    gibt. ``nur_bearbeitbar``: alle erfassten Zellen lassen sich ändern (Eingabetabelle)."""
+    m = t.model()
+    rows = [r for r in range(m.rowCount()) if not t.isRowHidden(r)]
+    cols = [c for c in range(m.columnCount()) if not t.isColumnHidden(c)]
+    chosen = {(i.row(), i.column()) for i in t.selectedIndexes()} if selection else set()
+    if chosen:
+        rows = [r for r in rows if any((r, c) in chosen for c in cols)]
+        cols = [c for c in cols if any((r, c) in chosen for r in rows)]
+
+    def text(r: int, c: int) -> str:
+        if chosen and (r, c) not in chosen:
+            return ""
+        index = m.index(r, c)
+        if (w := t.indexWidget(index)) is not None:
+            get = getattr(w, "currentText", None) or getattr(w, "text", None)
+            return get() if get else ""
+        value = index.data()
+        return "" if value is None else str(value)
+
+    def title(i: int, side) -> str:
+        value = m.headerData(i, side)
+        return "" if value is None else str(value)
+
+    editable = (t.editTriggers() != QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers
+                and all(m.flags(m.index(r, c)) & QtCore.Qt.ItemFlag.ItemIsEditable for r in rows for c in cols))
+    head = None if t.horizontalHeader().isHidden() else [title(c, QtCore.Qt.Orientation.Horizontal) for c in cols]
+    body = [[text(r, c) for c in cols] for r in rows]
+    # beschriftete Zeilenköpfe (Matrizen) gehören dazu, bloße Zeilennummern nicht
+    vertical = getattr(t, "verticalHeaderItem", None)
+    if not t.verticalHeader().isHidden() and vertical and any(vertical(r) for r in rows):
+        body = [[title(r, QtCore.Qt.Orientation.Vertical), *row_] for r, row_ in zip(rows, body)]
+        head = ["", *head] if head is not None else None
+    return head, body, editable
+
+
+def table_mime(head: list[str] | None, rows: list[list[str]], decimal: str) -> QtCore.QMimeData:
+    """HTML (Word, Excel) und TSV. Zahlen mit ``decimal`` und echtem Minus; alles andere ist als Text
+    gekennzeichnet, damit Excel weder Formeln noch Datumswerte daraus macht."""
+    import html
+
+    from . import xlsx
+
+    def cell(v: str) -> tuple[str, str]:
+        z = xlsx.zahl(v)
+        if z is None or ("," in v and decimal != ","):  # „1,234“ läse ein Excel mit Dezimalpunkt als 1234
+            return v, "\\@"
+        return z[0].replace(".", decimal), xlsx.zahlformat(z[1], z[2]).replace(".", "\\.")
+
+    def plain(v: str, fmt: str) -> str:
+        v = " ".join(v.split("\t")).replace("\r", " ").replace("\n", " ")
+        return "'" + v if fmt == "\\@" and v.startswith(("=", "+", "-", "@")) else v
+
+    cells = [[cell(v) for v in r] for r in rows]
+    heads = [(v, "\\@") for v in head] if head is not None else None
+    lines = ([heads] if heads else []) + cells
+    out = []
+    for i, r in enumerate(lines):
+        tag = "th" if heads and not i else "td"
+        out.append("<tr>" + "".join(
+            f"<{tag} align='left' style='mso-number-format:\"{f}\"'>{html.escape(v).replace(chr(10), '<br>')}</{tag}>"
+            for v, f in r) + "</tr>")
+    mime = QtCore.QMimeData()
+    mime.setHtml("<html><head><meta charset='utf-8'></head><body><table border='1' cellspacing='0' cellpadding='3' "
+                 f"style='border-collapse:collapse'>{''.join(out)}</table></body></html>")
+    mime.setText("\n".join("\t".join(plain(v, f) for v, f in r) for r in lines))
+    return mime
+
+
+def copy_table(t: QtWidgets.QTableView, selection: bool = True, split: bool = False) -> None:
+    head, rows, editable = table_content(t, selection)
+    if not rows and not head:
+        return
+    selected = selection and bool(t.selectedIndexes())
+    clipboard = QtWidgets.QApplication.clipboard()
+    if selected and (editable or (len(rows) == 1 and len(rows[0]) == 1)):
+        clipboard.setText("\n".join("\t".join(r) for r in rows))  # einzelne Zelle, Eingabeblock: nur die Werte
+        return
+    if split:
+        from . import xlsx
+
+        head, rows = xlsx.split_pm(head, rows)
+    clipboard.setMimeData(table_mime(head, rows, QtCore.QLocale.system().decimalPoint()))
+
+
+def table_menu(t: QtWidgets.QTableView) -> QtWidgets.QMenu:
+    menu = QtWidgets.QMenu(t)
+    menu.setAttribute(QtCore.Qt.WidgetAttribute.WA_DeleteOnClose)
+    menu.addAction(tr("Tabelle kopieren"), lambda: copy_table(t, False))
+    if t.selectedIndexes():
+        menu.addAction(tr("Auswahl kopieren"), lambda: copy_table(t))
+    if any("±" in v for r in table_content(t, False)[1] for v in r):
+        menu.addAction(tr("Tabelle kopieren (± in eigenen Spalten)"), lambda: copy_table(t, False, True))
+    return menu
+
+
+class _TableCopy(QtCore.QObject):
+    """Strg+C und Rechtsklick in jeder Tabelle. Beim Bearbeiten einer Zelle gehen beide an das Eingabefeld."""
+
+    def eventFilter(self, obj, e):  # noqa: N802
+        kind = e.type()
+        if kind in (QtCore.QEvent.Type.KeyPress, QtCore.QEvent.Type.ShortcutOverride):
+            if isinstance(obj, QtWidgets.QTableWidget) and e.matches(QtGui.QKeySequence.StandardKey.Copy):
+                if kind == QtCore.QEvent.Type.KeyPress:
+                    copy_table(obj)
+                e.accept()
+                return True
+        elif kind == QtCore.QEvent.Type.ContextMenu and isinstance(obj, QtWidgets.QWidget):
+            t = obj.parent()
+            if (isinstance(t, QtWidgets.QTableWidget) and obj is t.viewport()
+                    and t.contextMenuPolicy() == QtCore.Qt.ContextMenuPolicy.DefaultContextMenu and t.rowCount()):
+                table_menu(t).popup(e.globalPos())
+                return True
+        return False
+
+
+_table_copy: _TableCopy | None = None
+
+
+def install_table_copy() -> None:
+    global _table_copy
+    from shiboken6 import isValid
+
+    app = QtWidgets.QApplication.instance()
+    if _table_copy is None or not isValid(_table_copy):
+        _table_copy = _TableCopy(app)
+        app.installEventFilter(_table_copy)
+
+
+def tab_sheets(view: QtWidgets.QWidget) -> list[tuple[str, list[str], list[list]]]:
+    """Excel-Blätter eines Reiters: Kennwerte (Kacheln), seine Tabellen und die gezeichneten Kurven."""
+    import pyqtgraph as pg
+
+    from . import xlsx
+
+    sheets = []
+    metrics = [[tr(i[0]), tr(i[1])] for w in view.findChildren(Metrics) if not w.isHidden()
+               for i in getattr(w, "items", [])]
+    if metrics:
+        sheets.append((tr("Kennwerte"), [tr("Größe"), tr("Wert")], metrics))
+    tables = [t for t in view.findChildren(QtWidgets.QTableWidget) if not t.isHidden() and t.rowCount()]
+    for i, t in enumerate(tables, 1):
+        head, rows, _ = table_content(t, False)
+        head, rows = xlsx.split_pm(head or [], rows)
+        sheets.append((f"{tr('Tabelle')} {i}", head, rows))
+    curves = []
+    for graphics in view.findChildren(pg.GraphicsView):
+        if graphics.isHidden():
+            continue
+        for plot in (i for i in graphics.scene().items() if isinstance(i, pg.PlotItem)):
+            titles = []
+            for side, fallback in (("bottom", "x"), ("left", "y")):
+                axis = plot.getAxis(side)
+                unit = f" / {axis.labelUnits}" if axis.labelUnits else ""
+                titles.append((axis.labelText or fallback) + unit)
+            for item in plot.listDataItems():
+                # shortcut: gezeichnete Werte (mit Versatz/Skalierung der Darstellung), Rohdaten je Methode
+                # erst, wenn jemand sie braucht
+                x, y = item.getOriginalDataset() if isinstance(item, pg.PlotDataItem) else (None, None)
+                if x is not None and len(x) > 1:
+                    curves.append((item.name() or f"{tr('Kurve')} {len(curves) + 1}", *titles, x, y))
+    if curves:
+        sheets.append((tr("Kurven"), *xlsx.kurvenblatt(curves)))
+    return sheets
+
+
+def save_xlsx(parent: QtWidgets.QWidget, sheets, name: str = "") -> None:
+    """Speicherdialog und Schreiben; Fehler als Meldung."""
+    from pathlib import Path
+
+    from . import xlsx
+
+    start = settings().value("export_dir", "") or settings().value("last_dir", "")
+    f, _ = QtWidgets.QFileDialog.getSaveFileName(parent, tr("Excel-Datei speichern"),
+                                                 str(Path(start) / name) if name else start, "Excel (*.xlsx)")
+    if not f:
+        return
+    try:
+        xlsx.write(f if f.lower().endswith(".xlsx") else f + ".xlsx", sheets)
+    except (OSError, ValueError) as e:
+        QtWidgets.QMessageBox.warning(parent, tr("Exportieren"), tr(str(e)))

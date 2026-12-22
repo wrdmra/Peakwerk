@@ -28,6 +28,49 @@ def _abbildungsdialog(scene) -> None:
 pg.GraphicsScene.showExportDialog = _abbildungsdialog
 
 
+# pyqtgraph-Menü auf Deutsch; „Plot Options“ (FFT, log …) und „Mouse Mode“ (störte das Zoomen) ausgeblendet
+_MENU = {"View All": "Alles zeigen", "X axis": "X-Achse", "Y axis": "Y-Achse", "Export...": "Abbildung exportieren …",
+         "Link Axis:": "Achse koppeln:", "Auto": "Automatisch", "Manual": "Manuell", "Invert Axis": "Achse umkehren",
+         "Mouse Enabled": "Maus aktiv", "Visible Data Only": "Nur sichtbare Daten", "Auto Pan Only": "Nur verschieben"}
+_AUSGEBLENDET = ("Mouse Mode", "Plot Options")
+_parent_menus = pg.GraphicsScene.addParentContextMenus
+
+
+def _bild_kopieren(item) -> None:
+    from .abbildung_view import bild_kopieren
+
+    try:
+        bild_kopieren(item)
+    except (ValueError, OSError) as exc:
+        QtWidgets.QMessageBox.warning(None, tr("Bild kopieren"), tr(str(exc)))
+
+
+def _deutsches_menue(scene, item, menu, event):
+    menu = _parent_menus(scene, item, menu, event)
+    for action in menu.actions():
+        if action.text() in _AUSGEBLENDET:
+            action.setVisible(False)
+        elif action.text() in _MENU:
+            action.setText(tr(_MENU[action.text()]))
+        for inner in action.menu().actions() if action.menu() else ():
+            if isinstance(inner, QtWidgets.QWidgetAction) and inner.defaultWidget():
+                for w in inner.defaultWidget().findChildren(QtWidgets.QWidget):
+                    if isinstance(w, (QtWidgets.QAbstractButton, QtWidgets.QLabel)) and w.text() in _MENU:
+                        w.setText(tr(_MENU[w.text()]))
+                    w.setToolTip("")
+    plot = item
+    while plot is not None and not isinstance(plot, pg.PlotItem):
+        plot = plot.parentItem()
+    if plot is not None and not any(a.objectName() == "bildKopieren" for a in menu.actions()):
+        action = menu.addAction(tr("Bild kopieren"))
+        action.setObjectName("bildKopieren")
+        action.triggered.connect(lambda _=False, p=plot: _bild_kopieren(p))
+    return menu
+
+
+pg.GraphicsScene.addParentContextMenus = _deutsches_menue
+
+
 class SpectrumViewBox(pg.ViewBox):
     """Im Modus ``zoom`` zieht Linksziehen ein Zoomfenster auf; sonst liefert es einen x-Bereich
     an ``on_range``. Ein Klick liefert x an ``on_click``. Doppelklick: ganzes Spektrum."""

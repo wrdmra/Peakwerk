@@ -175,6 +175,9 @@ class AbbildungDialog(QtWidgets.QDialog):
         self.ok = knopf.addButton(tr("Speichern …"), QtWidgets.QDialogButtonBox.ButtonRole.AcceptRole)
         self.ok.setDefault(True)
         knopf.addButton(tr("Abbrechen"), QtWidgets.QDialogButtonBox.ButtonRole.RejectRole)
+        kopie = knopf.addButton(tr("Bild kopieren"), QtWidgets.QDialogButtonBox.ButtonRole.ActionRole)
+        kopie.setToolTip(tr("In die Zwischenablage, in der eingestellten Größe (zum Einfügen in Word)"))
+        kopie.clicked.connect(self._kopieren)
         knopf.accepted.connect(self._exportieren)
         knopf.rejected.connect(self.reject)
         rechts = QtWidgets.QVBoxLayout()
@@ -356,6 +359,16 @@ class AbbildungDialog(QtWidgets.QDialog):
         super().resizeEvent(e)
         self._spaeter()
 
+    def _kopieren(self) -> None:
+        try:
+            stil = self.stil()
+            ab.kopieren(self.teile, stil, **self.optionen())
+        except (ValueError, OSError) as exc:
+            self.meldung.setText(tr(str(exc)))
+            return
+        ui.settings().setValue("abbildung/letzter", json.dumps(asdict(stil)))
+        self.meldung.setText(tr("Bild kopiert."))
+
     def _exportieren(self) -> None:
         s = ui.settings()
         endung = s.value("abbildung/format", "png")
@@ -380,6 +393,11 @@ class AbbildungDialog(QtWidgets.QDialog):
         s.setValue("abbildung/format", ab.format_von(f))
         self.gespeichert = f
         self.accept()
+
+
+def bild_kopieren(item) -> None:
+    """Rechtsklick „Bild kopieren“: mit den zuletzt benutzten Einstellungen des Dialogs."""
+    ab.kopieren([item], stil_aus(ui.settings().value("abbildung/letzter", "")) or ab.Stil())
 
 
 def exportieren(eltern: QtWidgets.QWidget, item, titel: str = "") -> str | None:

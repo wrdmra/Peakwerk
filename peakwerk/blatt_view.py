@@ -13,7 +13,7 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from . import blatt, i18n, partikel, tabelle, ui, vergleich
+from . import blatt, i18n, partikel, tabelle, ui, vergleich, xlsx
 from .dls import core as dls
 from .dls.view import BAR_C, BAR_EDGE, FIT_C, DlsView
 from .i18n import tr, KeyComboBox
@@ -167,7 +167,8 @@ class SheetDialog(QtWidgets.QDialog):
             ui.Section("TEM-Durchmesser", ui.column(self.tem_label, tem_buttons, tem_form)),
             ui.Section("Belegungsdichte (TGA)", tga_form),
             ui.Section("Export", ui.column(ui.button("Blatt als PDF …", self.export_pdf),
-                                           ui.button("Tabelle exportieren (CSV) …", self.export_table))))
+                                           ui.button("Tabelle exportieren (CSV) …", self.export_table),
+                                           ui.button("Excel-Datei …", self.export_excel))))
 
         self.table = _table(["Größe", "Wert", "Anmerkung"])
         self.table.setWordWrap(True)
@@ -563,6 +564,19 @@ class SheetDialog(QtWidgets.QDialog):
 
     def export_pdf(self) -> None:
         self._save("Blatt als PDF …", "PDF (*.pdf)", ".pdf", self.write_pdf)
+
+    def excel_sheets(self) -> list[tuple[str, list[str], list[list]]]:
+        sheets = []
+        for name, table in (("Kennwerte", self.table), ("Ligandenbanden (IR)", self.ir_table)):
+            if table.rowCount():
+                head, rows, _ = ui.table_content(table, False)
+                sheets.append((tr(name), *xlsx.split_pm(head, rows)))
+        if len(tem := self.state.get("tem", {}).get("d", [])):
+            sheets.append((tr("Einzelwerte"), [tr("Kerndurchmesser / nm")], [[float(v)] for v in tem]))
+        return sheets
+
+    def export_excel(self) -> None:
+        ui.save_xlsx(self, self.excel_sheets(), "nanopartikel.xlsx")
 
     def write_csv(self, path: Path) -> None:
         safe = lambda c: "'" + c if c.startswith(("=", "@")) else c  # noqa: E731  sonst läse Excel eine Formel

@@ -221,6 +221,11 @@ Lösungsmittel meist CDCl3; für Ladungen, Metalle und seltene Umgebungen unsich
   Auswahllisten, Gruppennamen und die Kurzhilfe sind übersetzt; vereinzelte zusammengesetzte Texte, Dateiinhalte und
   gespeicherte Namen bleiben deutsch.
 
+## Nach Word und Excel
+
+„Bild kopieren“ (Abbildungsdialog, Rechtsklick ins Diagramm) legt das Bild in der eingestellten Größe in mm in die Zwischenablage. Jede Tabelle: Strg+C (Auswahl, sonst alles) oder Rechtsklick, als Tabelle mit Kopfzeile, Zahlen mit dem Dezimaltrennzeichen von Windows.
+Excel: Datei → Exportieren → „Tabellen und Kurven als Excel …“, im Vergleich „Tabelle exportieren“, im Nanopartikel-Blatt „Excel-Datei …“.
+
 ## Sicherungen und Projektkopien
 
 Bei Änderungen sichert Peakwerk die Auswertung einmal pro Minute lokal. Nach einem Absturz das Programm
