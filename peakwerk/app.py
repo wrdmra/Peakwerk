@@ -74,6 +74,13 @@ def sniffed(p: Path):
     return None
 
 
+def mixed_folder(p: Path) -> bool:
+    """Ordner, der weder ein einzelnes Bruker-Experiment noch eine Gerätemessung ist: wird erst durchsucht."""
+    if os.environ.get("PEAKWERK_SMOKE"):  # Build-Rauchtest: unbeaufsichtigt, kein Dialog; liest tests/data als NMR
+        return False
+    return p.is_dir() and not any((p / n).is_file() for n in ("acqus", "procs")) and sniffed(p) is None
+
+
 IR_SUFFIXES = {".csv", ".txt", ".dpt", ".jdx", ".dx", ".jcamp"}
 SESSION = ".aprog"
 
@@ -189,6 +196,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.publication = {}
         self.tool_states = {}
         self._tool_dialogs = {}
+        self._folder_job = self._watcher = None  # Ordner durchsuchen bzw. beobachten
         local = QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.StandardLocation.AppLocalDataLocation)
         self.substance_path = Path(local) / "substanzen.sqlite3"
         self.sample: dict = {}  # Ausbeute, Aussehen, Smp., Rf für die Charakterisierung
@@ -217,6 +225,8 @@ class MainWindow(QtWidgets.QMainWindow):
         o.addSeparator()
         o.addAction("Als Tabelle öffnen …", self.open_table_dialog)
         o.addAction("Tabellenvorlagen …", self.table_templates)
+        self.watch_action = m.addAction("Ordner beobachten …", self.watch_folder)
+        self.watch_action.setCheckable(True)
         m.addSeparator()
         m.addAction("Auswertung öffnen …", self.load_dialog, QtGui.QKeySequence("Ctrl+Shift+O"))
         m.addAction("Auswertung speichern", self.save, QtGui.QKeySequence.StandardKey.Save)
@@ -623,9 +633,19 @@ class MainWindow(QtWidgets.QMainWindow):
             self.pages.setCurrentIndex(1)
             self._sync_nav(self.tabs.currentIndex())
 
+    def watch_folder(self, on: bool) -> None:
+        from . import ordner_view
+
+        ordner_view.toggle_watch(self, on)
+
     def open_path(self, p: Path) -> bool:
-        """False nur, wenn der Tabellendialog abgebrochen wurde."""
+        """False nur, wenn der Tabellen- oder Ordnerdialog abgebrochen wurde."""
         p = p.resolve()  # relativ (Kommandozeile) fänden Sitzung und Startseite die Daten später nicht wieder
+        if mixed_folder(p):  # Fundliste
+            from . import ordner_view
+
+            if (done := ordner_view.open_folder(self, p)) is not None:
+                return done
         if p.suffix.lower() in tabelle.SUFFIXES and p.is_file():
             from . import tabelle_view
 
@@ -952,6 +972,10 @@ class MainWindow(QtWidgets.QMainWindow):
         if os.environ.get("PEAKWERK_SMOKE") or self._confirm_changes("Vor dem Beenden speichern?"):
             if hasattr(self, "_timer"):
                 self._timer.stop()
+            if self._folder_job or self._watcher:
+                from . import ordner_view
+
+                ordner_view.stop(self)
             self._clear_backup()
             e.accept()
         else:
@@ -1545,7 +1569,10 @@ class MainWindow(QtWidgets.QMainWindow):
                 e.acceptProposedAction()
                 if t == QtCore.QEvent.Type.Drop:
                     if obj.window() is self:
-                        self.open_paths(paths)
+                        if any(mixed_folder(x) for x in paths):  # nach dem Ablegen, sonst wartet der Explorer auf den Dialog
+                            QtCore.QTimer.singleShot(0, lambda: self.open_paths(paths))
+                        else:
+                            self.open_paths(paths)
                     else:
                         dlg.add_paths([p.resolve() for p in paths])
                 return True

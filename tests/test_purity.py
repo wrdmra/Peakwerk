@@ -38,7 +38,7 @@ def test_knopf_im_nmr_reiter():
     w = MainWindow()
     v = w.views[0]
     assert v.residuals_text().startswith("Zuerst")
-    w.open_path(Path(__file__).parent / "data")
+    w.views[0].open_path(Path(__file__).parent / "data")
     v.list.setCurrentRow(next(i for i, d in enumerate(v.sets) if hasattr(d, "mults") and d.spec.nucleus == "1H"))
     v.auto_all()
     v.ds.mults.append(_m(5.30, "s", None, 0.0))  # Dichlormethan: 0,05 mol je mol Produkt

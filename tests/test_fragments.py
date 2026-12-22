@@ -39,7 +39,7 @@ def test_synthetic_fragments():
 def test_gui_fragments():
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()
-    w.open_path(DATA)
+    w.views[0].open_path(DATA)
     v = w.views[0]
     v.list.setCurrentRow(1)
     v._auto()
@@ -84,7 +84,7 @@ def test_fragments_confirmed_by_cosy():
     """Liegt ein COSY der Probe vor, werden Kopplungspaare an den Kreuzpeaks geprüft."""
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()
-    w.open_path(DATA)  # Ibuprofen: 1H, 13C, COSY, …
+    w.views[0].open_path(DATA)  # Ibuprofen: 1H, 13C, COSY, …
     v = w.views[0]
     v.list.setCurrentRow(next(i for i, d in enumerate(v.sets) if d.spec.path.name == "ibuprofen_1h"))
     v._auto()

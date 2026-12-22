@@ -40,7 +40,7 @@ def test_wrong_structure_flagged():
 def test_gui_and_session(tmp_path):
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()
-    w.open_path(DATA)
+    w.views[0].open_path(DATA)
     v = w.views[0]
     v.list.setCurrentRow(1)
     v._auto()

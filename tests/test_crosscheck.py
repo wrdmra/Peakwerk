@@ -32,7 +32,7 @@ def _ir(co: bool) -> str:
 def win():
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()
-    w.open_path(DATA)
+    w.views[0].open_path(DATA)
     nmr = w.views[0]
     for d in nmr.sets:
         if hasattr(d, "mults") and d.spec.nucleus in ("1H", "13C"):

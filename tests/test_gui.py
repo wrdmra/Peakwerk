@@ -63,7 +63,7 @@ def test_hinweis_verschwindet_mit_daten():
 def test_open_and_analyse(tmp_path):
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()
-    w.open_path(DATA)
+    w.views[0].open_path(DATA)
     v = w.views[0]
     assert len(v.sets) == 4
     v.list.setCurrentRow(2)  # COSY
@@ -102,7 +102,7 @@ def test_open_and_analyse(tmp_path):
 def test_auto_and_sample_assignment():
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()
-    w.open_path(DATA)
+    w.views[0].open_path(DATA)
     v = w.views[0]
     v.list.setCurrentRow(1)  # 1H
     v._auto()
@@ -138,7 +138,7 @@ def test_auto_and_sample_assignment():
 def test_session_roundtrip(tmp_path):
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()
-    w.open_path(DATA)
+    w.views[0].open_path(DATA)
     v = w.views[0]
     v.list.setCurrentRow(1)
     v._shift(0.01)
@@ -187,7 +187,7 @@ def test_ir_reference(tmp_path):
 def test_auto_integrals_and_zoom():
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()
-    w.open_path(DATA)
+    w.views[0].open_path(DATA)
     v = w.views[0]
     v.list.setCurrentRow(1)
     v._auto_integrals()
@@ -227,7 +227,7 @@ def test_open_nmr_jcamp(tmp_path):
 def test_command_line_and_parameters():
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()
-    w.open_path(DATA)
+    w.views[0].open_path(DATA)
     v = w.views[0]
     v.list.setCurrentRow(0)  # 13C mit pdata
     assert any(r[1] == "NS" and r[2] == "1024" for r in v._params)
