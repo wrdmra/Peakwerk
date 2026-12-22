@@ -20,10 +20,39 @@ from ..undo import UndoStack
 from ..baseline_dialog import BaselineMixin
 import copy
 from ..plot import label_font, make_plot, spread, text_px
-from . import EIGENES_MODELL, analyze, core, irlib, library, measurement, structure
+from . import AUSWERTUNG, analyze, core, irlib, library, measurement, structure
 
 BANDS = [(3200, 3650, "O–H / N–H"), (2800, 3100, "C–H"), (2100, 2270, "Dreifachbindung"),
          (1650, 1820, "C=O"), (1450, 1650, "C=C / Aromat"), (400, 1500, "Fingerprint")]
+
+
+def _weak(g: dict, formula: bool) -> bool:
+    """Trefferquote unter 30 % oder Cl/Br/I ohne Summenformel: allein aus dem Spektrum kaum erkennbar."""
+    return g.get("test_recall", 1) < 0.3 or (not formula and g["group"] in ("C-Cl", "C-Br", "C-I"))
+
+
+def _quality(g: dict, formula: bool) -> str:
+    if g.get("source") == "Summenformel":
+        return "aus Summenformel"
+    if "test_precision" not in g:
+        return "—"
+    pr = f"{100 * g['test_precision']:.0f} / {100 * g['test_recall']:.0f} %"
+    return f"{pr}, {translate('schwach belegt')}" if _weak(g, formula) else pr
+
+
+def _quality_tip(g: dict, formula: bool) -> str:
+    tips = []
+    if "test_precision" in g:
+        tips.append(translate(f"Test: Präzision {100 * g['test_precision']:.0f} %, Trefferquote {100 * g['test_recall']:.0f} % "
+                              "(zurückgehaltene Verbindungen ohne Summenformel, wrdmra/ir)"))
+    if _weak(g, formula) and g.get("source") != "Summenformel":
+        tips.append(translate("schwach belegt: Meldung an den Banden selbst prüfen"))
+    if formula:
+        tips.append(translate("Summenformel ist in p eingerechnet"))
+    if g["group"] == "Sulfonyl (SO2)":
+        tips.append(translate("Bekannte Schwäche: bei Sulfonylguanidinen und ähnlichen Sulfonamiden oft übersehen; "
+                              "fehlende Meldung ist kein Ausschluss"))
+    return "\n".join(tips)
 
 
 class IrView(QtWidgets.QWidget, BaselineMixin):
@@ -127,7 +156,7 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
         self.results = QtWidgets.QTabWidget()
         self.results.setDocumentMode(True)
         self.results.setObjectName("bottomTabs")
-        self.groups = _table(["Gruppe", "p", "Belegbanden (cm⁻¹)"])
+        self.groups = _table(["Gruppe", "p", "Belegbanden (cm⁻¹)", "Präzision / Trefferquote"])
         self.struct_msg = ui.muted("")
         self.struct = _table(["Gruppe (SMILES)", "Art", "Abgleich"])
         self.peaks = _table(["cm⁻¹", "Int.", "Form", "wahrscheinlichste Zuordnung"])
@@ -136,7 +165,7 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
         self.notes = QtWidgets.QLabel()
         self.notes.setWordWrap(True)
         self.notes.setAlignment(QtCore.Qt.AlignmentFlag.AlignTop)
-        self.results.addTab(ui.column(ui.muted("Gruppenmodell: trainiert auf Transmissions- und ATR-Spektren"), self.groups, margins=(0, 6, 0, 0)),
+        self.results.addTab(ui.column(ui.muted("Gruppenmodell wrdmra/ir (Transmission und ATR). Kurzinfo je Zeile: Trefferquoten aus dem Test."), self.groups, margins=(0, 6, 0, 0)),
                             "Funktionelle Gruppen")
         self.results.addTab(ui.column(self.struct_msg, self.struct, margins=(0, 6, 0, 0)), "Struktur")
         self.results.addTab(ui.column(self.peaks, ui.button("Banden löschen", self._delete_peaks), margins=(0, 6, 0, 0)), "Banden")
@@ -680,14 +709,14 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
             body = "".join("<tr>" + "".join(f"<td>{html.escape(translate(c))}</td>" for c in r) + "</tr>" for r in rows)
             return f"<table border='1' cellspacing='0' cellpadding='3' width='100%'><tr>{th}</tr>{body}</table>"
 
-        g = [[self.groups.item(r, c).text() for c in range(3)] for r in range(self.groups.rowCount())]
+        g = [[self.groups.item(r, c).text() for c in range(4)] for r in range(self.groups.rowCount())]
         notes = [html.escape(translate(n)) for n in (self.res or {}).get("absent", []) + (self.res or {}).get("notes", [])]
         doc.setHtml("".join([
             f"<h2>{html.escape(self.path.name if self.path else 'IR')}</h2>",
             f"<p>{html.escape(ui.created())}</p>",
             "<p><img src='spektrum.png' width='1000'></p>",
             f"<h3>{translate('Experimentalteil')}</h3><p>{html.escape(self.exp_line())}</p>" if self.res else "",
-            f"<h3>{translate('Funktionelle Gruppen')}</h3>" + table(["Gruppe", "p", "Belegbanden (cm⁻¹)"], g) if g else "",
+            f"<h3>{translate('Funktionelle Gruppen')}</h3>" + table(["Gruppe", "p", "Belegbanden (cm⁻¹)", "Präzision / Trefferquote"], g) if g else "",
             f"<h3>{translate('Strukturabgleich')} ({html.escape(self.smiles.text())})</h3><p>{html.escape(translate(self.struct_msg.text()))}</p>"
             + table(["Gruppe", "Art", "Abgleich"], self.struct_rows) if self.struct_rows else "",
             f"<h3>{translate('Peaks')}</h3>" + table(["cm⁻¹", "Int.", "Form", "Zuordnung"], self._rows()) if self.peaks.rowCount() else "",
@@ -707,7 +736,7 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
                 if (data := self._load()) is None:  # _load hat schon gemeldet
                     return
                 self.res=analyze_arrays(*data,self.prom.value(),formula)
-                if EIGENES_MODELL and self.atr.isChecked():  # Gruppen wie in analyze() ohne ATR-Korrektur
+                if self.atr.isChecked():  # Gruppen wie in analyze() ohne ATR-Korrektur
                     self.res["groups"] = analyze_arrays(*self._load(atr=False),self.prom.value(),formula)["groups"]
             else:
                 self.res = analyze(str(self.path), self.prom.value(), formula,
@@ -755,7 +784,7 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
                 "formula": self.formula.text(), "smiles": self.smiles.text(), "atr": self.atr.isChecked(),
                 "baseline": self.base.isChecked(), "x_axis": self.x_axis.currentData(),
                 "y_axis": self.y_axis.currentData(), "axes_by_user": self.axes_by_user, "prom": self.prom.value(),
-                "analysed": self.res is not None, "diff": self.diff_cb.isChecked(),
+                "analysed": self.res is not None, "auswertung": AUSWERTUNG, "diff": self.diff_cb.isChecked(),
                 "diff_k": self.diff_k.value(), "diff_auto": self.diff_k.value() == 0,
                 "peaks": [p["cm-1"] for p in self.res["peaks"]] if self.res is not None else None}
 
@@ -778,6 +807,8 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
                 if self.res is not None and state.get("peaks") is not None:
                     keep = set(state["peaks"])
                     self.res["peaks"] = [p for p in self.res["peaks"] if p["cm-1"] in keep]
+                    if state.get("auswertung") != AUSWERTUNG:
+                        self.res["notes"].insert(0, "Sitzung aus einer älteren IR-Auswertung: Gruppen und Banden neu berechnet")
                     self._render_analysis()
             if self.path and ref:
                 self.set_reference(ref)
@@ -786,8 +817,13 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
 
     def _render_analysis(self):
         r = self.res
-        _fill(self.groups, [[translate(g["group"]), f"{g['p']:.2f}", ", ".join(f"{e['cm-1']} ({translate(e['band'])})" for e in g["evidence"])]
-                            for g in r["groups"] if g["p"] >= 0.2])
+        shown = [g for g in r["groups"] if g["p"] >= 0.2]
+        _fill(self.groups, [[translate(g["group"]), f"{g['p']:.2f}", ", ".join(f"{e['cm-1']} ({translate(e['band'])})" for e in g["evidence"]),
+                             _quality(g, "formula" in r)] for g in shown])
+        for row, g in enumerate(shown):
+            tip = _quality_tip(g, "formula" in r)
+            for col in range(self.groups.columnCount()):
+                self.groups.item(row, col).setToolTip(tip)
         _fill(self.peaks, [[str(p["cm-1"]), f"{p['rel_int']:.2f}", p["shape"],
                             translate(p["candidates"][0]["group"]) if p["candidates"] else "—"] for p in r["peaks"]])
         extra = r.get("absent", []) + r.get("notes", [])

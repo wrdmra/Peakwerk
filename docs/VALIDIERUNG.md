@@ -96,6 +96,27 @@ python -m pytest -s -ra (Get-Content tests/validation.txt)
 
 Für den Vergleich mit den Python-Funktionen vor dem zweiten Aufruf `$env:PEAKWERK_PYTHON_ONLY = '1'` setzen. Die zwölf Testfälle mit numerischer Protokollausgabe lieferten in beiden Betriebsarten dieselben Werte bei der gezeigten Rundung.
 
+## IR-Gruppenmodell aus wrdmra/ir (Messung vom 22.12.2026, ersetzt das eigene Modell)
+
+Ausgeliefert wird jetzt das Modell aus `vendor/data/fg_model.json` (Stand c267124, 10343 Spektren, auf allen Daten
+trainiert; das eigene `peakwerk/ir/data/fg_model.json` ist entfallen). Vergleich auf 54 ATR-Spektren, die in keinem der
+beiden Trainings waren (56 aus einer Lieferung nach dem Training, 2 mit Struktur im Trainingsbestand entfernt, Prüfung
+über den InChIKey-Konnektivitätsblock). 34 gemeinsame Gruppen, Schwelle 0,5, Mikromittel:
+
+| Auswertung | alt P / R / F1 | neu P / R / F1 |
+| --- | --- | --- |
+| ohne Formel | 0,557 / 0,446 / 0,495 | 0,544 / 0,449 / 0,492 |
+| mit Formel | 0,595 / 0,489 / 0,537 | 0,569 / 0,522 / 0,544 |
+| Modell auf ATR-korrigierten Daten | 0,542 / 0,395 / 0,457 | 0,551 / 0,413 / 0,472 |
+| ohne Formel, ohne die Sulfonylguanidin-Arbeit (n = 17) | 0,653 / 0,571 / 0,610 | 0,686 / 0,625 / 0,654 |
+
+Insgesamt gleichauf (Unterschiede bei n = 54 nicht belastbar), ohne die 37 Spektren der Sulfonylguanidin-Arbeit neu etwas
+besser; diese Stoffklasse erkennen beide fast nicht. Die Lieferung ist einseitig (viele Verbindungen aus wenigen
+Arbeiten), für allgemeine Güte gelten die Testwerte im Modell (2335 zurückgehaltene Verbindungen, ohne Formel, je
+Gruppe in der Kurzinfo der Tabelle; wrdmra/ir nennt Mittel-F1 0,75, für neue Laborspektren eher 0,6).
+Schwächer als bisher ohne Formel: C-Cl (0 statt 4 von 14 erkannt; mit Formel kommt C-Cl aus der Formel).
+Laufzeit je Spektrum 0,34–0,40 s (vorher 0,12–0,16 s), Modell 4,8 MB (vorher 1,7 + 1,4 MB), Laden erst bei der Analyse.
+
 ## Funktionelle Gruppen: IR-Modell und NMR-Bereiche (Messung vom 16.12.2026)
 
 Alles auf Teststrukturen, die vom Training getrennt sind (Struktur-Hash des InChIKey-Konnektivitätsblocks, kein Stoff in beiden Teilen).

@@ -181,11 +181,27 @@ def as_text(path: str | Path) -> str | None:
     return head + "\n" + "\n".join(f"{a:.6f} {b:.8g}" for a, b in zip(x, y)) + "\n"
 
 
+class Arrays:
+    """Schon geladene Absorbanz (z. B. mit der Grundlinie des Programms), die ``irlib.analyze`` wie eine Datei liest."""
+
+    def __init__(self, xs, ys, metadata: dict):
+        self.xs, self.ys, self.metadata = list(xs), list(ys), metadata
+
+
+def fragment_entries(result: dict) -> list[dict]:
+    """Gruppen eines Analyse-Ergebnisses für die gemeinsame Fragmentliste, ohne Schwelle (die setzt der Aufrufer).
+    ``precision``/``recall``: Testwerte des Modells ohne Summenformel, ``None``, wenn unbekannt."""
+    return [{"group": g["group"], "p": g["p"], "bands": [e["cm-1"] for e in g.get("evidence", [])],
+             "precision": g.get("test_precision"), "recall": g.get("test_recall")} for g in result.get("groups", [])]
+
+
 def install() -> None:
-    """``irlib.load`` liest zusätzlich SPC und OPUS (``analyze``, ``compare`` und ``search`` rufen es auf)."""
+    """``irlib.load`` liest zusätzlich SPC, OPUS und ``Arrays`` (``analyze``, ``compare``, ``search`` rufen es auf)."""
     plain = irlib.load
 
     def load(path, ytype="auto", baseline=False, atr=False):
+        if isinstance(path, Arrays):
+            return (*irlib._prep(path.xs, path.ys, False, baseline, atr), path.metadata)
         txt = as_text(path)
         return irlib.parse(txt, ytype, baseline, atr) if txt is not None else plain(path, ytype, baseline, atr)
 

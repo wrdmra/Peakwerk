@@ -1,51 +1,47 @@
-"""IR-Modul. Die Auswertung stammt unverändert aus wrdmra/ir (vendor/scripts/ir.py)."""
+"""IR-Modul. Auswertung und Gruppenmodell stammen unverändert aus wrdmra/ir (vendor/, Stand AUSWERTUNG)."""
 
 import importlib.util
-import os
 from pathlib import Path
 
 _spec = importlib.util.spec_from_file_location("ir_vendor", Path(__file__).parent / "vendor" / "scripts" / "ir.py")
 irlib = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(irlib)
 
-# Eigenes Gruppenmodell (trainiert auf Transmission und ATR, siehe data/QUELLEN.md). Fehlt die Datei oder setzt
-# IR_FG_MODEL ein anderes Modell, bleibt das Modell aus vendor/data gültig.
-FG_MODEL = Path(__file__).parent / "data" / "fg_model.json"
-EIGENES_MODELL = FG_MODEL.is_file() and not os.environ.get("IR_FG_MODEL")
-if EIGENES_MODELL:
-    irlib.FG_MODEL = str(FG_MODEL)
+# Stand der Kopie in vendor/; steht in gespeicherten Sitzungen, damit neu gerechnete Ergebnisse erkennbar sind.
+AUSWERTUNG = "wrdmra/ir c267124"
 
 from . import core  # noqa: E402  (braucht irlib)
 
 core.install()
 
+# Hinweise aus ir.py, die auf die Kommandozeile zielen (None: entfällt)
+_HINWEISE = {"--atr verschlechtert": None,
+             "Schräge Grundlinie erkannt": "Schräge Grundlinie erkannt und für die Auswertung automatisch korrigiert"}
+CO2_HINWEIS = "Luft-CO₂-Bande (um 2350 cm⁻¹) für die Gruppenerkennung überbrückt"
+
 
 def analyze(path, min_prom=0.05, formula=None, **pre):
-    """Wie ``irlib.analyze``. Das eigene Modell kennt ATR-Rohspektren: Gruppen kommen dann aus der Messung ohne
-    ATR-Korrektur, Peaks und Hinweise aus der korrigierten."""
-    res = irlib.analyze(path, min_prom, formula, **pre)
-    if EIGENES_MODELL and pre.get("atr"):
-        roh = irlib.analyze(path, min_prom, formula, **{**pre, "atr": False})
-        res["groups"] = roh["groups"]
-    return res
+    """Wie ``irlib.analyze``; ohne ``baseline=True`` wird eine schräge Grundlinie automatisch korrigiert. Das Modell
+    ist auf ATR-Rohdaten trainiert: mit ``atr`` kommen die Gruppen aus der Messung ohne ATR-Korrektur, Peaks und
+    Hinweise aus der korrigierten."""
+    # shortcut: die Automatik ist in der Oberfläche nicht abschaltbar, Schalter nachrüsten, wenn sie einmal stört
+    pre["baseline"] = True if pre.get("baseline") else None
+    return _analyze(path, min_prom, formula, **pre)
+
 
 def analyze_arrays(xs, ys, metadata, min_prom=0.05, formula=None):
-    """IR-Analyse auf bereits korrigierten Absorbanzdaten mit den Vendor-Rechenfunktionen."""
-    xs, ys = list(xs), list(ys)
-    f = irlib.formula(formula) if formula else None
-    gas = irlib.is_gas(metadata["STATE"])
-    pk = irlib.assign(irlib.peaks(xs,ys,min_prom),irlib._bands(),f,gas,
-                      irlib.peaks(xs,ys,min(min_prom,.02)))
-    groups = irlib.fg_predict(xs,ys,gas,None,f)
-    irlib.rerank(pk,groups)
-    irlib.label_evidence(groups,pk)
-    probabilities = {g["group"]:g["p"] for g in groups}
-    absent = [a for a in irlib.absence(pk,xs) if not (
-        "O-H/N-H" in a and probabilities.get("O-H oder N-H",0)>=.5 or
-        "C=O" in a and probabilities.get("Aldehyd/Keton/Ester/Säure (C=O)",0)>=.5)]
-    result = {"title":metadata["TITLE"],"state":metadata["STATE"],
-              "range_cm-1":[round(xs[0]),round(xs[-1])],"groups":groups,"peaks":pk,
-              "absent":absent,"notes":irlib.notes(metadata["STATE"],f,groups)}
-    if formula:
-        result.update(formula=formula,DBE=irlib.dbe(formula))
-    return result
+    """Wie ``analyze`` für schon geladene Daten mit der Grundlinie des Programms: keine zweite Korrektur."""
+    return _analyze(core.Arrays(xs, ys, metadata), min_prom, formula, baseline=False)
+
+
+def _analyze(path, min_prom, formula, **pre):
+    res = irlib.analyze(path, min_prom, formula, **pre)
+    if pre.get("atr"):
+        res["groups"] = irlib.analyze(path, min_prom, formula, **{**pre, "atr": False})["groups"]
+    notes = [next((neu for alt, neu in _HINWEISE.items() if n.startswith(alt)), n) for n in res["notes"]]
+    res["notes"] = [n for n in notes if n]
+    corrected = pre["baseline"] or any(n.startswith("Schräge Grundlinie") for n in res["notes"])
+    xs, ys, _ = irlib.load(path, baseline=bool(corrected))
+    if irlib.bridge_co2(xs, ys) is not ys:
+        res["notes"].append(CO2_HINWEIS)
+    return res
