@@ -121,6 +121,16 @@ Nutzerwunsch vom 22. Dezember 2026.
 - Umgeschaltet wird nur die Darstellung; Auswertung und Tabellen bleiben gleich.
 - **Abnahme:** jede Umrechnung an Zahlenwerten, Markierungen und ziehbare Bereiche in jeder Achse an der richtigen Stelle.
 
+## V9 · Achsen aus der Kopfzeile erkennen
+
+Nutzerwunsch vom 22. Dezember 2026, baut auf V8 auf.
+
+- Größe und Einheit aus den Spaltenköpfen lesen (deutsch und englisch, auch zweizeilig wie bei Zetasizer und Cary) und
+  die Achsen danach vorwählen.
+- Liegen die Werte in einer anderen Einheit vor, richtig umrechnen, nicht nur anders beschriften.
+- Ohne Kopfzeile gilt die Vorgabe. Eine Wahl des Nutzers geht immer vor. Unklare Köpfe gelten als nicht erkannt.
+- **Abnahme:** echte und künstliche Kopfzeilen je Methode; Dateien ohne Kopf unverändert; keine Fehlzuordnung.
+
 ## Stand
 
-- [x] V1 · [x] V2 · [x] V3 · [x] V4 · [x] V5 · [x] V6 · [x] V7 · [ ] V8
+- [x] V1 · [x] V2 · [x] V3 · [x] V4 · [x] V5 · [x] V6 · [x] V7 · [ ] V8 · [ ] V9
