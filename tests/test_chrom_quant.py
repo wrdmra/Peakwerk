@@ -197,7 +197,7 @@ def test_project_copy_and_series_amounts(tmp_path, monkeypatch):
     w.series["samples"] = [{"name": "A", "files": {"chrom": str(chrom.path)}, "excluded": False, "note": ""}]
     d = SeriesDialog(w)
     d.take_template()
-    assert w.series["template"]["chrom"]["quant"] == chrom.quant and "Fluorescein (mg/mL)" in d.template.text()
+    assert w.series["template"]["chrom"]["quant"] == chrom.quant and "Fluorescein (mg/mL)" in d.template.toolTip()
     d.table.selectRow(0)
     d.set_sample_amounts(values=(5.0, 0.0))
     d.run()
