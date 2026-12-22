@@ -77,7 +77,7 @@ def test_zeile():
     cu = core.cumulants(*_g2(100.0, pdi=0.1))
     line = core.exp_line(st, cu)
     assert line.startswith("DLS (25 °C, 173°, 633 nm): Z-average 100 nm, PDI 0.10; intensity-weighted mean 105 nm")
-    assert "D10/D50/D90 = 68/100/148 nm" in line and line.endswith(".")
+    assert "D10/D50/D90 = 67.6/100/148 nm" in line and line.endswith(".")
     assert core.exp_line(None, None) == ""
     assert core.exp_line(None, cu) == "DLS (25 °C, 173°, 633 nm): Z-average 100 nm, PDI 0.10."
 

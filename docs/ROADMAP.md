@@ -135,4 +135,17 @@ MS2-Scans werden gelistet und angezeigt, aber nicht gedeutet.
 
 ## Stand
 
-- [ ] R1 · [ ] R2 · [ ] R3 · [ ] R4 · [ ] R5 · [ ] R6 · [ ] R7 · [ ] R8 · [ ] R9 · [ ] R10
+Alle zehn Schritte umgesetzt am 22. Dezember 2026, Messwerte in `docs/VALIDIERUNG.md`. Offen gebliebene Teile stehen dabei.
+
+- [x] R1 · Bekannte Fehler. Rest: Probenabsorbanz im PL-Reiter bleibt beim Öffnen einer neuen Probe stehen.
+- [x] R2 · NMR, DLS, UV/Vis, IR und Einkristall mit echten Dateien geprüft. Rest: DOSY, HPLC, PXRD, Kinetik-Reihen und
+  Varian/Agilent ohne echte Daten ungeprüft; Projektkopie auf einem zweiten PC.
+- [x] R3 · Strukturprüfung. Rest: unabhängiger Test mit Stoffen, die nicht in NMRShiftDB2 stehen.
+- [x] R4 · Reaktionsverfolgung. Rest: echte Zeitreihe.
+- [x] R5 · HPLC/GC quantitativ. Rest: echter Kalibriersatz.
+- [x] R6 · MS/MS. Rest: echter LC-MS2-Lauf, Negativmodus mit echten Daten.
+- [x] R7 · Ansatzrechner. Rest: PubChem-Suche und Dichtevorschlag mit echtem Netz.
+- [x] R8 · Titration 1:1. Rest: publizierter Datensatz.
+- [x] R9 · PXRD. Rest: zertifizierter Standard (Si oder LaB6).
+- [x] R10 · Befehlssuche (Strg+F), Zeichen zu Farben, Beispiel, Englisch. ¹³C-Vorhersage unverändert: gewichtete Mischung
+  der Schalen bringt nur 0,012 ppm. Rest: Berichte auf Englisch, große Dateien aufteilen.
