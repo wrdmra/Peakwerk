@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from .i18n import tr
+from . import marks
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
@@ -365,9 +366,12 @@ class Metrics(QtWidgets.QWidget):
             val.setObjectName("metricValue")
             v.addWidget(cap)
             if len(item) > 2:
-                dot = QtWidgets.QLabel()
-                dot.setFixedSize(12, 12)
-                dot.setStyleSheet(f"background: {item[2]}; border-radius: 6px; border: 1px solid rgba(0,0,0,0.12);")
+                kind = marks.BY_COLOR.get(item[2])  # Befundfarbe: Zeichen im Punkt (sonst z. B. Emissionsfarbe)
+                dot = QtWidgets.QLabel(marks.MARKS[kind] if kind else "")
+                dot.setFixedSize(14, 14)
+                dot.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+                dot.setStyleSheet(f"background: {item[2]}; border-radius: 7px; border: 1px solid rgba(0,0,0,0.12);"
+                                  "color: white; font-size: 8pt; font-weight: bold;")
                 r = row(dot, val)
                 r.setSpacing(6)
                 v.addLayout(r)

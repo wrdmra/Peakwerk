@@ -1,5 +1,6 @@
 """Interaktiver Abgleich einer Struktur mit den Signalen der ausgewählten Probe."""
 
+from . import i18n
 from .i18n import tr, translated_items
 from collections import deque
 from cmath import phase, rect
@@ -10,9 +11,12 @@ import pyqtgraph as pg
 from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
 
 from . import candidates, chem
+from .marks import marked
 from .nmr import structure
 
 COLORS = {"passt": "#bcebd7", "prüfen": "#ffd49b", "offen": "#e4eaf1", "ohne Signal": "#f8fafc"}
+KINDS = {"passt": "ok", "prüfen": "warn", "offen": "open"}
+OUTLINE = {"prüfen": C.Qt.PenStyle.DashLine, "offen": C.Qt.PenStyle.DotLine}
 BLUE = "#1254b1"
 
 
@@ -156,9 +160,10 @@ class Molecule(W.QGraphicsView):
             color = BLUE if i in selected else "#9a42ab" if i in partners else "#637489"
             if i in partners:
                 scene.addEllipse(point.x()-29, point.y()-29, 58, 58, G.QPen(G.QColor("#9a42ab"), 3))
-            disk = scene.addEllipse(point.x()-23, point.y()-23, 46, 46,
-                                    G.QPen(G.QColor(color), 4 if i in selected | partners else 1.6),
-                                    G.QBrush(G.QColor(COLORS[states.get(i, "ohne Signal")])))
+            state = states.get(i, "ohne Signal")
+            pen = G.QPen(G.QColor(color), 4 if i in selected | partners else 3 if state in OUTLINE else 1.6)
+            pen.setStyle(OUTLINE.get(state, C.Qt.PenStyle.SolidLine))  # Befund auch an der Umrandung, nicht nur Farbe
+            disk = scene.addEllipse(point.x()-23, point.y()-23, 46, 46, pen, G.QBrush(G.QColor(COLORS[state])))
             atom = mol.atoms[i]
             text = scene.addSimpleText(f"{atom.el}{i+1}", G.QFont("Segoe UI", 10, G.QFont.Weight.Bold))
             text.setBrush(G.QColor("#102b43"))
@@ -166,7 +171,7 @@ class Molecule(W.QGraphicsView):
             for item in (disk, text):
                 item.setData(0, i)
                 item.setCursor(C.Qt.CursorShape.PointingHandCursor)
-                item.setToolTip(tr(f"{atom.el}{i+1} · {atom.h} H · {states.get(i, 'ohne Signal')}"))
+                item.setToolTip(f"{atom.el}{i+1} · {atom.h} H · {tr(states.get(i, 'ohne Signal'))}")
         if self.sceneRect().isEmpty() or self.zoom == 1:
             bounds = G.QPolygonF(points).boundingRect().adjusted(-54, -54, 54, 54)
             self.setSceneRect(bounds.united(C.QRectF(-110, -80, 220, 160)))
@@ -196,9 +201,9 @@ class AssignmentDialog(W.QDialog):
             self.nucleus.setCurrentIndex(1)
         top.addWidget(self.nucleus)
         self.contact = W.QComboBox(accessibleName="Kreuzpeak")
-        self.contact.addItem(f"2D-Kontakte · {len(self.links)} von {len(data.contacts)} zugeordnet")
+        self.contact.addItem(tr("2D-Kontakte · {a} von {b} zugeordnet").format(a=len(self.links), b=len(data.contacts)))
         for kind, x, y, _, _, fits in self.links:
-            self.contact.addItem(f"{kind}   {x:.3f} / {y:.3f} ppm   ·   " + ("vereinbar" if fits else "prüfen"))
+            self.contact.addItem(f"{kind}   {x:.3f} / {y:.3f} ppm   ·   " + tr("vereinbar" if fits else "prüfen"))
         self.contact.setEnabled(bool(self.links))
         top.addWidget(self.contact)
         layout.addLayout(top)
@@ -228,7 +233,8 @@ class AssignmentDialog(W.QDialog):
         self.table.verticalHeader().hide()
         layout.addWidget(self.table, 2)
         footer = W.QHBoxLayout()
-        footer.addWidget(W.QLabel("Grün · passt     Orange · prüfen     Grau · offen     |     Bereiche sind Schätzungen."))
+        footer.addWidget(W.QLabel("√ Grün, durchgezogen · passt     ! Orange, gestrichelt · prüfen     ? Grau, gepunktet · offen"
+                                 "     |     Bereiche sind Schätzungen."))
         footer.addStretch()
         source = W.QPushButton("Messdaten …")
         source.clicked.connect(lambda: W.QMessageBox.information(self, tr("Messdaten"), tr(notes or "Keine Messdaten ausgewählt.")))
@@ -242,6 +248,7 @@ class AssignmentDialog(W.QDialog):
         self.plot.scene().sigMouseClicked.connect(self.pick_signal)
         self.nucleus.currentIndexChanged.connect(self.refresh)
         self.contact.currentIndexChanged.connect(self.show_contact)
+        i18n.translate_tree(self)
         self.refresh()
 
     def refresh(self):
@@ -256,13 +263,14 @@ class AssignmentDialog(W.QDialog):
                 "passt" if r.ok and not r.note and e.lo <= r.ppm <= e.hi else "prüfen")
             self.states.update(dict.fromkeys(e.atoms, status))
             self.rows.append((set(e.atoms), r.ppm, e.label, f"{e.lo:g} – {e.hi:g}", status, r.note))
-        self.rows.extend((set(), ppm, "Nicht zugeordnet", "–", "offen", "") for ppm in match.extra)
+        self.rows.extend((set(), ppm, tr("Nicht zugeordnet"), "–", "offen", "") for ppm in match.extra)
         with C.QSignalBlocker(self.table):
             self.table.setRowCount(0)
             self.table.setRowCount(len(self.rows))
             for i, (atoms, ppm, label, expected, status, note) in enumerate(self.rows):
                 ids = ", ".join(f"{self.mol.atoms[k].el}{k+1}" for k in sorted(atoms))
-                for j, value in enumerate((ids or "–", label, expected, "–" if ppm is None else f"{ppm:.3f}", status)):
+                shown = marked(tr(status), KINDS[status])
+                for j, value in enumerate((ids or "–", label, expected, "–" if ppm is None else f"{ppm:.3f}", shown)):
                     cell = W.QTableWidgetItem(value)
                     if j == 4:
                         cell.setBackground(G.QColor(COLORS[status]))
@@ -283,8 +291,8 @@ class AssignmentDialog(W.QDialog):
         self.second.hide()
         self.plot.autoRange()
         self.highlight(set())
-        self.info.setText("Atom, Tabellenzeile oder Signal auswählen. Gleichwertige Atome sind gemeinsam markiert."
-                          if spec is not None else "Kein passendes Spektrum. Angezeigt werden die erwarteten Umgebungen.")
+        self.info.setText(tr("Atom, Tabellenzeile oder Signal auswählen. Gleichwertige Atome sind gemeinsam markiert."
+                             if spec is not None else "Kein passendes Spektrum. Angezeigt werden die erwarteten Umgebungen."))
 
     def highlight(self, atoms, partners=None):
         self.selected = atoms

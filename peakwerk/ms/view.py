@@ -17,6 +17,7 @@ from ..nmr.view import BLUE, _fill, _table
 from ..plot import make_plot
 from . import core, lcms, kendrick, adducts, fragments
 from .msms_view import MsmsPanel
+from ..marks import marked
 
 ORANGE = "#e67e22"
 
@@ -513,7 +514,7 @@ class MsView(QtWidgets.QWidget):
         for e in core.EA_ELEMENTS:
             if e in chk:
                 c, d, ok = chk[e]
-                rows.append(f"{e} {c:.2f} → <b style='color:{'#1e8449' if ok else '#c0392b'}'>{d:+.2f}</b>")
+                rows.append(f"{e} {c:.2f} → <b style='color:{'#1e8449' if ok else '#c0392b'}'>{marked(f'{d:+.2f}', 'ok' if ok else 'bad')}</b>")
             elif calc.get(e):
                 rows.append(f"{e} {calc[e]:.2f}")
         self.ea_result.setText("berechnet → Abweichung (± 0,4):<br>" + ", ".join(rows))

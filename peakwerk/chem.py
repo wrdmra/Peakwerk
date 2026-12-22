@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from .i18n import tr
 from .nmr import bereiche
 
 _VALENCE = {"B": (3,), "C": (4,), "N": (3, 5), "O": (2,), "P": (3, 5), "S": (2, 4, 6), "F": (1,), "Cl": (1,),
@@ -278,7 +279,7 @@ def _label(mol: Mol, i: int, nbrs: bool = True) -> str:
     if not nbrs:
         return g
     others = sorted({_label(mol, j, False) for j, _ in a.nbrs})
-    return f"{g} an {', '.join(others)}" if others else g
+    return tr("{g} an {o}").format(g=g, o=", ".join(others)) if others else g
 
 
 def _klabel(mol: Mol, i: int) -> str:

@@ -1,5 +1,6 @@
 """Gemeinsamer Strukturvergleich für die aktuell ausgewählte Probe."""
 
+from . import i18n
 from .i18n import tr, translated_items
 from dataclasses import replace
 import math
@@ -9,6 +10,7 @@ from PySide6 import QtCore, QtGui, QtWidgets as W
 
 from . import candidates, substances
 from .ir import library as ir_library
+from .marks import marked
 from .ms import core as mscore
 from .nmr import core, library as nmr_library
 
@@ -22,7 +24,7 @@ def spectra(nmr):
             if (s.nuc2 == "1H" and ((s.kind == "COSY" and s.nuc1 == "1H") or
                                     (s.kind in ("HMBC", "HSQC") and s.nuc1 == "13C")) and ds.peaks):
                 contacts.extend((s.kind, p.f2, p.f1) for p in ds.peaks)
-                notes.append(f"{s.kind}  {s.path} ({len(ds.peaks)} Kreuzpeaks)")
+                notes.append(tr("{k}  {p} ({n} Kreuzpeaks)").format(k=s.kind, p=s.path, n=len(ds.peaks)))
             continue
         if s.derived or s.pulprog.lower().startswith(("dept", "jmod", "apt")):
             continue
@@ -32,7 +34,7 @@ def spectra(nmr):
     for nucleus, options in one.items():
         ds = next((d for d in options if d is nmr.ds), None)
         if ds is None and len(options) > 1:
-            notes.append(f"{nucleus} ausgelassen – mehrere Spektren. Gewünschtes Spektrum im NMR-Reiter auswählen.")
+            notes.append(tr("{n} ausgelassen – mehrere Spektren. Gewünschtes Spektrum im NMR-Reiter auswählen.").format(n=nucleus))
             continue
         ds = ds or options[0]
         data.spectra[nucleus] = ds.spec
@@ -40,12 +42,12 @@ def spectra(nmr):
             data.h = ds.mults or core.auto_analyse(ds.spec)
             if not ds.h_user:
                 data.h = [replace(m, nh=None) for m in data.h]
-                notes.append("¹H ohne absolute Kalibrierung – bei passender Signalzahl helfen relative Integrale.")
+                notes.append(tr("¹H ohne absolute Kalibrierung – bei passender Signalzahl helfen relative Integrale."))
             count = len(data.h)
         else:
             data.c = [p.ppm for p in core.drop_solvent(ds.spec, ds.peaks or core.pick_peaks(ds.spec))]
             count = len(data.c)
-        notes.append(f"{nucleus}  {ds.spec.path} ({count} Signale)")
+        notes.append(tr("{n}  {p} ({c} Signale)").format(n=nucleus, p=ds.spec.path, c=count))
     return data, notes
 
 
@@ -54,12 +56,12 @@ def measurements(nmr=None, ir=None, ms=None, cif=None):
     data, notes = spectra(nmr) if nmr is not None else (candidates.Measurements(), [])
     if ir is not None:
         data.groups = [g for g in ir.res["groups"] if g["p"] >= 0.5]
-        notes.append(f"IR  {ir.path} ({len(data.groups)} Gruppen ab p = 0,5)")
+        notes.append(tr("IR  {p} ({n} Gruppen ab p = 0,5)").format(p=ir.path, n=len(data.groups)))
         if ir.formula.text().strip():
-            notes.append(f"IR wurde mit Formelvorgabe {ir.formula.text()} ausgewertet.")
+            notes.append(tr("IR wurde mit Formelvorgabe {f} ausgewertet.").format(f=ir.formula.text()))
         for g in data.groups:
             bands = ", ".join(str(e["cm-1"]) for e in g.get("evidence", []))
-            notes.append(f"{g['group']} (p = {g['p']:.2f})" + (f"  {bands} cm⁻¹" if bands else ""))
+            notes.append(f"{tr(g['group'])} (p = {g['p']:.2f})" + (f"  {bands} cm⁻¹" if bands else ""))
     if ms is not None:
         data.formula = ms.formula.text().strip()
         data.found = ms._found()
@@ -71,8 +73,8 @@ def measurements(nmr=None, ir=None, ms=None, cif=None):
 
         struct = cif_core.structure(cif.d, cif.lps)
         data.crystal = molecules.components(struct) if struct else []
-        notes.append(f"Kristall  {cif.path} ({len(data.crystal)} verschiedene Moleküle). "
-                     "Die Spezies im Kristall muss nicht die in Lösung sein.")
+        notes.append(tr("Kristall  {p} ({n} verschiedene Moleküle). Die Spezies im Kristall muss nicht die in Lösung sein.").format(
+            p=cif.path, n=len(data.crystal)))
     return data, notes
 
 
@@ -80,6 +82,7 @@ class CheckDialog(W.QDialog):
     """Ergebnisblatt „Struktur prüfen“: alle Messungen der Probe gegen das Molekül."""
 
     COLORS = {"passt": "#1e7b34", "widerspricht": "#b03a2e", "offen": "#7a7a7a"}
+    KINDS = {"passt": "ok", "widerspricht": "bad", "offen": "open"}
 
     def __init__(self, window, molecule):
         super().__init__(window, windowTitle=tr("Struktur prüfen"))
@@ -153,6 +156,7 @@ class CheckDialog(W.QDialog):
             for j, text in enumerate((tr(f["status"]), f["method"], f["text"])):
                 item = W.QTableWidgetItem(text)
                 if j == 0:
+                    item.setText(marked(item.text(), self.KINDS[f["status"]]))
                     item.setForeground(QtGui.QColor(self.COLORS[f["status"]]))
                 if f["target"]:
                     item.setToolTip(tr("Doppelklick: im NMR-Reiter anzeigen"))
@@ -188,7 +192,7 @@ class CandidateDialog(W.QDialog):
         sample = self.nmr._sample_sets()[0] or "keine Auswahl"
         own_ir, own_ms = window.belongs(self.ir), window.belongs(self.ms)  # Referenz/unklar nie bewerten
         note = lambda view, own: "" if own else f"  ({window.role(view)}, nicht verwendet)"  # noqa: E731
-        self.use_ir = W.QCheckBox(f"IR  {self.ir.path.name if self.ir.path else 'keine Messung'}" + note(self.ir, own_ir))
+        self.use_ir = W.QCheckBox(f"IR  {self.ir.path.name if self.ir.path else tr('keine Messung')}" + note(self.ir, own_ir))
         self.use_ir.setEnabled(bool(self.ir.res) and own_ir)
         self.use_ir.setChecked(bool(self.ir.res) and own_ir)
         self.use_ms = W.QCheckBox(f"MS  {self.ms.formula.text()}  {self.ms.adduct.currentText()}  {self.ms.found.text()}"
@@ -205,7 +209,7 @@ class CandidateDialog(W.QDialog):
         from .cif.view import CifView
         self.cif = next((v for v in window.views if isinstance(v, CifView)), None)
         own_cif = bool(self.cif and self.cif.d) and window.belongs(self.cif)
-        self.use_cif = W.QCheckBox(f"Kristall  {self.cif.path.name if self.cif and self.cif.path else 'keine Struktur'}"
+        self.use_cif = W.QCheckBox(f"{tr('Kristall')}  {self.cif.path.name if self.cif and self.cif.path else tr('keine Struktur')}"
                                    + (note(self.cif, own_cif) if self.cif and self.cif.d else ""), checked=own_cif)
         self.use_cif.setEnabled(own_cif)
         self.use_cif.setToolTip(tr("Schweratomformel, Konnektivität und H-Zahl des Moleküls im Kristall; Salz oder Solvat "
@@ -218,7 +222,7 @@ class CandidateDialog(W.QDialog):
         self.editor.setPlainText(window.candidate_text or window.probe_candidate())
         layout.addWidget(self.editor)
         actions = W.QHBoxLayout()
-        self.examples = W.QCheckBox(f"Startauswahl ({len(candidates.EXAMPLES)})", checked=True)
+        self.examples = W.QCheckBox(tr("Startauswahl ({n})").format(n=len(candidates.EXAMPLES)), checked=True)
         self.library = W.QCheckBox("Eigene Bibliotheken", checked=True)
         self.generate = W.QCheckBox("Isomere bis C6", checked=True)
         self.generate.setToolTip(tr("Aus Summenformel oder m/z. Offenkettige gesättigte Alkohole, Ether, Aldehyde, Ketone, Säuren und Ester."))
@@ -282,6 +286,7 @@ class CandidateDialog(W.QDialog):
         self.copy = footer.addButton("Vergleich kopieren", W.QDialogButtonBox.ButtonRole.ActionRole)
         self.copy.clicked.connect(self.copy_report)
         layout.addWidget(footer)
+        i18n.translate_tree(self)
         self.editor.textChanged.connect(self.clear)
         for option in (self.examples, self.library, self.generate, self.use_nmr, self.use_ir, self.use_ms, self.use_2d,
                        self.use_cif):
@@ -347,20 +352,20 @@ class CandidateDialog(W.QDialog):
             self.summary.setText(str(exc))
             return
         if not data.h or not data.c:
-            notes.append("Für eine bessere Unterscheidung fehlende ¹H- oder ¹³C-Spektren ergänzen.")
+            notes.append(tr("Für eine bessere Unterscheidung fehlende ¹H- oder ¹³C-Spektren ergänzen."))
         if data.found is None:
-            notes.append("Für den Massenabgleich gemessenes m/z und Ion im MS-Reiter angeben.")
+            notes.append(tr("Für den Massenabgleich gemessenes m/z und Ion im MS-Reiter angeben."))
         if not data.groups:
-            notes.append("Für den Gruppenabgleich IR-Spektrum analysieren und aktivieren.")
+            notes.append(tr("Für den Gruppenabgleich IR-Spektrum analysieren und aktivieren."))
         if data.formula:
-            notes.append(f"Formelvorgabe  {data.formula}")
+            notes.append(tr("Formelvorgabe  {f}").format(f=data.formula))
         if data.found is not None:
             notes.append(f"HRMS  {data.adduct}  {data.found:.6f} m/z  ±{data.tolerance:g} ppm")
         self.notes = "\n".join(notes + errors)
         self.table.setRowCount(len(self.results))
         for i, r in enumerate(self.results):
-            values = [r.name, r.formula, *(r.cells.get(k, "–") for k in ("1H", "13C", "2D", "IR", "HRMS", "Kristall")),
-                      ", ".join(r.conflicts) or "–", str(r.position)]
+            values = [tr(r.name), r.formula, *(tr(r.cells.get(k, "–")) for k in ("1H", "13C", "2D", "IR", "HRMS", "Kristall")),
+                      ", ".join(map(tr, r.conflicts)) or "–", str(r.position)]
             for j, text in enumerate(values):
                 item = W.QTableWidgetItem(text)
                 item.setToolTip(tr(r.smiles))
@@ -372,12 +377,12 @@ class CandidateDialog(W.QDialog):
         best = self.results[0]
         key = (lambda r: r.rank_2d) if self.use_2d.isChecked() else (lambda r: r.rank)  # noqa: E731
         ties = sum(key(r) == key(best) for r in self.results)
-        verdict = ("Alle Kandidaten weichen von Formel oder Masse ab." if best.conflicts else
-                   f"{ties} gleichauf – weitere Daten nötig." if ties > 1 else "Keine eindeutige Identifikation.")
-        self.summary.setText(f"{len(self.results)} verglichen, {len(errors)} übersprungen. {verdict} "
-                             "Treffer / geprüft. Zuerst weniger Formel- und Massenabweichungen, dann höherer "
-                             "mittlerer Trefferanteil aus ¹H, ¹³C und IR"
-                             + (" und 2D" if self.use_2d.isChecked() else "") + ". – bedeutet nicht bewertet.")
+        verdict = (tr("Alle Kandidaten weichen von Formel oder Masse ab.") if best.conflicts else
+                   tr("{n} gleichauf – weitere Daten nötig.").format(n=ties) if ties > 1 else tr("Keine eindeutige Identifikation."))
+        self.summary.setText(tr("{n} verglichen, {s} übersprungen. {v} Treffer / geprüft. Zuerst weniger Formel- und "
+                                "Massenabweichungen, dann höherer mittlerer Trefferanteil aus {m}. – bedeutet nicht bewertet.").format(
+            n=len(self.results), s=len(errors), v=verdict,
+            m=tr("¹H, ¹³C, IR und 2D" if self.use_2d.isChecked() else "¹H, ¹³C und IR")))
         self.table.selectRow(0)
         self.show_row(0)
         self.copy.setEnabled(True)
@@ -405,6 +410,7 @@ class CandidateDialog(W.QDialog):
             for j, text in enumerate((f["status"], f["method"], f["text"])):
                 item = W.QTableWidgetItem(text)
                 if j == 0:
+                    item.setText(marked(item.text(), CheckDialog.KINDS[f["status"]]))
                     item.setForeground(QtGui.QColor(colors[f["status"]]))
                 if f["target"]:
                     item.setToolTip(tr("Doppelklick: im NMR-Reiter anzeigen"))
@@ -418,8 +424,9 @@ class CandidateDialog(W.QDialog):
         cross = getattr(r, "cross", None) or {}
         score = getattr(r, "cross_score", None)
         self.cross_label.setText("Keine 2D-Daten." if score is None else f"2D-Punktzahl: {score:.2f}")
-        labels = (("matched", "Treffer", "#1e7b34"), ("unexplained", "Nicht erklärt", "#c07a00"),
-                  ("missing", "Fehlt", "#b03a2e"))
+        labels = (("matched", marked("Treffer", "ok"), "#1e7b34"),
+                  ("unexplained", marked("Nicht erklärt", "warn"), "#c07a00"),
+                  ("missing", marked("Fehlt", "bad"), "#b03a2e"))
         rows = [(label, color, p) for key, label, color in labels for p in cross.get(key) or []]
         self.cross_table.setRowCount(len(rows))
         for i, (label, color, p) in enumerate(rows):
@@ -427,7 +434,7 @@ class CandidateDialog(W.QDialog):
                      p.get("text", ""))
             for j, text in enumerate(texts):
                 item = W.QTableWidgetItem(text)
-                item.setForeground(QtGui.QColor(color))  # shortcut: Farbe statt Symbol, bei Farbenblindheit Symbol ergänzen
+                item.setForeground(QtGui.QColor(color))
                 self.cross_table.setItem(i, j, item)
 
     def goto(self, row, _col=0):

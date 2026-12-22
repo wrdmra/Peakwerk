@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import numpy as np
 from PySide6 import QtCore, QtGui, QtWidgets as W
 from ..i18n import tr
+from ..marks import marked
 from . import core, superpose
 
 
@@ -110,6 +111,8 @@ class StructureComparisonDialog(W.QDialog):
                     item.setFlags(item.flags() & ~QtCore.Qt.ItemFlag.ItemIsEditable)
                 if r == worst:
                     item.setBackground(QtGui.QColor("#ffe0b0"))
+                    if c == 2:  # größte Abweichung: Zeichen an der (nicht editierbaren) Elementspalte
+                        item.setData(QtCore.Qt.ItemDataRole.DisplayRole, marked(value, "warn"))
                 self.table.setItem(r, c, item)
         self.table.resizeColumnsToContents()
         self.table.setSortingEnabled(True)

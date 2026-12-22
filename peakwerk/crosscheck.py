@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from . import chem
+from .i18n import tr
 from .ir import structure as irs
 from .nmr import fragments, structure
 
@@ -41,34 +42,35 @@ def check(mults: list | None = None, c_ppms: list[float] | None = None, ir_group
     if ir_groups is not None and c_ppms is not None:
         co = any(160 <= x <= 220 for x in c_ppms)
         if "C=O" in found:
-            add("C=O", co, "IR C=O und 13C 160–220 ppm" if co else "IR zeigt C=O, aber 13C hat nichts bei 160–220 ppm")
+            add("C=O", co, tr("IR C=O und 13C 160–220 ppm") if co else tr("IR zeigt C=O, aber 13C hat nichts bei 160–220 ppm"))
         elif co:
-            add("C=O", False, "13C hat ein Signal bei 160–220 ppm, aber IR zeigt keine C=O-Bande")
+            add("C=O", False, tr("13C hat ein Signal bei 160–220 ppm, aber IR zeigt keine C=O-Bande"))
         if "C≡N" in found:
             cn = any(115 <= x <= 125 for x in c_ppms)
-            add("C≡N", cn, "IR C≡N und 13C 115–125 ppm" if cn else "IR zeigt C≡N, aber 13C hat nichts bei 115–125 ppm")
+            add("C≡N", cn, tr("IR C≡N und 13C 115–125 ppm") if cn else tr("IR zeigt C≡N, aber 13C hat nichts bei 115–125 ppm"))
     if ir_groups is not None and mults is not None:
         if found & {"O–H", "N–H", "X–H"}:
             ex = [f for f in fragments.find_fragments(mults) if f.name in ("COOH", "OH/NH (breit)")]
-            add("O–H/N–H", True if ex else None, "IR O–H/N–H-Bande und breites 1H-Signal" if ex else
-                "IR O–H/N–H-Bande, aber kein breites austauschbares 1H-Signal (kann im Lösungsmittel fehlen)")
+            add("O–H/N–H", True if ex else None, tr("IR O–H/N–H-Bande und breites 1H-Signal") if ex else
+                tr("IR O–H/N–H-Bande, aber kein breites austauschbares 1H-Signal (kann im Lösungsmittel fehlen)"))
         ar = any(6.5 <= x <= 8.5 for x in h)
         if "Aromat" in found:
-            add("Aromat", ar, "IR Aromat und 1H 6,5–8,5 ppm" if ar else "IR zeigt Aromat, aber 1H hat nichts bei 6,5–8,5 ppm")
+            add(tr("Aromat"), ar, tr("IR Aromat und 1H 6,5–8,5 ppm") if ar else tr("IR zeigt Aromat, aber 1H hat nichts bei 6,5–8,5 ppm"))
         elif ar:
-            add("Aromat", None, "1H hat Signale bei 6,5–8,5 ppm, IR erkennt keinen Aromaten (Banden schwach oder nicht erfasst)")
+            add(tr("Aromat"), None, tr("1H hat Signale bei 6,5–8,5 ppm, IR erkennt keinen Aromaten (Banden schwach oder nicht erfasst)"))
 
     if smiles.strip():
         try:
             mol = chem.parse_smiles(smiles)
         except ValueError as e:
             return out + [Finding("SMILES", BAD, str(e))]
-        out.append(Finding("Formel", HINT, f"{chem.formula(mol)}, DBE {chem.dbe(mol):g}"))
+        out.append(Finding(tr("Formel"), HINT, f"{chem.formula(mol)}, DBE {chem.dbe(mol):g}"))
         if mults is not None:
             r = structure.match_h(mol, mults)
             ok = r.h_visible - 1.5 <= r.h_measured <= r.h_expected + 1.5
-            add("H-Bilanz", ok, f"1H gemessen {r.h_measured:.1f}, erwartet {r.h_visible} sichtbar + "
-                f"{r.h_expected - r.h_visible} austauschbar" + ("" if ok else " – passt nicht"))
+            add(tr("H-Bilanz"), ok, tr("1H gemessen {m}, erwartet {v} sichtbar + {a} austauschbar").format(
+                m=f"{r.h_measured:.1f}", v=r.h_visible, a=r.h_expected - r.h_visible)
+                + ("" if ok else " – " + tr("passt nicht")))
         if ir_groups is not None:
             pmax: dict[str, float] = {}
             for g in ir_groups:
@@ -80,8 +82,8 @@ def check(mults: list | None = None, c_ppms: list[float] | None = None, ir_group
                     # Wahrscheinlichkeiten, Widerspruch erst ab p ≥ 0,9
                     p = pmax.get(r["group"], 0.0)
                     bad = "fehlt" not in r["status"] and p >= P_SURE
-                    add(f"IR {r['group']}", False if bad else None,
-                        f"IR {r['group']} {r['status']}" + (f" (p = {p:.2f})" if "fehlt" not in r["status"] else ""))
+                    add(f"IR {tr(r['group'])}", False if bad else None,
+                        f"IR {tr(r['group'])} {tr(r['status'])}" + (f" (p = {p:.2f})" if "fehlt" not in r["status"] else ""))
     if hrms:
         out += _hrms(*hrms, smiles, hrms_tol)
     if ea and ea[1]:
@@ -111,8 +113,8 @@ def _tga(steps: list[tuple[float, float]], text: str, solvate: str, smiles: str)
     low = [(t, loss) for t, loss in steps if t < 250 and loss >= 1.0]
     f = _formula(text, smiles)
     if f is None:
-        return [Finding("TGA", HINT, f"Verlust {low[0][1]:.1f} % ab {low[0][0]:.0f} °C (für den Vergleich Formel "
-                                     "oder SMILES eintragen)")] if low else []
+        return [Finding("TGA", HINT, tr("Verlust {l} % ab {t} °C (für den Vergleich Formel oder SMILES eintragen)").format(
+            l=f"{low[0][1]:.1f}", t=f"{low[0][0]:.0f}"))] if low else []
     m = ms.average_mass(f)
     if solvate.strip():
         try:
@@ -122,14 +124,14 @@ def _tga(steps: list[tuple[float, float]], text: str, solvate: str, smiles: str)
         expect = 100 * m_solv / (m + m_solv)
         got = low[0][1] if low else 0.0
         ok = abs(got - expect) <= 1.5
-        return [Finding("TGA/Solvat", OK if ok else BAD, f"{solvate.strip()} erwartet {expect:.1f} % Verlust, "
-                        f"TGA {got:.1f} %" + ("" if low else " (keine Stufe unter 250 °C)"))]
+        return [Finding("TGA/Solvat", OK if ok else BAD, tr("{s} erwartet {e} % Verlust, TGA {g} %").format(s=solvate.strip(), e=f"{expect:.1f}", g=f"{got:.1f}")
+                        + ("" if low else " " + tr("(keine Stufe unter 250 °C)")))]
     if not low:
-        return [Finding("TGA", OK, "kein Massenverlust unter 250 °C – lösungsmittelfrei")]
+        return [Finding("TGA", OK, tr("kein Massenverlust unter 250 °C – lösungsmittelfrei"))]
     t, loss = low[0]
     n = loss / 100 * m / ((1 - loss / 100) * ms.average_mass({"H": 2, "O": 1}))
-    return [Finding("TGA", HINT, f"Verlust {loss:.1f} % ab {t:.0f} °C ≙ {n:.2f} H2O je Formeleinheit – "
-                                 "Solvat in der Elementaranalyse angeben?")]
+    return [Finding("TGA", HINT, tr("Verlust {l} % ab {t} °C ≙ {n} H2O je Formeleinheit – Solvat in der Elementaranalyse angeben?").format(
+        l=f"{loss:.1f}", t=f"{t:.0f}", n=f"{n:.2f}"))]
 
 
 def _dsc(onset: float, mp: str) -> list[Finding]:
@@ -138,12 +140,11 @@ def _dsc(onset: float, mp: str) -> list[Finding]:
 
     nums = [float(x) for x in re.findall(r"(?<![\d.])-?\d+(?:\.\d+)?", mp.replace(",", ".").replace("−", "-"))]
     if not nums:
-        return [Finding("DSC", HINT, f"erstes Endotherm (Schmelzen?) Onset {onset:.1f} °C – Smp. in der "
-                                     "Charakterisierung eintragen")]
+        return [Finding("DSC", HINT, tr("erstes Endotherm (Schmelzen?) Onset {o} °C – Smp. in der Charakterisierung eintragen").format(o=f"{onset:.1f}"))]
     lo, hi = min(nums), max(nums)
     ok = lo - 3 <= onset <= hi + 3
-    return [Finding("DSC/Smp.", OK if ok else BAD, f"DSC-Onset {onset:.1f} °C, Smp. {mp.strip()} °C"
-                    + ("" if ok else " – weicht ab (Polymorph, Zersetzung, Reinheit?)"))]
+    return [Finding("DSC/Smp.", OK if ok else BAD, tr("DSC-Onset {o} °C, Smp. {m} °C").format(o=f"{onset:.1f}", m=mp.strip())
+                    + ("" if ok else " – " + tr("weicht ab (Polymorph, Zersetzung, Reinheit?)")))]
 
 
 def _ea(text: str, found: dict[str, float], solvate: str, smiles: str) -> list[Finding]:
@@ -160,8 +161,8 @@ def _ea(text: str, found: dict[str, float], solvate: str, smiles: str) -> list[F
         return []
     bad = [f"{e} {d:+.2f}" for e, (_c, d, ok) in chk.items() if not ok]
     name = ms.hill(f) + (f"·{solvate.strip()}" if solvate.strip() else "")
-    return [Finding("Elementaranalyse", BAD if bad else OK,
-                    f"{name}: " + (f"außerhalb ± 0,4 %: {', '.join(bad)}" if bad else
+    return [Finding(tr("Elementaranalyse"), BAD if bad else OK,
+                    f"{name}: " + (tr("außerhalb ± 0,4 %: {x}").format(x=", ".join(bad)) if bad else
                                    ", ".join(f"{e} {d:+.2f}" for e, (_c, d, _ok) in chk.items())))]
 
 
@@ -179,7 +180,7 @@ def _hrms(text: str, name: str, found: float | None, smiles: str, tolerance: flo
     except ValueError:
         return out
     if f_ms and f_smi and ms.hill(f_ms) != ms.hill(f_smi):
-        out.append(Finding("HRMS-Formel", BAD, f"MS-Reiter {ms.hill(f_ms)}, SMILES ergibt {ms.hill(f_smi)}"))
+        out.append(Finding(tr("HRMS-Formel"), BAD, tr("MS-Reiter {a}, SMILES ergibt {b}").format(a=ms.hill(f_ms), b=ms.hill(f_smi))))
     f = f_ms or f_smi
     if f and found:
         try:
@@ -187,13 +188,14 @@ def _hrms(text: str, name: str, found: float | None, smiles: str, tolerance: flo
         except ValueError:
             return out
         out.append(Finding("HRMS", OK if abs(d) <= tolerance else BAD,
-                           f"{name} {found:.4f} für {ms.hill(f)}: {d:+.2f} ppm (Toleranz ±{tolerance:g} ppm)"))
+                           tr("{i} {f} für {m}: {d} ppm (Toleranz ±{t} ppm)").format(i=name, f=f"{found:.4f}", m=ms.hill(f), d=f"{d:+.2f}",
+                                                                    t=f"{tolerance:g}")))
     return out
 
 
 def report(findings: list[Finding]) -> str:
     """Klartext, ein Befund je Zeile, Zusammenfassung zuletzt."""
     if not findings:
-        return "Keine Daten zum Prüfen (NMR, IR, HRMS, Elementaranalyse oder TGA/DSC auswerten)."
+        return tr("Keine Daten zum Prüfen (NMR, IR, HRMS, Elementaranalyse oder TGA/DSC auswerten).")
     n = sum(f.status == BAD for f in findings)
-    return "\n".join(f"[{f.status}] {f.topic}: {f.text}" for f in findings) + f"\n\n{n} Widerspruch/Widersprüche."
+    return "\n".join(f"[{tr(f.status)}] {f.topic}: {f.text}" for f in findings) + "\n\n" + tr("{n} Widerspruch/Widersprüche.").format(n=n)

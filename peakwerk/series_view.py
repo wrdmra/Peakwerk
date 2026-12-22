@@ -10,6 +10,7 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets as W
 
 from . import series, session, ui
+from .marks import marked
 from .nmr.view import BLUE
 
 
@@ -150,6 +151,8 @@ class SeriesDialog(W.QDialog):
                 item = W.QTableWidgetItem(text)
                 if 1 <= j <= len(ms):
                     st = s.get("status", {}).get(ms[j - 1], "")
+                    kind = {"ok": "ok", "fehlt": "open"}.get(st, "bad" if st.startswith(("Fehler", "Datei")) else None)
+                    item.setText(marked(text, kind))
                     item.setForeground(QtGui.QColor(colors.get(st, "#b03a2e" if st.startswith(("Fehler", "Datei"))
                                                                else "#4a4a4a")))
                     item.setToolTip(tr(s["files"].get(ms[j - 1]) or "keine Datei"))

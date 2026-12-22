@@ -566,9 +566,9 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
                 rows = structure.compare(self.smiles.text(), self.res["groups"])
             except ValueError as e:
                 msg = str(e)
-            bad = [f"{r['group']} {r['status']}" for r in rows if r["status"] != "erwartet + gefunden"]
+            bad = [f"{translate(r['group'])} {translate(r['status'])}" for r in rows if r["status"] != "erwartet + gefunden"]
             if rows:
-                msg = "Struktur passt zum Spektrum." if not bad else "Abweichungen: " + "; ".join(bad)
+                msg = translate("Struktur passt zum Spektrum.") if not bad else translate("Abweichungen: {x}").format(x="; ".join(bad))
         self.struct_rows = [[r["group"], r["detail"], r["status"]] for r in rows]
         _fill(self.struct, self.struct_rows)
         self.struct_msg.setText(msg)

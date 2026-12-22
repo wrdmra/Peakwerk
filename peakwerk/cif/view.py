@@ -12,6 +12,7 @@ import numpy as np
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from .. import ui
+from ..marks import marked
 from ..ms import core as ms
 from ..nmr.view import _fill, _table
 from ..nmr import karplus
@@ -682,7 +683,7 @@ class CifView(QtWidgets.QWidget):
         self.info.setText("; ".join(info) + ("." if info else ""))
         self.text.setText(self.exp_line())
         q = checks.report(self.d, self.lps, self.struct, *self._geometry)
-        levels = ("OK", "Prüfen", "Auffällig")
+        levels = (marked("OK", "ok"), marked("Prüfen", "warn"), marked("Auffällig", "bad"))
         _fill(self.quality_table, [[name, value, f"{levels[lv]} · {hint}"] for name, value, lv, hint in q])
         colours = (("#d5f5e3", "#1e5631", "gut"), ("#fdebd0", "#5a3a00", "prüfen"), ("#fadbd8", "#7b1d16", "auffällig"))
         for r, (*_x, lv, _h) in enumerate(q):
@@ -693,7 +694,7 @@ class CifView(QtWidgets.QWidget):
             it.setToolTip(tr(word))
         worst = max((lv for *_x, lv, _h in q), default=0)
         self.tabs.setTabText(self.tabs.indexOf(self.quality_table),
-                             tr("Prüfung" + ("" if not q else (" ●" if worst else " ✓"))))
+                             tr("Prüfung" + ("" if not q else (" !" if worst else " √"))))
 
     def exp_line(self) -> str:
         return core.paragraph(self.d, self.label.text().strip()) if self.d else ""

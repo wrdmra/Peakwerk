@@ -88,7 +88,7 @@ def nmr_findings(m, mol, nucleus: str, peaks: list[float], integrals: list, mhz:
 def _ir_text(row, m, groups) -> str:
     exp = sorted({(b["lo"], b["hi"]) for b in spectra.ir_bands(m) if b["group"] == row["group"]})
     seen = [str(e["cm-1"]) for g in groups if row["group"] in irs._FOUND.get(g["group"], []) for e in g.get("evidence", [])]
-    text = f"{row['group']} – {row['status']}"
+    text = f"{tr(row['group'])} – {tr(row['status'])}"
     if exp:
         text += "; " + tr("erwartet {x} cm⁻¹").format(x=", ".join(f"{lo}–{hi}" for lo, hi in exp))
     if seen:
