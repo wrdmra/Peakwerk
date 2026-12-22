@@ -794,3 +794,14 @@ para 77/71 → 83/86; neu dazu ortho 98/51, meta 92/71, Keton 86/90, Ester 83/24
 COOH-Trefferquote 31 % (alt 40 %, dafür Präzision 74 statt 49). Die Rangfolge in `candidates.rank` bleibt unverändert
 (keine Messung, die einen Gewinn zeigt). Heterokern-Tabelle: siehe `peakwerk/nmr/data/QUELLEN.md`.
 Nach dieser Messung geändert: Pyrrol/Indol wird nicht mehr gemeldet, Nitril nur ohne IR (offen) oder mit IR-Beleg.
+
+## X7 Verläufe auswerten (22. Dezember 2026)
+
+- 0./1./2. Ordnung: dieselbe Funktion wie die Reaktionsverfolgung (`reaction.fit_order`), Ergebnisse identisch
+  (`tests/test_verlauf.py`).
+- Sättigung (2. Ordnung mit y0 = 0) gegen NIST StRD „Misra1d“: beide Parameter und RSS auf 1e-5 bzw. besser,
+  Standardfehler auf 1e-3.
+- LSW: künstliche Daten (d0 = 20 nm, k = 900 nm³/min) exakt zurückgerechnet. Ein veröffentlichtes LSW-Zahlenbeispiel
+  wurde nicht geprüft.
+- Deckung der 95-%-Intervalle per Simulation: LSW (k, d0, Wert bei t) und Arrhenius gewichtet (Eₐ, ΔS‡), Grenzen im
+  Test.

@@ -185,7 +185,7 @@ def test_nmr_uebernahme_und_arrhenius(tmp_path):
     d.order.setCurrentIndex(0)
     d.hand_over()
     rows = win._tool_dialogs["arrhenius_dialog"].values()
-    assert rows[-1] == pytest.approx([303.15, 0.05 / 60], rel=1e-4)
+    assert rows[-1][:2] == pytest.approx([303.15, 0.05 / 60], rel=1e-4)  # dritte Spalte: u(k), freiwillig
     state = win.table_tool_state()["reaction_dialog"]
     win.restore_table_tools({"reaction_dialog": state})
     win._tool("reaction_dialog")

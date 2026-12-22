@@ -1402,7 +1402,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 if self.views[3].calibration_points and not len(dialog.values()):
                     dialog.import_measurements()
             elif name == "arrhenius_dialog":
-                dialog.set_source(lambda: (series.arrhenius_rows(self.series), {"kelvin": True}, ["T (K)", "k (1/s)"]),
+                dialog.set_source(lambda: (series.arrhenius_rows(self.series), {"kelvin": True}, ["T (K)", "k (1/s)", "u(k) (1/s)"]),
                                   key=lambda: series.arrhenius_rows(self.series))
                 if self.series.get("samples") and not len(dialog.values()):
                     dialog.import_measurements()

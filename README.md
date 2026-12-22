@@ -136,6 +136,8 @@ darunter die Werte aus den Methodenreitern mit Differenz zur ersten Probe (IR: B
 Auch PXRD, Raman, CD, TGA und DSC (getrennte Reiter), HPLC/GC und CV (keine Mittelkurve), mit den Vorgaben der Einzelreiter.
 Versatz schreibt die Namen an die Kurven. „Größe je Probe“ (Zeit, Temperatur, Konzentration, pH, frei) eintragen oder aus den
 Namen vorschlagen lassen; „Kennwert gegen Größe“ mit Mittelwert ± SD und auf Wunsch Ausgleichsgerade (ab 3 Punkten).
+Bei der Größe Zeit „Modelle vergleichen“: Gerade, 0./1./2. Ordnung, Sättigung, für Teilchengrößen LSW (d³ gegen t),
+mit 95-%-Intervallen, AICc und Residuen; k 1. Ordnung samt Standardfehler an Arrhenius/Eyring.
 Direkt aus einem Archiv (Temp-Ordner) geöffnete Dateien: beim Speichern wird angeboten, sie neben die Sitzung zu kopieren.
 
 Unter „Darstellung“ lassen sich die Achsen wählen (UV/Vis: A, %T, nm, eV, cm⁻¹; Fluoreszenz: nm, eV, cm⁻¹; IR:
@@ -212,7 +214,7 @@ Lösungsmittel meist CDCl3; für Ladungen, Metalle und seltene Umgebungen unsich
   festlegen (dann nur Unter- oder Obergrenze) oder die Residuen gegen 1:1 sprechen. Modell **1:2 (Wirt:Gast)** mit K1, K2
   aus der exakten Massenbilanz (Thordarson 2011), mehreren Startwerten, Profilintervallen, Vergleich zu 1:1 (AICc,
   Residuen) und Warnung, wenn eine Konstante nicht bestimmt ist.
-- **Arrhenius und Eyring …:** Geschwindigkeitskonstanten (1/s) bei mindestens drei Temperaturen: Eₐ, ln A, ΔH‡, ΔS‡ und ΔG‡ (298 K).
+- **Arrhenius und Eyring …:** Geschwindigkeitskonstanten (1/s) bei mindestens drei Temperaturen: Eₐ, ln A, ΔH‡, ΔS‡ und ΔG‡ (298 K). Optional u(k): 95-%-Intervalle, auf Wunsch gewichtet.
   Die Messreihe hat einen Tab für Temperatur (TE/TEMP in K, wenn verfügbar) und manuell eingetragenes k (1/s); beide erscheinen in der CSV.
 - **Substanz bei PubChem suchen …:** Name oder CAS liefert Formel, Molmasse und SMILES; „SMILES übernehmen“ trägt es in die NMR- und
   IR-Ansicht ein. **Struktur aus der COD laden …:** Suche in der Crystallography Open Database, die CIF-Datei wird im Benutzerdatenordner
