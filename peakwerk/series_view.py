@@ -1,30 +1,38 @@
-"""Dialog „Messreihe“ (Roadmap 2.0.0): Probenliste mit Messstatus und offenen Prüfungen, Referenz, Vorlage,
-Vorschau für eine Probe, fortsetzbare Auswertung der Reihe und Berichte."""
+"""Dialog „Probenübersicht“ (Roadmap X3, früher „Messreihe“): Übersicht je Probe, Messungen mit Status und offenen
+Prüfungen, Referenz, Vorlage, Vorschau, fortsetzbare Auswertung im Hintergrund, Auftragung und Berichte."""
 
 from .i18n import tr, translated_items
 import json
+import queue
 from pathlib import Path
 
 import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets as W
 
-from . import series, session, ui, wiederholung
+from . import ordner, series, session, ui, uebersicht, wiederholung
 from .marks import marked
 from .nmr.view import BLUE
+from .ordner_view import Job
+from .uebersicht_view import (VIEWS, AssignDialog, OverviewPage, PlotPage, open_measurement, template_from)
 from .vergleich_view import ask_group, confirm_groups, free_group
 
 
 class SeriesDialog(W.QDialog):
     def __init__(self, window):
-        super().__init__(window, windowTitle="Messreihe · mehrere Proben")
-        self.resize(1050, 680)
+        super().__init__(window, windowTitle="Probenübersicht · mehrere Proben")
+        self.resize(1200, 720)
         self.window = window
         lay = W.QVBoxLayout(self)
         top = W.QHBoxLayout()
         top.addWidget(ui.button("Ordner einlesen …", self.scan_dialog, primary=True))
         top.addWidget(ui.button("Vorlage aus den Reitern übernehmen", self.take_template))
         top.addStretch()
+        self.run_button = ui.button("Reihe auswerten", self.run, primary=True)
+        top.addWidget(self.run_button)
+        top.addWidget(ui.button("Berichte speichern …", self.save_reports))
+        top.addWidget(ui.button("Berichte als PDF …", lambda: self.save_reports(pdf=True)))
+        top.addWidget(ui.button("Tabelle als CSV …", self.export_csv))
         lay.addLayout(top)
         self.template = W.QLabel(wordWrap=True, textFormat=QtCore.Qt.TextFormat.PlainText)
         lay.addWidget(self.template)
@@ -38,34 +46,36 @@ class SeriesDialog(W.QDialog):
         self.kinetics_table = W.QTableWidget(0, 3)
         self.kinetics_table.setHorizontalHeaderLabels(translated_items(["Probe", "Temperatur (K)", "k (1/s)"]))
         self.kinetics_table.itemChanged.connect(self._kinetics_edited)
-        pages = W.QTabWidget()
-        pages.addTab(self.table, tr("Messreihe"))
+        pages = self.pages = W.QTabWidget()
+        self.overview, self.plot_page = OverviewPage(self), PlotPage(self)
+        pages.addTab(self.overview, tr("Übersicht"))
+        measurements = W.QWidget()
+        inner = W.QVBoxLayout(measurements)
+        inner.setContentsMargins(0, 0, 0, 0)
+        inner.addWidget(self.table, 3)
+        pages.addTab(measurements, tr("Messungen"))
+        pages.addTab(self.plot_page, tr("Auftragen"))
         pages.addTab(self.kinetics_table, tr("Temperatur und k"))
         self.group_table = W.QTableWidget(0, len(series.REPLICATE_HEAD))
         self.group_table.setHorizontalHeaderLabels(translated_items(series.REPLICATE_HEAD))
         self.group_table.setEditTriggers(W.QAbstractItemView.EditTrigger.NoEditTriggers)
         self.group_table.horizontalHeader().setSectionResizeMode(W.QHeaderView.ResizeMode.ResizeToContents)
         pages.addTab(self.group_table, tr("Wiederholungen"))
-        lay.addWidget(pages, 3)
+        lay.addWidget(pages, 1)
         row = W.QHBoxLayout()
         for text, slot in (("Als Referenz", self.set_reference), ("Ausnehmen / einbeziehen", self.toggle_excluded),
                            ("Datei zuordnen …", self.assign_file), ("In den Reitern öffnen", self.open_sample),
                            ("Vorschau für diese Probe", self.preview)):
             row.addWidget(ui.button(text, slot))
         row.addStretch()
-        self.run_button = ui.button("Reihe auswerten", self.run, primary=True)
-        row.addWidget(self.run_button)
-        row.addWidget(ui.button("Berichte speichern …", self.save_reports))
-        row.addWidget(ui.button("Berichte als PDF …", lambda: self.save_reports(pdf=True)))
-        row.addWidget(ui.button("Tabelle als CSV …", self.export_csv))
-        lay.addLayout(row)
+        inner.addLayout(row)
         sel = W.QHBoxLayout()
         sel.addWidget(ui.button("Einstellung dieser Probe auf Auswahl anwenden", self.apply_to_selection))
         sel.addWidget(ui.button("Auswahl auf Reihen-Vorlage zurücksetzen", lambda: self.apply_to_selection(reset=True)))
         sel.addWidget(ui.button("Verdünnung / ISTD-Konzentration …", self.set_sample_amounts,
                                 "HPLC/GC: Werte der ausgewählten Proben für die Quantifizierung"))
         sel.addStretch()
-        lay.addLayout(sel)
+        inner.addLayout(sel)
         grp = W.QHBoxLayout()
         grp.addWidget(ui.button("Gruppen vorschlagen …", self.suggest_groups))
         grp.addWidget(ui.button("Auswahl gruppieren …", self.group_selected))
@@ -77,10 +87,9 @@ class SeriesDialog(W.QDialog):
         self.table.itemSelectionChanged.connect(self._show_repeat)
         grp.addWidget(self.repeat)
         grp.addStretch()
-        lay.addLayout(grp)
+        inner.addLayout(grp)
         low = W.QHBoxLayout()
-        self.output = W.QPlainTextEdit(readOnly=True)
-        low.addWidget(self.output, 2)
+        self.output = W.QPlainTextEdit(readOnly=True, maximumHeight=64)
         trend = W.QVBoxLayout()  # Trenddiagramm: ein Kennwert über die Proben der Reihe
         self.trend_key = W.QComboBox()
         self.trend_key.setToolTip(tr("Kennwert über die Proben der Reihe auftragen (nur ausgewertete, einbezogene Proben)"))
@@ -92,7 +101,8 @@ class SeriesDialog(W.QDialog):
                                                 symbolBrush=BLUE, connect="finite")
         trend.addWidget(self.trend_plot, 1)
         low.addLayout(trend, 3)
-        lay.addLayout(low, 2)
+        inner.addLayout(low, 2)
+        lay.addWidget(self.output)
         self.refresh()
 
     @property
@@ -142,13 +152,15 @@ class SeriesDialog(W.QDialog):
 
     def refresh(self):
         series.fill(self.ser)  # alte Sitzungen: Vorlage für neue Methoden ergänzen
+        uebersicht.take_choices(self.ser, self.window.vergleich)
         ms = series.active(self.ser)
         shown = json.loads(json.dumps(self.ser["template"]))
         if quant := shown.get("chrom", {}).get("quant"):  # Kalibrierpunkte nicht in die Kopfzeile
             shown["chrom"]["quant"] = ", ".join(s["name"] for s in quant["substances"]) + f" ({quant['unit']})"
-        self.template.setText("Vorlage: " + " · ".join(
-            f"{series.LABELS[m]} {json.dumps(shown.get(m, {}), ensure_ascii=False)}" for m in ms)
-            + f"\nReferenz: {self.ser.get('reference') or 'keine (in der Liste wählen)'}")
+        self.template.setText(tr("Einstellungen der Reihe: Mauszeiger hier halten") + " · " + tr("Referenz") + ": "
+                              + (self.ser.get("reference") or tr("keine (unter „Messungen“ wählen)")))
+        self.template.setToolTip("\n".join(
+            f"{series.LABELS[m]}: " + ", ".join(f"{k} = {v}" for k, v in shown.get(m, {}).items()) for m in ms))
         row = self.table.currentRow()
         chosen = self.selected_rows()
         self.table.setColumnCount(len(ms) + 2)
@@ -202,6 +214,8 @@ class SeriesDialog(W.QDialog):
                 self.group_table.setItem(i, j, W.QTableWidgetItem(text))
         self._show_repeat()
         self.update_trend_keys()
+        self.overview.refresh()
+        self.plot_page.refresh()
 
     def _kinetics_edited(self, item):
         offset = item.column() - 1
@@ -242,34 +256,71 @@ class SeriesDialog(W.QDialog):
     # ------------------------------------------------------------------ Aktionen
 
     def scan_dialog(self):
-        folder = W.QFileDialog.getExistingDirectory(self, "Ordner mit einem Unterordner je Probe")
+        folder = W.QFileDialog.getExistingDirectory(self, "Projektordner mit den Messdaten")
         if folder:
-            self.scan(Path(folder))
+            self.scan(Path(folder), self._confirm_assignment)
 
-    def scan(self, folder: Path):
-        known = {s["name"] for s in self.ser["samples"]}
-        new = [s for s in series.scan(folder) if s["name"] not in known]
-        self.ser["samples"] += new
-        self.output.setPlainText(f"{len(new)} Proben aus {folder} übernommen."
-                                 + (f" {len(known)} vorhandene Namen übersprungen." if known else ""))
+    def _confirm_assignment(self, root: Path, proposals: list, skipped: list):
+        dialog = AssignDialog(self, root, proposals, skipped)
+        ok = dialog.exec() == W.QDialog.DialogCode.Accepted
+        chosen, repeat = dialog.chosen(), dialog.repeat.isChecked()
+        dialog.deleteLater()
+        return (chosen, repeat) if ok else None
+
+    def _background(self, title: str, total: int, fn, tick=None):
+        """``fn(cancel)`` im Hintergrund, Oberfläche läuft weiter; (Ergebnis, abgebrochen). ``tick(bar)`` holt
+        Zwischenstände ab."""
+        bar = W.QProgressDialog(title, tr("Abbrechen"), 0, total, self)
+        bar.setWindowModality(QtCore.Qt.WindowModality.WindowModal)
+        bar.setMinimumDuration(300)
+        bar.setAutoClose(False)
+        bar.setAutoReset(False)
+        job = Job(self, fn)
+        job.start()
+        while True:
+            running = not job.wait(20)
+            W.QApplication.processEvents()
+            if bar.wasCanceled():
+                job.cancel.set()
+            if tick:
+                tick(bar)
+            if not running:
+                break
+        stopped = job.cancel.is_set()
+        bar.close()
+        bar.deleteLater()
+        job.deleteLater()
+        if job.error:
+            raise OSError(job.error)
+        return job.result, stopped
+
+    def scan(self, folder: Path, confirm=None) -> int:
+        """Fundliste des Ordners; ``confirm`` bestätigt die Zuordnung (ohne: Vorschlag übernehmen)."""
+        from . import ordner_view
+
+        templates = ordner_view._templates()
+        try:
+            found, stopped = self._background(tr("Ordner wird durchsucht …"), 0,
+                                              lambda cancel: ordner.scan(folder, cancel, templates))
+        except OSError as exc:
+            self.output.setPlainText(str(exc))
+            return 0
+        if stopped:
+            return 0
+        proposals, skipped = uebersicht.propose(folder, found.funde)
+        repeat = False
+        if confirm:
+            answer = confirm(folder, proposals, skipped + found.skipped)
+            if answer is None:
+                return 0
+            proposals, repeat = answer
+        added = uebersicht.assign(self.ser, proposals, repeat)
+        self.output.setPlainText(tr(f"{added} Messungen aus {folder} übernommen. „Reihe auswerten“ liest sie ein."))
         self.refresh()
+        return added
 
     def take_template(self):
-        nmr, ir, uv, chrom, thermal, xrd = (self.window.views[i] for i in (0, 1, 3, 4, 5, 6))
-        self.ser["template"] = {"nmr": {"total_h": nmr.total_h.value()},
-                                "ir": {"prom": ir.prom.value(), "baseline": ir.base.isChecked(), "atr": ir.atr.isChecked()},
-                                "chrom": {"t_from": chrom.t_from.value(), "t_to": chrom.t_to.value(),
-                                          "min_pct": chrom.min_pct.value(), "snr": chrom.snr.value(),
-                                          "channel": chrom.column(), "dilution": chrom.dilution.value(),
-                                          "istd_conc": chrom.istd_conc.value(),
-                                          "quant": json.loads(json.dumps(chrom.quant))
-                                          if chrom.quant["substances"] else None},
-                              "uv": {"lo": uv.lo.value(), "rel": uv.rel.value()},
-                              "thermal": {"kind": "auto", "min_loss": thermal.min_loss.value(),
-                                          "rate": thermal.rate.value(), "mass": thermal.mass.value(),
-                                          "endo_up": thermal.endo_up.isChecked(), "rel": thermal.rel.value()},
-                              "xrd": {"anode": xrd.anode.currentText(), "min_rel": xrd.min_rel.value(),
-                                      "instr": xrd.instr.value(), "k": xrd.k.value()}}
+        self.ser["template"] = {m: template_from(self.window, m) for m in VIEWS}
         self.output.setPlainText(tr("Vorlage aus den Reitern übernommen. Vor dem Auswerten mit „Vorschau“ an einer "
                                  "Probe prüfen. Geänderte Parameter werten die betroffenen Methoden neu aus."))
         self.refresh()
@@ -373,19 +424,11 @@ class SeriesDialog(W.QDialog):
 
     def open_sample(self):
         """Probe zum Nachbearbeiten in die Reiter laden; die Reihe bleibt unverändert."""
-        from .chrom.view import ChromView
-        from .ir.view import IrView
-        from .nmr.view import NmrView
-        from .thermal.view import ThermalView
-        from .uv.view import UvView
-        from .xrd.view import XrdView
-
         s = self.current()
         if s:
-            for m, cls in (("nmr", NmrView), ("ir", IrView), ("chrom", ChromView), ("uv", UvView),
-                           ("thermal", ThermalView), ("xrd", XrdView)):  # CSV ist mehrdeutig
+            for m in series.METHODS:
                 if s["files"].get(m) and Path(s["files"][m]).exists():
-                    self.window._show(cls).open_path(Path(s["files"][m]))
+                    open_measurement(self.window, self.ser, s, m)
 
     def preview(self):
         s = self.current()
@@ -416,25 +459,45 @@ class SeriesDialog(W.QDialog):
                 self.output.appendPlainText(f"Zwischenstand nicht gespeichert: {exc}")
 
     def run(self):
+        series.fill(self.ser)
+        uebersicht.take_choices(self.ser, self.window.vergleich)
         todo = [s for s in self.ser["samples"] if not s.get("excluded")]
         if not todo:
             self.output.setPlainText(tr("Keine einbezogenen Proben."))
             return
-        bar = W.QProgressDialog("Messreihe wird ausgewertet …", "Abbrechen", 0, len(todo), self)
-        bar.setWindowModality(QtCore.Qt.WindowModality.WindowModal)
-        bar.setMinimumDuration(0)
+        methods = series.active(self.ser)
+        planned = [(s, job) for s in todo for job in series.jobs(self.ser, s, methods)]
+        finished: queue.SimpleQueue = queue.SimpleQueue()
 
-        def step(i, n, name):
-            bar.setValue(i)
-            bar.setLabelText(f"{name} ({i + 1} von {n})")
-            W.QApplication.processEvents()
-            return not bar.wasCanceled()
+        def compute(cancel):
+            for s, job in planned:
+                if cancel.is_set():
+                    break
+                finished.put((s, job, series.work(job)))
 
-        done = series.run(self.ser, step, self._save)
-        stopped = bar.wasCanceled()
-        bar.close()
-        bar.deleteLater()
-        self.output.setPlainText(f"{done} Messungen neu ausgewertet."
+        count = [0, 0]  # erledigte Aufträge, davon ausgewertet
+
+        def take(bar):
+            last = None
+            while not finished.empty():
+                s, job, done = finished.get()
+                if last is not None and last is not s:
+                    self._save()
+                count[0] += 1
+                count[1] += series.apply(s, job, done)
+                last = s
+            if last is not None:
+                bar.setValue(count[0])
+                bar.setLabelText(tr(f"{last['name']} ({count[0]} von {len(planned)})"))
+                self._save()
+
+        stopped = False
+        if planned:
+            try:
+                _, stopped = self._background(tr("Messreihe wird ausgewertet …"), len(planned), compute, take)
+            except OSError as exc:
+                self.output.setPlainText(str(exc))
+        self.output.setPlainText(f"{count[1]} Messungen neu ausgewertet."
                                  + (" Abgebrochen; „Reihe auswerten“ setzt fort." if stopped else "")
                                  + " Unveränderte Messungen wurden übersprungen.")
         self.refresh()

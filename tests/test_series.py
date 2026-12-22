@@ -201,7 +201,7 @@ def test_uv_thermal_xrd_series_compare_trend_reports(tmp_path):
     assert series.run(ser) == 11  # 4 UV + 4 TGA + 3 PXRD
     st = [s["status"] for s in ser["samples"]]
     assert all(x["uv"] == x["thermal"] == "ok" for x in st) and "xrd" not in st[2] or st[2]["xrd"] == "fehlt"
-    assert series.active(ser) == series.METHODS
+    assert series.active(ser) == series.METHODS[:6]
     r1 = ser["samples"][0]["results"]
     assert r1["uv"]["bands"][0][0] == 254.0 and r1["thermal"]["kind"] == "TGA" and len(r1["thermal"]["steps"]) == 2
     assert abs(r1["thermal"]["steps"][0][4] - 10) < 0.5 and abs(r1["xrd"]["reflexes"][0][0] - 28.4) < 0.1

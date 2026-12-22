@@ -258,7 +258,7 @@ class MainWindow(QtWidgets.QMainWindow):
         # Programmweit, damit das Kürzel auch im Fenster „Messreihe“ und anderen eigenen Fenstern wirkt
         pr.addAction("Strukturaufklärung …", self.compare_candidates, QtGui.QKeySequence("Ctrl+Shift+K")
                      ).setShortcutContext(QtCore.Qt.ShortcutContext.ApplicationShortcut)
-        pr.addAction("Messreihe (mehrere Proben) …", self.series_dialog)
+        pr.addAction("Probenübersicht (mehrere Proben) …", self.series_dialog)
         pr.addAction("Proben vergleichen (alle Methoden) …", self.compare_samples)
         pr.addAction("Nanopartikel-Blatt …", self.nanoparticle_sheet)
         pr.addAction("Ansatzrechner …", lambda: self._tool("ansatz_dialog"))
