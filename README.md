@@ -594,6 +594,15 @@ Tab, `;` oder `,`, auch Dezimalkomma) oder AIA/ANDI-`.cdf` (netCDF-3, ASTM E1947
   (mit abgezogener Gerätebreite).
 - **Experimentalteil:** `PXRD (Cu Kα): 2θ = 12.00 (100), 24.10 (45), …°` (zehn stärkste Reflexe); steht auch in der
   Charakterisierung. PDF-Bericht, Speichern in der `.aprog`-Auswertung (mit Referenz).
+- **Phasen suchen …** (Abschnitt „Auswertung“): vergleicht mit allen CIF-Dateien eines gewählten Ordners (nur gelesen)
+  und den gespeicherten COD-Dateien, auch als Gemisch bis drei Phasen. Je Phase: Punkte, getroffene starke Linien,
+  erklärter Intensitätsanteil, Nullpunktversatz; nicht erklärte Reflexe werden aufgelistet. Keine Gewichtsanteile.
+  Treffer lassen sich als Referenz übernehmen oder direkt verfeinern.
+- **Zelle verfeinern …:** Ganzprofilanpassung ohne Strukturmodell (Pawley) mit Startzelle aus Zellbestimmung,
+  Elementarzelle, Referenz- oder beliebiger CIF; Raumgruppe bestimmt Kristallsystem und Auslöschungen. Pseudo-Voigt mit
+  Caglioti-Breite, Nullpunkt oder Probenhöhe, Chebyshev-Untergrund, Kα2 (abschaltbar). Ergebnis: Gitterparameter und
+  Volumen mit Standardabweichung (mit Bérar-Lelann-Faktor), R_wp; R_exp und GoF nur bei Zählraten. Bild
+  gemessen/berechnet/Differenz mit hkl-Strichen, Kopieren, PDF, Sitzung. Keine Rietveld-Verfeinerung.
 
 ## CV (Cyclovoltammetrie)
 

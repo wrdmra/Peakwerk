@@ -332,3 +332,16 @@ Propionsäure, 4-Hydroxybenzoesäure, Acetophenon, Ibuprofen.
 **NMRShiftDB2-Werte (reiner Zirkelschluss, nur Plausibilität):** 9 von 10 (Fehlfall Coffein: 4 Widersprüche wie das
 Isomer Isocaffein); nur Abweichung 8 von 10 (Aspirin, Coffein). Die richtige Struktur hat bei Coffein, Menthol und
 Benzylalkohol 3–5 Widersprüche: ein Widerspruch allein widerlegt eine Struktur nicht.
+
+## R9 PXRD: Phasen und Zelle (22. Dezember 2026)
+
+- **Pawley, simuliert** (`tests/test_xrd_pawley.py`: Kα-Dublett, Untergrund, Poisson-Rauschen, Nullpunkt 0,03°,
+  je drei Seeds): kubisch, hexagonal, monoklin – alle Gitterparameter innerhalb von 3 σ, GoF 1 ± 0,15;
+  orthorhombisch 4000 Punkte unter 20 s. Die Simulation nutzt dasselbe Profilmodell wie die Anpassung.
+- **Phasensuche, simuliert** (`tests/test_xrd_phases.py`, 11 CIFs): Zweiphasengemisch und Dreiphasengemisch richtig;
+  zusätzlich einmalig 60 zufällige Zweiphasengemische (25 : 10, Nullpunkt ±0,1°) ohne Fehlzuordnung. Die Intensitäten
+  stammen aus derselben CIF-Simulation wie die Sammlung: keine Textur, keine Intensitätsfehler.
+- **Echte Messung** (XRD-918 aus nomad-measurements): Quarz als erste Phase, Fremdreflexe 27,45°/27,91° bleiben
+  unerklärt; Pawley a = 4,9126(6) Å, c = 5,405(1) Å (Literatur 4,913/5,405 Å).
+- **Nicht geprüft:** zertifizierter Standard (Si SRM 640, LaB₆ SRM 660) – keine frei lizenzierte Messdatei vorhanden;
+  die Roadmap-Abnahme dafür ist damit offen. Ebenso offen: ein echtes Gemisch bekannter Zusammensetzung.
