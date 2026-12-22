@@ -11,6 +11,9 @@ Die 2. Ordnung gilt für gleiche Anfangskonzentrationen ([A]₀ = [B]₀) bzw. 2
 (IUPAC für 2A → P: −½·d[A]/dt = k'·[A]², also k = 2k'). Gesetze: Atkins/de Paula, Physical Chemistry, Kap. „Chemical
 kinetics“. Standardfehler aus der Kovarianz s²·(JᵀJ)⁻¹ am Minimum (s² = RSS/Freiheitsgrade), abgeleitete Größen
 nach Gauß fortgepflanzt, 95-%-Intervall mit der t-Verteilung; AICc nach Burnham/Anderson (2002).
+
+Die Modelle stehen nur hier; „Kennwert gegen Größe“ im Vergleich (``trend.models``) rechnet mit denselben Funktionen.
+Dazu kommt ``fit_lsw`` für Teilchenwachstum, d³ = d0³ + k·t (Lifshitz/Slyozov 1961, Wagner 1961).
 """
 
 from __future__ import annotations
@@ -46,9 +49,21 @@ class OrderFit:
     aicc: float  # nan, wenn zu wenige Punkte
     dof: int
     residuals: np.ndarray
+    cov: np.ndarray | None = None  # Kovarianz der angepassten Größen aus (y0, y∞, κ)
+    free: tuple[int, ...] = (0, 1, 2)
 
     def curve(self, t) -> np.ndarray:
         return self.yinf + (self.y0 - self.yinf) * remaining(self.order, self.kappa, np.asarray(t, float))
+
+    def band(self, t) -> np.ndarray:
+        """Halbe Breite des 95-%-Intervalls der Kurve bei ``t`` (Gauß-Fortpflanzung)."""
+        def at(q):
+            p = [self.y0, self.yinf, self.kappa]
+            for i, v in zip(self.free, q):
+                p[i] = v
+            return p[1] + (p[0] - p[1]) * remaining(self.order, p[2], np.asarray(t, float))
+
+        return _band(at, np.array([(self.y0, self.yinf, self.kappa)[i] for i in self.free]), self.cov, self.dof)
 
 
 @dataclass
@@ -96,7 +111,38 @@ def against_standard(signal, standard, n_signal: float, n_standard: float) -> np
     return (np.asarray(signal, float) / n_signal) / (s / n_standard)
 
 
-def _check(t, y) -> tuple[np.ndarray, np.ndarray]:
+def _band(at, q: np.ndarray, cov: np.ndarray, dof: int) -> np.ndarray:
+    from scipy.stats import t as student
+
+    grad = []
+    for j in range(len(q)):
+        h = 1e-6 * (abs(q[j]) or 1.0)
+        step = np.zeros(len(q))
+        step[j] = h
+        grad.append((at(q + step) - at(q - step)) / (2 * h))
+    g = np.array(grad)
+    return student.ppf(0.975, dof) * np.sqrt(np.clip(np.einsum("i...,ij,j...->...", g, cov, g), 0, None))
+
+
+def _covariance(jac: np.ndarray, rss: float, dof: int) -> np.ndarray | None:
+    """s²·(JᵀJ)⁻¹; None, wenn die Daten die Größen nicht getrennt festlegen."""
+    norm = np.linalg.norm(jac, axis=0)
+    if np.any(norm == 0):
+        return None
+    _, sv, vt = np.linalg.svd(jac / norm, full_matrices=False)  # spaltenweise skaliert, sonst schlecht konditioniert
+    if sv[-1] < 1e-7 * sv[0]:
+        return None
+    return (vt.T / sv**2) @ vt / np.outer(norm, norm) * rss / dof
+
+
+def aicc(n: int, rss: float, n_par: int) -> float:
+    """AICc für kleinste Quadrate; ``n_par`` zählt die Streuung mit. nan, wenn zu wenige Punkte."""
+    if n <= n_par + 1:
+        return float("nan")
+    return n * float(np.log(max(rss, 1e-300) / n)) + 2 * n_par + 2 * n_par * (n_par + 1) / (n - n_par - 1)
+
+
+def _check(t, y, replicates: bool = False) -> tuple[np.ndarray, np.ndarray]:
     t, y = np.asarray(t, float), np.asarray(y, float)
     if t.ndim != 1 or t.shape != y.shape:
         raise ValueError("Zeiten und Werte müssen gleich lange Felder sein")
@@ -106,7 +152,7 @@ def _check(t, y) -> tuple[np.ndarray, np.ndarray]:
         raise ValueError("Zu wenige Messpunkte")
     if np.any(t < 0):
         raise ValueError("Zeiten dürfen nicht negativ sein")
-    if np.any(np.diff(t) <= 0):
+    if np.any(np.diff(t) < 0 if replicates else np.diff(t) <= 0):
         raise ValueError("Die Zeiten müssen streng ansteigen")
     if np.ptp(y) <= 1e-9 * max(float(np.max(np.abs(y))), 1e-300):
         raise ValueError("Die Werte sind konstant – daraus folgt keine Geschwindigkeitskonstante")
@@ -114,13 +160,14 @@ def _check(t, y) -> tuple[np.ndarray, np.ndarray]:
 
 
 def fit_order(t, y, order: int, y0: float | None = None, yinf: float | None = None,
-              conc_scale: float | None = None) -> OrderFit:
+              conc_scale: float | None = None, replicates: bool = False) -> OrderFit:
     """Fit einer Ordnung. ``y0``/``yinf`` = None: mitangepasst, sonst fest. ``conc_scale``: Konzentration je
-    Einheit von y (z. B. c0 bei Umsatz, 1 bei Konzentrationen); None: k bezogen auf [A]₀."""
+    Einheit von y (z. B. c0 bei Umsatz, 1 bei Konzentrationen); None: k bezogen auf [A]₀. ``replicates``: mehrere
+    Werte zur selben Zeit erlaubt."""
     from scipy.optimize import least_squares
     from scipy.stats import t as student
 
-    t, y = _check(t, y)
+    t, y = _check(t, y, replicates)
     n = len(t)
     free = [i for i, v in enumerate((y0, yinf)) if v is None] + [2]  # Plätze in (y0, y∞, κ)
     if n < len(free) + 2:
@@ -163,14 +210,9 @@ def fit_order(t, y, order: int, y0: float | None = None, yinf: float | None = No
     r = res(q)
     rss = float(r @ r)
     dof = n - len(free)
-    jac = best.jac
-    norm = np.linalg.norm(jac, axis=0)
-    if np.any(norm == 0) or not (lo[-1] * 10 < kappa < hi[-1] / 10):
+    cov = _covariance(best.jac, rss, dof)
+    if cov is None or not (lo[-1] * 10 < kappa < hi[-1] / 10):
         raise ValueError("Geschwindigkeitskonstante aus diesen Daten nicht bestimmbar")
-    _, sv, vt = np.linalg.svd(jac / norm, full_matrices=False)  # spaltenweise skaliert, sonst schlecht konditioniert
-    if sv[-1] < 1e-7 * sv[0]:
-        raise ValueError("Geschwindigkeitskonstante aus diesen Daten nicht bestimmbar")
-    cov = (vt.T / sv**2) @ vt / np.outer(norm, norm) * rss / dof
 
     def derived(q):
         a, b, kappa = full(q)
@@ -193,15 +235,59 @@ def fit_order(t, y, order: int, y0: float | None = None, yinf: float | None = No
     par_se = [0.0, 0.0, 0.0]
     for j, i in enumerate(free):
         par_se[i] = float(np.sqrt(max(cov[j, j], 0)))
-    k_par = len(free) + 1  # dazu die Streuung
-    aicc = float("nan")
-    if n > k_par + 1:
-        aicc = n * float(np.log(max(rss, 1e-300) / n)) + 2 * k_par + 2 * k_par * (k_par + 1) / (n - k_par - 1)
     ss_tot = float(np.sum((y - y.mean()) ** 2))
     ci = lambda i: (float(value[i] - tq * se[i]), float(value[i] + tq * se[i]))
     return OrderFit(order, float(a), float(b), float(kappa), float(value[0]), float(se[0]), ci(0),
-                    float(value[1]), float(se[1]), ci(1), par_se[0], par_se[1], 1 - rss / ss_tot, rss, aicc, dof,
-                    -r)
+                    float(value[1]), float(se[1]), ci(1), par_se[0], par_se[1], 1 - rss / ss_tot, rss,
+                    aicc(n, rss, len(free) + 1), dof, -r, cov, tuple(free))
+
+
+@dataclass
+class LswFit:
+    d0: float
+    k: float  # (Einheit von d)³ je Zeit
+    d0_half: float  # halbe Breite des 95-%-Intervalls
+    k_half: float
+    rss: float
+    aicc: float
+    dof: int
+    residuals: np.ndarray  # in d, Messwert − Kurve
+    cov: np.ndarray
+
+    def curve(self, t) -> np.ndarray:
+        return np.cbrt(self.d0 ** 3 + self.k * np.asarray(t, float))
+
+    def band(self, t) -> np.ndarray:
+        t = np.asarray(t, float)
+        return _band(lambda q: np.cbrt(q[0] ** 3 + q[1] * t), np.array([self.d0, self.k]), self.cov, self.dof)
+
+
+def fit_lsw(t, d) -> LswFit:
+    """d(t) = (d0³ + k·t)^(1/3), angepasst an d selbst (nicht an d³), damit AICc und Residuen mit den anderen Modellen
+    vergleichbar sind. Wiederholungen zur selben Zeit sind erlaubt."""
+    from scipy.optimize import least_squares
+    from scipy.stats import t as student
+
+    t, d = _check(t, d, replicates=True)
+    n = len(t)
+    if n < 4:
+        raise ValueError("Zu wenige Messpunkte: mindestens 4 nötig")
+    if np.any(d <= 0):
+        raise ValueError("Teilchengrößen müssen größer als 0 sein")
+    slope, intercept = np.polyfit(t, d ** 3, 1)
+    if slope <= 0:
+        raise ValueError("Keine Zunahme von d³ mit der Zeit: LSW beschreibt nur Wachstum")
+    start = [float(np.cbrt(max(intercept, (0.1 * d.min()) ** 3))), float(slope)]
+    sol = least_squares(lambda q: np.cbrt(q[0] ** 3 + q[1] * t) - d, start, x_scale=start,
+                        bounds=([1e-6 * d.min(), 0.0], [np.inf, np.inf]))
+    d0, k = (float(v) for v in sol.x)
+    r = d - np.cbrt(d0 ** 3 + k * t)
+    rss = float(r @ r)
+    cov = _covariance(sol.jac, rss, n - 2)
+    if cov is None or d0 <= 1e-3 * d.min():
+        raise ValueError("d0 aus diesen Daten nicht bestimmbar")
+    half = student.ppf(0.975, n - 2) * np.sqrt(np.clip(np.diag(cov), 0, None))
+    return LswFit(d0, k, float(half[0]), float(half[1]), rss, aicc(n, rss, 3), n - 2, r, cov)
 
 
 def default_plateau(mode: int, y) -> float | None:
@@ -246,7 +332,7 @@ def label(order: int, conc: str | None) -> str:
 
 
 def per_second(k: float, time: str) -> float:
-    return k / {"s": 1.0, "min": 60.0, "h": 3600.0}[time]
+    return k / {"s": 1.0, "min": 60.0, "h": 3600.0, "d": 86400.0}[time]
 
 
 def acquisition_times(paths) -> tuple[list[float], bool]:

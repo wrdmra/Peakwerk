@@ -9,7 +9,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from . import vergleich
+from . import reaction, vergleich
 from .i18n import tr
 
 # Art → (Beschriftung, Einheiten mit Faktor zur ersten); Einheiten einer Familie lassen sich umrechnen
@@ -124,6 +124,99 @@ def line(pts: list[Point], weighted: bool = False) -> Line | str:
     s2 = res / (n - 2)
     return Line(a, math.sqrt(s2 / sxx), b, math.sqrt(s2 * (1 / float(w.sum()) + xm ** 2 / sxx)),
                 1 - res / syy if syy > 0 else None, n, weighted)
+
+
+class Model(NamedTuple):
+    key: str  # line, o0, o1, o2, sat, lsw
+    name: str
+    params: str
+    aicc: float
+    curve: object  # t → y
+    band: object  # t → halbe Breite des 95-%-Intervalls
+    residuals: np.ndarray  # je Punkt, Messwert − Kurve
+    k: float | None = None  # nur 1. Ordnung, je Zeiteinheit: Übergabe an Arrhenius/Eyring
+    k_se: float = 0.0
+
+
+def pm(value: float, u: float) -> str:
+    from .wiederholung import Stat, fmt
+
+    return fmt(Stat(value, u, 2), ".4g", count=False) if u and math.isfinite(u) else f"{value:.4g} ± 0"
+
+
+def _line_model(pts: list[Point], t_unit: str, y_unit: str) -> Model:
+    from scipy.stats import t as student
+
+    fit = line(pts)
+    if isinstance(fit, str):
+        raise ValueError(fit)
+    x, y = np.array([p.x for p in pts]), np.array([p.y for p in pts])
+    res = y - fit.slope * x - fit.intercept
+    rss, n, xm = float(res @ res), fit.n, float(x.mean())
+    q, sxx = float(student.ppf(0.975, n - 2)), float(np.sum((x - xm) ** 2))
+    params = (f"a = {pm(fit.slope, q * fit.slope_sd)} {_per(y_unit, t_unit)}; "
+              f"b = {pm(fit.intercept, q * fit.intercept_sd)} {y_unit}")
+    return Model("line", "Gerade", params.strip(), reaction.aicc(n, rss, 3),
+                 lambda t: fit.slope * np.asarray(t, float) + fit.intercept,
+                 lambda t: q * np.sqrt(rss / (n - 2) * (1 / n + (np.asarray(t, float) - xm) ** 2 / sxx)), res)
+
+
+def _per(unit: str, t_unit: str) -> str:
+    return f"{unit}·{t_unit}⁻¹" if unit else f"{t_unit}⁻¹"
+
+
+def models(pts: list[Point], t_unit: str, y_unit: str, y0: float | None = None, yinf: float | None = None,
+           lsw: bool = False) -> tuple[list[Model], dict[str, str]]:
+    """Gerade, 0./1./2. Ordnung, Sättigung aus null und (für Größen) LSW auf dieselben Punkte, ungewichtet auf die
+    Mittelwerte. Die Kinetik rechnet ``reaction.fit_order`` – gleiche Ergebnisse wie die Reaktionsverfolgung. Zweiter
+    Wert: Modelle ohne Fit mit Grund."""
+    # shortcut: Modelle ungewichtet (Unsicherheiten je Punkt nur bei Gruppen), gewichtete Fits, wenn jemand sie braucht
+    t, y = [p.x for p in pts], [p.y for p in pts]
+    out, errors = [], {}
+    names = {"line": "Gerade", "o0": "0. Ordnung", "o1": "1. Ordnung", "o2": "2. Ordnung",
+             "sat": "Sättigung aus null", "lsw": "LSW (d³ gegen t)"}
+
+    def order(key: str, n: int) -> Model:
+        f = reaction.fit_order(t, y, n, y0, yinf, replicates=True)
+        q = f.k_ci[1] - f.k
+        hq = f.half_life_ci[1] - f.half_life
+        tq = q / f.k_se if f.k_se else 0.0
+        parts = [f"{reaction.label(n, None)} = {pm(f.k, q)} {reaction.unit(n, t_unit, None)}",
+                 f"t½ = {pm(f.half_life, hq)} {t_unit}"]
+        for name, v, se in (("y0", f.y0, f.y0_se), ("y∞", f.yinf, f.yinf_se)):
+            parts.append(f"{name} = {pm(v, tq * se)} {y_unit}".strip() if se else f"{name} = {v:.4g} (fest)")
+        return Model(key, names[key], "; ".join(parts), f.aicc, f.curve, f.band, f.residuals,
+                     f.k if n == 1 else None, f.k_se)
+
+    def saturation() -> Model:
+        f = reaction.fit_order(t, y, 2, 0.0, yinf, replicates=True)  # y∞·t/(t½ + t) ist 2. Ordnung mit y0 = 0
+        tq = (f.k_ci[1] - f.k) / f.k_se if f.k_se else 0.0
+        plateau = f"{pm(f.yinf, tq * f.yinf_se)} {y_unit}".strip() if f.yinf_se else f"{f.yinf:.4g} (fest)"
+        params = f"y∞ = {plateau}; t½ = {pm(f.half_life, f.half_life_ci[1] - f.half_life)} {t_unit}"
+        return Model("sat", names["sat"], params, f.aicc, f.curve, f.band, f.residuals)
+
+    def ripening() -> Model:
+        f = reaction.fit_lsw(t, y)
+        unit = _per(f"{y_unit}³", t_unit)
+        params = f"k = {pm(f.k, f.k_half)} {unit}; d0 = {pm(f.d0, f.d0_half)} {y_unit}"
+        return Model("lsw", names["lsw"], params, f.aicc, f.curve, f.band, f.residuals)
+
+    todo = [("line", lambda: _line_model(pts, t_unit, y_unit)), ("o0", lambda: order("o0", 0)),
+            ("o1", lambda: order("o1", 1)), ("o2", lambda: order("o2", 2)), ("sat", saturation)]
+    for key, run in todo + ([("lsw", ripening)] if lsw else []):
+        try:
+            out.append(run())
+        except ValueError as e:
+            errors[names[key]] = str(e)
+    return out, errors
+
+
+def ranking(found: list[Model]) -> dict[str, float] | None:
+    """ΔAICc je Modell; None (keine Rangliste), wenn für ein Modell zu wenige Punkte da sind."""
+    if len(found) < 2 or not all(math.isfinite(m.aicc) for m in found):
+        return None
+    best = min(m.aicc for m in found)
+    return {m.key: m.aicc - best for m in found}
 
 
 def line_values(fit: Line) -> tuple[str, str, str]:

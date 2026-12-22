@@ -4432,3 +4432,57 @@ EN.update({
     'Aminoboran (B-N)': 'aminoborane (B-N)',
     'Triorganoboran/Boran': 'triorganoborane/borane',
 })
+
+# X7 Verläufe auswerten
+EN.update({
+    "Modelle vergleichen": "Compare models",
+    "Modelle": "Models",
+    "Modell": "Model",
+    "Parameter": "Parameters",
+    "Punkte": "Points",
+    "0. Ordnung": "Zero order",
+    "1. Ordnung": "First order",
+    "2. Ordnung": "Second order",
+    "Sättigung aus null": "Saturation from zero",
+    "LSW (d³ gegen t)": "LSW (d³ vs. t)",
+    "Gerade": "Straight line",
+    "fest": "fixed",
+    "Kurve": "Curve",
+    "Anfangswert": "Initial value",
+    "Plateau": "Plateau",
+    "Wert bei t =": "Value at t =",
+    "Wert bei t = {t}": "Value at t = {t}",
+    "Leer: mitangepasst": "Empty: fitted",
+    "Nur innerhalb des Messbereichs": "Within the measured range only",
+    "k an Arrhenius/Eyring": "k to Arrhenius/Eyring",
+    "k 1. Ordnung in s⁻¹ mit Standardfehler und der Temperatur übergeben":
+        "Pass first-order k in s⁻¹ with its standard error and the temperature",
+    "Residuum": "Residual",
+    "Residuen": "Residuals",
+    "Modelle brauchen die Größe Zeit mit Werten je Probe.": "Models need the quantity time with a value per sample.",
+    "t = {t} liegt außerhalb des Messbereichs ({a} bis {b}): kein Wert.":
+        "t = {t} is outside the measured range ({a} to {b}): no value.",
+    "AICc vergleicht nur die angebotenen Modelle; keines gilt damit als richtig. Residuen ansehen.":
+        "AICc only compares the offered models; none is thereby proven correct. Look at the residuals.",
+    "Nur {n} Punkte: Unterschiede im AICc sind wenig belastbar.":
+        "Only {n} points: AICc differences are not very reliable.",
+    "Zu wenige Punkte für AICc ({n}): keine Rangliste.": "Too few points for AICc ({n}): no ranking.",
+    "Modelle ungewichtet auf die Mittelwerte; ± ist das 95-%-Intervall.":
+        "Models fitted unweighted to the means; ± is the 95 % interval.",
+    "Ein guter LSW-Fit beweist keine Ostwald-Reifung; auch Aggregation oder andere Gesetze können passen.":
+        "A good LSW fit does not prove Ostwald ripening; aggregation or other laws may fit too.",
+    "DLS-Größen sind intensitätsgewichtet.": "DLS sizes are intensity-weighted.",
+    "Kein k 1. Ordnung mit bekannter Zeiteinheit (s, min, h, d).":
+        "No first-order k with a known time unit (s, min, h, d).",
+    "Keine Zunahme von d³ mit der Zeit: LSW beschreibt nur Wachstum":
+        "d³ does not increase with time: LSW only describes growth",
+    "Teilchengrößen müssen größer als 0 sein": "Particle sizes must be greater than 0",
+    "Zu wenige Messpunkte: mindestens 4 nötig": "Too few points: at least 4 needed",
+    "d0 aus diesen Daten nicht bestimmbar": "d0 cannot be determined from these data",
+    "u(k) (1/s)": "u(k) (1/s)",
+    "Mit u(k) gewichten": "Weight by u(k)",
+    "Gewichtet nur, wenn jedes k eine Unsicherheit größer 0 hat":
+        "Weighted only if every k has an uncertainty greater than 0",
+    "Geschwindigkeitskonstanten bei mindestens drei Temperaturen. u(k) (Standardfehler) ist freiwillig.":
+        "Rate constants at three or more temperatures. u(k) (standard error) is optional.",
+})

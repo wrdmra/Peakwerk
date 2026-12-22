@@ -18,8 +18,9 @@ Plot = dict  # x, y (Punkte), fx, fy (Gerade), xlabel, ylabel
 STALE = "Achtung: Die Tabelle stammt aus anderen Daten als den jetzt geöffneten – bei Bedarf neu übernehmen."
 
 
-def numbers(text: str, n: int) -> list[list[float]]:
-    """Zahlenzeilen mit mindestens ``n`` Werten aus eingefügtem Text (Tab, ';' oder Leerraum; Dezimalkomma)."""
+def numbers(text: str, n: int, extra: int = 0) -> list[list[float]]:
+    """Zahlenzeilen mit mindestens ``n`` Werten aus eingefügtem Text (Tab, ';' oder Leerraum; Dezimalkomma); bis zu
+    ``extra`` weitere Werte bleiben erhalten."""
     rows = []
     for line in text.splitlines():
         parts = re.split(r"[\t;]+|\s{2,}|\s", line.strip())
@@ -28,13 +29,13 @@ def numbers(text: str, n: int) -> list[list[float]]:
         except ValueError:
             continue  # Kopfzeilen überspringen
         if len(nums) >= n:
-            rows.append(nums[:n])
+            rows.append(nums[:n + extra])
     return rows
 
 
 class TableFitDialog(QtWidgets.QDialog):
-    """``compute(rows, p)`` bekommt die gültigen Zeilen (n, 2) und die Parameter und gibt (Text, Plot) zurück;
-    ``ValueError`` wird als Meldung angezeigt."""
+    """``compute(rows, p)`` bekommt die gültigen Zeilen (n, Spalten) und die Parameter und gibt (Text, Plot) zurück;
+    ``ValueError`` wird als Meldung angezeigt. Spalten ab der dritten sind freiwillig (leer → NaN)."""
 
     def __init__(self, title: str, headers: list[str], params: list[tuple[str, str, QtWidgets.QWidget]],
                  compute: Callable[[np.ndarray, dict], tuple[str, Plot]], hint: str = "",
@@ -47,7 +48,7 @@ class TableFitDialog(QtWidgets.QDialog):
         self.measurement_source = self.source_key = None
         self.origin: str | None = None  # Kennung der Daten, aus denen die Tabelle übernommen wurde (None: von Hand)
         self.hint = hint
-        self.table = QtWidgets.QTableWidget(8, 2)
+        self.table = QtWidgets.QTableWidget(8, len(headers))
         self.headers = list(headers)
         self.table.setHorizontalHeaderLabels(translated_items(self.headers))
         self.table.horizontalHeader().setStretchLastSection(True)
@@ -142,43 +143,45 @@ class TableFitDialog(QtWidgets.QDialog):
         self.table.blockSignals(True)
         self.table.clearContents()
         self.table.setRowCount(max(8, len(rows) + 1))
-        for r, (a, b) in enumerate(rows):
-            self.table.setItem(r, 0, QtWidgets.QTableWidgetItem(f"{a:g}"))
-            self.table.setItem(r, 1, QtWidgets.QTableWidgetItem(f"{b:g}"))
+        for r, row in enumerate(rows):
+            for c, v in enumerate(row):
+                if np.isfinite(v):
+                    self.table.setItem(r, c, QtWidgets.QTableWidgetItem(f"{v:g}"))
         self.table.blockSignals(False)
 
     def paste(self) -> None:
-        rows = numbers(QtWidgets.QApplication.clipboard().text(), 2)
+        rows = numbers(QtWidgets.QApplication.clipboard().text(), 2, self.table.columnCount() - 2)
         if rows:
             self.set_rows(rows)
 
     def values(self) -> np.ndarray:
         out = []
+        n = self.table.columnCount()
         for r in range(self.table.rowCount()):
-            cells = [self.table.item(r, c) for c in (0, 1)]
-            if all(c and c.text().strip() for c in cells):
+            cells = [self.table.item(r, c) for c in range(n)]
+            if all(c and c.text().strip() for c in cells[:2]):
                 try:
-                    out.append([float(c.text().replace(",", ".")) for c in cells])
+                    out.append([float(c.text().replace(",", ".")) if c and c.text().strip() else np.nan for c in cells])
                 except ValueError:
                     pass
-        return np.array(out, float).reshape(-1, 2)
+        return np.array(out, float).reshape(-1, n)
 
     def state(self) -> dict:
         return {"headers": self.headers, "origin": self.origin,
                 "rows": [[self.table.item(r, c).text() if self.table.item(r, c) else ""
-                          for c in (0, 1)] for r in range(self.table.rowCount())],
+                          for c in range(self.table.columnCount())] for r in range(self.table.rowCount())],
                 "params": {k: (w.value() if hasattr(w, "value") else w.isChecked()) for k, w in self.params.items()}}
 
     def restore(self, state: dict) -> None:
         if "headers" in state:
-            self.headers = list(state["headers"])
+            self.headers = list(state["headers"]) + self.headers[len(state["headers"]):]
             self.table.setHorizontalHeaderLabels(translated_items(self.headers))
         if "rows" in state:
             self.table.blockSignals(True)
             self.table.clearContents()
             self.table.setRowCount(max(8, len(state["rows"])))
             for r, row in enumerate(state["rows"]):
-                for c, text in enumerate(row[:2]):
+                for c, text in enumerate(row[:self.table.columnCount()]):
                     if text:
                         self.table.setItem(r, c, QtWidgets.QTableWidgetItem(str(text)))
             self.table.blockSignals(False)
@@ -332,16 +335,29 @@ def _arrh(rows: np.ndarray, p: dict) -> tuple[str, Plot]:
     from . import kinetics
 
     t = rows[:, 0] + (0 if p["kelvin"] else 273.15)
-    a, e = kinetics.arrhenius(t, rows[:, 1]), kinetics.eyring(t, rows[:, 1])
-    txt = (f"<b>Arrhenius:</b> Eₐ = {a.ea_kj:.2f} kJ/mol, ln A = {a.ln_a:.2f} (R² = {a.r2:.4f})<br>"
-           f"<b>Eyring:</b> ΔH‡ = {e.dh_kj:.2f} kJ/mol, ΔS‡ = {e.ds_j:.1f} J/(mol·K), ΔG‡(298 K) = {e.dg_kj:.2f} kJ/mol "
+    k, se = rows[:, 1], rows[:, 2]
+    weighted = bool(p["weighted"])
+    a, e = kinetics.arrhenius(t, k, se if weighted else None), kinetics.eyring(t, k, se if weighted else None)
+    pm = bool(np.isfinite(se).any())  # ohne u(k)-Spalte bleibt die Ausgabe wie bisher
+
+    def num(v: float, half: float, fmt: str) -> str:
+        return f"{v:{fmt}} ± {half:{fmt}}" if pm else f"{v:{fmt}}"
+
+    txt = (f"<b>Arrhenius:</b> Eₐ = {num(a.ea_kj, a.ea_half, '.2f')} kJ/mol, ln A = {num(a.ln_a, a.ln_a_half, '.2f')} "
+           f"(R² = {a.r2:.4f})<br><b>Eyring:</b> ΔH‡ = {num(e.dh_kj, e.dh_half, '.2f')} kJ/mol, "
+           f"ΔS‡ = {num(e.ds_j, e.ds_half, '.1f')} J/(mol·K), ΔG‡(298 K) = {num(e.dg_kj, e.dg_half, '.2f')} kJ/mol "
            f"(R² = {e.r2:.4f}); k in s⁻¹ vorausgesetzt")
+    if pm:
+        txt += "<br>± 95 %; " + ("gewichtet mit (k/u(k))²" if weighted else "ungewichtet")
     x = 1000 / t
     fx = np.array([x.min(), x.max()])
-    return txt, dict(x=x, y=np.log(rows[:, 1]), fx=fx, fy=a.ln_a - a.ea_kj * 1000 / kinetics.R * fx / 1000,
+    return txt, dict(x=x, y=np.log(k), fx=fx, fy=a.ln_a - a.ea_kj * 1000 / kinetics.R * fx / 1000,
                      xlabel="1000 / T (K⁻¹)", ylabel="ln k")
 
 
 def arrhenius_dialog(parent=None) -> TableFitDialog:
-    return TableFitDialog("Arrhenius und Eyring", ["T", "k (1/s)"], [("kelvin", "T in Kelvin (sonst °C)", QtWidgets.QCheckBox())],
-                          _arrh, "Geschwindigkeitskonstanten bei mindestens drei Temperaturen.", parent)
+    return TableFitDialog("Arrhenius und Eyring", ["T", "k (1/s)", "u(k) (1/s)"],
+                          [("kelvin", "T in Kelvin (sonst °C)", QtWidgets.QCheckBox()),
+                           ("weighted", "Mit u(k) gewichten", QtWidgets.QCheckBox())],
+                          _arrh, "Geschwindigkeitskonstanten bei mindestens drei Temperaturen. u(k) (Standardfehler) "
+                          "ist freiwillig.", parent)
