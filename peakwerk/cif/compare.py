@@ -65,8 +65,6 @@ def _symmetry(loops):
 
 
 def _atoms(d, loops):
-    # SHELX gewichtet die SOF auf Speziallagen mit der relativen Multiplizität.
-    ops = core.symops(loops) if d.get("source_format") == "shelx" else []
     by_name = defaultdict(list)
     lp = core._loop(loops, "_atom_site_label")
     unknown = {name for name, value in zip(lp.get("_atom_site_label", []), lp.get("_atom_site_occupancy", []))
@@ -74,13 +72,6 @@ def _atoms(d, loops):
     for label, element, xyz, occ, _, part in core._sites(loops):
         if label in unknown:
             occ = None
-        elif len(ops) > 1:
-            stabilizer = 0
-            for rotation, translation in ops:
-                shift = rotation @ xyz + translation - xyz
-                if np.max(np.abs(shift - np.rint(shift))) < 1e-5:
-                    stabilizer += 1
-            occ *= max(1, stabilizer)
         by_name[label.casefold()].append((label, element, xyz, occ, part))
     return by_name
 

@@ -170,7 +170,7 @@ class PlView(QtWidgets.QWidget, BaselineMixin):
             return
         self.reset_baseline()
         self.path = path
-        self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.x.min():.0f}–{self.x.max():.0f} nm, {len(self.x)} Punkte"))
+        self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.x.min():.0f}–{self.x.max():.0f} nm, {len(self.x)} Punkte") + ui.column_note(path))
         self.analyse()
         self.vb.autoRange()
 

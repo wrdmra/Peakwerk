@@ -1971,3 +1971,35 @@ EN.update({
 })
 
 EN.update({k: k for k in ("<b>{0}</b> – {1}<br>F2 {2}, F1 {3}, {4} MHz, {5}, {6}<br>{7}: {8}{9}",)})  # Teile sind schon übersetzt
+EN.update({
+    'Nur umgerechnete Verteilung ({x}) in der Datei: keine Intensitätsverteilung, kein Z-Average, kein PDI. Messbedingungen sind Vorgabewerte, bitte prüfen.':
+        'File contains only a converted distribution ({x}): no intensity distribution, no Z-average, no PDI. Measurement conditions are defaults, please check.',
+    'Fehlerbalken: Standardabweichung aus der Datei': 'Error bars: standard deviation from the file',
+})
+
+EN.update({
+    'Spektrum der Datei, das ausgewertet wird': 'Spectrum of the file that is evaluated',
+    'Weitere Spektren derselben Datei zum Vergleich einblenden': 'Show further spectra of the same file for comparison',
+    'Spektrum {a} ({b} in der Datei)': 'Spectrum {a} ({b} in the file)',
+    'Extinktion über {a}: Detektor gesättigt, Werte dort und ε nicht verlässlich (verdünnen oder kürzere Küvette).':
+        'Absorbance above {a}: detector saturated, values there and ε are not reliable (dilute or use a shorter cuvette).',
+    'Spektrum': 'Spectrum',
+    'Überlagern': 'Overlay',
+})
+
+EN.update({
+    'Achtung: {n} Zahlenspalten in der Datei, gelesen wurden nur die ersten beiden.':
+        'Note: {n} numeric columns in the file, only the first two were read.',
+})
+
+EN.update({
+    'Randpunkte mit exakt 0 (Geräteartefakt) verworfen': 'Edge points with exactly 0 (instrument artefact) removed',
+})
+
+EN.update({
+    'J-moduliert: C und CH2 zeigen nach {a} (wie das Lösungsmittel), CH und CH3 nach {b}.':
+        'J-modulated: C and CH2 point {a} (like the solvent), CH and CH3 point {b}.',
+    'J-moduliert: kein Lösungsmittelsignal, die Vorzeichen (CH/CH3 gegen CH2/C) sind nicht zugeordnet.':
+        'J-modulated: no solvent signal, the signs (CH/CH3 vs. CH2/C) are not assigned.',
+    'oben': 'up', 'unten': 'down',
+})

@@ -139,7 +139,7 @@ class DecayView(QtWidgets.QWidget):
             self.unit.setCurrentText("ns")
             self.unit.blockSignals(False)
         self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{len(self.t)} Kanäle, {self.t[0]:g}–{self.t[-1]:g}, "
-                          f"max. {self.y.max():.0f} Counts"))
+                          f"max. {self.y.max():.0f} Counts") + ui.column_note(path))
         self.curve.setData(self.t, np.maximum(self.y, 1))
         self.region.show()
         k = int(np.argmax(self.y))

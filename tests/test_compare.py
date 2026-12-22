@@ -67,7 +67,7 @@ def test_shelx_special_position_and_counts(tmp_path):
     assert not result.atoms
     assert a[0]["_refine_ls_number_parameters"] == "10"
     assert a[0]["_refine_ls_number_restraints"] == "0"
-    assert core._sites(a[1])[0][3] == .5
+    assert core._sites(a[1])[0][3] == 1  # Leser liefert die chemische Besetzung (sof 0,5 × Lagesymmetrie 2)
 
 
 def test_duplicate_labels_and_missing_model():

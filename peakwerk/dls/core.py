@@ -21,6 +21,7 @@ class Data:
     dist: dict[str, np.ndarray] = field(default_factory=dict)  # Anteil in % je Gewichtung (Schlüssel aus BASES)
     tau: np.ndarray | None = None  # Verzögerungszeit in s
     g2: np.ndarray | None = None  # normierte Intensitätskorrelation g2(τ), Grundlinie 1
+    std: dict[str, np.ndarray] = field(default_factory=dict)  # Standardabweichung zu ``dist`` (%), falls in der Datei
 
 
 @dataclass(frozen=True)
@@ -124,6 +125,59 @@ def _rowwise(lines: list[str], row: int, name: str) -> tuple[np.ndarray, list[st
     return a, list(groups)
 
 
+def _block_head(lines: list[str]) -> list[int]:
+    """Startspalten der Blöcke „Size | Mean | Std Dev“ (zweite Kopfzeile „d.nm | Number % | …“), sonst []."""
+    if len(lines) < 2:
+        return []
+    head, unit = ([c.strip().lower() for c in ln.split("\t")] for ln in lines[:2])
+    return [j for j, h in enumerate(head) if h == "size" and j < len(unit) and unit[j] == "d.nm"
+            and head[j + 1:j + 2] == ["mean"]]
+
+
+def _blocks(lines: list[str], name: str) -> Data | None:
+    """Tabellenexport des Zetasizers: eine Verteilung auf mehrere nebeneinanderstehende Spaltenblöcke verteilt."""
+    starts = _block_head(lines)
+    if not starts:
+        return None
+    head, unit = (ln.split("\t") for ln in lines[:2])
+    got: dict[str, list[tuple[float, float, float]]] = {}
+    for j in starts:
+        basis = _role(unit[j + 1]) if j + 1 < len(unit) else None
+        if basis not in BASES:
+            raise ValueError(f"{name}: Art der Verteilung (Number/Volume/Intensity) nicht erkannt")
+        has_std = head[j + 2:j + 3] and head[j + 2].strip().lower() == "std dev"
+        for ln in lines[2:]:
+            c = ln.split("\t") + [""] * (j + 3)
+            d, p = _num(c[j], True), _num(c[j + 1], True)
+            if np.isfinite(d) and d > 0 and np.isfinite(p):
+                got.setdefault(basis, []).append((d, p, _num(c[j + 2], True) if has_std else np.nan))
+    out = Data()
+    for basis, rows in got.items():
+        a = np.array(sorted(rows))
+        if len(out.d) and not np.array_equal(out.d, a[:, 0]):
+            raise ValueError(f"{name}: Verteilungen mit verschiedenen Größenklassen")
+        total = a[:, 1].sum()
+        if total > 0:
+            out.d = a[:, 0]
+            out.dist[basis] = 100 * a[:, 1] / total
+            if np.isfinite(a[:, 2]).all():
+                out.std[basis] = 100 * a[:, 2] / total
+    if not out.dist:
+        raise ValueError(f"{name}: Größenklassen ohne Anteile")
+    return out
+
+
+def sniff(path: Path) -> bool:
+    """True nur für den Blockexport des Zetasizers (eindeutige Kopfzeilen); wirft nie."""
+    try:
+        if Path(path).suffix.lower() not in (".txt", ".csv"):
+            return False
+        with open(path, encoding="utf-8-sig", errors="replace") as f:
+            return bool(_block_head([f.readline().rstrip("\n"), f.readline().rstrip("\n")]))
+    except OSError:
+        return False
+
+
 def load(path: str | Path, row: int = 0) -> Data:
     """Liest einen CSV/TXT-Export der Größenverteilung und/oder der Korrelationsfunktion.
 
@@ -136,6 +190,8 @@ def load(path: str | Path, row: int = 0) -> Data:
     erkannt, nicht nach fester Liste); mit echter Gerätedatei prüfen.
     """
     lines = [ln for ln in Path(path).read_text(encoding="utf-8-sig", errors="replace").splitlines() if ln.strip()]
+    if blocks := _blocks(lines, Path(path).name):
+        return blocks
     rw = _rowwise(lines, row, Path(path).name)
     if rw:
         a, head = rw
@@ -149,6 +205,9 @@ def load(path: str | Path, row: int = 0) -> Data:
         comma = sep != ","  # Dezimalkomma nur, wenn das Komma nicht trennt
         i0 = lines.index(first)
         head = lines[i0 - 1].split(sep) if i0 else []
+        if not head and len(data_lines) > 500:  # shortcut: DLS-Geräte liefern höchstens wenige hundert Klassen
+            raise ValueError(f"{Path(path).name}: ohne Kopfzeile und mit so vielen Punkten keine Größenverteilung "
+                             "(sieht nach einem Spektrum aus)")
         rows = [[_num(c, comma) for c in ln.split(sep)] for ln in lines[i0:]]
         width = max(len(r) for r in rows)
         a = np.array([r + [np.nan] * (width - len(r)) for r in rows])

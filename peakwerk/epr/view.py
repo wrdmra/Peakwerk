@@ -100,7 +100,7 @@ class EprView(QtWidgets.QWidget):
         elif self.nu.value() == self._nu_file:  # stammt aus der vorigen Datei: g wäre unbemerkt falsch
             note = "<br>" + tr("Keine Mikrowellenfrequenz in der Datei: Der Wert stammt aus der vorigen Messung, bitte prüfen.")
         self.path = path
-        self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.b.min():.1f}–{self.b.max():.1f} mT, {len(self.b)} Punkte") + note)
+        self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.b.min():.1f}–{self.b.max():.1f} mT, {len(self.b)} Punkte") + note + ui.column_note(path))
         self.curve.setData(self.b, self.y)
         self.analyse()
         self.vb.autoRange(padding=0.08)

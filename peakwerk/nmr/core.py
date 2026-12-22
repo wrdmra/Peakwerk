@@ -120,6 +120,8 @@ def solvent_key(name: str | None) -> str | None:
     return k if k in SOLVENTS else None
 
 
+EDITED = ("dept", "apt", "jmod")  # Pulsprogramme mit vorzeichenbehafteten Signalen
+
 # Pulsprogramme mit Wasserunterdrückung: Vorsättigung (zgpr, zgcppr, noesypr1d …), Excitation Sculpting (zgesgp),
 # WATERGATE (p3919gp, zggpw5), WET
 _SUPPRESS = re.compile(r"pr|esgp|w5|3919|wet", re.I)
@@ -190,7 +192,26 @@ class Spectrum:
         y[sl] -= baseline_poly(y[sl], order)
         self.real = y
 
+    def use_topspin_phase(self) -> bool:
+        """Phase aus TopSpin (PHC0/PHC1 in pdata/1/procs) auf das neu transformierte Spektrum anwenden."""
+        tp = topspin_phase(self.path)
+        if not tp:
+            return False
+        # TopSpin dreht mit entgegengesetztem Vorzeichen: exp(−i(PHC0 + PHC1·i/n))
+        self.ph1 = -tp[1]
+        self.ph0 = (-tp[0] - tp[1] * self.pivot / len(self.complex_data)) % 360
+        self.update()
+        return True
+
     def autophase(self) -> None:
+        if self.pulprog.lower().startswith(EDITED):
+            # ACME bestraft negative Signale und würde das Vorzeichen (CH/CH3 gegen CH2/C) zerstören.
+            if not self.from_fid:  # pdata ist schon in TopSpin gephast
+                self.ph0 = self.ph1 = 0.0
+                return self.update()
+            if self.use_topspin_phase():
+                return
+            # shortcut: ohne TopSpin-Phase (auch JEOL/Varian) weiter ACME; dort von Hand nachphasen
         try:
             p0, p1 = acme(self.complex_data.real, self.complex_data.imag)
         except Exception:  # Rauschen allein lässt sich nicht phasen
@@ -484,7 +505,10 @@ def _transform(fid: np.ndarray, sw: float, nucleus: str, proc: dict, lb: float |
 
 
 def _phased(spec: Spectrum) -> Spectrum:
-    spec.autophase()
+    # Eine in TopSpin eingestellte Phase ist verlässlicher als die automatische: ACME liefert bei ¹H mit großer
+    # Dynamik teils dispersive Linien (gegen echte Datensätze geprüft).
+    if not spec.use_topspin_phase():
+        spec.autophase()
     spec.baseline = True
     spec.update()
     return spec
@@ -637,6 +661,34 @@ class Peak:
     height: float
 
 
+def topspin_phase(path: Path) -> tuple[float, float] | None:
+    """(PHC0, PHC1) aus pdata/1/procs, wenn dort gephast wurde; sonst None. Nur bei Geräten mit GRPDLY in acqus: bei
+    älteren (DSPFVS < 14, Filterkorrektur aus Tabelle) passt die TopSpin-Phase nicht zur hiesigen Transformation."""
+    import nmrglue as ng
+    f, acq = Path(path) / "pdata" / "1" / "procs", Path(path) / "acqus"
+    if not f.is_file() or not acq.is_file() or float(ng.bruker.read_jcamp(str(acq)).get("GRPDLY", -1)) <= 0:
+        return None
+    pr = ng.bruker.read_jcamp(str(f))
+    p0, p1 = float(pr.get("PHC0", 0)), float(pr.get("PHC1", 0))
+    return (p0, p1) if p0 or p1 else None
+
+
+def jmod_sign(spec: Spectrum) -> int | None:
+    """Bei J-modulierten Spektren (jmod, APT) das Vorzeichen der Klasse C/CH2: Die Richtung hängt von der Phase ab,
+    das deuterierte Lösungsmittel (keine ¹H-Kopplung) zeigt aber immer in dieselbe Richtung wie quartäre C.
+    None, wenn kein jmod/APT, kein 13C oder kein Lösungsmittelsignal erkennbar ist."""
+    key = solvent_key(spec.solvent)
+    if spec.nucleus != "13C" or not spec.pulprog.lower().startswith(("jmod", "apt")) or key is None \
+            or not SOLVENTS[key].get("13C"):
+        return None
+    target = SOLVENTS[key]["13C"][0]
+    y = spec.real[spec.window(target - 1.5, target + 1.5)]
+    if not len(y):
+        return None
+    v = float(y[np.argmax(np.abs(y))])
+    return int(np.sign(v)) if abs(v) > 8 * spec.noise() else None
+
+
 PEAK_SIGNS = ["positiv", "negativ", "beide"]  # Index = TopSpin-PSIGN
 
 
@@ -644,7 +696,7 @@ def default_psign(spec: Spectrum) -> int:
     """PSIGN aus procs; DEPT/APT/JMOD haben negative Signale, dort ohne Vorgabe beide."""
     if "PSIGN" in spec.proc and spec.proc["PSIGN"]:
         return int(spec.proc["PSIGN"])
-    return 2 if spec.pulprog.lower().startswith(("dept", "apt", "jmod")) else 0
+    return 2 if spec.pulprog.lower().startswith(EDITED) else 0
 
 
 def pick_peaks(spec: Spectrum, lo: float | None = None, hi: float | None = None, snr: float = 8.0,
@@ -1055,7 +1107,7 @@ def report(spec: Spectrum, mults: list[Multiplet]) -> str:
 
 
 def _nuc(n: str) -> str:
-    return {"1H": "¹H", "13C": "¹³C", "19F": "¹⁹F", "31P": "³¹P"}.get(n, n)
+    return {"1H": "¹H", "13C": "¹³C", "19F": "¹⁹F", "31P": "³¹P", "15N": "¹⁵N", "29Si": "²⁹Si", "77Se": "⁷⁷Se"}.get(n, n)
 
 
 # ---------------------------------------------------------------- automatische Komplettanalyse
@@ -1330,6 +1382,6 @@ def peak_report(spec: Spectrum, peaks: list[Peak]) -> str:
             merged[-1].append(x)
         else:
             merged.append([x])
-    digits = 1 if spec.nucleus == "13C" else 2
+    digits = 1 if spec.nucleus in ("13C", "77Se") else 2
     vals = ", ".join(f"{float(np.mean(g)):.{digits}f}" for g in merged)
     return f"{_nuc(spec.nucleus)} NMR ({spec.mhz:.0f} MHz, {spec.solvent or '?'}) δ {vals}."
