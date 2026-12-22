@@ -365,9 +365,9 @@ def test_dsc_segment_und_uebergang_je_probe(tmp_path, window):
 
     view.list.setCurrentRow(1)
     box = view.choice_boxes["pick"]
-    assert box.count() == 4  # Vorgabe und die drei Ereignisse des Reiters (Endo, Scheinexo dazwischen, Endo)
-    box.setCurrentIndex(3)
-    box.activated.emit(3)
+    assert box.count() == 3  # Vorgabe und die zwei Endotherme des Reiters
+    box.setCurrentIndex(2)
+    box.activated.emit(2)
     assert [float(v) for v in _spalte(view, "Peak / °C")] == pytest.approx([100, 200], abs=1)
     view.choice_boxes["segment"].setCurrentIndex(2)
     view.choice_boxes["segment"].activated.emit(2)  # 2. Lauf, Wahl des Übergangs gilt neu
