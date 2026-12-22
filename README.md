@@ -142,6 +142,8 @@ Transmission/Absorption, cm⁻¹/µm; DLS: Kurve, Histogramm mit angepasster Kur
 
 **Menü → Probe → Nanopartikel-Blatt:** DLS-Größe, Tauc-Kante, Emission, Quantenausbeute und IR-Banden vor/nach dem Ligandenaustausch einer Probe auf einer Seite (aus den Reitern übernommen oder Datei), Export als PDF und CSV.
 Kerndurchmesser nur für CdSe, CdS, CdTe (Yu et al. 2003) und PbS (Moreels et al. 2009) aus dem ersten Exzitonenmaximum, nur im belegten Bereich.
+Dazu TEM-Durchmesserliste (Einfügen/CSV, ImageJ-Fläche → d) mit Histogramm, PXRD-Scherrer-Größe, Ligandenanteil und Belegungsdichte aus der TGA und
+Teilchenkonzentration (nur CdSe, CdS, CdTe nach Yu 2003). Fluoreszenzstandards im NIR: IR-125, IR-140 (Ethanol) und IR-26 (umstritten: 0,048–0,5 %).
 
 **Wiederholmessungen:** Dateien einer Probe gruppieren (Vorschlag aus dem Namen, nur nach Bestätigung). Kennwerte je Messung,
 dann Mittelwert ± Standardabweichung (n−1) mit n; Mittelkurve ± SD im gemeinsamen Bereich (DLS über die Summenkurve neu

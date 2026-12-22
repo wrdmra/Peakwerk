@@ -646,3 +646,16 @@ acht stärksten je Spektrum beschränkt.
   (Bohren und Huffman 1983, nicht nachgeschlagen); Lösungsmittellinien nach McCreery (Raman-Shift-Standards), Bereiche nach Socrates
   (nicht nachgeschlagen).
 
+## W7 Nanopartikel vertiefen (22. Dezember 2026)
+
+- TEM: Freedman-Diaconis h = 2·IQR·n^(-1/3); Kurve aus Mittelwert/SD (bzw. von ln d). DLS nur Anzahl gegen Anzahl.
+- Scherrer: FWHM 1° bei 2θ = 38°, K = 0,9, Cu Kα → 8,40 nm (von Hand).
+- Belegungsdichte σ = w/(1−w)·ρ·d·N_A/(6·M): CdSe 3 nm, ρ = 5,81 g/cm³, 20 % Ölsäure → 1,548 nm⁻² (von Hand, gegen Rechnung über
+  die Teilchenmasse). Aus TEM-Liste d₃₂ = Σd³/Σd². Unsicherheit aus u(Anteil) (Vorgabe 1 %-Punkt, Annahme), u(ρ), u(d).
+- Konzentration: Yu, Qu, Guo, Peng, Chem. Mater. 2003, 15, 2854, Gl. 5–8 (Original als PDF gelesen): ε = 5857 D^2,65 (CdSe),
+  21536 D^2,3 (CdS), 10043 D^2,12 (CdTe); A = Am·HWHM/K mit K = 14, 11, 18 nm. Ein publiziertes Zahlenbeispiel enthält die
+  Arbeit nicht; Test gegen die Formeln. Einwand für CdSe: Jasieniak et al., eigene Kalibrierung (J. Phys. Chem. C 2009, 113,
+  19468; nur Zusammenfassung). PbS und Ag₂S: kein Wert. Korrigenda zu Yu nicht geprüft.
+- NIR-Standards (nur Zusammenfassungen eingesehen, Anregungswellenlängen nicht geprüft): IR-125 0,132 und IR-140 0,167 in
+  Ethanol (Rurack, Spieles 2011); IR-26 in 1,2-Dichlorethan 0,048 % (Semonin 2010) gegen 0,11 % (Hatami 2015) und bis 0,5 %.
+- Dichten (Volumenkristall, englische Wikipedia): CdSe 5,81, CdS 4,826, CdTe 5,85, PbS 7,60, Ag₂S 7,234 g/cm³.

@@ -100,7 +100,7 @@ class PlView(QtWidgets.QWidget, CorrectionMixin):
 
         self.standard = KeyComboBox()
         self.standard.addItems(["– keine –"] + [f"{s.name} ({s.solvent}), Φ = {s.phi}" for s in core.STANDARDS])
-        self.phi_ref = QtWidgets.QDoubleSpinBox(decimals=3, minimum=0, maximum=1, singleStep=0.01, value=0)
+        self.phi_ref = QtWidgets.QDoubleSpinBox(decimals=5, minimum=0, maximum=1, singleStep=0.01, value=0)
         self.n_ref = QtWidgets.QDoubleSpinBox(decimals=3, minimum=1.0, maximum=2.0, singleStep=0.001, value=1.333)
         self.a_ref = QtWidgets.QDoubleSpinBox(decimals=4, minimum=0, maximum=3, singleStep=0.01, value=0)
         self.f_ref = QtWidgets.QDoubleSpinBox(decimals=1, minimum=0, maximum=1e15, value=0)
@@ -230,6 +230,7 @@ class PlView(QtWidgets.QWidget, CorrectionMixin):
             self.n.setValue(core.REFRACTIVE[name])
 
     def _standard(self, i: int) -> None:
+        self.standard.setToolTip(tr(core.STANDARDS[i - 1].note) if i > 0 else "")
         if i > 0:
             s = core.STANDARDS[i - 1]
             self.phi_ref.setValue(s.phi)
