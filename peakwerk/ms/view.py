@@ -481,12 +481,14 @@ class MsView(QtWidgets.QWidget):
                 self.result.setText("")
                 self.metrics.set([])
                 self.sticks.setOpts(x=[], height=[])
+                self.iso_t.setRowCount(0)
                 return
             name = self.adduct.currentText()
             calc = core.mz(f, name)
         except (ValueError, KeyError) as e:
             self.result.setText(tr(f"<span style='color:#c0392b'>{e}</span>"))
             self.metrics.set([])
+            self.iso_t.setRowCount(0)
             return
         found = self._found()
         txt = f"M = {core.hill(f)}, {core.mass(f):.4f} (DBE {core.dbe(f):g})<br>{name}: <b>{calc:.4f}</b>"

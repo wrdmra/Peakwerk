@@ -343,7 +343,8 @@ class Nmr2DPanel:
                 self.redraw()
 
         restore(after)
-        self.undo_stack.push(lambda: restore(after), lambda: restore(before), field)
+        self.undo_stack.push(lambda: restore(after), lambda: restore(before),
+                             {"peaks": "Kreuzsignale", "regions": "2D-Integrale"}.get(field, field))
 
     def _goto(self, row: int, _col: int) -> None:
         p = self.ds.peaks[row]

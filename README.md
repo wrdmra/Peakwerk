@@ -246,6 +246,10 @@ Die Kopie enthält vollständige Bruker-Experimentordner samt Metadaten und weit
 Vor der Weitergabe den Inhalt prüfen. Die aktive Auswertung bleibt beim Kopieren geöffnet.
 Nach dem Hinzufügen externer Messungen für die Weitergabe eine neue Projektkopie erstellen.
 
+## Rückgängig (Strg+Z, Wiederholen Strg+Y)
+Gilt in jedem Reiter sowie in Vergleich, Messreihe und Nanopartikel-Blatt, je Bereich eigene Schritte; das Menü „Bearbeiten“
+nennt den nächsten. In Textfeldern gehört Strg+Z dem Text. Laden leert die Schritte des Reiters; Dateien bleiben unberührt.
+
 ## Aufbau des Fensters
 
 - **Seitenleiste:** die Methoden, nach Gruppen geordnet (Struktur, Optik, Trennung & Thermik, Festkörper,

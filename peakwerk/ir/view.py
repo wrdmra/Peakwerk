@@ -275,7 +275,7 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
         (w.open_path if hasattr(w, "open_path") else self.open_path)(f)
 
     def _clear_analysis(self) -> None:
-        self.undo_stack.clear()
+        self.undo_stack.invalidate()
         self.res = None
         self.peaks.setRowCount(0)
         self.groups.setRowCount(0)
@@ -813,6 +813,8 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
             if self.path and ref:
                 self.set_reference(ref)
         ui.set_by_user(self, state.get("axes_by_user", False))
+        if self.path and self.res is None:
+            self.redraw()  # Achsen wurden ohne Signal gesetzt
         self.undo_stack.clear()
 
     def _render_analysis(self):

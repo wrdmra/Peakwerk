@@ -13,7 +13,7 @@ from pathlib import Path
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from . import __version__, characterisation, crosscheck, display, i18n, probe, series, session, style, tabelle
+from . import __version__, characterisation, crosscheck, display, history, i18n, probe, series, session, style, tabelle
 from . import ui
 from .migration import migrate_from_aprogram
 from .ui import row as ui_row
@@ -233,6 +233,11 @@ class MainWindow(QtWidgets.QMainWindow):
         m.addAction("Auswertung speichern unter …", self.save_as, QtGui.QKeySequence("Ctrl+Shift+S"))
         m.addAction("Projekt mit Messdaten kopieren …", self.export_project)
         m.addSeparator()
+        be = m.addMenu("Bearbeiten")
+        self.undo_action = be.addAction("Rückgängig", lambda: self.history.step(), QtGui.QKeySequence("Ctrl+Z"))
+        self.redo_action = be.addAction("Wiederholen", lambda: self.history.step(redo=True))
+        self.redo_action.setShortcuts([QtGui.QKeySequence("Ctrl+Y"), QtGui.QKeySequence("Ctrl+Shift+Z")])
+        be.aboutToShow.connect(self._edit_menu)
         e = m.addMenu("Exportieren")
         e.addAction("Spektrum als Bild exportieren …", self.export_image, QtGui.QKeySequence("Ctrl+E"))
         e.addAction("1D-Spektrum als JCAMP-DX exportieren …", self.export_jcamp)
@@ -304,7 +309,7 @@ class MainWindow(QtWidgets.QMainWindow):
         m.addSeparator()
         m.addAction("Beenden", self.close, QtGui.QKeySequence.StandardKey.Quit)
         # Kürzel ohne Menüleiste (Dateilisten wie „Zuletzt geöffnet“ haben keine)
-        self.addActions([a for menu in (m, o, e, b, pr, wz, an, hi) for a in menu.actions() if not a.menu()])
+        self.addActions([a for menu in (m, o, be, e, b, pr, wz, an, hi) for a in menu.actions() if not a.menu()])
         order = [self.nav.item(r) for r in range(self.nav.count())
                  if self.nav.item(r).data(QtCore.Qt.ItemDataRole.UserRole) >= 0]
         for k, it in enumerate(order[:9], 1):  # Strg+1 … 9: Methoden in der Reihenfolge der Seitenleiste
@@ -320,12 +325,26 @@ class MainWindow(QtWidgets.QMainWindow):
         self.blatt: dict = {}  # Nanopartikel-Blatt: Quellen und Auswahl, Teil der Sitzung
         self._blatt_dialog = None
         self._temp_noted = False
+        self.history = history.History(self)  # Rückgängig je Reiter und Fenster
         self._saved = self._state()  # leeres Fenster gilt als unverändert
         self._backup: Path | None = None
         self._backup_lock = None
         self._backup_state = None
         # Ablegen über allen Teilfenstern; erst nach dem Aufbau, sonst laufen ~190 000 Aufbau-Ereignisse durch Python
         QtWidgets.QApplication.instance().installEventFilter(self)
+
+    def _edit_menu(self) -> None:
+        """Menüeintrag nennt, was zurückgenommen wird."""
+        self.history.commit()
+        for action, redo, word in ((self.undo_action, False, tr("Rückgängig")), (self.redo_action, True, tr("Wiederholen"))):
+            stack = self.history.stack(redo=redo)
+            text = stack.redo_text if redo else stack.undo_text
+            action.setText(f"{word}: {tr(text)}" if text else word)
+
+    def _undo_keys(self, dialog, scope: str) -> None:
+        """Strg+Z/Strg+Y in eigenen Fenstern (Vergleich, Messreihe, Blatt)."""
+        for key, redo in (("Ctrl+Z", False), ("Ctrl+Y", True), ("Ctrl+Shift+Z", True)):
+            QtGui.QShortcut(QtGui.QKeySequence(key), dialog, activated=lambda redo=redo: self.history.step(redo, scope))
 
     def _connect_views(self) -> None:
         self._uniform_plots()
@@ -416,6 +435,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.tabs.addTab(v, tr(v.title))
             self.tabs.setCurrentIndex(index)
         self._sync_nav(self.tabs.currentIndex())
+        self.history.reset()  # neue Reiter, leere Stapel
 
     def _frame(self) -> QtWidgets.QWidget:
         """Seitenleiste mit den Methoden links, rechts Kopfzeile (Titel, Aktionen) über der aktiven Methode."""
@@ -755,6 +775,7 @@ class MainWindow(QtWidgets.QMainWindow):
             QtWidgets.QApplication.restoreOverrideCursor()
         if self.vergleich:
             self._compare_window().show()
+        self.history.rebase()  # Öffnen ist kein Rückgängig-Schritt
         self._clear_backup()
         self.session_path = None if errors or recovery or example else p  # nie in den Beispielordner speichern
         self._saved = None if recovery else self._state()
@@ -1437,6 +1458,7 @@ class MainWindow(QtWidgets.QMainWindow):
         from .series_view import SeriesDialog
 
         self._series = SeriesDialog(self)
+        self._undo_keys(self._series, "series")
         self._series.show()
         return self._series
 
@@ -1586,6 +1608,9 @@ class MainWindow(QtWidgets.QMainWindow):
     def eventFilter(self, obj, e):  # noqa: N802
         """Dateien und Ordner überall im Fenster annehmen – auch über dem Spektrum, das Ablagen sonst abfängt.
         Text (z. B. Literaturdaten ins Textfeld) wird normal weitergereicht."""
+        history_ = getattr(self, "history", None)
+        if history_ and history_.watch(obj, e):
+            return True
         t = e.type()
         if t in (QtCore.QEvent.Type.DragEnter, QtCore.QEvent.Type.DragMove, QtCore.QEvent.Type.Drop):
             paths = self._dropped(e.mimeData())
@@ -1665,6 +1690,7 @@ class MainWindow(QtWidgets.QMainWindow):
             from .vergleich_view import CompareDialog
 
             self._vergleich_dialog = CompareDialog(self)
+            self._undo_keys(self._vergleich_dialog, "vergleich")
         return self._vergleich_dialog
 
     def compare(self, method: str, paths: list[Path]) -> None:
@@ -1701,6 +1727,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
             self._blatt_dialog = SheetDialog(self)
             i18n.translate_tree(self._blatt_dialog)
+            self._undo_keys(self._blatt_dialog, "blatt")
         self._blatt_dialog.show()
         self._blatt_dialog.raise_()
 

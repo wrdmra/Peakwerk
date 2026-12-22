@@ -528,18 +528,24 @@ class ChromView(QtWidgets.QWidget):
             w.blockSignals(False)
         for w, k in ((self.normalize, "normalize"), (self.offset, "offset")):
             w.setChecked(s.get(k, False))
-        while self.overlays:
-            self.overlay_list.setCurrentRow(0)
-            self.remove_overlay()
-        self.channel.blockSignals(True)  # open_path behält die gespeicherte Spalte über ihren Namen
-        self.channel.clear()
-        if s.get("channel"):
-            self.channel.addItem(s["channel"])
-        self.channel.blockSignals(False)
-        if path:
-            self.open_path(path)
-        for o in s.get("overlays") or []:
-            if o.get("path"):
+        overlays = [o for o in s.get("overlays") or [] if o.get("path")]
+        if path is not None and path == self.path and [str(o["path"]) for o in self.overlays] == [o["path"] for o in overlays]:
+            self.channel.setCurrentText(s.get("channel") or "")  # Rückgängig: Dateien sind schon gelesen
+            for i, o in enumerate(overlays):
+                self.overlay_list.item(i).setCheckState(QtCore.Qt.CheckState.Checked if o.get("visible", True)
+                                                        else QtCore.Qt.CheckState.Unchecked)
+        else:
+            while self.overlays:
+                self.overlay_list.setCurrentRow(0)
+                self.remove_overlay()
+            self.channel.blockSignals(True)  # open_path behält die gespeicherte Spalte über ihren Namen
+            self.channel.clear()
+            if s.get("channel"):
+                self.channel.addItem(s["channel"])
+            self.channel.blockSignals(False)
+            if path:
+                self.open_path(path)
+            for o in overlays:
                 self.add_overlay(Path(o["path"]), o.get("visible", True), o.get("channel"), quiet=True)
         for combo, key in ((self.x_axis, "x_axis"), (self.y_axis, "y_axis")):
             combo.setCurrentIndex(max(0, combo.findData(s.get(key))))

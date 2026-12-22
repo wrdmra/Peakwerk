@@ -290,7 +290,7 @@ class PlView(QtWidgets.QWidget, CorrectionMixin):
         if main is not None and correction != old:
             self.x, self.y = main
             self._raw, self._baseline_raw = None, None
-            self.baseline_undo.clear()  # Schritte davor gehören zu den unkorrigierten Werten
+            self.baseline_undo.invalidate()  # Schritte davor gehören zu den unkorrigierten Werten
             if self.calc:
                 self.recompute()
             elif self.baseline_config:

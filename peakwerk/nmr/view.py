@@ -1508,8 +1508,8 @@ class NmrView(QtWidgets.QWidget):
         self.window().statusBar().showMessage(
             tr(f"Referenz um {d:+.4f} ppm verschoben ({n} Spektren der Probe mit {nuc})"), 6000) \
             if isinstance(self.window(), QtWidgets.QMainWindow) else None
-        self.undo_stack.clear()  # Schnappschüsse tragen die alten ppm-Werte
-        self.panel2d.undo_stack.clear()
+        self.undo_stack.invalidate()  # Schnappschüsse tragen die alten ppm-Werte
+        self.panel2d.undo_stack.invalidate()
         self.redraw()
 
     def _ref_solvent(self) -> None:
@@ -1576,7 +1576,7 @@ class NmrView(QtWidgets.QWidget):
     def _refresh_values(self) -> None:
         """Nach Phase/Basislinie: Integrale neu berechnen, Kurve neu zeichnen."""
         self._reintegrate(self.ds)
-        self.undo_stack.clear()  # Schnappschüsse tragen Integrale der alten Phase/Basislinie
+        self.undo_stack.invalidate()  # Schnappschüsse tragen Integrale der alten Phase/Basislinie
         self.redraw()
 
     @staticmethod
