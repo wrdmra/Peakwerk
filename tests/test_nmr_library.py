@@ -40,7 +40,7 @@ def test_13c_only_same_nucleus(tmp_path):
 def test_gui(tmp_path):
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()
-    w.open_path(DATA)
+    w.views[0].open_path(DATA)
     v = w.views[0]
     v.lib_path = tmp_path / "lib.json"
     v.list.setCurrentRow(1)

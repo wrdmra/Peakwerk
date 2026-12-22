@@ -60,7 +60,7 @@ def _nmr():
     _app()
     _reset("nmr")
     w = MainWindow()
-    w.open_path(DATA)
+    w.views[0].open_path(DATA)
     v = w.views[0]
     v.list.setCurrentRow(1)  # 1H Ibuprofen
     v.smiles.setText("CC(C)Cc1ccc(cc1)C(C)C(=O)O")

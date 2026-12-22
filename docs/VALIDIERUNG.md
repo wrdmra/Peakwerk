@@ -659,3 +659,10 @@ acht stärksten je Spektrum beschränkt.
 - NIR-Standards (nur Zusammenfassungen eingesehen, Anregungswellenlängen nicht geprüft): IR-125 0,132 und IR-140 0,167 in
   Ethanol (Rurack, Spieles 2011); IR-26 in 1,2-Dichlorethan 0,048 % (Semonin 2010) gegen 0,11 % (Hatami 2015) und bis 0,5 %.
 - Dichten (Volumenkristall, englische Wikipedia): CdSe 5,81, CdS 4,826, CdTe 5,85, PbS 7,60, Ag₂S 7,234 g/cm³.
+
+## Ordner hineinziehen (W4)
+
+Gemessen mit `tests/test_ordner.py` (offscreen, Windows 11, lokale SSD): 5000 JCAMP-Dateien in 20 Ordnern durchsuchen
+und Fundliste aufbauen 7 s, Rückkehr zur Oberfläche nach 0,5 s, größte Pause der Ereignisschleife 0,3 s. Inhalt und
+Änderungszeiten bleiben gleich. Nicht geprüft: Netzlaufwerke, echte OneDrive-Platzhalter (nur das Dateiattribut
+nachgestellt) und laufende Geräteaufnahmen beim Beobachten.

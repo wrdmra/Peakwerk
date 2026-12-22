@@ -24,7 +24,7 @@ def test_paragraph():
 def test_charakterisierung_ibuprofen(tmp_path):
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()
-    w.open_path(DATA)
+    w.views[0].open_path(DATA)  # NMR-Reiter; das Hauptfenster zeigt bei gemischten Ordnern die Fundliste
     v = w.views[0]
     v.lib_path = tmp_path / "lib.json"
     v.list.setCurrentRow(next(i for i, d in enumerate(v.sets) if d.spec.nucleus == "1H" and hasattr(d, "mults")))

@@ -26,7 +26,7 @@ def test_nmr_rows_and_zoom():
     w = MainWindow()
     w.resize(1400, 900)
     w.show()
-    w.open_path(DATA)
+    w.views[0].open_path(DATA)
     v = w.views[0]
     v.list.setCurrentRow(1)  # 1H
     v._auto()
@@ -154,7 +154,7 @@ def test_signal_table_shows_assignment():
     """Ein Klick „Automatisch auswerten“: Signaltabelle mit Fragment, Strukturumgebung und Gruppe je Signal."""
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()
-    w.open_path(DATA)
+    w.views[0].open_path(DATA)
     v = w.views[0]
     v.list.setCurrentRow(1)  # 1H
     v.smiles.setText("CC(C)Cc1ccc(cc1)C(C)C(=O)O")
@@ -186,7 +186,7 @@ def test_auto_all_fills_groups_and_inspector_keeps_width():
     w = MainWindow()
     w.resize(1400, 900)
     w.show()
-    w.open_path(DATA)
+    w.views[0].open_path(DATA)
     v = w.views[0]
     v.list.setCurrentRow(1)
     before = v.right_1d.width()
@@ -205,7 +205,7 @@ def test_calibrate_one_integral_sets_all():
     """Ein Integral auf eine H-Zahl setzen: H-Spalte, Integraltabelle und Spektrum folgen alle derselben Einheit."""
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()
-    w.open_path(DATA)
+    w.views[0].open_path(DATA)
     v = w.views[0]
     v.list.setCurrentRow(1)
     v.evaluate()
@@ -231,7 +231,7 @@ def test_calibration_survives_reevaluation(tmp_path):
 
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     w = MainWindow()
-    w.open_path(DATA)
+    w.views[0].open_path(DATA)
     v = w.views[0]
     v.list.setCurrentRow(1)
     v.evaluate()
