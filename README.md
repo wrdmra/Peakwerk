@@ -495,6 +495,10 @@ Die Entfaltung setzt ein Gauß-Rauschmodell und eine gemeinsame Profilform vorau
 
 ## IR
 
+Am Peak steht der Kurzname (Bindung), der volle Name in Tabelle und Tooltip. **Ligandenaustausch** (Proben vergleichen, IR: erste Probe = freier
+Ligand; oder Nanopartikel-Blatt, „IR freier Ligand“): S–H, COOH/Carboxylat mit Δν (Deacon und Phillips), NH₃⁺ und CH₂-Reste, je mit Bande, Beleg,
+Sicherheit und Einschränkung; Kopieren und CSV. Hinweise, kein Nachweis der Bindung.
+
 Achsen (Abschnitt „Einstellungen“): Transmission oder Absorption gegen cm⁻¹ oder µm.
 
 CSV (auch deutsches Excel mit `;` und Dezimalkomma) oder JCAMP-DX öffnen, optional Summenformel, ATR-Korrektur und

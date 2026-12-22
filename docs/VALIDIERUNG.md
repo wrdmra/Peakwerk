@@ -610,3 +610,12 @@ aus dem Gedächtnis, nicht an der Norm nachgeschlagen); Mittelkurve bei Schrittw
 Δ zweier Gruppen wird mit √(s₁² + s₂²) angegeben (Streuung, nicht Standardunsicherheit der Mittelwerte). Vergleich und
 Messreihe liefern bei UV/Vis für λmax der stärksten Bande dieselben Zahlen; IR-Banden in der Messreihe sind auf die
 acht stärksten je Spektrum beschränkt.
+## W3 IR-Beschriftung und Ligandenaustausch (22. Dezember 2026)
+
+- Abnahme mit künstlichen Spektren nach publizierten Bandenlagen (`tests/test_ir_ligand.py`): Dihydroliponsäure frei (S–H um 2560,
+  C=O 1707 cm⁻¹) gegen an CdSe/CdS gebunden (1547/1408 cm⁻¹, PMC13659299); ionisches Salz Natriumacetat 1578/1414 cm⁻¹, Δν 164 cm⁻¹
+  (Deacon und Phillips, Coord. Chem. Rev. 1980, 33, 227; Werte aus Sekundärangaben, Original nicht eingesehen).
+- Gegenbeispiele ohne Aussage: gleiche Spektren, reines Rauschen, fehlender Messbereich, S–H unter 5 σ, Partikelspektrum zu verrauscht.
+- Grenzen: Auflösung fest 4 cm⁻¹; Schwellen 200/110 cm⁻¹ für Δν sind Richtwerte; ν(as)/ν(s) nach der stärksten Bande, bei zwei
+  ähnlich starken Kandidaten keine Aussage zur Bindungsart.
+- Beschriftung: Kurve und Text schneiden sich in %T und Absorption nicht (ganzes Spektrum, Ausschnitt, verkleinertes Fenster).

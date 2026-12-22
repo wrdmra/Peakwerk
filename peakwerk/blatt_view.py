@@ -17,7 +17,7 @@ from . import blatt, i18n, ui, vergleich
 from .dls import core as dls
 from .dls.view import BAR_C, BAR_EDGE, FIT_C, DlsView
 from .i18n import tr, KeyComboBox
-from .ir import irlib
+from .ir import irlib, ligand
 from .ir.view import IrView
 from .nmr.view import _fill, _table
 from .pl import core as pl
@@ -29,6 +29,7 @@ from .vergleich_view import COLORS
 
 # Quelle → (Beschriftung, Reiter-Klasse, Reiterindex im Hauptfenster)
 SLOTS = {"dls": ("DLS", DlsView, 14), "uv": ("UV/Vis", UvView, 3), "pl": ("Fluoreszenz", PlView, 7),
+         "ir_frei": ("IR freier Ligand", IrView, 1),
          "ir_vor": ("IR vor dem Ligandenaustausch", IrView, 1),
          "ir_nach": ("IR nach dem Ligandenaustausch", IrView, 1)}
 PLOTS = (("dls", "DLS", "Partikeldurchmesser / nm"), ("uv", "UV/Vis", "λ / nm"), ("tauc", "Tauc", "hν / eV"),
@@ -261,13 +262,23 @@ class SheetDialog(QtWidgets.QDialog):
             self.basis.setCurrentIndex(self.basis.findData(d.basis.currentData()))
         self.basis.blockSignals(False)
         _fill(self.table, [list(r) for r in blatt.rows(self.views, self.why, self.state.get("material", ""),
-                                                       self.state.get("exciton", 0.0))])
+                                                       self.state.get("exciton", 0.0))] + self._ligand_rows())
         # Spalte „Anmerkung“ umbrechen statt aus dem Fenster laufen lassen
         h = self.table.horizontalHeader()
         h.setSectionResizeMode(2, QtWidgets.QHeaderView.ResizeMode.Stretch)
         self.table.resizeRowsToContents()
         self._ir_table()
         self._draw()
+
+    def _ligand_rows(self) -> list[list[str]]:
+        """Freier Ligand gegen die Probe nach dem Austausch, je Aussage eine Zeile (nur mit beiden Dateien)."""
+        if "ir_frei" not in self.views or "ir_nach" not in self.views:
+            return []
+        a, b = (vergleich.load("ir", self.slots[k]["path"]) for k in ("ir_frei", "ir_nach"))
+        return [[tr("Ligand: {a}").format(a=f.feature), f"{f.band} cm⁻¹",
+                 tr("{a}. Sicherheit: {b}. Beleg: {c}. {d}").format(a=f.statement, b=f.certainty, c=f.evidence,
+                                                                    d=f.limit)]
+                for f in ligand.compare(a, b)]
 
     def _ir_samples(self) -> tuple[list, list]:
         samples, peaks = [], []
