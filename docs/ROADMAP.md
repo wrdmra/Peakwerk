@@ -117,6 +117,7 @@ Kinetik-Reihe, Titration, LC-MS2, Varian/Agilent. Bruker RAW4 bleibt ungelesen, 
 Nutzerwunsch vom 22. Dezember 2026.
 
 - DLS im Vergleich als Kurve oder Histogramm, auch mit mehreren Proben.
+- DLS-Histogramm mit Fehlerbalken (Std Dev), angepasster Gauß- oder Lognormalkurve und Mittelwert im Bild.
 - Achsengrößen und Einheiten in jeder Methode umschaltbar, Vorgabe ist die übliche Größe. UV/Vis heißt „Absorption“.
 - Umgeschaltet wird nur die Darstellung; Auswertung und Tabellen bleiben gleich.
 - **Abnahme:** jede Umrechnung an Zahlenwerten, Markierungen und ziehbare Bereiche in jeder Achse an der richtigen Stelle.
