@@ -152,3 +152,14 @@ def test_schwache_bausteine_nur_mit_beleg():
     assert name in [r.name for r in fragmente.build(res)]
     assert name not in [r.name for r in fragmente.build(res, ir(0.02))]
     assert next(r for r in fragmente.build(res, ir(0.9)) if r.name == name).verdict == fragmente.AGREE
+
+
+def test_echtes_1h_neben_6h_ist_keine_verunreinigung():
+    """Ibuprofen ohne 13C: 3,71 q (Lage von Ethanol) und 1,85 m (THF) sind 1H-Signale, keine Fremdsignale."""
+    from pathlib import Path
+
+    spec = core.load(Path(__file__).parent / "data" / "ibuprofen_1h")
+    mults = core.auto_analyse(spec)
+    assert core.impurities(spec, mults)  # die Lage passt zu einem Lösungsmittel
+    shifts = [p.shift for p in gruppen.h_peaks(mults, spec, False)[0]]
+    assert any(abs(x - 3.71) < 0.03 for x in shifts) and any(abs(x - 1.85) < 0.03 for x in shifts)

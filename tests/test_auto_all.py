@@ -35,7 +35,7 @@ def test_alles_automatisch(tmp_path):
     assert "¹H NMR" in text and "¹³C NMR" in text  # beide Kerne der Probe
     assert "Fragmente:" in text and "Strukturabgleich:" in text and "Bibliothek: Ibuprofen" in text
     names = sorted(f.name for f in v._fragments())
-    assert len(names) == 3 and names[1:] == ["Isobutyl", "para-disubstituierter Aromat"] and names[0].startswith("CH3")
+    assert len(names) == 3 and names[0].startswith("1,4-dis") and names[1].startswith("CH3-CH") and names[2].startswith("Isobutyl")
     pdf = tmp_path / "bericht.pdf"
     v.write_pdf(pdf)
     assert pdf.stat().st_size > 5000
