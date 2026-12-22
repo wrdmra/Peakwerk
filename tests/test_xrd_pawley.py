@@ -107,3 +107,9 @@ def test_reflexliste_beruecksichtigt_ausloeschungen():
     hkl = pawley.reflections((5.431,) * 3 + (90,) * 3, gemmi.find_spacegroup_by_name("F d -3 m"), LAM1, 10, 60)
     # (222) ist nach der Raumgruppe erlaubt und fehlt bei Diamant/Si nur durch die spezielle Atomlage
     assert {tuple(sorted(int(abs(x)) for x in h)) for h in hkl} == {(1, 1, 1), (0, 2, 2), (1, 1, 3), (2, 2, 2)}
+
+
+def test_profil_laeuft_am_fensterrand_stetig_aus():
+    """Harter Schnitt machte einzelne Unsicherheiten bis zu 100-fach zu klein (hexagonal, je nach Rauschen)."""
+    edge = pawley._profile(np.array([-pawley.CUT, 0.0, pawley.CUT]) * 0.1, 0.0, 0.1, 1.0)
+    assert np.allclose(edge[[0, 2]], 0, atol=1e-12) and edge[1] > 6
