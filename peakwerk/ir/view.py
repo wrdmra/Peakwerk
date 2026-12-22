@@ -49,6 +49,7 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
         self._ann_timer.timeout.connect(self._annotate)
         self.vb.sigRangeChanged.connect(self._ann_timer.start)
         self.vb.sigResized.connect(self._ann_timer.start)
+        self.vb.sigResized.connect(lambda _: self._fit_y())  # sonst läuft die Kurve beim Verkleinern in die Beschriftung
         self.vb.fit_y = self._fit_y
         self.ref: Path | None = None
         self._build: threading.Thread | None = None
@@ -372,11 +373,16 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
         self._annotate()
 
     def _label_texts(self) -> list[tuple[dict, str]]:
-        """(Peak, Text) je Bande; starke Banden (> 20 %) mit der wahrscheinlichsten Gruppe."""
+        """(Peak, Text) je Bande; starke Banden (> 20 %) mit dem Kurznamen (Bindung) der wahrscheinlichsten Gruppe.
+        Der volle Name steht in der Banden-Tabelle und im Tooltip."""
         out = []
         for p in (self.res or {}).get("peaks", []):
             best = p["candidates"][0]["group"] if p["candidates"] else ""
-            out.append((p, f"{p['cm-1']}" + (f"  {best}" if best and p["rel_int"] > 0.2 else "")))
+            short = translate(best).split()[0] if best and p["rel_int"] > 0.2 else ""
+            out.append((p, f"{p['cm-1']}  {short}".rstrip()))
+        h = self.vb.rect().height()
+        if out and h and max(text_px(t) for _, t in out) + 30 > 0.4 * h:  # niedriges Bild: nur die Zahlen,
+            out = [(p, str(p["cm-1"])) for p, _ in out]                    # die Kurve behält den größten Teil
         return out
 
     def _strip(self) -> int:
@@ -387,11 +393,13 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
     def _fit_y(self) -> None:
         """Nach dem Zoomen: Höhe an die sichtbaren Banden anpassen, Platz für die Beschriftungszeile lassen
         (Transmission unten, Absorbanz oben)."""
-        x, y = self.curve.getData()
-        if x is None or not len(x):
-            return
         (a, b), _ = self.vb.viewRange()
-        y = y[(x >= min(a, b)) & (x <= max(a, b))]
+        parts = []
+        for curve in (self.curve, self.ref_curve, self.diff_curve):  # Referenz und Differenz dürfen nicht in die Beschriftung
+            x, y = curve.getData()
+            if x is not None and len(x):
+                parts.append(y[(x >= min(a, b)) & (x <= max(a, b))])
+        y = np.concatenate(parts) if parts else np.empty(0)
         if not len(y):
             return
         lo, hi = float(y.min()), float(y.max())
@@ -431,7 +439,10 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
         if len(vis) > room:  # zu viele: die stärksten beschriften
             keep = {id(p) for p, _ in sorted(vis, key=lambda q: -q[0]["rel_int"])[:room]}
             vis = [(p, t) for p, t in vis if id(p) in keep]
-        xs = [hi - u * px if inverted else lo + u * px for u in spread([px_from_left(p) for p, _ in vis], 13)]
+        width, n = (hi - lo) / px, len(vis)
+        us = spread([px_from_left(p) for p, _ in vis], 13)
+        us = [min(max(u, 7 + 13 * i), width - 7 - 13 * (n - 1 - i)) for i, u in enumerate(us)]  # nicht über den Rand
+        xs = [hi - u * px if inverted else lo + u * px for u in us]
         strip = self._strip()
         font = label_font()
         sgn = 1 if tr else -1  # Transmission: Beschriftung unten, Text läuft nach unten
@@ -441,6 +452,7 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
         for (p, t), x in zip(vis, xs):
             it = pg.TextItem(t, color=PEAK_C, angle=-90 if tr else 90, anchor=(0, 0.5) if tr else (1, 0.5))
             it.setFont(font)
+            it.setToolTip("\n".join([f"{p['cm-1']} cm⁻¹"] + [translate(c["group"]) for c in p["candidates"][:3]]))
             it.setPos(x, top if tr else edge - 4 * py)
             self.plot.addItem(it, ignoreBounds=True)
             self._labels.append(it)

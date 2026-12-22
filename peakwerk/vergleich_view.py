@@ -197,6 +197,8 @@ class CompareView(QtWidgets.QWidget):
             self.top.valueChanged.connect(lambda v: self._set("top", v))
             form.addRow("Toleranz", self.tol)
             form.addRow("Stärkste Banden", self.top)
+            form.addRow(ui.button("Ligandenaustausch …", self.open_ligand,
+                                  "Erste Probe = freier Ligand, zweite = beladene Partikel: gebunden oder frei?"))
         if method == "pl":
             self.lo = QtWidgets.QDoubleSpinBox(decimals=0, minimum=0, maximum=1500, suffix=" nm",
                                                value=state.get("lo", 0.0))
@@ -250,6 +252,11 @@ class CompareView(QtWidgets.QWidget):
         if method in X_AXES and self.samples:  # nur merken: gespeicherte Achsen (Sitzung) bleiben stehen
             self.file_axes_keys = tabelle.axes(method, tabelle.kopf(Path(self.samples[0]["path"])))
         self.rebuild()
+
+    def open_ligand(self):
+        from .ir.ligand_view import open_dialog
+
+        return open_dialog(self)
 
     def set_axes(self, x: str | None = None, y: str | None = None) -> None:
         ui.select_axes(self, x, y)
