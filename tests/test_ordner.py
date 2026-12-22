@@ -226,6 +226,7 @@ def test_grosser_ordner_blockiert_nicht(window, tmp_path, monkeypatch):
         (folder / f"s{i}.jdx").write_bytes(text)
     done = []
     monkeypatch.setattr(ordner_view.FolderDialog, "exec", lambda self: done.append(len(self.funde)) or 0)
+    monkeypatch.setattr(ordner_view, "WAIT_MS", 0)  # immer der Weg im Hintergrund, auch auf schnellen Rechnern
     ticks = []
     timer = QtCore.QTimer()
     timer.timeout.connect(lambda: ticks.append(time.monotonic()))

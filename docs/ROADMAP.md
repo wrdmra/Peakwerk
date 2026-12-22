@@ -1,6 +1,6 @@
 # Peakwerk-Roadmap: an echten Daten belegen, Synthese und Messung verbinden
 
-Planungsstand 23. Dezember 2026 · Ausgangspunkt Release v2.15.0.
+Planungsstand 23. Dezember 2026 · Ausgangspunkt Release v2.15.1.
 Abgeschlossen: [X1–X9](ROADMAP_X1-X9.md), [W1–W8](ROADMAP_W1-W8.md), [V1–V9](ROADMAP_V1-V9.md), [R1–R10](ROADMAP_R1-R10.md),
 [Molekül-Arbeitsplatz M1–M7](ROADMAP_MOLEKUEL.md), [Planung bis 3.21.0](ROADMAP_2026.md).
 
