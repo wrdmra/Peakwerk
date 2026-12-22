@@ -26,6 +26,8 @@ class EprView(QtWidgets.QWidget):
         self.ls: list[core.Line] = []
         self.hf: core.Hyperfine | None = None
         self._items: list[pg.GraphicsObject] = []
+        self.axes_by_user = False
+        self._x_key = None
 
         self.plot, self.vb = make_plot("B / mT")
         self.vb.invertX(False)
@@ -57,10 +59,16 @@ class EprView(QtWidgets.QWidget):
         f.addRow("Bedingungen", self.conditions)
         f.addRow("Linienhöhe", self.rel)
         f.addRow(self.multiplet)
+        self.x_axis = ui.axis_combo(self, {"mT": "B / mT", "G": "B / G", "g": "g-Wert"}, self.analyse,
+                                    "g-Wert = hν/(μB·B) mit der eingestellten Mikrowellenfrequenz")
+        self.y_axis = ui.axis_combo(self, {"int": "a. u.", "norm": "normiert"}, self.analyse)
+        d = QtWidgets.QFormLayout()
+        d.addRow("x-Achse", self.x_axis)
+        d.addRow("y-Achse", self.y_axis)
         side = ui.inspector(
             ui.column(ui.button("EPR-Spektrum öffnen …", self.open_dialog,
                                 "CSV/TXT: Feld (mT oder G), Signal (1. Ableitung); Bruker .DSC/.DTA oder .par/.spc", primary=True), self.name),
-            ui.Section("Messung & Auswertung", f))
+            ui.Section("Messung & Auswertung", f), ui.Section("Darstellung", d))
 
         self.table = _table(["B / mT", "g", "ΔBpp / mT", "Höhe"])
         self.info = ui.Hint()
@@ -101,7 +109,6 @@ class EprView(QtWidgets.QWidget):
             note = "<br>" + tr("Keine Mikrowellenfrequenz in der Datei: Der Wert stammt aus der vorigen Messung, bitte prüfen.")
         self.path = path
         self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.b.min():.1f}–{self.b.max():.1f} mT, {len(self.b)} Punkte") + note + ui.column_note(path))
-        self.curve.setData(self.b, self.y)
         self.analyse()
         self.vb.autoRange(padding=0.08)
 
@@ -110,13 +117,35 @@ class EprView(QtWidgets.QWidget):
             return
         p = self.vb.mapSceneToView(pos)
         if p.x() > 0:
-            self.cursor.setText(tr(f"B = {p.x():.2f} mT, g = {core.g_value(p.x(), self.nu.value()):.4f}"))
+            b = core.field_from(p.x(), self.x_axis.currentData(), self.nu.value())
+            self.cursor.setText(tr(f"B = {b:.2f} mT, g = {core.g_value(b, self.nu.value()):.4f}"))
             self.cursor.setPos(p.x(), p.y())
+
+    def set_axes(self, x: str | None = None, y: str | None = None) -> None:
+        ui.select_axes(self, x, y)
+
+    def _x(self, b):
+        return core.x_values(b, self.x_axis.currentData(), self.nu.value())
+
+    def _axes(self) -> None:
+        """Nur Darstellung; g läuft wie das Feld nach rechts, also mit fallenden Werten."""
+        unit, norm = self.x_axis.currentData(), self.y_axis.currentData() == "norm"
+        self.vb.invertX(unit == "g")
+        self.plot.setLabel("bottom", {"mT": "B / mT", "G": "B / G", "g": "g"}[unit])
+        top = float(np.abs(self.y).max()) if len(self.y) else 0.0
+        self.plot.getAxis("left").affine(1 / top if norm and top else 1.0)
+        self.plot.setLabel("left", tr("dχ''/dB (normiert)" if norm else "dχ''/dB"))
+        self.curve.setData(self._x(self.b), self.y)
+        key = unit, self.nu.value() if unit == "g" else None
+        if key != self._x_key:
+            self._x_key = key
+            self.vb.autoRange(padding=0.08)
 
     def analyse(self) -> None:
         for it in self._items:
             self.plot.removeItem(it)
         self._items = []
+        self._axes()
         if not len(self.b):
             return
         nu = self.nu.value()
@@ -125,7 +154,7 @@ class EprView(QtWidgets.QWidget):
         _fill(self.table, [[f"{x.b:.3f}", f"{x.g:.4f}", f"{x.dbpp:.3f}", f"{x.amp:.3g}"] for x in self.ls])
         for x in self.ls:
             t = pg.TextItem(f"{x.g:.4f}", color=PEAK_C, anchor=(0.5, 1.4))
-            t.setPos(x.b, float(np.interp(x.b, self.b, self.y)) + 0.5 * x.amp)
+            t.setPos(float(self._x(x.b)), float(np.interp(x.b, self.b, self.y)) + 0.5 * x.amp)
             self.plot.addItem(t)
             self._items.append(t)
         tiles = [("g", ", ".join(f"{x.g:.4f}" for x in self.ls[:4]) if self.ls else "–")]
@@ -156,7 +185,9 @@ class EprView(QtWidgets.QWidget):
 
     def state(self) -> dict:
         return {"path": str(self.path) if self.path else None, "nu": self.nu.value(), "rel": self.rel.value(),
-                "conditions": self.conditions.text(), "multiplet": self.multiplet.isChecked()}
+                "conditions": self.conditions.text(), "multiplet": self.multiplet.isChecked(),
+                "x_axis": self.x_axis.currentData(), "y_axis": self.y_axis.currentData(),
+                "axes_by_user": self.axes_by_user}
 
     def restore(self, s: dict, path: Path | None) -> None:
         for w, k, d in ((self.nu, "nu", 9.4), (self.rel, "rel", 0.1)):
@@ -169,4 +200,6 @@ class EprView(QtWidgets.QWidget):
         self.conditions.setText(s.get("conditions", ""))
         if path:
             self.open_path(path)
+        self.set_axes(s.get("x_axis", "mT"), s.get("y_axis", "int"))
+        self.axes_by_user = s.get("axes_by_user", False)
         self.analyse()

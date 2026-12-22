@@ -201,3 +201,15 @@ def sv_line(sv: SternVolmer | None, tau0: float | None = None, unit: str = "ns",
     if tau0:
         s += f", kq = {_sci(sv.ksv / (tau0 * UNITS[unit]))} M−1 s−1"
     return s + f" (Stern–Volmer, {'τ0/τ' if dynamic else 'I0/I'})"
+
+
+# ------------------------------------------------------------------ Achsen (nur Darstellung)
+
+
+def time_scale(unit: str, shown: str, t_max: float) -> tuple[float, str]:
+    """(Faktor, Einheit) für die Zeitachse: Datei in ``unit``, Anzeige in ``shown`` („automatisch“: die Einheit,
+    in der der Messbereich unter 10 000 liegt)."""
+    if shown == "automatisch":
+        span = abs(t_max) * UNITS[unit]
+        shown = "ns" if span < 1e-5 else "µs" if span < 1e-2 else "ms"
+    return UNITS[unit] / UNITS[shown], shown

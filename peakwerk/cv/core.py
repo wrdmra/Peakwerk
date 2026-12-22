@@ -258,3 +258,40 @@ def exp_line(cs: list[Couple], ref: float = 0.0, ref_name: str = "Fc/Fc⁺", con
             parts.append(f"Epc = {round(c.epc - ref, 2) + 0.0:.2f} V (irrev.)")
     cond = ", ".join(p for p in (conditions.strip(), f"{rate_mv_s:g} mV s⁻¹") if p)
     return f"CV ({cond}; vs {ref_name}): " + ", ".join(parts)
+
+
+# ------------------------------------------------------------------ Achsen (nur Darstellung)
+
+CURRENT_UNITS = {"A": 1.0, "mA": 1e-3, "µA": 1e-6, "nA": 1e-9}
+
+
+def current_factor(path: Path) -> float | None:
+    """Faktor der Stromwerte aus ``load`` nach A; None, wenn die Datei keine Einheit nennt. Gamry/BioLogic liefert
+    ``load`` schon in A, sonst zählt die Einheit im Spaltenkopf („I (µA)“, „Current/A“)."""
+    h = _head(Path(path))
+    if h.startswith("EXPLAIN") or h.startswith("EC-Lab ASCII FILE"):
+        return 1.0
+    raw = Path(path).read_bytes()
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:  # Geräte-CSVs unter Windows oft cp1252 (µ = 0xB5)
+        text = raw.decode("cp1252", errors="replace")
+    for line in text.splitlines():
+        sep = "\t" if "\t" in line else ";" if ";" in line else ","
+        col = next((c for c in (c.strip().lower() for c in line.split(sep)) if re.search(CURRENT_COLUMN, c)), "")
+        if col:
+            unit = re.search(r"[(/\[]\s*(µa|μa|ua|na|pa|ma|a)\b", col)
+            return unit and {"µa": 1e-6, "μa": 1e-6, "ua": 1e-6, "na": 1e-9, "pa": 1e-12, "ma": 1e-3, "a": 1.0}[unit[1]]
+    return None
+
+
+def auto_unit(max_abs_a: float) -> str:
+    """Einheit, in der der größte Strombetrag zwischen 1 und 1000 liegt (nA als kleinste)."""
+    return next((u for u, f in CURRENT_UNITS.items() if max_abs_a >= f), "nA")
+
+
+def current_scale(unit: str, factor: float, area_cm2: float = 0.0) -> float:
+    """Multiplikator Datei → Anzeige. ``unit``: Schlüssel aus CURRENT_UNITS oder „mA cm⁻²“ (Stromdichte)."""
+    if unit == "mA cm⁻²":
+        return factor * 1e3 / area_cm2
+    return factor / CURRENT_UNITS[unit]

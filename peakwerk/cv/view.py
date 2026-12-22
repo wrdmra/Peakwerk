@@ -28,6 +28,8 @@ class CvView(QtWidgets.QWidget):
         self._items: list[pg.GraphicsObject] = []
         self._diffusion_state = {}
         self._diffusion_dialog = None
+        self.i_factor: float | None = None  # Stromwerte der Datei → A; None: Datei nennt keine Einheit
+        self.axes_by_user = False
 
         self.plot, self.vb = make_plot("E / V")
         self.vb.invertX(False)
@@ -69,11 +71,25 @@ class CvView(QtWidgets.QWidget):
         g.addRow(ui.button("Gewähltes Paar ist Ferrocen", self._pair_as_ref,
                            "Internes Ferrocen: E1/2 des markierten Paars als Bezug (0 V vs Fc/Fc⁺)"))
         g.addRow("Fc-Niveau", self.offset)
+        self.x_axis = ui.axis_combo(self, {"V": "E / V", "mV": "E / mV"}, self.analyse)
+        self.y_axis = ui.axis_combo(self, {"auto": "I (automatisch)", "A": "I / A", "mA": "I / mA", "uA": "I / µA",
+                                           "nA": "I / nA", "mA/cm2": "Stromdichte / mA cm⁻²"}, self.analyse)
+        self.convention = ui.axis_combo(self, {"iupac": "IUPAC (anodisch positiv)", "us": "US (kathodisch positiv)"},
+                                        self.analyse, "US: positive Potentiale links, kathodischer Strom nach oben")
+        self.area = QtWidgets.QDoubleSpinBox(decimals=4, minimum=0, maximum=1000, value=0, suffix=" cm²")
+        self.area.setToolTip(tr("Elektrodenfläche für die Stromdichte (0 = unbekannt)"))
+        self.area.valueChanged.connect(lambda _: self.analyse())
+        d = QtWidgets.QFormLayout()
+        d.addRow("x-Achse", self.x_axis)
+        d.addRow("y-Achse", self.y_axis)
+        d.addRow("Konvention", self.convention)
+        d.addRow("Elektrodenfläche", self.area)
         side = ui.inspector(
             ui.column(ui.button("Voltammogramm öffnen …", self.open_dialog,
                                 "CSV/TXT: Potential, Strom (Spalten über die Kopfzeile; mV wird erkannt)",
                                 primary=True), self.name),
-            ui.Section("Messung", f), ui.Section("Bezugselektrode & Niveaus", g))
+            ui.Section("Messung", f), ui.Section("Bezugselektrode & Niveaus", g),
+            ui.Section("Darstellung", d))
 
         self.table = _table(["Epa / V", "Epc / V", "E1/2 / V", "ΔEp / mV", "ipc/ipa", "Art"])
         self.info = ui.Hint()
@@ -103,6 +119,7 @@ class CvView(QtWidgets.QWidget):
     def open_path(self, path: Path) -> None:
         try:
             self.e, self.i = core.load(path)
+            self.i_factor = core.current_factor(path)
         except (OSError, ValueError) as e:
             QtWidgets.QMessageBox.warning(self, tr("CV"), tr(str(e)))
             return
@@ -122,10 +139,39 @@ class CvView(QtWidgets.QWidget):
         else:
             QtWidgets.QMessageBox.information(self, tr("CV"), tr("Zuerst ein reversibles Paar in der Tabelle markieren."))
 
+    def set_axes(self, x: str | None = None, y: str | None = None) -> None:
+        ui.select_axes(self, x, y)
+
+    def _axes(self) -> float:
+        """Achsen beschriften und spiegeln (Daten bleiben in V und Dateieinheit); Rückgabe: Faktor V → Anzeige."""
+        factor, area = self.i_factor, self.area.value()
+        why = None if factor is not None else "Die Datei nennt keine Stromeinheit."
+        ui.set_available(self.y_axis, {"A": why, "mA": why, "uA": why, "nA": why,
+                                       "mA/cm2": why or (None if area > 0 else "Nur mit Elektrodenfläche")})
+        a = 1000.0 if self.x_axis.currentData() == "mV" else 1.0
+        ref, name = self.ref.value(), self.ref_name.currentText().strip()
+        self.plot.getAxis("bottom").affine(a, -a * ref)
+        self.plot.setLabel("bottom", "E / " + self.x_axis.currentData()
+                           + (f" vs. {name}" if name and (ref or name != "Fc/Fc⁺") else ""))
+        unit, scale, label = self.y_axis.currentData(), 1.0, "I"
+        if factor is not None:
+            if unit == "auto":
+                unit = core.auto_unit(float(np.abs(self.i).max(initial=0)) * factor)
+            unit = {"uA": "µA", "mA/cm2": "mA cm⁻²"}.get(unit, unit)
+            scale = core.current_scale(unit, factor, area)
+            label = f"j / {unit}" if unit == "mA cm⁻²" else f"I / {unit}"
+        us = self.convention.currentData() == "us"
+        self.plot.getAxis("left").affine(-scale if us else scale)
+        self.plot.setLabel("left", tr(label + (" (kathodisch positiv)" if us else "")))
+        self.vb.invertX(us)
+        self.vb.invertY(us)
+        return a
+
     def analyse(self) -> None:
         for it in self._items:
             self.plot.removeItem(it)
         self._items = []
+        a = self._axes()
         if not len(self.e):
             return
         sw = core.sweeps(self.e)
@@ -139,8 +185,10 @@ class CvView(QtWidgets.QWidget):
         v = lambda x: "–" if x is None else f"{round(x - ref, 3) + 0.0:.3f}"  # noqa: E731 – kein „-0.000“
         _fill(self.table, [[v(c.epa), v(c.epc), v(c.e_half), "–" if c.dep_mv is None else f"{c.dep_mv:.0f}",
                             "–" if c.ratio is None else f"{c.ratio:.2f}", c.kind] for c in self.cs])
+        up = self.convention.currentData() == "iupac"  # anodische Peaks oben
         for p in self.pk:
-            t = pg.TextItem(f"{p.e - ref:.2f}", color=PEAK_C, anchor=(0.5, 1.3) if p.anodic else (0.5, -0.3))
+            t = pg.TextItem(f"{a * (p.e - ref):.{0 if a > 1 else 2}f}", color=PEAK_C,
+                            anchor=(0.5, 1.3) if p.anodic == up else (0.5, -0.3))
             seg = [s for s in sel if (self.e[s][-1] > self.e[s][0]) == p.anodic]
             if seg:
                 es, cur = self.e[seg[0]], self.i[seg[0]]
@@ -171,7 +219,7 @@ class CvView(QtWidgets.QWidget):
         # shortcut: pro Zyklus nur explizite CSV-Vorschübe übernehmen; Gerätemetadaten bei Bedarf nachrüsten.
         # Fehlen sie, wird der eingestellte Vorschub zur manuellen Kontrolle vorgeschlagen.
         rates = None
-        factor = 1.0
+        factor = self.i_factor or 1.0
         if self.path and self.path.suffix.lower() in (".csv", ".txt", ".asc", ".dat"):
             import re
             raw = self.path.read_bytes()
@@ -184,8 +232,6 @@ class CvView(QtWidgets.QWidget):
                 cols = [c.strip().lower() for c in line.split(sep)]
                 current = next((c for c in cols if re.search(core.CURRENT_COLUMN,c)), "")
                 if current:
-                    unit = re.search(r"[(/\[]\s*(µa|μa|ua|na|pa|ma)\b", current)
-                    factor = {"µa": 1e-6, "μa": 1e-6, "ua": 1e-6, "na": 1e-9, "pa": 1e-12, "ma": 1e-3}[unit[1]] if unit else 1.0
                     j = next((j for j,c in enumerate(cols) if re.search(r"scan.?rate|vorschub|^v\s*[/ (]",c)), None)
                     if j is not None:
                         try:
@@ -279,6 +325,9 @@ class CvView(QtWidgets.QWidget):
         return {"path": str(self.path) if self.path else None, "conditions": self.conditions.text(),
                 "rate": self.rate.value(), "cycle": self.cycle.value(), "rel": self.rel.value(),
                 "ref": self.ref.value(), "ref_name": self.ref_name.currentText(), "offset": self.offset.value(),
+                "x_axis": self.x_axis.currentData(), "y_axis": self.y_axis.currentData(),
+                "convention": self.convention.currentData(), "area": self.area.value(),
+                "axes_by_user": self.axes_by_user,
                 "diffusion": self._diffusion_dialog.state() if self._diffusion_dialog else self._diffusion_state}
 
     def restore(self, s: dict, path: Path | None) -> None:
@@ -288,7 +337,7 @@ class CvView(QtWidgets.QWidget):
             self._diffusion_dialog.deleteLater()
             self._diffusion_dialog = None
         for w, k, d in ((self.rate, "rate", 100.0), (self.rel, "rel", 0.1), (self.ref, "ref", 0.0),
-                        (self.offset, "offset", 4.8)):
+                        (self.offset, "offset", 4.8), (self.area, "area", 0.0)):
             w.blockSignals(True)
             w.setValue(s.get(k, d))
             w.blockSignals(False)
@@ -299,4 +348,7 @@ class CvView(QtWidgets.QWidget):
         if path:
             self.open_path(path)
             self.cycle.setValue(s.get("cycle", 1))
+        for combo, key in ((self.x_axis, "x_axis"), (self.y_axis, "y_axis"), (self.convention, "convention")):
+            combo.setCurrentIndex(max(0, combo.findData(s.get(key))))  # alte Sitzung: Vorgabe
+        self.axes_by_user = s.get("axes_by_user", False)
         self.analyse()

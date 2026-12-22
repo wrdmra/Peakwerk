@@ -435,6 +435,7 @@ class RefineDialog(_Dialog):
         _fill(self.refl, res["refl"] if res else [])
         for item in self.items:
             item.setData([], [])
+        self.view.apply_axes(self.plot)
         if not res:
             return
         start = int(np.searchsorted(tt, res["first"] - 1e-9))
@@ -442,10 +443,13 @@ class RefineDialog(_Dialog):
         if len(x) != res["n"] or not len(x) or abs(x[0] - res["first"]) > 1e-6:
             self.status.setText(tr("Messdaten haben sich geändert. Bitte neu starten."))
             return
-        calc, bg = np.array(res["calc"]), np.array(res["bg"])
+        view = self.view
+        x, y = view._x(x), view._y(y)  # Achsen wie im Reiter, die Differenz im selben Maßstab
+        calc, bg = view._y(res["calc"]), view._y(res["bg"])
+        self.plot.getAxis("left").limits = None
         span = float(y.max() - min(y.min(), 0)) or 1.0
         base = min(float(y.min()), 0.0) - 0.04 * span
-        ticks = np.repeat([float(row[3]) for row in res["refl"]], 2)
+        ticks = np.repeat(view._x([float(row[3]) for row in res["refl"]]), 2)
         self.items[0].setData(x, y)
         self.items[1].setData(x, calc)
         self.items[2].setData(x, bg)

@@ -25,6 +25,9 @@ class ThermalView(QtWidgets.QWidget):
         self.t = self.y = np.zeros(0)
         self.result: core.Tga | list[core.Event] | None = None
         self._items: list[pg.GraphicsObject] = []
+        self.time = None  # Zeit (min) je Punkt, nur mit Zeitspalte
+        self.xv = self.shown = self.t  # Plotkoordinaten
+        self.axes_by_user = False
         self._kinetics_state = {}
         self._kinetics_dialog = None
 
@@ -43,7 +46,7 @@ class ThermalView(QtWidgets.QWidget):
         self.atmosphere.addItems(["N2", "Ar", "Luft", "O2"])
         self.rate = QtWidgets.QDoubleSpinBox(decimals=1, minimum=0.1, maximum=200, value=10, suffix=" K/min")
         self.mass = QtWidgets.QDoubleSpinBox(decimals=3, minimum=0, maximum=1000, value=0, suffix=" mg")
-        self.mass.setToolTip(tr("DSC: Einwaage, wenn das Signal in mW vorliegt (0 = Signal schon in W/g)"))
+        self.mass.setToolTip(tr("Einwaage: DSC, wenn das Signal in mW vorliegt (0 = schon W/g); TGA für die Anzeige in mg"))
         self.endo_up = QtWidgets.QCheckBox("endotherm nach oben")
         self.min_loss = QtWidgets.QDoubleSpinBox(decimals=1, minimum=0.1, maximum=50, value=0.5, suffix=" %")
         self.min_loss.setToolTip(tr("TGA: kleinere Stufen werden nicht gezählt"))
@@ -72,11 +75,20 @@ class ThermalView(QtWidgets.QWidget):
         f.addRow(ui.button("Kinetik …", self.kinetics_dialog))
         self.form = f
         f.setRowVisible(self.segment, False)  # nur bei Mehrsegment-Programmen
+        self.x_axis = ui.axis_combo(self, {"C": "T / °C", "K": "T / K", "time": "Zeit / min"}, self._axes_changed)
+        self.y_axis = ui.axis_combo(self, {"percent": "Masse / %", "mg": "Masse / mg", "W/g": "Wärmestrom / W/g",
+                                           "mW": "Wärmestrom / mW"}, self._axes_changed)
+        self.exo = ui.axis_combo(self, {"file": "wie gemessen", "flip": "umgekehrt"}, self._axes_changed,
+                                 "Nur die Darstellung; die Exo-Richtung steht an der Achse")
+        self.view_form = d = QtWidgets.QFormLayout()
+        d.addRow("x-Achse", self.x_axis)
+        d.addRow("y-Achse", self.y_axis)
+        d.addRow("Richtung", self.exo)
         side = ui.inspector(
             ui.column(ui.button("TGA/DSC-Messung öffnen …", self.open_dialog,
                                 "CSV/TXT: Temperatur und Masse bzw. Wärmestrom (Spalten über die Kopfzeile)",
                                 primary=True), self.name),
-            ui.Section("Messung & Auswertung", f))
+            ui.Section("Messung & Auswertung", f), ui.Section("Darstellung", d))
 
         self.table = _table([""])
         self.table.cellDoubleClicked.connect(self._zoom)
@@ -108,6 +120,7 @@ class ThermalView(QtWidgets.QWidget):
             raw, kind, segs = core.read(path)
             i = core.default_segment(segs) if segment is None or not 0 <= segment < len(segs) else segment
             self.t, self.y = core.cut(raw, segs[i])
+            self.time = core.cut_time(raw, segs[i])
             if len(self.t) < 10:
                 raise ValueError(f"Segment zu kurz in {path}")
         except (OSError, ValueError) as e:
@@ -139,13 +152,14 @@ class ThermalView(QtWidgets.QWidget):
         if len(t) < 10:
             return
         self.t, self.y = t, y
+        self.time = core.cut_time(self._raw, self.segs[i])
         self._name()
         self.analyse()
         self.vb.autoRange()
 
     def _fit_y(self) -> None:
         (a, b), _ = self.vb.viewRange()
-        m = (self.t >= a) & (self.t <= b)
+        m = (self.xv >= a) & (self.xv <= b)
         if m.any():
             lo, hi = float(self.shown[m].min()), float(self.shown[m].max())
             pad = 0.08 * (hi - lo or 1.0)
@@ -154,9 +168,49 @@ class ThermalView(QtWidgets.QWidget):
     def _zoom(self, row: int, _col: int = 0) -> None:
         r = self.result
         a, b = (r.steps[row].start, r.steps[row].end) if isinstance(r, core.Tga) else (r[row].onset, r[row].end)
+        a, b = sorted(self._x([a, b]))
         w = b - a
         self.vb.setXRange(a - w, b + w, padding=0)
         self._fit_y()
+
+    # ------------------------------------------------------------ Achsen (nur Darstellung)
+
+    def set_axes(self, x: str | None = None, y: str | None = None) -> None:
+        ui.select_axes(self, x, y)
+
+    def _axes_changed(self) -> None:
+        self.analyse()
+        self.vb.autoRange()
+
+    def _x(self, temps):
+        """°C → Plotkoordinate (bei Zeitachse Minuten; Kelvin macht nur die Beschriftung)."""
+        return np.interp(temps, self.t, self.time) if self.x_axis.currentData() == "time" else np.asarray(temps, float)
+
+    def _temp(self, t: float) -> str:
+        return f"{t + core.KELVIN:.1f} K" if self.x_axis.currentData() == "K" else f"{t:.1f} °C"
+
+    def _axes(self, tga: bool) -> None:
+        mass = self.mass.value()
+        ui.set_available(self.x_axis, {"time": None if self.time is not None else "Die Datei hat keine Zeitspalte."})
+        off = ({"W/g": "Nur für DSC", "mW": "Nur für DSC", "mg": None if mass > 0 else "Nur mit Einwaage"} if tga else
+               {"percent": "Nur für TGA", "mg": "Nur für TGA", "mW": None if mass > 0 else "Nur mit Einwaage"})
+        ui.set_available(self.y_axis, off)
+        self.view_form.setRowVisible(self.exo, not tga)
+        x, unit = self.x_axis.currentData(), self.y_axis.currentData()
+        self.plot.getAxis("bottom").affine(1.0, core.KELVIN if x == "K" else 0.0)
+        self.plot.setLabel("bottom", {"C": "T / °C", "K": "T / K", "time": "t / min"}[x])
+        if tga:
+            scale = core.mass_mg(1.0, mass) if unit == "mg" else 1.0
+            label, flip = tr("Masse / " + ("mg" if unit == "mg" else "%")), False
+        else:
+            scale = core.heat_flow(1.0, mass, unit)
+            flip = self.exo.currentData() == "flip"
+            exo_up = self.endo_up.isChecked() == flip
+            label = tr("Wärmestrom / " + unit + (" (exo ↑)" if exo_up else " (exo ↓)"))
+        self.plot.getAxis("left").affine(scale)
+        self.plot.setLabel("left", label)
+        self.vb.invertY(flip)
+        self.xv = self.time if x == "time" else self.t
 
     # ------------------------------------------------------------ Auswertung
 
@@ -169,12 +223,12 @@ class ThermalView(QtWidgets.QWidget):
         tga = self.kind.currentText() == "TGA"
         for w in (self.min_loss,):
             self.form.setRowVisible(w, tga)
-        for w in (self.mass, self.endo_up, self.rel):
+        for w in (self.endo_up, self.rel):
             self.form.setRowVisible(w, not tga)
+        self._axes(tga)
         if tga:
             self.shown = 100 * self.y / self.y[: max(1, len(self.y) // 200)].mean()
             self.result = r = core.tga(self.t, self.y, self.min_loss.value())
-            self.plot.setLabel("left", tr("Masse / %"))
             self.table.setColumnCount(5)
             self.table.setHorizontalHeaderLabels(translated_items(["Stufe °C", "Onset °C", "DTG-Max °C", "Verlust %", "Rest danach %"]))
             rest, rows = 100.0, []
@@ -191,8 +245,6 @@ class ThermalView(QtWidgets.QWidget):
             self.shown = self.y
             self.result = ev = core.dsc(self.t, self.y, self.rate.value(), self.mass.value(), self.endo_up.isChecked(),
                                         self.rel.value())
-            self.plot.setLabel("left", tr("Wärmestrom / " + ("mW" if self.mass.value() else "W/g")
-                               + (" (endo ↑)" if self.endo_up.isChecked() else " (endo ↓)")))
             self.table.setColumnCount(5)
             self.table.setHorizontalHeaderLabels(translated_items(["Art", "Onset °C", "Peak °C", "Ende °C", "ΔH J/g"]))
             _fill(self.table, [["endotherm" if e.kind == "endo" else "exotherm", f"{e.onset:.1f}", f"{e.peak:.1f}",
@@ -203,17 +255,18 @@ class ThermalView(QtWidgets.QWidget):
                                if any(e.kind == "exo" for e in ev) else "–")]
                              + [(f"ΔH ({e.peak:.0f} °C)", f"{e.enthalpy:.1f} J/g") for e in ev if e.enthalpy is not None][:3])
             for e in ev:
-                self._mark(e.peak, float(np.interp(e.peak, self.t, self.y)), f"{e.peak:.1f} °C")
-                for x in (e.onset, e.end):
+                self._mark(e.peak, float(np.interp(e.peak, self.t, self.y)), self._temp(e.peak))
+                for x in self._x([e.onset, e.end]):
                     ln = pg.InfiniteLine(x, pen=pg.mkPen(PEAK_C, width=1, style=QtCore.Qt.PenStyle.DashLine))
                     self.plot.addItem(ln)
                     self._items.append(ln)
-        self.curve.setData(self.t, self.shown)
+        order = np.argsort(self.xv, kind="stable")
+        self.curve.setData(self.xv[order], self.shown[order])
         self._line()
 
     def _mark(self, x: float, y: float, text: str) -> None:
         t = pg.TextItem(text, color=PEAK_C, anchor=(-0.1, 0.5))
-        t.setPos(x, y)
+        t.setPos(float(self._x(x)), y)
         self.plot.addItem(t)
         self._items.append(t)
 
@@ -348,6 +401,8 @@ class ThermalView(QtWidgets.QWidget):
         return {"path": str(self.path) if self.path else None, "kind": self.kind.currentText(),
                 "segment": self.segment.currentIndex(),
                 "atmosphere": self.atmosphere.currentText(), "rate": self.rate.value(), "mass": self.mass.value(),
+                "x_axis": self.x_axis.currentData(), "y_axis": self.y_axis.currentData(), "exo": self.exo.currentData(),
+                "axes_by_user": self.axes_by_user,
                 "endo_up": self.endo_up.isChecked(), "min_loss": self.min_loss.value(), "rel": self.rel.value(),
                 "kinetics": self._kinetics_dialog.state() if self._kinetics_dialog else self._kinetics_state}
 
@@ -369,3 +424,9 @@ class ThermalView(QtWidgets.QWidget):
         if path:
             self.open_path(path, s.get("segment"))
             self.kind.setCurrentText(s.get("kind", self.kind.currentText()))
+        for combo in (self.x_axis, self.y_axis, self.exo):
+            combo.setCurrentIndex(0)  # alte Sitzung: Vorgabe
+        self.analyse()
+        self.set_axes(s.get("x_axis"), s.get("y_axis"))
+        self.exo.setCurrentIndex(max(0, self.exo.findData(s.get("exo"))))
+        self.axes_by_user = s.get("axes_by_user", False)

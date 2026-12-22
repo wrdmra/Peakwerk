@@ -516,6 +516,8 @@ CSV ohne Kopfzeile (auch `;` und Dezimalkomma): Randpunkte mit exakt 0 vor einem
 
 ## MS (HRMS)
 
+Darstellung: relative Intensität in % (Vorgabe) oder absolut; LC-MS-Chromatogramm in min (Vorgabe) oder s.
+
 Reiter **MS** (`peakwerk/ms/`), auch ohne Spektrum nutzbar:
 - **Exakte Masse & HRMS:** Summenformel oder SMILES, Ion ([M+H]+, [M+Na]+, [M+K]+, [M+NH4]+, [M]+, [M+2H]2+, [M−H]−,
   [M+Cl]−, [M]−), Methode und gemessenes m/z → berechnetes m/z (Elektronenmasse berücksichtigt), Abweichung in ppm
@@ -601,6 +603,8 @@ JCAMP-DX (`##DATA TYPE=UV/VIS SPECTRUM`) lassen sich öffnen.
 
 ## HPLC/GC
 
+Darstellung: Zeit in min/s, Signal in der Einheit der Datei (aus dem Spaltenkopf) oder normiert auf 100.
+
 Reiter **HPLC/GC** (`peakwerk/chrom/`): Chromatogramm als CSV/TXT/ASC (Zeit in min oder s – wird erkannt –, Signal;
 Tab, `;` oder `,`, auch Dezimalkomma) oder AIA/ANDI-`.cdf` (netCDF-3, ASTM E1947).
 - **Peaks** ab S/N 10 (einstellbar); Grenzen vom Maximum abwärts bis auf Rauschniveau oder bis zum Tal zum Nachbarn
@@ -626,6 +630,8 @@ Tab, `;` oder `,`, auch Dezimalkomma) oder AIA/ANDI-`.cdf` (netCDF-3, ASTM E1947
 
 ## TGA/DSC (Thermoanalyse)
 
+Darstellung: x in °C, K oder Zeit (mit Zeitspalte); Masse in % oder mg, Wärmestrom in W/g oder mW (mit Einwaage), Exo-Richtung umkehrbar.
+
 - **Öffnen:** CSV/TXT-Export des Geräts; Temperatur- und Masse- bzw. Wärmestromspalte werden über die Kopfzeile
   gefunden (`Temp./°C`, `Mass/mg`, `Heat Flow (mW)`, `DSC/(mW/mg)` …), sonst die ersten beiden Spalten. TGA oder DSC
   wird an Kopfzeile bzw. Kurvenform erkannt und ist umschaltbar. Nur das erste Aufheizen wird ausgewertet.
@@ -638,6 +644,8 @@ Tab, `;` oder `,`, auch Dezimalkomma) oder AIA/ANDI-`.cdf` (netCDF-3, ASTM E1947
 - PDF-Bericht (Strg+P), Speichern in der `.aprog`-Auswertung.
 
 ## PXRD (Pulverdiffraktometrie)
+
+Darstellung: x als 2θ, d oder Q (eingestellte Strahlung); y als Counts, normiert, Wurzel oder logarithmisch. Ausgewertet wird immer in 2θ.
 
 - **Öffnen:** `.xy` (wird immer als Diffraktogramm geöffnet), CSV/TXT/DAT mit 2θ und Intensität.
   Gerätedateien: PANalytical `.xrdml`, Bruker `.brml`, Rigaku `.rasx` und `.ras` (Strahlung wird aus dem Kopf übernommen;
@@ -667,6 +675,8 @@ Tab, `;` oder `,`, auch Dezimalkomma) oder AIA/ANDI-`.cdf` (netCDF-3, ASTM E1947
 
 ## CV (Cyclovoltammetrie)
 
+Darstellung: E in V/mV (um den Fc-Versatz verschoben, „vs.“ an der Achse), Strom in A…nA oder Stromdichte (mit Elektrodenfläche), IUPAC- oder US-Konvention.
+
 - **Öffnen:** CSV/TXT mit Potential und Strom (Spalten über die Kopfzeile, mV wird erkannt) sowie Originaldateien von
   Gamry (`.DTA`, nur CV/LSV), BioLogic EC-Lab (`.mpt`, Textexport) und CH Instruments (Text); die Messreihenfolge
   bleibt erhalten, Hin- und Rückläufe werden an den Umkehrpunkten getrennt. Alle Zyklen blass, der gewählte kräftig.
@@ -693,6 +703,8 @@ dem Kopieren bearbeitbar:
 
 ## Lebensdauer
 
+Darstellung: Zeit in ns/µs/ms, Counts logarithmisch, linear oder auf 1 normiert.
+
 Reiter **Lebensdauer** (`peakwerk/decay/`): Abklingkurve (TCSPC, Zeit/Counts als CSV/TXT; Sekunden werden in ns
 umgerechnet, µs/ms für Phosphoreszenz wählbar), logarithmisch mit Residuen.
 - **Fit** mit 1–3 Exponentialtermen, Poisson-gewichtet, χ²; ohne IRF als Tail-Fit ab dem Maximum, mit IRF
@@ -706,6 +718,8 @@ umgerechnet, µs/ms für Phosphoreszenz wählbar), logarithmisch mit Residuen.
   – auch im Charakterisierungsabsatz und im Probenbericht.
 
 ## EPR
+
+Darstellung: Feld in mT, G oder g-Wert (mit der eingestellten Mikrowellenfrequenz), Signal a. u. oder normiert.
 
 Reiter **EPR** (`peakwerk/epr/`): Ableitungsspektrum als CSV/TXT (Feld in mT oder G – Werte über 1000 gelten als G –,
 Signal). Direkt lesbar sind auch Bruker BES3T (`.DSC`/`.DTA`) und ESP/WinEPR (`.par`/`.spc`); die Mikrowellenfrequenz kommt

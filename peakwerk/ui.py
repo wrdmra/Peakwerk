@@ -41,6 +41,43 @@ def background(owner: QtCore.QObject, work, done) -> None:
     threading.Thread(target=run, daemon=True).start()
 
 
+def axis_combo(view, items: dict, slot, tip: str = "") -> QtWidgets.QComboBox:
+    """Auswahl einer Achsengröße bzw. -einheit: ``currentData()`` ist der Schlüssel aus ``items`` (Schlüssel →
+    Beschriftung). Stellt der Nutzer selbst um, gilt ``view.axes_by_user``."""
+    w = QtWidgets.QComboBox()
+    for key, label in items.items():
+        w.addItem(tr(label), key)
+    # lange Einträge dürfen die Seitenleiste nicht verbreitern; die aufgeklappte Liste zeigt sie ganz
+    w.setSizeAdjustPolicy(w.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+    w.setMinimumContentsLength(8)
+    w.setToolTip(tr(tip))
+    w.currentIndexChanged.connect(lambda _: slot())
+    w.activated.connect(lambda _: setattr(view, "axes_by_user", True))
+    return w
+
+
+def set_available(combo, reasons: dict) -> None:
+    """Einträge mit Grund in ``reasons`` (Schlüssel → Text) sind gesperrt, der Tooltip nennt den Grund. War einer
+    davon gewählt, gilt wieder die Vorgabe (erster freier Eintrag)."""
+    for i in range(combo.count()):
+        why = reasons.get(combo.itemData(i))
+        combo.model().item(i).setEnabled(not why)
+        combo.setItemData(i, tr(why) if why else None, QtCore.Qt.ItemDataRole.ToolTipRole)
+    if not combo.model().item(combo.currentIndex()).isEnabled():
+        combo.blockSignals(True)
+        combo.setCurrentIndex(next(i for i in range(combo.count()) if combo.model().item(i).isEnabled()))
+        combo.blockSignals(False)
+
+
+def select_axes(view, x: str | None = None, y: str | None = None) -> None:
+    """Größen über den Schlüssel wählen; None, unbekannte und gesperrte Schlüssel bleiben ohne Wirkung."""
+    for name, key in (("x_axis", x), ("y_axis", y)):
+        combo = getattr(view, name, None)
+        i = -1 if combo is None or key is None else combo.findData(key)
+        if i >= 0 and combo.model().item(i).isEnabled():
+            combo.setCurrentIndex(i)
+
+
 class Section(QtWidgets.QWidget):
     """Abschnitt im Inspektor: Überschrift zum Auf- und Zuklappen, darunter der Inhalt."""
 

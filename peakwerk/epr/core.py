@@ -253,3 +253,21 @@ def exp_line(ls: list[Line], nu_ghz: float, conditions: str = "", hf: Hyperfine 
         if len(ls) == 1:
             body += f" (ΔBpp = {ls[0].dbpp:.2f} mT)"
     return f"EPR ({head}): {body}"
+
+
+# ------------------------------------------------------------------ Achsen (nur Darstellung)
+
+
+def x_values(b_mt: np.ndarray, unit: str, nu_ghz: float) -> np.ndarray:
+    """Feld in mT, G (1 mT = 10 G) oder („g“) als g = hν/(μB·B)."""
+    b = np.asarray(b_mt, float)
+    if unit == "g":
+        return g_value(np.where(b > 0, b, np.nan), nu_ghz)
+    return b * 10 if unit == "G" else b
+
+
+def field_from(x: float, unit: str, nu_ghz: float) -> float:
+    """Umkehrung von ``x_values``: Feld in mT."""
+    if unit == "g":
+        return float(g_value(x, nu_ghz))  # g ∝ 1/B: dieselbe Formel kehrt um
+    return x / 10 if unit == "G" else x

@@ -12,7 +12,7 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
 from .. import ui
-from ..plot import SpectrumPlot
+from ..plot import ClippedAxis, SpectrumPlot
 from ..nmr.view import BLUE, PEAK_C, _fill, _table
 from . import core
 
@@ -30,7 +30,9 @@ class DecayView(QtWidgets.QWidget):
         # setzt das Hauptfenster: (Φ, λem, λex, Lösungsmittel) aus dem Fluoreszenz-Reiter
         self.from_pl: Callable[[], tuple[float | None, float, float, str]] = lambda: (None, 0.0, 0.0, "")
 
-        self.plot = SpectrumPlot()  # leer: Hinweis wie in den anderen Reitern
+        self.axes_by_user = False
+        # leer: Hinweis wie in den anderen Reitern
+        self.plot = SpectrumPlot(axisItems={"left": ClippedAxis("left"), "bottom": ClippedAxis("bottom")})
         self.plot.setBackground(None)
         self.plot.setLogMode(y=True)
         self.plot.setLabel("left", tr("Counts"))
@@ -41,7 +43,7 @@ class DecayView(QtWidgets.QWidget):
         self.region.sigRegionChangeFinished.connect(self._from_region)
         self.region.hide()  # erst mit Daten sinnvoll
         self.plot.addItem(self.region)
-        self.res_plot = pg.PlotWidget()
+        self.res_plot = pg.PlotWidget(axisItems={"bottom": ClippedAxis("bottom")})
         self.res_plot.setBackground(None)
         self.res_plot.setLabel("left", tr("Residuen"))
         self.res_plot.setXLink(self.plot)
@@ -86,6 +88,13 @@ class DecayView(QtWidgets.QWidget):
                            "Löschreihe: [Q] gegen I oder τ → KSV; mit τ0 aus diesem Fit auch kq"))
         self.irf_label = ui.muted("Ohne IRF: Tail-Fit ab dem Maximum.")
         self.irf_label.setWordWrap(True)
+        self.x_axis = ui.axis_combo(self, {"auto": "automatisch", "ns": "t / ns", "us": "t / µs", "ms": "t / ms"},
+                                    self._axes)
+        self.y_axis = ui.axis_combo(self, {"log": "Counts (logarithmisch)", "lin": "Counts (linear)",
+                                           "norm": "normiert (logarithmisch)"}, self._axes)
+        d = QtWidgets.QFormLayout()
+        d.addRow("x-Achse", self.x_axis)
+        d.addRow("y-Achse", self.y_axis)
         side = ui.inspector(
             ui.column(ui.button("Abklingkurve öffnen …", self.open_dialog,
                                 "CSV/TXT: Zeit, Counts (TCSPC, auch µs/ms für Phosphoreszenz)", primary=True),
@@ -93,7 +102,7 @@ class DecayView(QtWidgets.QWidget):
             ui.Section("Gerätefunktion (IRF)", ui.column(
                 ui.row(ui.button("IRF öffnen …", self.open_irf_dialog, "Streulicht-Messung (Ludox) im selben Zeitraster"),
                        ui.button("Entfernen", lambda: self.set_irf(None))), self.irf_label)),
-            ui.Section("Fit", f), ui.Section("Probe & Raten", g))
+            ui.Section("Fit", f), ui.Section("Probe & Raten", g), ui.Section("Darstellung", d))
 
         self.table = _table(["Term", "τ", "Amplitude", "Anteil (Intensität)"])
         self.info = ui.Hint()
@@ -112,6 +121,25 @@ class DecayView(QtWidgets.QWidget):
         lay = QtWidgets.QHBoxLayout(self)
         lay.setContentsMargins(8, 6, 0, 0)
         lay.addWidget(split)
+
+    def set_axes(self, x: str | None = None, y: str | None = None) -> None:
+        ui.select_axes(self, x, y)
+
+    def _axes(self) -> None:
+        """Nur Darstellung: Daten, Fitbereich und Spinboxen bleiben in der Zeiteinheit der Datei."""
+        shown = {"auto": "automatisch", "us": "µs"}.get(self.x_axis.currentData(), self.x_axis.currentData())
+        scale, unit = core.time_scale(self.unit.currentText(), shown, float(self.t.max()) if len(self.t) else 0.0)
+        for p in (self.plot, self.res_plot):
+            p.getAxis("bottom").affine(scale)
+        self.plot.setLabel("bottom", f"t / {unit}")
+        mode = self.y_axis.currentData()
+        if self.plot.getPlotItem().getAxis("left").logMode != (mode != "lin"):
+            self.plot.setLogMode(y=mode != "lin")
+            self.plot.autoRange()
+        top = float(self.y.max()) if len(self.y) else 0.0
+        # Achse ist im log-Modus log10(Counts): Normieren auf 1 ist dort eine Verschiebung
+        self.plot.getAxis("left").affine(1.0, -float(np.log10(top)) if mode == "norm" and top > 0 else 0.0)
+        self.plot.setLabel("left", tr("Counts (normiert)" if mode == "norm" else "Counts"))
 
     def _ask(self, title: str) -> Path | None:
         start = ui.settings().value("last_dir", "")
@@ -198,6 +226,7 @@ class DecayView(QtWidgets.QWidget):
         self.region.blockSignals(True)
         self.region.setRegion((self.lo.value(), self.hi.value()))
         self.region.blockSignals(False)
+        self._axes()
         if not len(self.t):
             return
         irf = self.irf if len(self.irf) else None
@@ -317,7 +346,8 @@ class DecayView(QtWidgets.QWidget):
         return {"path": str(self.path) if self.path else None, "irf": str(self.irf_path) if self.irf_path else None,
                 "unit": self.unit.currentText(), "n": self.n.value(), "lo": self.lo.value(), "hi": self.hi.value(),
                 "solvent": self.solvent.text(), "lam_ex": self.lam_ex.value(), "lam_em": self.lam_em.value(),
-                "phi": self.phi.value(), "sv": self.sv_data}
+                "phi": self.phi.value(), "sv": self.sv_data, "x_axis": self.x_axis.currentData(),
+                "y_axis": self.y_axis.currentData(), "axes_by_user": self.axes_by_user}
 
     def restore(self, s: dict, path: Path | None, irf: Path | None = None) -> None:
         widgets = (self.n, self.lam_ex, self.lam_em, self.phi, self.lo, self.hi)
@@ -337,4 +367,7 @@ class DecayView(QtWidgets.QWidget):
                 w.setValue(s[k])
         for w in (*widgets, self.unit):
             w.blockSignals(False)
+        for combo, key in ((self.x_axis, "x_axis"), (self.y_axis, "y_axis")):
+            combo.setCurrentIndex(max(0, combo.findData(s.get(key))))
+        self.axes_by_user = s.get("axes_by_user", False)
         self.analyse()

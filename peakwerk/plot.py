@@ -116,7 +116,7 @@ class SpectrumPlot(pg.PlotWidget):
 
 def make_plot(xlabel: str) -> tuple[SpectrumPlot, SpectrumViewBox]:
     vb = SpectrumViewBox()
-    w = SpectrumPlot(viewBox=vb, axisItems={"left": ClippedAxis("left")})
+    w = SpectrumPlot(viewBox=vb, axisItems={"left": ClippedAxis("left"), "bottom": ClippedAxis("bottom")})
     w.setLabel("bottom", xlabel)
     for name in ("bottom", "left"):  # leise Achsen: helle Linie, graue Beschriftung
         ax = w.getAxis(name)
@@ -161,10 +161,25 @@ class ClippedAxis(pg.AxisItem):
     """Achse, die nur Werte in ``limits`` beschriftet (IR: keine Transmission unter 0 % in der Beschriftungszeile)."""
 
     limits: tuple[float, float] | None = None
+    a, b = 1.0, 0.0  # Beschriftung = a · Plotkoordinate + b (Einheitenwahl; die Daten bleiben unverändert)
+
+    def affine(self, a: float = 1.0, b: float = 0.0) -> None:
+        self.a, self.b = float(a), float(b)
+        self.enableAutoSIPrefix(self.a == 1.0 and self.b == 0.0)  # sonst zusätzlich „(x0.001)“ an der Einheit
+        if not self.autoSIPrefix:
+            self.autoSIPrefixScale = 1.0  # sonst bleibt der alte Vorsatzfaktor in den Zahlen stehen
+            self._updateLabel()
+        self.picture = None
+        self.update()
 
     def tickValues(self, minVal, maxVal, size):  # noqa: N802, N803
-        out = super().tickValues(minVal, maxVal, size)
+        a, b = self.a, self.b
+        out = super().tickValues(a * minVal + b, a * maxVal + b, size)  # runde Werte in der angezeigten Einheit
+        out = [(sp and sp / abs(a), [(v - b) / a for v in vals]) for sp, vals in out]  # sp None: log-Zwischenstriche
         if self.limits is None:
             return out
         a, b = self.limits
         return [(sp, [v for v in vals if a - 1e-9 <= v <= b + 1e-9]) for sp, vals in out]
+
+    def tickStrings(self, values, scale, spacing):  # noqa: N802
+        return super().tickStrings([self.a * v + self.b for v in values], scale, spacing and abs(self.a) * spacing)

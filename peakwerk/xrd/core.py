@@ -294,3 +294,35 @@ def exp_line(refl: list[Reflex], anode: str = "Cu Kα", n: int = 10) -> str:
     if not top:
         return ""
     return f"PXRD ({anode}): 2θ = " + ", ".join(f"{r.two_theta:.2f} ({r.rel:.0f})" for r in top) + "°"
+
+
+# ------------------------------------------------------------------ Achsen (nur Darstellung)
+
+
+def x_values(two_theta, unit: str, wavelength: float):
+    """2θ (°) als „2θ“, „d“ (Å, = λ/(2 sin θ)) oder „Q“ (Å⁻¹, = 4π sin θ/λ = 2π/d). 2θ ≤ 0 wird NaN."""
+    tt = np.asarray(two_theta, float)
+    if unit == "2θ / °":
+        return tt
+    s = np.sin(np.radians(np.where(tt > 0, tt, np.nan) / 2))
+    return wavelength / (2 * s) if unit == "d / Å" else 4 * np.pi * s / wavelength
+
+
+def two_theta_from(x, unit: str, wavelength: float):
+    """Umkehrung von ``x_values``."""
+    x = np.asarray(x, float)
+    if unit == "2θ / °":
+        return x
+    s = wavelength / (2 * x) if unit == "d / Å" else x * wavelength / (4 * np.pi)
+    return 2 * np.degrees(np.arcsin(s))
+
+
+def y_values(y, mode: str, floor: float = 1.0):
+    """Intensität für Wurzel (vorzeichenerhaltend, für Referenzstriche und negative Werte nach Untergrundabzug)
+    oder log10 (Werte unter ``floor`` werden auf ``floor`` gesetzt). Counts und „normiert“ bleiben unverändert."""
+    y = np.asarray(y, float)
+    if mode == "√Counts":
+        return np.sign(y) * np.sqrt(np.abs(y))
+    if mode == "logarithmisch":
+        return np.log10(np.maximum(y, floor))
+    return y
