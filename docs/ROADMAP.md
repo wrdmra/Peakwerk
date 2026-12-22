@@ -1,108 +1,143 @@
-# Peakwerk-Roadmap: verlässliche Vorhersagen und schneller Probenvergleich
+# Peakwerk-Roadmap: von der Messung zur fertigen Abbildung
 
-Planungsstand 22. Dezember 2026 · Ausgangspunkt Release v2.12.1.
-Abgeschlossen: [R1–R10](ROADMAP_R1-R10.md), [Molekül-Arbeitsplatz M1–M7](ROADMAP_MOLEKUEL.md), [Planung bis 3.21.0](ROADMAP_2026.md).
+Planungsstand 22. Dezember 2026 · Ausgangspunkt Release v2.13.0.
+Abgeschlossen: [V1–V9](ROADMAP_V1-V9.md), [R1–R10](ROADMAP_R1-R10.md), [Molekül-Arbeitsplatz M1–M7](ROADMAP_MOLEKUEL.md),
+[Planung bis 3.21.0](ROADMAP_2026.md).
 
-**Ziel:** Was Peakwerk vorhersagt, soll stimmen oder als unsicher erkennbar sein. Und mehrere Proben sollen sich in jeder
-Methode direkt nebeneinander vergleichen lassen.
+**Ziel:** Ein Ordner voller Messungen wird ohne Umweg über Excel oder Origin zu belastbaren Werten (Mittelwert ± Streuung)
+und zu Abbildungen, die so in die Arbeit können.
 
-Grundlage: das Beispiel 3-Phenyl-1-buten, 18 Stoffe mit bekannten ¹H-Lagen, die `shortcut:`-Kommentare, die Reste aus
-R1–R10 und echte DLS-, UV/Vis- und IR-Dateien (Quantenpunkte). Nutzen und Aufwand sind Einschätzungen.
+Grundlage: Durchsicht des Codes und der 128 `shortcut:`-Kommentare, die bekannten Grenzen aus 2.13.0 und die echten
+DLS-, UV/Vis- und IR-Dateien (Quantenpunkte). Nutzen und Aufwand sind Einschätzungen.
 
 | Schritt | Schwerpunkt | Ergebnis im Labor | Aufwand |
 | --- | --- | --- | --- |
-| V1 | ¹H-Vorhersage | Keine grob falschen Verschiebungen mehr, Unsicherheit sichtbar. | mittel |
-| V2 | Molekül und Spektrum verbinden | Klick auf die Zahl zeigt das Signal und umgekehrt; Bild fertig für die Arbeit. | klein |
-| V3 | Proben vergleichen | DLS, UV/Vis, IR und PL mehrerer Proben übereinander, mit Wertetabelle. | mittel |
-| V4 | Dateien ohne Nachdenken öffnen | Unklare Tabelle → Vorschau mit Spaltenwahl statt Fehlermeldung. | mittel |
-| V5 | Nanopartikel-Blatt | Größe, Bandkante, Emission und Ligandenbanden einer Probe auf einer Seite. | mittel |
-| V6 | Verlässliche Phase | „Autophase“ macht ein gut phasiertes Spektrum nicht mehr schlechter. | klein |
-| V7 | Bekannte Lücken und Pflege | Reste aus R1–R10, englische Berichte, kleinere Quelldateien. | laufend |
+| W1 | Abbildungen für die Arbeit | Bild in richtiger Breite und Schriftgröße, mehrere Teilbilder (a), (b), (c) in einem. | mittel |
+| W2 | Wiederholmessungen | Drei Messungen einer Probe werden ein Wert mit Streuung. | mittel |
+| W3 | IR lesbar, Ligandenaustausch | Bandennamen verdecken nichts mehr; „gebunden oder frei?“ mit Belegen. | mittel |
+| W4 | Ordner hineinziehen | Ein Probenordner öffnet alle Messungen im richtigen Reiter. | klein |
+| W5 | Spektren verrechnen | Leerprobe, Lösungsmittel und Streuuntergrund abziehen, innerer Filter korrigiert. | mittel |
+| W6 | Vergleich für alle Methoden | PXRD, Raman, CD, TGA/DSC, HPLC/GC und CV überlagern; Kennwert gegen Zeit oder Konzentration. | mittel |
+| W7 | Nanopartikel vertiefen | TEM-Größen neben DLS und PXRD, Ligandenanteil aus der TGA, Standards für das NIR. | mittel |
+| W8 | Bekannte Lücken und Pflege | Reste aus V1–V9, hängender Test, restliches Englisch. | laufend |
 
-Empfehlung: V1 und V2 zuerst, danach V3 und V4. V5 baut auf V3 auf, V6 und V7 sind unabhängig.
+Empfehlung: W1 und W2 zuerst, weil sie jede Methode betreffen. W3 und W4 sind unabhängig davon. W6 baut auf W2 auf,
+W7 auf W2 und W5.
 
-## V1 · ¹H-Vorhersage
+## W1 · Abbildungen für die Arbeit
 
-Gemessen an 45 Lagen (CDCl₃, Tabellenwerte): Trifft die Tabelle die Umgebung bis Schale 4, ist der mittlere Fehler
-0,08 ppm. Kennt sie nur das Atom selbst (Schale 0), sind es 1,44 ppm, im schlimmsten Fall 2,6 ppm (CH₂Cl₂: 2,70 statt
-5,30; Ethanol-CH₂: 2,70 statt 3,72). Angezeigt wird beides gleich.
+Heute speichert „Exportieren“ den Bildschirminhalt als SVG oder als PNG mit fest 2400 px. Breite, Schriftgröße und Liniendicke im
+gedruckten Bild sind damit Zufall, und mehrere Diagramme müssen in einem anderen Programm zusammengesetzt werden.
 
-- Schale 0 nicht mehr als Vorhersage ausgeben; stattdessen Inkrementregeln (Shoolery für CH₂/CH, Substituenteninkremente
-  für Aromaten und Alkene) oder die Bereichsmitte wie bei ¹³C.
-- Dünn belegte Schalen (n = 2) gegen die nächstkleinere abwägen. Beispiel: ortho-H in 3-Phenyl-1-buten 6,76 ppm aus zwei
-  Messwerten, üblich sind etwa 7,2 ppm.
-- =CH₂ mit zwei verschiedenen H rechnen: zwei Signale mit J(trans) ≈ 17 und J(cis) ≈ 10 Hz statt eines gemittelten
-  Dubletts mit 13 Hz.
-- OH und NH als „breit, lösungsmittelabhängig“ kennzeichnen statt mit einem scheinbar genauen Wert (3,00; 6,00).
-- Unsicherheit und Herkunft auch in der ¹H-Tabelle zeigen, wie bei ¹³C.
-- **Abnahme:** Kreuzvalidierung an ganzen, zurückgehaltenen Molekülen vorher/nachher; die 45 Lagen als Test, kein Fehler
-  über 0,5 ppm; die Trefferquote von „Struktur prüfen“ (R3) wird nicht schlechter.
+- Exportdialog mit Vorschau: Breite in mm (einspaltig, zweispaltig, Textbreite, frei), Höhe, Schriftart und -größe in pt,
+  Liniendicke, Achsenbereich, Legende; Ausgabe als SVG, PDF und PNG mit richtiger dpi-Angabe. Hintergrund weiß, auch
+  im dunklen Design.
+- Einstellungen als Stil speichern, damit alle Bilder einer Arbeit gleich aussehen.
+- Mehrere Teilbilder zu einer Abbildung anordnen (Raster, Buchstaben, gemeinsame Achse), auch aus verschiedenen Methoden.
+- Strukturformel als Einsatz im Bild. Farben, die auch bei Rot-Grün-Schwäche und in Graustufen unterscheidbar sind.
+- Der Publikationsexport und das Nanopartikel-Blatt benutzen denselben Weg.
+- **Abnahme:** in PDF und SVG nachgemessen: Breite auf 0,5 mm, Schrift auf 0,2 pt genau; keine abgeschnittenen
+  Beschriftungen bei einspaltiger Breite in jeder Methode; Kurvenwerte im Bild gleich den Messwerten.
 
-## V2 · Molekül und Spektrum verbinden
+## W2 · Wiederholmessungen
 
-- [x] Zahlen am Molekül: gerade, gleicher Abstand, keine Überlappung; ebenso die Atomnummern im Reiter „Struktur“.
-- Klick auf eine Zahl hebt Signal und Tabellenzeile hervor, Klick ins Spektrum die Atome.
-- Unsichere Werte blasser zeigen (nutzt V1).
-- Bild mit Verschiebungen kopieren und als SVG/PNG speichern; gemessene statt vorhergesagter Werte wählbar.
-- **Abnahme:** jeder Weg (Zahl → Signal, Signal → Zahl) mit Test, auch bei gleichwertigen Atomen.
+Heute gibt es Unsicherheiten nur aus Anpassungen, nicht aus wiederholten Messungen.
 
-## V3 · Proben vergleichen
+- Im Vergleich Dateien zu einer Probe gruppieren (Vorschlag aus dem Dateinamen, änderbar).
+- Kennwerte als Mittelwert ± Standardabweichung mit n; Einzelwerte bleiben sichtbar. Bei n = 1 keine Streuung angeben.
+- Mittelkurve mit Streuband; nur im gemeinsamen Bereich, nie über den Messbereich hinaus.
+- Ausreißer nur kennzeichnen. Weglassen kann sie der Nutzer, und das steht im Bericht.
+- Klar benennen, was gestreut hat: Wiederholmessung derselben Lösung oder neue Präparation. „Std Dev“ aus dem Zetasizer
+  und die Breite der Verteilung sind etwas anderes.
+- **Abnahme:** Mittelwerte und Streuungen gegen Handrechnung; Dateien mit verschiedener Schrittweite; Messreihe und
+  Vergleich liefern dieselben Zahlen.
 
-Messreihen gibt es für NMR, IR, HPLC/GC, UV/Vis, Thermoanalyse und PXRD, nicht für DLS und Fluoreszenz. Im UV/Vis-Reiter
-lassen sich nur Spektren derselben Datei überlagern.
+## W3 · IR lesbar, Ligandenaustausch
 
-- Mehrere Dateien gleichzeitig hineinziehen → Frage „Vergleichen oder einzeln öffnen?“.
-- Gemeinsame Überlagerung für DLS, UV/Vis, IR und PL: Farbe und Name je Probe, ein-/ausblenden, normieren, versetzen.
-- Wertetabelle darunter (z. B. Modus und D50, λmax und Bandkante, Bandenlagen) mit Differenz zur ersten Probe.
-- Beim Öffnen einer neuen PL-Probe keine Absorbanz der vorigen Probe stehen lassen (Rest aus R1).
-- **Abnahme:** echte DLS-Dateien „alt“ und „frisch“ sowie IR vor und nach Ligandenaustausch in einem Bild; Werte gleich
-  denen der Einzelauswertung.
+In Absorption drücken lange Bandennamen die Kurve zusammen. Der Vergleich nennt Banden als „neu“ oder „fehlt“, zieht
+aber keinen Schluss daraus.
 
-## V4 · Dateien ohne Nachdenken öffnen
+- Kurze Namen am Peak, voller Name in Tabelle und Tooltip; Beschriftungen weichen einander und der Kurve aus.
+- Freier Ligand gegen beladene Partikel, jede Aussage mit der Bande als Beleg: S–H (um 2550 cm⁻¹) verschwunden,
+  Carboxylat asymmetrisch/symmetrisch und deren Abstand Δν, N–H, Reste des alten Liganden (C–H, Oleat).
+- Die S–H-Bande ist schwach: Ihr Fehlen gilt nur als Hinweis, wenn sie im freien Liganden über dem Rauschen liegt.
+  Δν ist eine Regel aus Metallcarboxylaten (Deacon und Phillips) und wird auch so bezeichnet.
+- **Abnahme:** die echten IR-Dateien vor und nach dem Austausch; dazu publizierte Bandenlagen eines Thiols und eines
+  Carboxylat. Kein Text schneidet die Kurve im Standardfenster.
 
-- Erkennt kein Leser die Datei, erscheint eine Vorschau der ersten Zeilen: x- und y-Spalten, Trennzeichen, Einheit und
-  Methode wählen, das Bild aktualisiert sich dabei.
-- Die Wahl als Vorlage merken und auf Dateien mit gleichem Kopf wieder anwenden.
-- Zweispaltige Dateien ohne Kopf: Methode vorschlagen (Bereich, Schrittweite) und nachfragen, statt still den offenen
-  Reiter zu nehmen. Betrifft vor allem IR-Extinktion gegen Raman.
-- Excel-Tabellen (`.xlsx`) nur, wenn es ohne neue Abhängigkeit geht.
-- **Abnahme:** jede Datei in `tests/data` öffnet wie bisher ohne Rückfrage; zehn künstlich verdrehte Tabellen gelingen
-  mit dem Dialog.
+## W4 · Ordner hineinziehen
 
-## V5 · Nanopartikel-Blatt
+Ein hineingezogener Ordner geht heute immer an den NMR-Reiter. Gemischte Ordner öffnet nur die Messreihe, und die
+erwartet je Probe einen Unterordner.
 
-- Eine Seite je Probe: DLS-Größe, Absorptionskante (Tauc), Emissionsmaximum und Halbwertsbreite, Quantenausbeute, Banden
-  des Liganden vor und nach dem Austausch.
-- Größe aus der Bandkante nur für Materialien mit publizierter Eichkurve, mit Quelle und Gültigkeitsbereich. Sonst kein Wert.
-- Hinweis, dass DLS den hydrodynamischen Durchmesser samt Ligandenhülle misst und nicht den Kern.
-- **Abnahme:** Werte gegen die Einzelreiter; Eichkurven gegen Zahlen aus der Originalarbeit.
+- Ordner durchsuchen (nur lesen, begrenzte Tiefe), Fund als Liste mit Häkchen und Methode zeigen, dann öffnen. Reine
+  Bruker-Ordner öffnen wie bisher ohne Rückfrage.
+- Mehrere Dateien derselben Methode: gleich als Vergleich oder als Wiederholungen (W2) anbieten.
+- Auf Wunsch einen Ordner beobachten und neue Messungen melden. Unfertig geschriebene Dateien abwarten, nichts
+  ungefragt öffnen.
+- **Abnahme:** gemischter Ordner mit allen Methoden aus `tests/data`; großer Ordner blockiert die Oberfläche nicht;
+  Inhalt und Zeitstempel im Ordner unverändert.
 
-## V6 · Verlässliche Phase
+## W5 · Spektren verrechnen
 
-Bei ¹H und ¹³C kann der Knopf „Autophase“ eine gute TopSpin-Phase verschlechtern.
+Differenzen gibt es für NMR und IR, nicht für UV/Vis, Fluoreszenz und Raman.
 
-- Neue Phase nur übernehmen, wenn sie messbar besser ist (negative Fläche, Symmetrie der Linienfüße), sonst melden.
-- Die TopSpin-Phase bleibt mit einem Klick wiederherstellbar.
-- **Abnahme:** echte ¹H- und ¹³C-Spektren; in keinem Fall mehr negative Fläche als mit der TopSpin-Phase.
+- Spektrum minus Faktor × Referenz (Leerprobe, Lösungsmittel) mit Regler und Vorschau. Rezept in der Sitzung, die Datei
+  bleibt unverändert.
+- UV/Vis: Streuuntergrund A = c·λ⁻ⁿ in einem bandenfreien Bereich anpassen und abziehen. Vorher/nachher sichtbar, weil
+  sich die Bandkante dadurch verschiebt.
+- Fluoreszenz: innerer Filter F·10^((A_ex + A_em)/2) mit den Absorptionen aus dem UV/Vis-Reiter, mit Gültigkeitsgrenze.
+  Raman-Lage des Lösungsmittels bei der eingestellten Anregung anzeigen, damit sie nicht als Emission gilt.
+- **Abnahme:** künstliche Spektren mit bekanntem Anteil; Formeln gegen die Originalarbeiten; die echten UV/Vis-
+  Dateien in zwei Lösungsmitteln.
 
-## V7 · Bekannte Lücken und Pflege
+## W6 · Vergleich für alle Methoden
 
-- Berichte auf Englisch.
-- PXRD-Indizierung für monokline Zellen; Hinweislinien für Zahlen an völlig zugebauten Atomen.
-- SDF mit mehreren Molekülen: Auswahl statt nur des ersten.
-- `nmr/view.py` (2139 Zeilen) und `app.py` (1655) beim nächsten größeren Eingriff teilen, nicht als Selbstzweck.
+Der Vergleich kennt DLS, UV/Vis, IR und Fluoreszenz. HPLC/GC überlagert nur im eigenen Reiter.
+
+- PXRD, Raman, CD, TGA/DSC, HPLC/GC und CV aufnehmen; Kennwerte aus denselben Funktionen wie im Einzelreiter.
+- Je Probe eine Größe eintragen (Zeit, Temperatur, Konzentration, pH) und Kennwerte dagegen auftragen, z. B. Größe gegen
+  Lagerzeit; Fehlerbalken aus W2, auf Wunsch Ausgleichsgerade.
+- Versetzte Darstellung (Wasserfall) mit Namen direkt an der Kurve.
+- **Abnahme:** Werte gleich denen der Einzelreiter für jede Methode; 20 Proben bleiben flüssig bedienbar (messen).
+
+## W7 · Nanopartikel vertiefen
+
+- **TEM:** Durchmesserliste (CSV, Einfügen) als Histogramm mit Mittelwert, Streuung und n neben DLS. Nur gleiche
+  Gewichtungen vergleichen (Anzahl mit Anzahl). Keine Bilderkennung.
+- **PXRD:** Kristallitgröße nach Scherrer als eigene Zeile im Blatt.
+- **TGA:** Ligandenanteil und Belegungsdichte (Moleküle je nm²) aus Massenverlust, Durchmesser und Dichte, mit
+  Unsicherheit und den Annahmen (Kugel, Rest = Kern).
+- **NIR:** Quantenausbeute-Standards für Emission über 800 nm, nur mit belegtem Φ, Lösungsmittel und Quelle.
+- **Konzentration** aus Absorption nur für Materialien mit publizierter Formel (CdSe, CdS, CdTe nach Yu 2003).
+  Für Ag₂S kein Wert, solange keine belastbare Quelle gefunden ist.
+- **Abnahme:** jede Formel und jeder Standard an einem Zahlenbeispiel aus der Originalarbeit.
+
+## W8 · Bekannte Lücken und Pflege
+
+- Seltener Hänger in `tests/test_mol_view.py::test_stoffdaten_und_vorhersage`: Ursache finden, nicht nur abbrechen.
+- DLS nennt die erkannte Kopfzeile unter dem Dateinamen wie die anderen Reiter.
+- Lebensdauer: gestreckte Exponentialfunktion für Partikel mit breiter Verteilung, neben den 1–3 Termen.
+- Titration: 1:2-Modell, wenn die Residuen gegen 1:1 sprechen.
+- Übrige deutsche Hinweistexte, Auswahllisten und die Kurzhilfe auf Englisch.
+- Von Hand prüfen: Ziehen direkt aus WinRAR, Einfügen in Word, zweiter Windows-Rechner.
+- `nmr/view.py` (2162 Zeilen) und `app.py` (1834) beim nächsten größeren Eingriff teilen, nicht als Selbstzweck.
 
 ## Wartet auf Daten
 
-Ohne echte Dateien ist hier keine Abnahme möglich: DOSY, HPLC mit Kalibriersatz, PXRD-Standard (Si oder LaB₆),
-Kinetik-Reihe, Titration, LC-MS2, Varian/Agilent. Bruker RAW4 bleibt ungelesen, solange keine offene Beschreibung vorliegt.
+Ohne echte Dateien ist hier keine Abnahme möglich: Wiederholmessungen (DLS, UV/Vis), Fluoreszenz und Lebensdauer der
+Quantenpunkte, TGA, TEM-Durchmesserliste, PXRD (auch Standard Si oder LaB₆), Raman, DOSY, HPLC mit Kalibriersatz,
+Kinetik-Reihe, Titration, LC-MS2, Varian/Agilent. W1 bis W6 lassen sich mit den vorhandenen und mit künstlichen Dateien
+umsetzen, W2 und W6 sind dann aber nicht an echten Wiederholungen geprüft. Bruker RAW4 bleibt ungelesen, solange keine offene Beschreibung vorliegt.
 
 ## Bewusst nicht geplant
 
 - Cloud, Benutzerkonten und Mehrbenutzerbetrieb: Messdaten bleiben lokal.
 - Automatische Strukturaufklärung ohne Vorschläge: dafür gibt es AILSA (`nmr/`).
 - KI-Deutung ohne nachvollziehbaren Rechenweg.
-- Weitere Messmethoden, bevor V1–V4 stehen.
+- Partikelerkennung in TEM-Bildern: dafür gibt es ImageJ.
+- Rietveld-Verfeinerung: Pawley reicht für Zelle und Phasenreinheit.
+- Neue Messmethoden: erst die vorhandenen bis zur fertigen Abbildung bringen.
 
 ## Regeln für alle Schritte
 
@@ -112,26 +147,6 @@ Kinetik-Reihe, Titration, LC-MS2, Varian/Agilent. Bruker RAW4 bleibt ungelesen, 
 - Jede neue Zahl bekommt Einheit und Unsicherheit und wird gegen echte oder publizierte Daten geprüft.
 - Nichts wird in Messdatenordner geschrieben; private Messdaten kommen nicht ins Repository.
 
-## V8 · Darstellung und Achsen wählbar
-
-Nutzerwunsch vom 22. Dezember 2026.
-
-- DLS im Vergleich als Kurve oder Histogramm, auch mit mehreren Proben.
-- DLS-Histogramm mit Fehlerbalken (Std Dev), angepasster Gauß- oder Lognormalkurve und Mittelwert im Bild.
-- Achsengrößen und Einheiten in jeder Methode umschaltbar, Vorgabe ist die übliche Größe. UV/Vis heißt „Absorption“.
-- Umgeschaltet wird nur die Darstellung; Auswertung und Tabellen bleiben gleich.
-- **Abnahme:** jede Umrechnung an Zahlenwerten, Markierungen und ziehbare Bereiche in jeder Achse an der richtigen Stelle.
-
-## V9 · Achsen aus der Kopfzeile erkennen
-
-Nutzerwunsch vom 22. Dezember 2026, baut auf V8 auf.
-
-- Größe und Einheit aus den Spaltenköpfen lesen (deutsch und englisch, auch zweizeilig wie bei Zetasizer und Cary) und
-  die Achsen danach vorwählen.
-- Liegen die Werte in einer anderen Einheit vor, richtig umrechnen, nicht nur anders beschriften.
-- Ohne Kopfzeile gilt die Vorgabe. Eine Wahl des Nutzers geht immer vor. Unklare Köpfe gelten als nicht erkannt.
-- **Abnahme:** echte und künstliche Kopfzeilen je Methode; Dateien ohne Kopf unverändert; keine Fehlzuordnung.
-
 ## Stand
 
-- [x] V1 · [x] V2 · [x] V3 · [x] V4 · [x] V5 · [x] V6 · [x] V7 · [x] V8 · [x] V9
+- [ ] W1 · [ ] W2 · [ ] W3 · [ ] W4 · [ ] W5 · [ ] W6 · [ ] W7 · [ ] W8
