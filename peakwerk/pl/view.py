@@ -169,6 +169,11 @@ class PlView(QtWidgets.QWidget, BaselineMixin):
             QtWidgets.QMessageBox.warning(self, tr("Fluoreszenz"), tr(str(e)))
             return
         self.reset_baseline()
+        if self.path not in (None, path):  # Absorption der vorigen Probe gilt nicht für diese
+            for w in (self.a, self.lam_abs):
+                w.blockSignals(True)
+                w.setValue(0)
+                w.blockSignals(False)
         self.path = path
         self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.x.min():.0f}–{self.x.max():.0f} nm, {len(self.x)} Punkte") + ui.column_note(path))
         self.analyse()
@@ -350,6 +355,7 @@ class PlView(QtWidgets.QWidget, BaselineMixin):
         self.ref_path = self.ref_xy = self.ex_path = self.ex_xy = None
         self.ref_name.setText("")
         if path:
+            self.path = None  # die gespeicherten λabs und A(λex) behalten
             self.open_path(path)
         self.restore_baseline(s)
         if ref:

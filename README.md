@@ -129,6 +129,12 @@ nummerierten PNG-Abbildungen an. Der Experimentalteil steht, falls vorhanden, zu
 damit das vorhandene PDF erhalten bleibt. NMR, IR und UV/Vis werden über den vollen Messbereich
 gezeichnet. Bei weiteren Diagrammen vor dem Export den sichtbaren Ausschnitt prüfen.
 
+## Proben vergleichen (DLS, UV/Vis, IR, Fluoreszenz)
+
+Mehrere Dateien zusammen hineinziehen (oder **Menü → Probe → Proben vergleichen …**): Kurven übereinander mit Name, Farbe, Normierung und Versatz je Probe,
+darunter die Werte aus den Methodenreitern mit Differenz zur ersten Probe (IR: Bandenzuordnung mit „neu“/„fehlt“). Bild und Tabelle exportierbar, Teil der Sitzung.
+Direkt aus einem Archiv (Temp-Ordner) geöffnete Dateien: beim Speichern wird angeboten, sie neben die Sitzung zu kopieren.
+
 ## Messreihe (mehrere Proben)
 
 **Menü → Probe → Messreihe** wertet Reaktionsreihen und Chargen gemeinsam aus. Zuerst **Ordner einlesen …** wählen.

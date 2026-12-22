@@ -241,6 +241,7 @@ class MainWindow(QtWidgets.QMainWindow):
         pr.addAction("Strukturaufklärung …", self.compare_candidates, QtGui.QKeySequence("Ctrl+Shift+K")
                      ).setShortcutContext(QtCore.Qt.ShortcutContext.ApplicationShortcut)
         pr.addAction("Messreihe (mehrere Proben) …", self.series_dialog)
+        pr.addAction("Proben vergleichen (DLS, UV/Vis, IR, Fluoreszenz) …", self.compare_samples)
         pr.addAction("Ansatzrechner …", lambda: self._tool("ansatz_dialog"))
         pr.addAction("Substanzdatenbank und Fremdsignale …", self.substances, QtGui.QKeySequence("Ctrl+Shift+D"))
         wz = m.addMenu("Werkzeuge")
@@ -301,6 +302,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self.menu_button.setMenu(m)
         self.statusBar().showMessage(tr("Messdatei oder Bruker-Ordner hierher ziehen oder oben rechts „Öffnen …“ wählen."))
         i18n.translate_tree(self)  # englische Oberfläche, falls gewählt (nur beim Start)
+        self.vergleich: dict[str, dict] = {}  # „Proben vergleichen“ je Methode, Teil der Sitzung
+        self._vergleich_dialog = None
+        self._temp_noted = False
         self._saved = self._state()  # leeres Fenster gilt als unverändert
         self._backup: Path | None = None
         self._backup_lock = None
@@ -635,6 +639,7 @@ class MainWindow(QtWidgets.QMainWindow):
         whole = cls is not NmrView or p.is_dir() or core.is_nmr_jcamp(p) or sniffed(p) is NmrView
         self._show(cls).open_path(p if whole else p.parent)
         self._warn_foreign(p)
+        self._temp_note([p])
         return True
 
     def _target(self, p: Path, cur) -> type:
@@ -668,6 +673,8 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def _remember(self, p: Path) -> None:
         p = p.resolve()  # auch für load(): relativ gemerkt fände die Startseite die Datei nicht
+        if session.temporary(p):  # nach dem Schließen des Archivs wäre der Eintrag tot
+            return
         recent = [str(p)] + [x for x in settings().value("recent", [], list) if x != str(p)]
         settings().setValue("recent", recent[:10])
         settings().setValue("last_dir", str(p.parent if p.is_file() else p))
@@ -705,6 +712,10 @@ class MainWindow(QtWidgets.QMainWindow):
             return False
         self._leave_start()
         QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.CursorShape.WaitCursor)
+        if self._vergleich_dialog:  # zeigt die bisherige Sitzung
+            self._vergleich_dialog.close()
+            self._vergleich_dialog.deleteLater()
+            self._vergleich_dialog = None
         try:
             errors = session.load(self, p, *choices)
         except Exception as e:
@@ -712,6 +723,8 @@ class MainWindow(QtWidgets.QMainWindow):
             return False
         finally:
             QtWidgets.QApplication.restoreOverrideCursor()
+        if self.vergleich:
+            self._compare_window().show()
         self._clear_backup()
         self.session_path = None if errors or recovery or example else p  # nie in den Beispielordner speichern
         self._saved = None if recovery else self._state()
@@ -732,6 +745,12 @@ class MainWindow(QtWidgets.QMainWindow):
         if self._backup is not None and path.resolve() == self._backup.resolve():
             QtWidgets.QMessageBox.warning(self, tr("Speichern"), tr("Bitte außerhalb der automatischen Sicherung speichern."))
             return False
+        if any(session.temporary(st[k]) for st, k in session._sources(session.to_dict(self, path.parent))):
+            answer = self._ask_temp()
+            if answer is None:
+                return False
+            if answer == "copy":
+                return self._save_with_data(path)
         try:
             session.save(self, path)
         except (OSError, ValueError, TypeError) as e:
@@ -743,6 +762,35 @@ class MainWindow(QtWidgets.QMainWindow):
         self._clear_backup()
         self.statusBar().showMessage(tr(f"Gespeichert: {self.session_path}"), 5000)
         return True
+
+    def _ask_temp(self) -> str | None:
+        box = QtWidgets.QMessageBox(self)
+        box.setWindowTitle(tr("Messdateien liegen im Temp-Ordner"))
+        box.setText(tr("Einige Messdateien wurden direkt aus einem Archiv geöffnet und verschwinden, wenn es geschlossen "
+                       "wird. Dann findet die gespeicherte Auswertung sie nicht mehr.\n\nMessdateien in einen "
+                       "Projektordner neben der Auswertung kopieren?"))
+        role = QtWidgets.QMessageBox.ButtonRole
+        copy_ = box.addButton(tr("Kopieren und speichern"), role.AcceptRole)
+        keep = box.addButton(tr("Nur speichern"), role.DestructiveRole)
+        box.addButton(tr("Abbrechen"), role.RejectRole)
+        box.exec()
+        return "copy" if box.clickedButton() is copy_ else "keep" if box.clickedButton() is keep else None
+
+    def _save_with_data(self, path: Path) -> bool:
+        """Projektkopie (``session.export_project``) in einen neuen Ordner neben ``path`` und von dort weiterarbeiten."""
+        folder, i = path.with_suffix(""), 2
+        while folder.exists():
+            folder, i = path.with_name(f"{path.stem} {i}"), i + 1
+        try:
+            target = session.export_project(self, folder)
+            target = target.rename(folder / path.name)
+        except (OSError, ValueError, TypeError) as e:
+            QtWidgets.QMessageBox.warning(self, tr("Speichern fehlgeschlagen"), tr(str(e)))
+            return False
+        self._saved = self._state()  # steht in der Kopie: beim Laden nicht nachfragen
+        ok = self.load(target)
+        self.statusBar().showMessage(tr(f"Gespeichert: {target}"), 10000)
+        return ok
 
     def save_as(self) -> bool:
         start = str(self.session_path or Path(settings().value("last_dir", "")) / f"auswertung{SESSION}")
@@ -904,8 +952,6 @@ class MainWindow(QtWidgets.QMainWindow):
     # ------------------------------------------------------------ Bild
 
     def export_image(self) -> None:
-        import pyqtgraph.exporters as ex
-
         v = self.tabs.currentWidget()
         if isinstance(v, MolView):
             return self._export_molecule(v)
@@ -932,12 +978,8 @@ class MainWindow(QtWidgets.QMainWindow):
             except (OSError, ValueError) as exc:
                 QtWidgets.QMessageBox.warning(self, tr("Kristallbild"), tr(str(exc)))
                 return
-        elif f.lower().endswith(".svg"):
-            ex.SVGExporter(item).export(f)
         else:
-            e = ex.ImageExporter(item)
-            e.parameters()["width"] = 2400  # druckfähig
-            e.export(f if f.lower().endswith(".png") else f + ".png")
+            ui.save_plot_image(item, f)
         self.statusBar().showMessage(tr(f"Exportiert: {f}"), 5000)
 
     def _export_molecule(self, v: MolView) -> None:
@@ -1488,10 +1530,14 @@ class MainWindow(QtWidgets.QMainWindow):
         t = e.type()
         if t in (QtCore.QEvent.Type.DragEnter, QtCore.QEvent.Type.DragMove, QtCore.QEvent.Type.Drop):
             paths = self._dropped(e.mimeData())
-            if paths and isinstance(obj, QtWidgets.QWidget) and obj.window() is self:
+            dlg = self._vergleich_dialog
+            if paths and isinstance(obj, QtWidgets.QWidget) and obj.window() in (self, dlg):
                 e.acceptProposedAction()
                 if t == QtCore.QEvent.Type.Drop:
-                    self.open_paths(paths)
+                    if obj.window() is self:
+                        self.open_paths(paths)
+                    else:
+                        dlg.add_paths([p.resolve() for p in paths])
                 return True
         return super().eventFilter(obj, e)
 
@@ -1502,10 +1548,90 @@ class MainWindow(QtWidgets.QMainWindow):
     def open_paths(self, paths: list[Path]) -> None:
         from . import tabelle_view
 
+        groups = self._comparable(paths) if len(paths) > 1 else {}
+        groups = {m: ps for m, ps in groups.items() if len(ps) >= 2}
+        if groups:
+            answer = self._ask_compare(groups)
+            if answer is None:
+                return
+            if answer == "compare":
+                for method, ps in groups.items():
+                    self.compare(method, ps)
+                compared = {p for ps in groups.values() for p in ps}
+                paths = [p for p in paths if p.resolve() not in compared]
+        noted = self._temp_noted
         with tabelle_view.batch():  # gleich aufgebaute Tabellen nur einmal erfragen
             done = [p for p in paths if self.open_path(p) is not False]
-        if done:
+        if done and self._temp_noted == noted:  # sonst verdeckt die Meldung den Temp-Hinweis
             self.statusBar().showMessage(tr(f"Geöffnet: {', '.join(p.name for p in done)}"), 5000)
+
+    def _temp_note(self, paths) -> None:
+        if self._temp_noted or not any(session.temporary(p) for p in paths):
+            return
+        self._temp_noted = True
+        self.statusBar().showMessage(tr("Aus einem Archiv geöffnet (Temp-Ordner): Die Datei verschwindet beim Schließen "
+                                        "des Archivs und steht nicht unter „Zuletzt geöffnet“."), 20000)
+
+    # ------------------------------------------------------------ Proben vergleichen
+
+    def _comparable(self, paths: list[Path]) -> dict[str, list[Path]]:
+        from . import vergleich_view
+
+        groups: dict[str, list[Path]] = {}
+        for p in (p.resolve() for p in paths):
+            if m := vergleich_view.classify(self, p):
+                groups.setdefault(m, []).append(p)
+        return groups
+
+    def _ask_compare(self, groups: dict[str, list[Path]]) -> str | None:
+        from .vergleich import METHODS
+
+        box = QtWidgets.QMessageBox(self)
+        box.setWindowTitle(tr("Mehrere Proben"))
+        found = ", ".join(f"{tr(METHODS[m])} ({len(ps)})" for m, ps in groups.items())
+        box.setText(tr("Mehrere Dateien derselben Methode: {a}. Vergleichen oder einzeln öffnen?").format(a=found))
+        role = QtWidgets.QMessageBox.ButtonRole
+        compare = box.addButton(tr("Vergleichen"), role.AcceptRole)
+        single = box.addButton(tr("Einzeln öffnen"), role.ActionRole)
+        box.addButton(tr("Abbrechen"), role.RejectRole)
+        box.setDefaultButton(compare)
+        box.exec()
+        return "compare" if box.clickedButton() is compare else "single" if box.clickedButton() is single else None
+
+    def _compare_window(self):
+        if self._vergleich_dialog is None:
+            from .vergleich_view import CompareDialog
+
+            self._vergleich_dialog = CompareDialog(self)
+        return self._vergleich_dialog
+
+    def compare(self, method: str, paths: list[Path]) -> None:
+        dlg = self._compare_window()
+        dlg.add(method, paths)
+        for p in paths:
+            self._remember(p)
+        self._temp_note(paths)
+        dlg.show()
+        dlg.raise_()
+
+    def compare_samples(self) -> None:
+        """Menü: vorhandenen Vergleich zeigen, sonst Dateien wählen."""
+        if not self.vergleich:
+            files, _ = QtWidgets.QFileDialog.getOpenFileNames(self, tr("Proben vergleichen"),
+                                                              settings().value("last_dir", ""))
+            if not files:
+                return
+            groups = self._comparable([Path(f) for f in files])
+            if not groups:
+                QtWidgets.QMessageBox.information(self, tr("Proben vergleichen"),
+                                                  tr("Keine DLS-, UV/Vis-, IR- oder Fluoreszenzdatei erkannt."))
+                return
+            for method, ps in groups.items():
+                self.compare(method, ps)
+            return
+        dlg = self._compare_window()
+        dlg.show()
+        dlg.raise_()
 
     def show_help(self) -> None:
         """Kurzhilfe der aktiven Methode (F1)."""
