@@ -887,3 +887,9 @@ Mindestgröße des Hauptfensters mit Windows-Schriften (Segoe UI Variable 10 pt,
 leer 1618×845 → 1277×700, mit Beispielprojekt siehe `tests/test_fenstergroesse.py` (≤ 1280×730). Breite je Reiter:
 NMR 1213 → 1025, CIF 1410 → 907, Molekül 1087 → 1067 px (Höhe 723 → 588); alle übrigen unter 900 px. Andere
 Windows-Skalierungen sind nicht gemessen.
+
+## DSC: Scheinereignis zwischen zwei Peaks (22. Dezember 2026)
+
+Zwischen zwei Endothermen (bzw. Exothermen) meldete die Peaksuche die Rückkehr zur Grundlinie als eigenes Gegenereignis,
+bei breiten Peaks mit bis zu 3,9 J/g. Behoben, geprüft an acht künstlichen Kurven; Lage und Enthalpie der echten Peaks sind
+unverändert. Auf stark schräger Grundlinie (Drift größer als der Peak) können weiterhin falsche Ereignisse erscheinen.

@@ -169,3 +169,19 @@ def test_isothermes_segment_leere_zellen_und_bom(tmp_path):
     assert len(t) == 100 and m[0] == 100 and kind == "TGA"
     assert core.tga(t, m).steps == [] and core.tga(t, m).residue == pytest.approx(90.1)
     assert core.dsc(t, m) == []
+
+
+def test_dsc_kein_scheinereignis_zwischen_zwei_peaks():
+    """Die Rückkehr zur Grundlinie zwischen zwei Endothermen galt als Exotherm (bis 3,9 J/g)."""
+    import numpy as np
+
+    from peakwerk.thermal import core
+
+    x = np.linspace(25, 300, 2751)
+    peak = lambda m, s, a: a * np.exp(-((x - m) / s) ** 2)  # noqa: E731
+    noise = np.random.default_rng(1).normal(0, 0.002, x.size)
+    kinds = lambda y: [(e.kind, round(e.peak)) for e in core.dsc(x, y + noise, 10.0, 5.0)]  # noqa: E731
+    assert kinds(-peak(120, 3, 2) - peak(180, 3, 1.5)) == [("endo", 120), ("endo", 180)]
+    assert kinds(-peak(120, 6, 2) - peak(150, 6, 1.5)) == [("endo", 120), ("endo", 150)]
+    assert kinds(peak(140, 5, 1) - peak(160, 5, 1.5)) == [("exo", 140), ("endo", 160)]  # Kaltkristallisation bleibt
+    assert ("exo", 250) in kinds(-peak(120, 3, 2) + peak(250, 4, 0.4) - 0.006 * (x - 25))  # schräge Grundlinie
