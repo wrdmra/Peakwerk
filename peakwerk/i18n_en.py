@@ -2056,3 +2056,37 @@ EN.update({
     'Unsicherheit der Vorhersage': 'Prediction uncertainty',
     'Datei konnte nicht gespeichert werden: {x}': 'Could not save file: {x}',
 })
+
+# Proben vergleichen, Dateien aus Archiven (V3)
+EN.update({
+    'Proben vergleichen (DLS, UV/Vis, IR, Fluoreszenz) …': 'Compare samples (DLS, UV/Vis, IR, fluorescence) …',
+    'Proben vergleichen': 'Compare samples', 'Spektren wählen': 'Choose spectra', 'Mehrere Proben': 'Several samples',
+    'Mehrere Dateien derselben Methode: {a}. Vergleichen oder einzeln öffnen?':
+        'Several files of the same method: {a}. Compare them or open one by one?',
+    'Vergleichen': 'Compare', 'Einzeln öffnen': 'Open one by one',
+    'Keine DLS-, UV/Vis-, IR- oder Fluoreszenzdatei erkannt.': 'No DLS, UV/Vis, IR or fluorescence file recognised.',
+    'Doppelklick: umbenennen; Haken: einblenden. Die erste Probe ist die Vergleichsbasis.':
+        'Double-click: rename; tick: show. The first sample is the reference.',
+    'keine': 'none', 'Wert an einer Stelle': 'value at a position', 'Normieren': 'Normalise', 'bei': 'at',
+    'Versatz': 'Offset', 'Senkrechter Versatz je Probe in Prozent der höchsten Kurve':
+        'Vertical offset per sample as a percentage of the highest curve',
+    'Banden gelten als dieselbe, wenn ihr Abstand höchstens so groß ist': 'Bands count as the same within this distance',
+    'Toleranz': 'Tolerance', 'Stärkste Banden': 'Strongest bands',
+    'Maxima erst ab hier (Streulicht der Anregung ausschließen)': 'Maxima from here on (exclude excitation stray light)',
+    'Nach oben': 'Move up', 'Nach unten': 'Move down', 'Entfernen': 'Remove', 'Dateien hinzufügen …': 'Add files …',
+    'Dateien hinzufügen': 'Add files', 'Darstellung': 'Display', 'Bild exportieren …': 'Export image …',
+    'Tabelle exportieren (CSV) …': 'Export table (CSV) …', 'Tabelle exportieren': 'Export table',
+    '{a}: bei {b} nicht normierbar, unverändert': '{a}: cannot be normalised at {b}, left unchanged',
+    'Proben ohne diese Gewichtung stehen nicht im Bild und in der Tabelle.':
+        'Samples without this weighting are not shown in the plot and table.',
+    'Gewichtung nicht in der Datei': 'Weighting not in the file', 'normiert': 'normalised', 'Emission': 'Emission',
+    'neu': 'new', 'fehlt': 'missing', 'Probe': 'Sample', 'Bandkante / nm': 'Band edge / nm',
+    'Δ Bandkante / nm': 'Δ band edge / nm', 'Modus / nm': 'Mode / nm', 'Δ Modus / nm': 'Δ mode / nm',
+    'Mittelwert / nm': 'Mean / nm', 'Δ Mittelwert / nm': 'Δ mean / nm',
+    'Messdateien liegen im Temp-Ordner': 'Measurement files are in the temp folder',
+    'Einige Messdateien wurden direkt aus einem Archiv geöffnet und verschwinden, wenn es geschlossen wird. Dann findet die gespeicherte Auswertung sie nicht mehr.\n\nMessdateien in einen Projektordner neben der Auswertung kopieren?':
+        'Some measurement files were opened straight from an archive and disappear when it is closed. The saved session would then no longer find them.\n\nCopy the measurement files into a project folder next to the session?',
+    'Kopieren und speichern': 'Copy and save', 'Nur speichern': 'Save only',
+    'Aus einem Archiv geöffnet (Temp-Ordner): Die Datei verschwindet beim Schließen des Archivs und steht nicht unter „Zuletzt geöffnet“.':
+        'Opened from an archive (temp folder): the file disappears when the archive is closed and is not listed under “Recent”.',
+})

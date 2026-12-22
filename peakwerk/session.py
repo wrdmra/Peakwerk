@@ -4,6 +4,7 @@ beim Laden wieder aus den Bruker-Ordnern gelesen."""
 
 from __future__ import annotations
 
+import copy
 import json
 import re
 import shutil
@@ -12,7 +13,7 @@ import tempfile
 from dataclasses import asdict
 from pathlib import Path
 
-from . import fileio, series
+from . import fileio, series, vergleich
 from .nmr import core, core2d, dosy, relax
 from .nmr import literature as lit
 from .nmr.view import Dataset
@@ -35,6 +36,16 @@ def suggest(path, name: str, batch: str = "") -> str:
         return "Probe"
     where = words(" ".join(Path(path).parts[-3:]))
     return "Probe" if all(words(x) in where for x in (name, batch) if words(x).strip()) else "unklar"
+
+
+def temporary(path) -> bool:
+    """Aus einem Archiv in den Temp-Ordner entpackt (WinRAR ``Rar$…``, 7-Zip ``7z…``, Explorer ``Temp1_….zip``):
+    verschwindet beim Schließen des Archivs."""
+    try:
+        parts = Path(path).resolve().relative_to(Path(tempfile.gettempdir()).resolve()).parts[:-1]
+    except (ValueError, OSError):
+        return False
+    return any(re.match(r"(?i)(rar\$|7z|temp\d+_.*\.zip$)", x) for x in parts)
 
 
 def to_dict(window, base: Path) -> dict:
@@ -72,6 +83,7 @@ def to_dict(window, base: Path) -> dict:
             "candidates": window.candidate_text,
             "candidate_choice": window.candidate_choice,
             "series": window.series,
+            "vergleich": copy.deepcopy(window.vergleich),  # Kopie: Speichern schreibt die Pfade um
             "publication": window.publication,
             "ir": ir.state(), "table_tools": window.table_tool_state(),
             "ms": window.views[2].state(), "uv": window.views[3].state(), "chrom": window.views[4].state(),
@@ -123,6 +135,10 @@ def _sources(data):
     for overlay in (data.get("chrom") or {}).get("overlays") or []:  # überlagerte Chromatogramme
         if overlay.get("path"):
             yield overlay, "path"
+    for entry in (data.get("vergleich") or {}).values():  # Proben vergleichen
+        for s in entry.get("samples") or []:
+            if s.get("path"):
+                yield s, "path"
     cif = data.get("cif") or {}
     if cif.get("reflections"):
         yield cif, "reflections"
@@ -392,4 +408,14 @@ def _restore(window, data: dict, path: Path) -> list[str]:
     window.series = ser if isinstance(ser, dict) and isinstance(ser.get("samples"), list) else series.new()
     window.series.setdefault("template", series.new()["template"])
     window.series.setdefault("reference", "")
+    cmp = data.get("vergleich")  # fehlt bis 2.12
+    window.vergleich = {}
+    for method, entry in (cmp if isinstance(cmp, dict) else {}).items():
+        if method not in vergleich.METHODS or not isinstance(entry, dict):
+            continue
+        samples = [s for s in entry.get("samples") or [] if isinstance(s, dict) and s.get("path")]
+        errors += [f"{s['path']}: nicht gefunden" for s in samples if not Path(s["path"]).exists()]
+        if samples:
+            window.vergleich[method] = {**entry, "samples": [
+                {"spectrum": "", "name": Path(s["path"]).stem, "on": True, "color": i, **s} for i, s in enumerate(samples)]}
     return errors

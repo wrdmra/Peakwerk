@@ -516,3 +516,8 @@ der 68-%-Fehler je Schale (1: 0,8; 2: 0,45; 3: 0,27; 4: 0,15; ohne Tabelle 0,5 p
 **Strukturprüfung wie R3** (10 Stoffe, gemessene ¹H/¹³C, je 4 neu gewählte Isomere, vorher und nachher gleich):
 richtige Struktur vor zwei Isomeren 9/10 → 9/10 (nur Abweichung 10/10 → 10/10), Paare 39/40 → 39/40, Widersprüche der
 richtigen Strukturen unverändert.
+
+## V3 Proben vergleichen (22. Dezember 2026)
+
+- DLS-, UV/Vis- und PL-Werte im Vergleich gleich denen der Einzelauswertung, IR-Bandenlagen gleich `ir.analyze` (`tests/test_vergleich.py`, künstliche Dateien).
+- Lokal mit echten Gerätedateien geprüft (nicht im Repo): 2 DLS (Modus 7,5 / 8,7 nm, D50 8,2 / 8,5 nm wie im Reiter), 2 IR, 9 Cary-Spektren (λmax wie im Reiter; ohne Maximum „–“).

@@ -281,6 +281,18 @@ def save_pdf(doc: QtGui.QTextDocument, path) -> None:
         raise OSError(f"{path}: {out.errorString()}")
 
 
+def save_plot_image(item, f: str) -> None:
+    """Diagramm als SVG oder druckfähiges PNG (2400 px breit) speichern."""
+    import pyqtgraph.exporters as ex
+
+    if f.lower().endswith(".svg"):
+        ex.SVGExporter(item).export(f)
+    else:
+        e = ex.ImageExporter(item)
+        e.parameters()["width"] = 2400
+        e.export(f if f.lower().endswith(".png") else f + ".png")
+
+
 def html_table(t: QtWidgets.QTableWidget, n: int = 1000) -> str:
     """Tabelle als HTML (höchstens ``n`` Zeilen) für PDF-Berichte."""
     import html
