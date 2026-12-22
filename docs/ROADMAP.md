@@ -1,129 +1,108 @@
-# Peakwerk-Roadmap: vom Spektrum zum fertigen Ergebnis
+# Peakwerk-Roadmap: verlässliche Vorhersagen und schneller Probenvergleich
 
-Planungsstand 22. Dezember 2026 · Ausgangspunkt Release v2.11.1 · umgesetzt mit v2.12.1.
-Abgeschlossen: [Molekül-Arbeitsplatz M1–M7](ROADMAP_MOLEKUEL.md), [Planung bis 3.21.0](ROADMAP_2026.md).
+Planungsstand 22. Dezember 2026 · Ausgangspunkt Release v2.12.1.
+Abgeschlossen: [R1–R10](ROADMAP_R1-R10.md), [Molekül-Arbeitsplatz M1–M7](ROADMAP_MOLEKUEL.md), [Planung bis 3.21.0](ROADMAP_2026.md).
 
-**Ziel:** Peakwerk liest und zeigt inzwischen viele Methoden. Jetzt sollen die Auswertungen bis zum Ergebnis reichen,
-das im Laborbuch steht: Umsatz, Gehalt, Bindungskonstante, bestätigte Struktur.
+**Ziel:** Was Peakwerk vorhersagt, soll stimmen oder als unsicher erkennbar sein. Und mehrere Proben sollen sich in jeder
+Methode direkt nebeneinander vergleichen lassen.
 
-Grundlage: Review von 2.11.0, die `shortcut:`-Kommentare und ein Abgleich mit dem Code. Der Nutzen im Labor ist eine
-Einschätzung und nicht abgefragt.
+Grundlage: das Beispiel 3-Phenyl-1-buten, 18 Stoffe mit bekannten ¹H-Lagen, die `shortcut:`-Kommentare, die Reste aus
+R1–R10 und echte DLS-, UV/Vis- und IR-Dateien (Quantenpunkte). Nutzen und Aufwand sind Einschätzungen.
 
 | Schritt | Schwerpunkt | Ergebnis im Labor | Aufwand |
 | --- | --- | --- | --- |
-| R1 | Bekannte Fehler und Datenverlust | Keine Auswertung geht mehr ohne Rückfrage verloren. | klein |
-| R2 | Abnahme mit echten Gerätedateien | Belegt, dass die eigenen Dateien richtig gelesen werden. | klein, braucht Dateien |
-| R3 | Strukturprüfung auf einen Klick | Molekül + ¹H, ¹³C, 2D, MS, IR → Übersicht „passt / offen / widerspricht“. | mittel |
-| R4 | Reaktionsverfolgung | Umsatz gegen Zeit, k und Halbwertszeit aus einer Spektrenserie. | mittel |
-| R5 | HPLC/GC quantitativ | Kalibriergerade und interner Standard → Gehalt in mg/mL. | mittel |
-| R6 | MS/MS auswerten | Fragmentpeaks mit Formel, Neutralverlust und Teilstruktur. | mittel |
-| R7 | Ansatzrechner und Reaktionsschema | Edukte und Äquivalente → Einwaagen, Ausbeute, Text für den Experimentalteil. | mittel |
-| R8 | Titration und Bindungskonstanten | K_a aus NMR-, UV/Vis- oder Fluoreszenztitration. | mittel |
-| R9 | PXRD: Phasen und Zelle | Phasen gegen eigene CIF-Sammlung suchen, Gitterparameter verfeinern. | groß |
-| R10 | Bedienung und Wartbarkeit | Weniger Klicks, lesbar für Farbenblinde, kleinere Quelldateien. | laufend |
+| V1 | ¹H-Vorhersage | Keine grob falschen Verschiebungen mehr, Unsicherheit sichtbar. | mittel |
+| V2 | Molekül und Spektrum verbinden | Klick auf die Zahl zeigt das Signal und umgekehrt; Bild fertig für die Arbeit. | klein |
+| V3 | Proben vergleichen | DLS, UV/Vis, IR und PL mehrerer Proben übereinander, mit Wertetabelle. | mittel |
+| V4 | Dateien ohne Nachdenken öffnen | Unklare Tabelle → Vorschau mit Spaltenwahl statt Fehlermeldung. | mittel |
+| V5 | Nanopartikel-Blatt | Größe, Bandkante, Emission und Ligandenbanden einer Probe auf einer Seite. | mittel |
+| V6 | Verlässliche Phase | „Autophase“ macht ein gut phasiertes Spektrum nicht mehr schlechter. | klein |
+| V7 | Bekannte Lücken und Pflege | Reste aus R1–R10, englische Berichte, kleinere Quelldateien. | laufend |
 
-Empfehlung: R1 und R2 zuerst, dann R3 und R4 und danach ein Release. R5–R9 sind voneinander unabhängig und lassen sich
-nach Bedarf umsortieren.
+Empfehlung: V1 und V2 zuerst, danach V3 und V4. V5 baut auf V3 auf, V6 und V7 sind unabhängig.
 
-## R1 · Bekannte Fehler und Datenverlust
+## V1 · ¹H-Vorhersage
 
-- „Aus FID neu verarbeiten“ verwirft Peaks und Integrale ohne Rückfrage → Bereiche behalten, neu integrieren und den
-  Schritt rückgängig machen können.
-- H-Werte der Signaltabelle nach einer Phasenkorrektur auch ohne Handkalibrierung neu berechnen.
-- Diffusions-, Kinetik- und PL-Dialoge: Werte der vorigen Datei nicht stehen lassen.
-- SHELX: codierte U-Werte (`10.05`) und gleiche Atomnamen in mehreren `RESI` richtig lesen (danach `rust-anything gate`).
-- Summenformelsuche: Methan, Harnstoff und ähnliche kleine Moleküle nicht durch die H/C- und N/C-Regeln ausschließen.
-- **Abnahme:** je Punkt ein Test, der vorher fehlschlägt.
+Gemessen an 45 Lagen (CDCl₃, Tabellenwerte): Trifft die Tabelle die Umgebung bis Schale 4, ist der mittlere Fehler
+0,08 ppm. Kennt sie nur das Atom selbst (Schale 0), sind es 1,44 ppm, im schlimmsten Fall 2,6 ppm (CH₂Cl₂: 2,70 statt
+5,30; Ethanol-CH₂: 2,70 statt 3,72). Angezeigt wird beides gleich.
 
-## R2 · Abnahme mit echten Gerätedateien
+- Schale 0 nicht mehr als Vorhersage ausgeben; stattdessen Inkrementregeln (Shoolery für CH₂/CH, Substituenteninkremente
+  für Aromaten und Alkene) oder die Bereichsmitte wie bei ¹³C.
+- Dünn belegte Schalen (n = 2) gegen die nächstkleinere abwägen. Beispiel: ortho-H in 3-Phenyl-1-buten 6,76 ppm aus zwei
+  Messwerten, üblich sind etwa 7,2 ppm.
+- =CH₂ mit zwei verschiedenen H rechnen: zwei Signale mit J(trans) ≈ 17 und J(cis) ≈ 10 Hz statt eines gemittelten
+  Dubletts mit 13 Hz.
+- OH und NH als „breit, lösungsmittelabhängig“ kennzeichnen statt mit einem scheinbar genauen Wert (3,00; 6,00).
+- Unsicherheit und Herkunft auch in der ¹H-Tabelle zeigen, wie bei ¹³C.
+- **Abnahme:** Kreuzvalidierung an ganzen, zurückgehaltenen Molekülen vorher/nachher; die 45 Lagen als Test, kein Fehler
+  über 0,5 ppm; die Trefferquote von „Struktur prüfen“ (R3) wird nicht schlechter.
 
-- Je Gerät eine echte Datei gegen die Herstellersoftware prüfen: Peaklagen, Integrale, Achsen, Einheiten.
-- Vorrang haben bisher nur nach Formatbeschreibung gebaute oder ungeprüfte Teile: DOSY, Varian/Agilent, DLS-Export, HPLC.
-- Molfile aus echtem ChemDraw einfügen; eine Projektkopie auf einem zweiten PC öffnen.
-- **Abnahme:** Tabelle „Gerät · Datei · Sollwert · Abweichung“ in `VALIDIERUNG.md`. Was nicht vorliegt, bleibt dort
-  als „ungeprüft“ stehen. Dateien kommen nur mit Zustimmung ins Repository.
+## V2 · Molekül und Spektrum verbinden
 
-## R3 · Strukturprüfung auf einen Klick
+- [x] Zahlen am Molekül: gerade, gleicher Abstand, keine Überlappung; ebenso die Atomnummern im Reiter „Struktur“.
+- Klick auf eine Zahl hebt Signal und Tabellenzeile hervor, Klick ins Spektrum die Atome.
+- Unsichere Werte blasser zeigen (nutzt V1).
+- Bild mit Verschiebungen kopieren und als SVG/PNG speichern; gemessene statt vorhergesagter Werte wählbar.
+- **Abnahme:** jeder Weg (Zahl → Signal, Signal → Zahl) mit Test, auch bei gleichwertigen Atomen.
 
-Fast alle Teile gibt es (Vorhersage, Kandidatenvergleich, Kreuzpeak-Prüfung, HRMS), sie sind aber auf mehrere Fenster
-verteilt.
+## V3 · Proben vergleichen
 
-- Knopf „Struktur prüfen“ im Molekül-Reiter: ein Ergebnisblatt für alle geöffneten Messungen der Probe.
-- HSQC, HMBC und COSY aus der Struktur vorhersagen und als Marken über das gemessene 2D-Spektrum legen.
-- Zuordnung ¹H/¹³C als Gesamtoptimum statt Signal für Signal (`scipy.optimize.linear_sum_assignment`).
-- Je Signal eine Begründung und ein Sprung ins Spektrum. Keine Prozentzahl „Struktur richtig“, solange sie nicht an
-  falschen Strukturen geprüft ist.
-- **Abnahme:** 10 Stoffe aus Referenzdaten, je mit der richtigen Struktur und zwei Isomeren. Angegeben wird, wie oft
-  die richtige vorn liegt.
+Messreihen gibt es für NMR, IR, HPLC/GC, UV/Vis, Thermoanalyse und PXRD, nicht für DLS und Fluoreszenz. Im UV/Vis-Reiter
+lassen sich nur Spektren derselben Datei überlagern.
 
-## R4 · Reaktionsverfolgung
+- Mehrere Dateien gleichzeitig hineinziehen → Frage „Vergleichen oder einzeln öffnen?“.
+- Gemeinsame Überlagerung für DLS, UV/Vis, IR und PL: Farbe und Name je Probe, ein-/ausblenden, normieren, versetzen.
+- Wertetabelle darunter (z. B. Modus und D50, λmax und Bandkante, Bandenlagen) mit Differenz zur ersten Probe.
+- Beim Öffnen einer neuen PL-Probe keine Absorbanz der vorigen Probe stehen lassen (Rest aus R1).
+- **Abnahme:** echte DLS-Dateien „alt“ und „frisch“ sowie IR vor und nach Ligandenaustausch in einem Bild; Werte gleich
+  denen der Einzelauswertung.
 
-Vorhanden sind relative Integrale über mehrere Spektren sowie Arrhenius und Eyring. Dazwischen fehlt der Schritt von
-den Integralen zur Geschwindigkeitskonstante.
+## V4 · Dateien ohne Nachdenken öffnen
 
-- Zeitachse aus den Messzeiten der Bruker-Ordner oder von Hand; Edukt- und Produktbereich festlegen.
-- Umsatz und Konzentration gegen Zeit, Fit 0., 1. und 2. Ordnung mit Fehlerangabe und Residuen, Halbwertszeit.
-- k direkt an Arrhenius/Eyring übergeben. Danach dieselbe Rechnung für UV/Vis und HPLC/GC nutzen.
-- **Abnahme:** simulierte Reihen mit Rauschen (k innerhalb der angegebenen Unsicherheit) und eine echte Messreihe.
+- Erkennt kein Leser die Datei, erscheint eine Vorschau der ersten Zeilen: x- und y-Spalten, Trennzeichen, Einheit und
+  Methode wählen, das Bild aktualisiert sich dabei.
+- Die Wahl als Vorlage merken und auf Dateien mit gleichem Kopf wieder anwenden.
+- Zweispaltige Dateien ohne Kopf: Methode vorschlagen (Bereich, Schrittweite) und nachfragen, statt still den offenen
+  Reiter zu nehmen. Betrifft vor allem IR-Extinktion gegen Raman.
+- Excel-Tabellen (`.xlsx`) nur, wenn es ohne neue Abhängigkeit geht.
+- **Abnahme:** jede Datei in `tests/data` öffnet wie bisher ohne Rückfrage; zehn künstlich verdrehte Tabellen gelingen
+  mit dem Dialog.
 
-## R5 · HPLC/GC quantitativ
+## V5 · Nanopartikel-Blatt
 
-Bisher gibt es Flächenprozente und Trennkennzahlen, aber keinen Gehalt.
+- Eine Seite je Probe: DLS-Größe, Absorptionskante (Tauc), Emissionsmaximum und Halbwertsbreite, Quantenausbeute, Banden
+  des Liganden vor und nach dem Austausch.
+- Größe aus der Bandkante nur für Materialien mit publizierter Eichkurve, mit Quelle und Gültigkeitsbereich. Sonst kein Wert.
+- Hinweis, dass DLS den hydrodynamischen Durchmesser samt Ligandenhülle misst und nicht den Kern.
+- **Abnahme:** Werte gegen die Einzelreiter; Eichkurven gegen Zahlen aus der Originalarbeit.
 
-- Kalibriergerade je Substanz (Fläche gegen Konzentration) mit R², Nachweis- und Bestimmungsgrenze; der Rechenkern der
-  UV/Vis-Kalibrierung wird wiederverwendet.
-- Interner Standard mit Responsefaktor; Peaks über Zeitfenster benennen.
-- Mehrere Chromatogramme überlagern, mehrere Detektorkanäle wählen; Gehalt auch in der Messreihe.
-- **Abnahme:** nachgerechnetes Lehrbuchbeispiel und ein echter Kalibriersatz.
+## V6 · Verlässliche Phase
 
-## R6 · MS/MS auswerten
+Bei ¹H und ¹³C kann der Knopf „Autophase“ eine gute TopSpin-Phase verschlechtern.
 
-MS2-Scans werden gelistet und angezeigt, aber nicht gedeutet.
+- Neue Phase nur übernehmen, wenn sie messbar besser ist (negative Fläche, Symmetrie der Linienfüße), sonst melden.
+- Die TopSpin-Phase bleibt mit einem Klick wiederherstellbar.
+- **Abnahme:** echte ¹H- und ¹³C-Spektren; in keinem Fall mehr negative Fläche als mit der TopSpin-Phase.
 
-- Fragmentpeaks mit möglichen Teilformeln der Vorläuferformel und typischen Neutralverlusten (H₂O, CO, NH₃ …) beschriften.
-- Bei bekanntem Molekül Teilstrukturen aus einfachen und doppelten Bindungsbrüchen zuordnen.
-- Vergleich mit dem geladenen MassBank-Spektrum: gespiegelte Darstellung und Kosinus-Ähnlichkeit.
-- **Abnahme:** 10 MassBank-Spektren; Anteil erklärter Intensität für die richtige und für falsche Strukturen.
+## V7 · Bekannte Lücken und Pflege
 
-## R7 · Ansatzrechner und Reaktionsschema
+- Berichte auf Englisch.
+- PXRD-Indizierung für monokline Zellen; Hinweislinien für Zahlen an völlig zugebauten Atomen.
+- SDF mit mehreren Molekülen: Auswahl statt nur des ersten.
+- `nmr/view.py` (2139 Zeilen) und `app.py` (1655) beim nächsten größeren Eingriff teilen, nicht als Selbstzweck.
 
-- Edukte und Reagenzien als Molekül oder Name; Äquivalente, Masse, Volumen (Dichte), Stoffmenge; limitierende Komponente.
-- Theoretische Ausbeute und Ausbeute in %. Molmassen kommen aus dem Molekül, Dichten aus den PubChem-Daten.
-- Reaktionsschema aus den vorhandenen Strukturbildern: Pfeil, Bedingungen, Export als SVG/PNG.
-- Durchführung mit Mengenangaben in den Publikationsexport übernehmen.
-- **Nicht geplant:** ein eigenes Laborjournal mit Rechten und Revisionssicherheit.
-- **Abnahme:** 5 Vorschriften aus der Literatur nachrechnen.
+## Wartet auf Daten
 
-## R8 · Titration und Bindungskonstanten
-
-- Eingabe: δ, Absorbanz oder Intensität gegen Gastkonzentration, auch direkt aus geöffneten Spektren.
-- 1:1-Modell exakt (quadratische Lösung, nicht Benesi-Hildebrand), Verdünnung, globaler Fit über mehrere Signale;
-  1:2 erst nach bestandener Abnahme.
-- K_a mit Vertrauensbereich und Residuen; Warnung, wenn die Konzentrationen K_a nicht festlegen.
-- **Abnahme:** simulierte Daten von K_a = 10 bis 10⁶ M⁻¹ und ein publizierter Datensatz.
-
-## R9 · PXRD: Phasen und Zelle
-
-- Diffraktogramm gegen eine eigene CIF-Sammlung und gezielt geladene COD-Einträge vergleichen, auch als Gemisch.
-- Ganzprofilanpassung ohne Strukturmodell (Pawley/Le Bail): Gitterparameter mit Fehler, Nullpunkt, Profil, R_wp.
-- **Nicht geplant:** volle Rietveld-Verfeinerung; dafür gibt es GSAS-II, TOPAS und FullProf.
-- **Abnahme:** Standard (Si oder LaB₆) innerhalb der zertifizierten Gitterparameter und ein bekanntes Zweiphasengemisch.
-
-## R10 · Bedienung und Wartbarkeit (nebenbei)
-
-- Befehlssuche (Strg+K): Funktion tippen statt im Menü suchen.
-- Grün/Orange/Rot zusätzlich mit Symbolen kennzeichnen.
-- Beim ersten Start ein Beispielprojekt anbieten.
-- Restliche Laufzeittexte und Kurzhilfe ins Englische übersetzen.
-- `nmr/view.py` (2064 Zeilen) und `app.py` (1627) beim nächsten größeren Eingriff teilen, nicht als Selbstzweck.
-- Bekannte Genauigkeitslücken: ¹³C-Vorhersage bei dünn belegten Umgebungen (Ethanol, Toluol ortho).
+Ohne echte Dateien ist hier keine Abnahme möglich: DOSY, HPLC mit Kalibriersatz, PXRD-Standard (Si oder LaB₆),
+Kinetik-Reihe, Titration, LC-MS2, Varian/Agilent. Bruker RAW4 bleibt ungelesen, solange keine offene Beschreibung vorliegt.
 
 ## Bewusst nicht geplant
 
 - Cloud, Benutzerkonten und Mehrbenutzerbetrieb: Messdaten bleiben lokal.
 - Automatische Strukturaufklärung ohne Vorschläge: dafür gibt es AILSA (`nmr/`).
 - KI-Deutung ohne nachvollziehbaren Rechenweg.
-- Weitere Messmethoden, bevor R1–R5 stehen.
+- Weitere Messmethoden, bevor V1–V4 stehen.
 
 ## Regeln für alle Schritte
 
@@ -131,21 +110,8 @@ MS2-Scans werden gelistet und angezeigt, aber nicht gedeutet.
 - Push, GitHub-Build und Release nur auf Wunsch.
 - Tests laufen ohne Netz. Startzeit bleibt unverändert (schwere Module nur lazy).
 - Jede neue Zahl bekommt Einheit und Unsicherheit und wird gegen echte oder publizierte Daten geprüft.
-- Nichts wird in Messdatenordner geschrieben.
+- Nichts wird in Messdatenordner geschrieben; private Messdaten kommen nicht ins Repository.
 
 ## Stand
 
-Alle zehn Schritte umgesetzt am 22. Dezember 2026, Messwerte in `docs/VALIDIERUNG.md`. Offen gebliebene Teile stehen dabei.
-
-- [x] R1 · Bekannte Fehler. Rest: Probenabsorbanz im PL-Reiter bleibt beim Öffnen einer neuen Probe stehen.
-- [x] R2 · NMR, DLS, UV/Vis, IR und Einkristall mit echten Dateien geprüft. Rest: DOSY, HPLC, PXRD, Kinetik-Reihen und
-  Varian/Agilent ohne echte Daten ungeprüft; Projektkopie auf einem zweiten PC.
-- [x] R3 · Strukturprüfung. Rest: unabhängiger Test mit Stoffen, die nicht in NMRShiftDB2 stehen.
-- [x] R4 · Reaktionsverfolgung. Rest: echte Zeitreihe.
-- [x] R5 · HPLC/GC quantitativ. Rest: echter Kalibriersatz.
-- [x] R6 · MS/MS. Rest: echter LC-MS2-Lauf, Negativmodus mit echten Daten.
-- [x] R7 · Ansatzrechner. Rest: PubChem-Suche und Dichtevorschlag mit echtem Netz.
-- [x] R8 · Titration 1:1. Rest: publizierter Datensatz.
-- [x] R9 · PXRD. Rest: zertifizierter Standard (Si oder LaB6).
-- [x] R10 · Befehlssuche (Strg+F), Zeichen zu Farben, Beispiel, Englisch. ¹³C-Vorhersage unverändert: gewichtete Mischung
-  der Schalen bringt nur 0,012 ppm. Rest: Berichte auf Englisch, große Dateien aufteilen.
+- [ ] V1 · [ ] V2 (Zahlen am Molekül fertig) · [ ] V3 · [ ] V4 · [ ] V5 · [ ] V6 · [ ] V7

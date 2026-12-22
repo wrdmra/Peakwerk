@@ -177,10 +177,11 @@ def svg(m: Molecule, width: int = 420, height: int = 320, numbers: bool = False)
     from rdkit.Chem.Draw import rdMolDraw2D
 
     rd = mol(m)
-    rdDepictor.Compute2DCoords(rd)
     if numbers:  # Atome ab 1 zählen; RDKit-Indizes beginnen bei 0
-        for a in rd.GetAtoms():
-            a.SetProp("atomNote", str(a.GetIdx() + 1))
+        from .depict import labelled
+
+        return labelled(rd, {i: str(i + 1) for i in range(rd.GetNumAtoms())})
+    rdDepictor.Compute2DCoords(rd)
     d = rdMolDraw2D.MolDraw2DSVG(width, height)
     opts = d.drawOptions()
     opts.clearBackground = False

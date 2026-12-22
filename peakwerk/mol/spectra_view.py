@@ -78,6 +78,8 @@ class _Page(QtWidgets.QWidget):
         if self.structure is not None:
             self.structure.load(QtCore.QByteArray(svg.encode("utf-8")) if svg else QtCore.QByteArray())
             self.structure.renderer().setAspectRatioMode(QtCore.Qt.AspectRatioMode.KeepAspectRatio)
+            # große Moleküle bekommen mehr Höhe, damit die Zahlen lesbar bleiben
+            self.structure.setFixedHeight(max(200, min(280, self.structure.sizeHint().height())))
 
 
 class SpectraPanel(QtWidgets.QWidget):
@@ -237,13 +239,11 @@ class SpectraPanel(QtWidgets.QWidget):
     @staticmethod
     def _annotated_structure(m, sigs: list[spectra.Signal], decimals: int) -> str:
         """2D-Struktur mit der berechneten Verschiebung an jedem zugeordneten Schweratom."""
-        from rdkit.Chem import rdDepictor
-        from rdkit.Chem.Draw import rdMolDraw2D
+        from .depict import labelled
 
         mol = core.mol(m)
         if mol is None:
             return ""
-        rdDepictor.Compute2DCoords(mol)
         values: dict[int, list[str]] = {}
         for signal in sigs:
             shift = f"{signal.delta:.{decimals}f}".replace(".", ",")
@@ -251,17 +251,7 @@ class SpectraPanel(QtWidgets.QWidget):
                 if 0 <= atom < mol.GetNumAtoms():
                     if shift not in values.setdefault(atom, []):
                         values[atom].append(shift)
-        # RDKit platziert Atomnotizen unter Berücksichtigung der Atomsymbole und Bindungen.
-        for atom, shifts in values.items():
-            mol.GetAtomWithIdx(atom).SetProp("atomNote", " / ".join(shifts))
-        drawer = rdMolDraw2D.MolDraw2DSVG(600, 280)
-        options = drawer.drawOptions()
-        options.clearBackground = False
-        options.padding = 0.10
-        options.annotationFontScale = 0.7
-        rdMolDraw2D.PrepareAndDrawMolecule(drawer, mol)
-        drawer.FinishDrawing()
-        return drawer.GetDrawingText()
+        return labelled(mol, {atom: " / ".join(shifts) for atom, shifts in values.items()})
 
     def _fill_nmr(self, key: str) -> None:
         cmp = {c["index"]: c for c in self.compared[key]}
