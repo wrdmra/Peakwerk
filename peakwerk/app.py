@@ -667,13 +667,15 @@ class MainWindow(QtWidgets.QMainWindow, ProjektMixin, ExportMixin, ProbeMixin, W
 
         ordner_view.toggle_watch(self, on)
 
-    def open_path(self, p: Path) -> bool:
-        """False nur, wenn der Tabellen- oder Ordnerdialog abgebrochen wurde."""
+    def open_path(self, p: Path, nmr: bool = False) -> bool:
+        """False nur, wenn der Tabellen- oder Ordnerdialog abgebrochen wurde. ``nmr``: aus einem Ordner nur, aber alle
+        NMR-Messungen öffnen, ohne Fundliste (Vorgabe, wenn der NMR-Reiter vorn ist)."""
         p = p.resolve()  # relativ (Kommandozeile) fänden Sitzung und Startseite die Daten später nicht wieder
         if mixed_folder(p):  # Fundliste
             from . import ordner_view
 
-            if (done := ordner_view.open_folder(self, p)) is not None:
+            nmr = nmr or self.pages.currentIndex() != 0 and isinstance(self.tabs.currentWidget(), NmrView)
+            if (done := ordner_view.open_folder(self, p, nmr)) is not None:
                 return done
         if p.suffix.lower() in tabelle.SUFFIXES and p.is_file():
             from . import tabelle_view

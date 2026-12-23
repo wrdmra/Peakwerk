@@ -17,6 +17,7 @@ POLL_MS = 10_000
 # shortcut: so viele Dateien je vergleichbarer Methode werden vorangehakt (Vergleich bleibt lesbar), bei Bedarf einstellbar
 MAX_COMPARE = 12
 COMPARABLE = {*vergleich.METHODS, "thermal"}  # TGA/DSC ist ein Reiter, im Vergleich aber zwei Methoden
+MANY = COMPARABLE | {"nmr"}  # NMR: die Spektrenliste des Reiters nimmt beliebig viele auf
 
 
 def classes() -> dict:
@@ -56,9 +57,9 @@ class Job(QtCore.QThread):
 
 # ------------------------------------------------------------------ Öffnen
 
-def open_folder(window, folder: Path) -> bool | None:
-    """None: wie bisher öffnen (reiner Bruker-Probenordner oder nichts gefunden). Dauert der Suchlauf länger, geht
-    es im Hintergrund weiter und die Oberfläche bleibt bedienbar."""
+def open_folder(window, folder: Path, nmr: bool = False) -> bool | None:
+    """None: nichts gefunden, der NMR-Reiter meldet es. ``nmr``: alle NMR-Messungen ohne Fundliste öffnen. Dauert der
+    Suchlauf länger, geht es im Hintergrund weiter und die Oberfläche bleibt bedienbar."""
     stop_scan(window)
     templates = _templates()
     job = window._folder_job = Job(window, lambda cancel: ordner.scan(folder, cancel, templates))
@@ -69,13 +70,15 @@ def open_folder(window, folder: Path) -> bool | None:
             return
         box.reset()
         box.deleteLater()
-        if _found(window, folder, job) is None:
-            _open_nmr(window, folder)
+        if _found(window, folder, job, nmr) is None:
+            window._leave_start()
+            window._remember(folder)
+            window._show(classes()["nmr"]).open_path(folder)
 
     job.finished.connect(done)  # vor dem Start, sonst kann das Signal verloren gehen
     job.start()
     if job.wait(WAIT_MS):
-        return _found(window, folder, job)
+        return _found(window, folder, job, nmr)
 
     background.append(True)
     box = QtWidgets.QProgressDialog(tr("Ordner wird durchsucht: {a}").format(a=folder.name), tr("Abbrechen"), 0, 0,
@@ -89,32 +92,71 @@ def open_folder(window, folder: Path) -> bool | None:
     return True
 
 
-def _found(window, folder: Path, job: Job) -> bool | None:
+def _found(window, folder: Path, job: Job, nmr: bool = False) -> bool | None:
     if job is not window._folder_job or job.cancel.is_set():
         return False
     if job.error:
         QtWidgets.QMessageBox.warning(window, tr("Ordner öffnen"), job.error)
         return False
     result = job.result
-    if ordner.only_bruker(folder, result) or not (result.funde or result.skipped):
+    if not (result.funde or result.skipped):
         return None
+    spectra = [f.path for f in result.funde if f.method == "nmr" and f.sure]
+    if spectra and (nmr or ordner.only_nmr(result)):
+        _open_nmr(window, folder, spectra)
+        _tell_rest(window, result)
+        return True
     dialog = FolderDialog(window, folder, result)
     ok = dialog.exec() == QtWidgets.QDialog.DialogCode.Accepted
     chosen = dialog.chosen()
     dialog.deleteLater()
     if not ok or not chosen:
         return False
-    window._remember(folder)
     open_chosen(window, chosen)
+    window._remember(folder)  # zuletzt: der nächste Dialog startet im gewählten Ordner, nicht in einer Probe
     return True
 
 
-def _open_nmr(window, folder: Path) -> None:
+def _open_nmr(window, folder: Path, paths: list[Path]) -> None:
+    """Alle Messungen in die Spektrenliste: Bruker-Proben zusammen, damit es nur einen Fortschritt gibt."""
+    from .nmr import core
+
     window._leave_start()
     window._remember(folder)
-    window._show(classes()["nmr"]).open_path(folder)
+    view = window._show(classes()["nmr"])
+    exps, single = [], []
+    for p in paths:
+        found = core.experiments(p) if p.is_dir() else []
+        exps += found
+        if not found:
+            single.append(p)  # Datei oder Varian-Ordner
+    first = len(view.sets)
+    if exps:
+        view.open_experiments(exps)
+    for p in single:
+        view.open_path(p)
+    if len(view.sets) > first:
+        view.list.setCurrentRow(first)
     window._warn_foreign(folder)
     window._temp_note([folder])
+
+
+def _tell_rest(window, result: ordner.Result) -> None:
+    """Ohne Fundliste darf trotzdem nichts still fehlen."""
+    count: dict[str, int] = {}
+    for f in result.funde:
+        if f.method not in (None, "nmr"):
+            name = tr("Auswertung") if f.method == "session" else tr(classes()[f.method].title)
+            count[name] = count.get(name, 0) + 1
+    notes = [tr("Außerdem im Ordner, nicht geöffnet: {a}").format(a=", ".join(f"{n} × {m}" for m, n in count.items()))
+             ] if count else []
+    if result.skipped:
+        notes.append(tr("Übersprungen:") + " " + "; ".join(f"{p.name}: {tr(r)}" for p, r in result.skipped[:3])
+                     + (" …" if len(result.skipped) > 3 else ""))
+    if result.truncated or result.too_deep:
+        notes.append(tr("Der Ordner ist zu groß oder zu tief, um ihn ganz zu durchsuchen."))
+    if notes:
+        window.statusBar().showMessage(" · ".join(notes), 20000)
 
 
 def open_chosen(window, chosen: list[tuple[Path, str]]) -> None:
@@ -129,6 +171,8 @@ def open_chosen(window, chosen: list[tuple[Path, str]]) -> None:
     if len(groups.get("thermal", [])) > 1:
         for path in groups.pop("thermal"):
             groups.setdefault(_thermal_kind(path), []).append(path)
+    if spectra := groups.pop("nmr", []):
+        _open_nmr(window, spectra[0], spectra)
     with tabelle_view.batch():
         for method, paths in groups.items():
             if method in ("tga", "dsc") or len(paths) > 1 and method in vergleich.METHODS:
@@ -165,7 +209,8 @@ def _open_one(window, path: Path, method: str) -> None:
 
 
 class FolderDialog(QtWidgets.QDialog):
-    """Fundliste nach Methode gruppiert. Je Reiter eine Messung; vergleichbare Methoden dürfen mehrere haben."""
+    """Fundliste nach Methode gruppiert. NMR öffnet beliebig viele, vergleichbare Methoden dürfen mehrere haben, sonst
+    gilt je Reiter eine Messung. Das Häkchen der Gruppe wählt alle ihre Messungen."""
 
     def __init__(self, window, folder: Path, result: ordner.Result) -> None:
         super().__init__(window)
@@ -176,8 +221,8 @@ class FolderDialog(QtWidgets.QDialog):
         self.methods = [f.method for f in self.funde]
         taken: dict[str, int] = {}
         self.on = []
-        for f in self.funde:  # vorangehakt: sicher erkannt, je nicht vergleichbarer Methode nur die erste
-            limit = MAX_COMPARE if f.method in COMPARABLE else 1
+        for f in self.funde:  # vorangehakt: sicher erkannt; NMR alle, sonst nicht Vergleichbares nur die erste
+            limit = len(self.funde) if f.method == "nmr" else MAX_COMPARE if f.method in COMPARABLE else 1
             on = f.sure and f.method is not None and taken.get(f.method, 0) < limit
             self.on.append(on)
             if on:
@@ -245,6 +290,8 @@ class FolderDialog(QtWidgets.QDialog):
         checked = sum(self.on[i] for i in rows)
         if checked > 1 and method in COMPARABLE:
             text += " · " + tr("{a} werden verglichen").format(a=checked)
+        elif method == "nmr":  # kommt zu den schon geöffneten Spektren dazu
+            return text + " · " + tr("{a} von {b} werden geöffnet").format(a=checked, b=len(rows))
         elif len(rows) > 1 and method not in COMPARABLE:
             text += " · " + tr("eine auswählen")
         view = next(v for v in self.window_.views if isinstance(v, classes()[method]))
@@ -291,21 +338,26 @@ class FolderDialog(QtWidgets.QDialog):
             it.setCheckState(0, state.Checked if self.on[i] else state.Unchecked)
         for top, method, rows in self.tops:
             top.setText(0, self._header(method, rows))
+            if method in MANY and len(rows) > 1:
+                on = sum(self.on[i] for i in rows)
+                top.setCheckState(0, state.Checked if on == len(rows) else state.PartiallyChecked if on else state.Unchecked)
         self.tree.blockSignals(False)
         self.ok.setEnabled(any(self.on))
 
     def _check(self, i: int, on: bool) -> None:
         self.on[i] = on and self.methods[i] is not None
-        if self.on[i] and self.methods[i] not in COMPARABLE:
+        if self.on[i] and self.methods[i] not in MANY:
             for j, m in enumerate(self.methods):
                 if j != i and m == self.methods[i]:
                     self.on[j] = False
 
     def _changed(self, item, column: int) -> None:
         i = item.data(0, QtCore.Qt.ItemDataRole.UserRole)
-        if column or i is None:
+        rows = [i] if i is not None else next((r for top, m, r in self.tops if top is item and m in MANY), [])
+        if column or not rows:
             return
-        self._check(i, item.checkState(0) == QtCore.Qt.CheckState.Checked)
+        for k in rows:
+            self._check(k, item.checkState(0) == QtCore.Qt.CheckState.Checked)
         self._update()
 
     def _editable(self) -> list[int]:

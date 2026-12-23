@@ -249,8 +249,8 @@ class NmrView(QtWidgets.QWidget, SeitenMixin, TabellenMixin, ProzessMixin, Auswe
         start = ui.settings().value("last_dir", "")
         d = QtWidgets.QFileDialog.getExistingDirectory(self, "Bruker- oder Varian-Ordner (Probe oder Experiment) wählen", start)
         if d:
-            w = self.window()
-            (w.open_path if hasattr(w, "open_path") else self.open_path)(Path(d))  # Hauptfenster merkt sich den Ordner
+            w = self.window()  # Hauptfenster merkt sich den Ordner; hier immer alle NMR-Messungen, ohne Fundliste
+            w.open_path(Path(d), nmr=True) if hasattr(w, "open_path") else self.open_path(Path(d))
 
     def open_file_dialog(self) -> None:
         start = ui.settings().value("last_dir", "")
@@ -276,8 +276,18 @@ class NmrView(QtWidgets.QWidget, SeitenMixin, TabellenMixin, ProzessMixin, Auswe
             QtWidgets.QMessageBox.warning(self, tr("Nichts gefunden"),
                                           tr(f"In {path} wurde kein Bruker-Experiment gefunden (acqus fehlt)."))
             return
-        errors = []
-        for p in exps:
+        self.open_experiments(exps)
+
+    def open_experiments(self, exps: list[Path]) -> None:
+        """Bruker-Experimente an die Liste anhängen; bei vielen mit Fortschritt, Abbrechen behält die geladenen."""
+        errors, first = [], len(self.sets)
+        bar = QtWidgets.QProgressDialog(tr("NMR-Spektren werden geladen …"), tr("Abbrechen"), 0, len(exps), self)
+        bar.setWindowModality(QtCore.Qt.WindowModality.WindowModal)
+        bar.setMinimumDuration(1000)
+        for k, p in enumerate(exps):
+            if bar.wasCanceled():
+                break
+            bar.setValue(k)
             try:
                 if dosy.is_dosy(p):
                     ds = Dataset(dosy.load(p))
@@ -289,10 +299,12 @@ class NmrView(QtWidgets.QWidget, SeitenMixin, TabellenMixin, ProzessMixin, Auswe
                 errors.append(f"{p.name}: {e}")
                 continue
             self.add(ds)
+        bar.reset()
+        bar.deleteLater()
         if errors:
             QtWidgets.QMessageBox.warning(self, tr("Nicht alle Experimente geladen"), tr("\n".join(errors)))
-        if self.sets and len(errors) < len(exps):  # sonst bleibt die Auswahl, wie sie war
-            self.list.setCurrentRow(len(self.sets) - len(exps) + len(errors))
+        if len(self.sets) > first:  # sonst bleibt die Auswahl, wie sie war
+            self.list.setCurrentRow(first)
 
     def add(self, ds: Dataset | Dataset2D) -> None:
         self.undo_stack.clear()  # Schnappschüsse gehören zu den bisherigen Daten

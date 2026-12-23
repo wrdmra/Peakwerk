@@ -41,7 +41,7 @@ def test_gemischter_ordner(tmp_path):
     methods = {f.method for f in result.funde if f.sure}
     assert {"nmr", "ir", "ms", "cif", "epr", "cv"} <= methods
     assert not any(f.path.suffix == ".par" for f in result.funde)  # Begleitdatei
-    assert not ordner.only_bruker(probe, result)
+    assert not ordner.only_nmr(result)
     assert snapshot(probe) == before
 
 
@@ -49,7 +49,7 @@ def test_reiner_bruker_ordner(tmp_path):
     shutil.copytree(DATA / "ibuprofen_1h", tmp_path / "p" / "1")
     shutil.copytree(DATA / "ibuprofen_13c", tmp_path / "p" / "2")
     (tmp_path / "p" / "notizen.txt").write_text("Probe aus Ansatz 3\n", encoding="utf-8")
-    assert ordner.only_bruker(tmp_path / "p", ordner.scan(tmp_path / "p"))
+    assert ordner.only_nmr(ordner.scan(tmp_path / "p"))
 
 
 def test_leer_gesperrt_sitzung_versteckt_tiefe_grenze(tmp_path):
@@ -177,6 +177,54 @@ def test_reiner_nmr_ordner_oeffnet_ohne_rueckfrage(window, tmp_path, monkeypatch
 
 
 @pytest.mark.slow
+def test_nmr_ordner_oeffnet_alle_spektren(window, tmp_path, monkeypatch):
+    """Mehrere Proben in Unterordnern, dazu Notizen und ein IR-Spektrum: alle NMR-Spektren ohne Auswahlfeld."""
+    from PySide6 import QtWidgets
+
+    from peakwerk import ordner_view
+    from peakwerk.app import NmrView
+
+    root = tmp_path / "Messungen"
+    for probe in ("A1", "A2", "Gruppe/B1"):  # verschieden tief
+        for name, nr in (("ibuprofen_1h", "1"), ("ibuprofen_13c", "10"), ("ibuprofen_13c", "2")):
+            shutil.copytree(DATA / name, root / probe / nr)
+    (root / "Tabelle.csv").write_text("".join(f"{x},0.5\n" for x in range(200, 800, 2)), encoding="utf-8")
+    view = window.views[0]
+    expected = [f"{p} / {n}" for p in ("A1", "A2", "B1") for n in (1, 2, 10)]
+
+    refuse = lambda self: pytest.fail("Auswahlfeld")  # noqa: E731
+    monkeypatch.setattr(ordner_view.FolderDialog, "exec", refuse)
+    assert window.open_path(root)  # Startseite, nur eine geratene Tabelle daneben
+    assert [d.name.split("–")[0].strip() for d in view.sets] == expected and view.list.currentRow() == 0
+    assert window.statusBar().currentMessage()  # die Tabelle wird genannt
+
+    shutil.copytree(DATA / "ir", root / "IR")
+    window._show(NmrView)
+    assert window.open_path(root)  # gemischt, aber im NMR-Reiter
+    assert len(view.sets) == 18 and view.list.currentRow() == 9
+    monkeypatch.setattr(QtWidgets.QFileDialog, "getExistingDirectory", lambda *a, **k: str(root))
+    view.open_dialog()
+    assert len(view.sets) == 27
+
+    def accept(dialog):  # von der Startseite: Fundliste, alle Proben schon angehakt
+        rows = [i for i, m in enumerate(dialog.methods) if m == "nmr"]
+        assert len(rows) == 3 and all(dialog.on[i] for i in rows)
+        top = next(t for t, m, _ in dialog.tops if m == "nmr")
+        top.setCheckState(0, ordner_view.QtCore.Qt.CheckState.Unchecked)
+        assert not any(dialog.on[i] for i in rows)
+        top.setCheckState(0, ordner_view.QtCore.Qt.CheckState.Checked)
+        assert all(dialog.on[i] for i in rows)
+        for i, m in enumerate(dialog.methods):
+            dialog.on[i] = m == "nmr"
+        return QtWidgets.QDialog.DialogCode.Accepted
+
+    monkeypatch.setattr(ordner_view.FolderDialog, "exec", accept)
+    window.pages.setCurrentIndex(0)
+    assert window.open_path(root)
+    assert len(view.sets) == 36
+
+
+@pytest.mark.slow
 def test_fundliste_und_oeffnen(window, tmp_path, monkeypatch):
     from PySide6 import QtCore, QtWidgets
 
@@ -206,6 +254,7 @@ def test_fundliste_und_oeffnen(window, tmp_path, monkeypatch):
     monkeypatch.setattr(ordner_view.FolderDialog, "exec", accept)
     monkeypatch.setattr(QtWidgets.QMessageBox, "exec", lambda self: QtWidgets.QMessageBox.StandardButton.No)
     monkeypatch.setattr(QtWidgets.QMessageBox, "warning", lambda *a, **k: pytest.fail(str(a[1:])))
+    window.pages.setCurrentIndex(0)  # von der Startseite; im NMR-Reiter öffnen nur die NMR-Spektren
     assert window.open_path(probe)
     assert len(window.vergleich["ir"]["samples"]) >= 2
     assert window.views[0].ds is not None
