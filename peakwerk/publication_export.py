@@ -1,6 +1,7 @@
 """PDF, Word und XeLaTeX aus denselben Abschnitten und Bilddateien erzeugen."""
 from html import escape
 from pathlib import Path
+import re
 import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -109,7 +110,25 @@ def _latex(path, headings, images):
 
 
 def _docx(path, headings, images):
-    """Minimales WordprocessingML mit eingebetteten PNGs und editierbaren Absätzen."""
+    blocks = []
+    for i, (head, text) in enumerate(headings):
+        blocks.append(("p", head, 36 if i == 0 else 28, i == 2))
+        blocks.extend(("p", line) for line in text.splitlines())
+    for label, name, ratio in images:
+        width = min(5940000, int(7700000/ratio))
+        blocks += [("p", label, 28, True), ("img", name, label, width, int(width*ratio))]
+    write_docx(path, blocks)
+
+
+def _xml(text):
+    """Für XML maskiert; Zeichen, die XML nicht erlaubt, entfallen (sonst öffnet Word die Datei nicht)."""
+    return escape(re.sub("[^\t\n\r\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]", "", text))
+
+
+def write_docx(path, blocks):
+    """Minimales WordprocessingML mit eingebetteten PNGs und editierbaren Absätzen. Blöcke:
+    ``("p", Text[, Größe in halben pt, neue Seite, Gliederungsebene])``, ``("img", PNG-Pfad, Beschreibung, cx, cy)``
+    (EMU) und ``("table", Zeilen, Spaltenbreiten in Twips)`` mit wiederholter erster Zeile als Kopf."""
     office = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
     package = "http://schemas.openxmlformats.org/package/2006"
     drawing = "http://schemas.openxmlformats.org/drawingml/2006"
@@ -117,17 +136,35 @@ def _docx(path, headings, images):
     body = [f'<w:document xmlns:w="{word}" xmlns:r="{office}" xmlns:wp="{drawing}/wordprocessingDrawing" '
             f'xmlns:a="{drawing}/main" xmlns:pic="{drawing}/picture"><w:body>']
 
-    def paragraph(text, size=22, page=False):
-        br = "<w:pageBreakBefore/>" if page else ""
-        style = "<w:b/>" if size > 22 else ""
-        body.append(f'<w:p><w:pPr>{br}<w:spacing w:after="140"/></w:pPr><w:r><w:rPr>'
+    def paragraph(text, size=22, page=False, level=None, after=140, bold=False):
+        props = "<w:keepNext/>" if level is not None else ""
+        props += "<w:pageBreakBefore/>" if page else ""
+        before = ' w:before="200"' if level is not None else ""
+        props += f'<w:spacing{before} w:after="{after}"/>'
+        props += f'<w:outlineLvl w:val="{level}"/>' if level is not None else ""
+        style = "<w:b/>" if size > 22 or bold else ""
+        body.append(f'<w:p><w:pPr>{props}</w:pPr><w:r><w:rPr>'
                     f'<w:rFonts w:ascii="Arial" w:hAnsi="Arial"/>{style}<w:sz w:val="{size}"/></w:rPr>'
-                    f'<w:t xml:space="preserve">{escape(text)}</w:t></w:r></w:p>')
+                    f'<w:t xml:space="preserve">{_xml(text)}</w:t></w:r></w:p>')
 
-    for i, (head, text) in enumerate(headings):
-        paragraph(head, 36 if i == 0 else 28, i == 2)
-        for line in text.splitlines():
-            paragraph(line)
+    def table(rows, widths):
+        border = "".join(f'<w:{side} w:val="single" w:sz="4" w:color="808080"/>'
+                         for side in ("top", "left", "bottom", "right", "insideH", "insideV"))
+        body.append(f'<w:tbl><w:tblPr><w:tblW w:w="{sum(widths)}" w:type="dxa"/><w:tblBorders>{border}</w:tblBorders>'
+                    '<w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="80" w:type="dxa"/>'
+                    '<w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>'
+                    + "".join(f'<w:gridCol w:w="{w}"/>' for w in widths) + "</w:tblGrid>")
+        for i, row in enumerate(rows):
+            body.append("<w:tr>" + ("<w:trPr><w:tblHeader/></w:trPr>" if not i else ""))
+            for text, width in zip(row, widths):
+                body.append(f'<w:tc><w:tcPr><w:tcW w:w="{width}" w:type="dxa"/></w:tcPr>')
+                for line in text.split("\n"):
+                    paragraph(line, 17, after=0, bold=not i)
+                body.append("</w:tc>")
+            body.append("</w:tr>")
+        body.append("</w:tbl>")
+        paragraph("", after=0)  # Word verlangt einen Absatz nach der Tabelle
+
     rels = [f'<Relationships xmlns="{package}/relationships">']
     head = reporthead.active()
     header = reporthead.lines(head)
@@ -155,7 +192,7 @@ def _docx(path, headings, images):
                              f'<pic:blipFill><a:blip r:embed="rIdLogo"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
                              f'<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext {dims}/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>'
                              '</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>')
-            parts.extend(f'<w:p><w:r><w:t xml:space="preserve">{escape(line)}</w:t></w:r></w:p>' for line in header)
+            parts.extend(f'<w:p><w:r><w:t xml:space="preserve">{_xml(line)}</w:t></w:r></w:p>' for line in header)
             z.writestr("word/header1.xml", "".join(parts) + "</w:hdr>")
             top = max(top, 900 + 320 * len(header) + (1600 if logo else 0))
         if foot:
@@ -177,17 +214,27 @@ def _docx(path, headings, images):
                    'wordprocessingml.document.main+xml"/>' + extra_types + '</Types>')
         z.writestr("_rels/.rels", f'<Relationships xmlns="{package}/relationships">'
                    f'<Relationship Id="rId1" Type="{office}/officeDocument" Target="word/document.xml"/></Relationships>')
-        for i, (label, name, ratio) in enumerate(images, 1):
-            paragraph(label, 28, True)
-            z.write(name, "word/media/" + name.name)
-            rels.append(f'<Relationship Id="rId{i}" Type="{office}/image" Target="media/{name.name}"/>')
-            width = min(5940000, int(7700000/ratio))
-            dims = f'cx="{width}" cy="{int(width*ratio)}"'
+        pictures = {}  # Datei -> Beziehung
+        drawn = 0
+        for kind, *args in blocks:
+            if kind == "p":
+                paragraph(*args)
+                continue
+            if kind == "table":
+                table(*args)
+                continue
+            name, label, cx, cy = args
+            if name not in pictures:
+                pictures[name] = f"rId{len(pictures) + 1}"
+                z.write(name, "word/media/" + name.name)
+                rels.append(f'<Relationship Id="{pictures[name]}" Type="{office}/image" Target="media/{name.name}"/>')
+            drawn += 1
+            dims = f'cx="{cx}" cy="{cy}"'
             body.append(f'<w:p><w:r><w:drawing><wp:inline><wp:extent {dims}/>'
-                        f'<wp:docPr id="{i}" name="{name.name}" descr="{escape(label)}"/>'
+                        f'<wp:docPr id="{drawn}" name="{name.name}" descr="{_xml(label)}"/>'
                         f'<a:graphic><a:graphicData uri="{drawing}/picture"><pic:pic><pic:nvPicPr>'
-                        f'<pic:cNvPr id="{i}" name="{name.name}"/><pic:cNvPicPr/></pic:nvPicPr>'
-                        f'<pic:blipFill><a:blip r:embed="rId{i}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
+                        f'<pic:cNvPr id="{drawn}" name="{name.name}"/><pic:cNvPicPr/></pic:nvPicPr>'
+                        f'<pic:blipFill><a:blip r:embed="{pictures[name]}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
                         f'<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext {dims}/></a:xfrm>'
                         '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>'
                         '</a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>')

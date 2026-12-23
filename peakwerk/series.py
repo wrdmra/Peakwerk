@@ -786,6 +786,23 @@ def _csv(path: Path, head: list[str], rows: list[list[str]]) -> None:
         w.writerows([[("'" + c) if c.startswith(("=", "+", "-", "@")) and not re.fullmatch(r"[+-]\d+([.,]\d+)?", c) else c for c in (tr(str(v)) for v in r)] for r in rows])
 
 
+def method_lines(m: str, r: dict) -> list[str]:
+    """Ergebnis einer Methode als Textzeilen (Probenbericht und Projektbericht)."""
+    if m == "nmr":
+        return [r["line"] or tr("keine Multipletts, keine Experimentalzeile")]
+    if m == "ir":
+        from .ir.status import BLIND
+
+        out = [f"{tr('Gruppen (p ≥ 0,5)')}: " + (", ".join(f"{tr(g)} ({p:.2f})" for g, p in r["groups"]) or tr("keine"))]
+        if unsure := ", ".join(tr(g) for g in r.get("open", []) if g not in BLIND):
+            out.append(f"{tr('nicht entscheidbar')}: {unsure}")
+        return out + [f"{tr('Stärkste Banden')}: " + ", ".join(map(str, r["bands"])) + " cm⁻¹"]
+    if m == "chrom":
+        out = [", ".join(f"{rt:.2f} min {pct:.1f} %" for rt, pct in r["peaks"]) or tr("keine")]
+        return out + ([f"{tr('Gehalt (95 %)')}: {content_text(r)}"] if r.get("content") else [])
+    return [line(m, r)]
+
+
 def sample_report(series: dict, sample: dict, include_head=False) -> str:
     esc = html.escape
     r = sample.get("results", {})
@@ -796,17 +813,8 @@ def sample_report(series: dict, sample: dict, include_head=False) -> str:
     for m in active(series):
         st = sample.get("status", {}).get(m, "nicht ausgewertet" if sample["files"].get(m) else "fehlt")
         body.append(f"<h3>{LABELS[m]}</h3><p>{tr('Datei')}: {esc(sample['files'].get(m) or '—')} · Status: {esc(tr(st))}</p>")
-        if m == "nmr" and "nmr" in r:
-            body.append(f"<p>{esc(r['nmr']['line'])}</p>")
-        elif m == "ir" and "ir" in r:
-            body.append(f"<p>{tr('Gruppen (p ≥ 0,5)')}: " + esc(", ".join(f"{tr(g)} ({p:.2f})" for g, p in r["ir"]["groups"]) or tr("keine"))
-                        + f"<br>{tr('Stärkste Banden')}: " + esc(", ".join(map(str, r["ir"]["bands"]))) + " cm⁻¹</p>")
-        elif m == "chrom" and "chrom" in r:
-            body.append("<p>" + esc(", ".join(f"{rt:.2f} min {pct:.1f} %" for rt, pct in r["chrom"]["peaks"])) + "</p>")
-            if r["chrom"].get("content"):
-                body.append(f"<p>{tr('Gehalt (95 %)')}: {esc(content_text(r['chrom']))}</p>")
-        elif m in r:
-            body.append(f"<p>{esc(line(m, r[m]))}</p>")
+        if m in r:
+            body.append("<p>" + "<br>".join(esc(t) for t in method_lines(m, r[m])) + "</p>")
         body.append(f"<p><small>{tr('Parameter')}: {esc(json.dumps(template_for(series, sample).get(m, {}), ensure_ascii=False))}</small></p>")
     if group := sample.get("group"):
         rows = [r for r in replicates(series) if r[0] == group]

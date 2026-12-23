@@ -981,3 +981,19 @@ gesuchten Stoff. Gestört = gemeinsamer Fehler ±0,3 ppm, 1–2 Signale fehlen, 
   höchstens 0,26 s. Beim Programmstart wird nichts davon geladen.
 - Ungeprüft: PubChem-Abruf am Netz (Tests mit nachgestellter Antwort); eigene Messungen außer Ibuprofen; DEPT aus echten Daten.
   Für 13C gibt es keine Tabelle weiterer Fremdsignale: ausgenommen werden nur Lösungsmittel und TMS.
+
+## Y7 Projektbericht (23. Dezember 2026)
+
+- Docx wieder eingelesen (`tests/test_projektbericht.py`): jede Tabellenzelle gleich der Übersicht (ohne die angehängte
+  Anmerkungsnummer), jeder Tooltip als Anmerkung im Dokument, keine leere Zelle; veraltete, gelöschte, unlesbare,
+  gesättigte und nicht ausgewertete Dateien, Mehrfachmessung und eigene Einstellung sind benannt.
+- Paketprüfung im Test: ZIP unbeschädigt, XML wohlgeformt, Inhaltstypen und Beziehungen vollständig; pandoc liest es.
+  Kein Schema-Validator.
+- Abbruch oder gesperrte Zieldatei (offener Dateigriff unter Windows): alte Datei unverändert.
+- 30 erfundene Proben mit je ¹H-NMR, IR, UV/Vis (89 Abbildungen, 85 mm, 600 dpi), offscreen: 15,8 s, längster Schritt
+  zwischen zwei Abbruchmöglichkeiten 0,3 s (Schreiben nicht mitgezählt), 6,1 MB. Ohne Ausdünnen der 65 536 NMR-Punkte
+  waren es 196 s.
+- Microsoft Word öffnet Berichte mit 2 und 30 Proben ohne Reparaturhinweis (schreibgeschützt, als PDF ausgegeben, Seiten
+  angesehen): Tabellen, wiederholte Kopfzeile, Abbildungen und die Zeichen ⟳ ◆ ≠ stimmen.
+- **Ungeprüft:** Einfügen aus der Zwischenablage (X2) in den Bericht, LibreOffice.
+

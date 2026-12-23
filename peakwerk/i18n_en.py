@@ -4955,3 +4955,39 @@ EN.update({  # Y3: Synthesespalten, Laborjournal, Auftragen, Namensregel
     "Verschiebung außerhalb −50 bis 300 ppm.": "Shift outside −50 to 300 ppm.",
     "Referenztabelle nmrshiftdb_ref.json.gz fehlt oder ist nicht lesbar.": "Reference table nmrshiftdb_ref.json.gz is missing or unreadable.",
 })
+
+# Y7 Projektbericht
+EN.update({
+    "Word-Bericht …": "Word report …",
+    "Ausgewählte Proben mit Kennwerten, Abbildungen und Herkunft als Word-Dokument":
+        "Selected samples with values, figures and provenance as a Word document",
+    "Projektbericht": "Project report", "Projektbericht (Word)": "Project report (Word)",
+    "Bericht speichern …": "Save report …", "Bericht speichern": "Save report",
+    "Bericht wird erstellt …": "Creating report …", "Proben": "Samples", "Spalten der Tabelle": "Table columns",
+    "Abbildungen je Methode": "Figures per method", "Keine": "None", "Abbildungsstil": "Figure style",
+    "zuletzt benutzt": "last used", "Anhang mit Herkunft der Zahlen und Einstellungen":
+        "Appendix with provenance of the numbers and settings",
+    "Ordnerpfade der Dateien mitschreiben (enthalten oft den Benutzernamen)":
+        "Include folder paths of the files (they often contain the user name)",
+    "Mindestens eine Probe wählen.": "Choose at least one sample.",
+    "Noch keine Proben in der Übersicht.": "No samples in the overview yet.",
+    "{1} ersetzen?": "Replace {1}?",
+    "{1} konnte nicht ersetzt werden. Ist die Datei in Word geöffnet oder schreibgeschützt? Die bisherige Datei ist unverändert.":
+        "{1} could not be replaced. Is the file open in Word or write-protected? The previous file is unchanged.",
+    "Kennwerte": "Values", "Keine Kennwerte gewählt.": "No values chosen.", "nicht angegeben": "not given",
+    "⟳ veraltet · ◆ eigene Einstellung · ≠ verschiedene Definition · * möglicher Ausreißer · [n] Anmerkung unter der Tabelle":
+        "⟳ outdated · ◆ own setting · ≠ different definition · * possible outlier · [n] note below the table",
+    "Nicht gefundene Dateien": "Files not found", "ausgewertet": "evaluated", "veraltet": "outdated",
+    "aktuell": "current", "Stand": "State", "nicht erfasst": "not recorded",
+    "keine Multipletts, keine Experimentalzeile": "no multiplets, no experimental line",
+    "Abbildung nicht erstellt": "Figure not created", "keine Kurve in der Datei": "no curve in the file",
+    "Abbildung aus dem jetzigen Stand, nicht dem der Zahlen":
+        "Figure from the current file state, not that of the numbers",
+    "Anhang: Herkunft und Einstellungen": "Appendix: provenance and settings",
+    "Bei mehreren Messproben je Probe ist die Zahl der Übersicht ihr Mittelwert; die Einzelwerte stehen in den Anmerkungen zur Tabelle.":
+        "With several measurement samples per sample, the overview number is their mean; the individual values are in the notes to the table.",
+    "Eigene Spalten (eingetragen oder importiert, ohne Messdatei)": "Own columns (typed or imported, no measurement file)",
+    "Einstellungen der Reihe": "Settings of the series", "Abweichungen einzelner Proben": "Deviations of single samples",
+    "Wärmestrom": "Heat flow", "Zählwerte": "Counts",
+})
+EN.update({"Anteil": "Fraction"})
