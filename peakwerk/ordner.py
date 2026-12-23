@@ -252,14 +252,9 @@ def scan(root: Path, cancel=None, templates=(), max_depth: int = MAX_DEPTH, max_
     return result
 
 
-def only_bruker(root: Path, result: Result) -> bool:
-    """Reiner NMR-Probenordner, den der NMR-Reiter schon vollständig liest: öffnet ohne Rückfrage."""
-    from .nmr import core
-
-    known = [f for f in result.funde if f.method is not None]
-    if not result.experiments or result.truncated or any(not f.experiments for f in known):
-        return False
-    return set(core.experiments(root)) == set(result.experiments)
+def only_nmr(result: Result) -> bool:
+    """Keine andere sicher erkannte Messung neben NMR: alles öffnet ohne Rückfrage."""
+    return {f.method for f in result.funde if f.sure} == {"nmr"}
 
 
 def _signature(entry: Entry) -> tuple[int, int] | None:
