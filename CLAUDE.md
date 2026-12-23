@@ -11,7 +11,8 @@ Abnahmen `docs/VALIDIERUNG.md`. Alte Übergabe `../aprogram-notizen/UEBERGABE.md
   `open_path(path)`, in `MODULES` in `peakwerk/app.py` eintragen.
 - NMR ist am größten: `nmr/core.py` (1D), `core2d.py`, `relax.py`, `literature.py`, `fragments.py`, `simulate.py`,
   `bruker.py`, `phase/acme.py`; Oberflächen `view.py`, `view2d.py`, `assign_view.py`.
-- Übergreifend in `peakwerk/`: `app.py` (Hauptfenster), `session.py` (`.aprog`-JSON), `migration.py`, `series.py`
+- Übergreifend in `peakwerk/`: `app.py` (Hauptfenster; Methodengruppen als Mixins in `app_*.py`,
+  beim NMR-Reiter `nmr/view_*.py`), `session.py` (`.aprog`-JSON), `migration.py`, `series.py`
   (Messreihen), `substances.py`, `candidates.py`, `chem.py` (SMILES), `publication*.py`, `style.py`, `display.py`.
 - `rust/{phase,ms,cif,fit}-rs`: PyO3-Ports (mit rust-anything, gegen Python geprüft), `rust/common` gemeinsam. Python
   importiert sie optional (`try: import x_rs` → sonst Python-Fassung). Details `rust/MAP.md`, `rust/DECISIONS.md`.

@@ -153,4 +153,7 @@ Offene Archive ersetzen eigene Messungen nur teilweise, vor allem bei den Nanopa
 
 ## Stand
 
-- [ ] Y1 · [ ] Y2 · [ ] Y3 · [ ] Y4 · [ ] Y5 · [ ] Y6 · [ ] Y7 · [ ] Y8
+- [x] Y1 · [x] Y2 · [x] Y3 · [x] Y4 · [x] Y5 · [x] Y6 · [x] Y7 · [ ] Y8 (teilweise)
+- Y8 erledigt: Unsicherheit je Messpunkt, ¹H höherer Ordnung, `app.py` und `nmr/view.py` geteilt.
+- Y8 offen: Zetapotenzial (keine Datei), Gegenlesen der englischen Fachbegriffe, langsamste Tests: untersucht, kein
+  Gewinn ohne Abstriche. Teuer ist der Neuaufbau der Dialoge bei jedem Rückgängig-Schritt.
