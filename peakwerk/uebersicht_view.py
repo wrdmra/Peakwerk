@@ -219,6 +219,8 @@ class OverviewPage(W.QWidget):
         top.addWidget(self.filter_text, 1)
         top.addWidget(ui.button("Spalten …", self.choose_columns))
         top.addWidget(ui.button("Excel …", self.export))
+        top.addWidget(ui.button("Word-Bericht …", self.report,
+                                "Ausgewählte Proben mit Kennwerten, Abbildungen und Herkunft als Word-Dokument"))
         lay.addLayout(top)
         own = W.QHBoxLayout()
         for text, slot, tip in (
@@ -566,6 +568,23 @@ class OverviewPage(W.QWidget):
         if open_measurement(self.dialog.window, self.dialog.ser, sample, m, what.partition("@")[0]):
             self.dialog.window.activateWindow()
             self.dialog.window.raise_()
+
+    def report_dialog(self):
+        """Vorauswahl: die markierten Proben, sonst die angezeigten; Spalten wie in der Tabelle."""
+        from .projektbericht_view import ReportDialog
+
+        t = self.table
+        order = [t.item(r, 0).data(NAME) for r in range(t.rowCount())]
+        shown = [n for r, n in enumerate(order) if not t.isRowHidden(r)]
+        return ReportDialog(self, self.dialog.ser, self.keys, order, self.selected_probes() or shown)
+
+    def report(self, _checked=False) -> None:
+        if not self.rows:
+            self._say(tr("Noch keine Proben in der Übersicht."))
+            return
+        box = self.report_dialog()
+        box.exec()
+        box.deleteLater()
 
     def export(self, _checked=False, path: str = "") -> None:
         head = [self.table.horizontalHeaderItem(c).text() for c in range(self.table.columnCount())]

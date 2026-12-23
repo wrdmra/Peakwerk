@@ -173,6 +173,10 @@ ausfüllen oder mit Überschriften aus Excel einfügen; Word-Exporte des Laborjo
 Ansatzrechner und Nanopartikel-Blatt liefern Werte. **Auftragen** stellt sie gegen jeden Kennwert, gefärbt nach
 einer dritten Spalte. Temperatur und Zeit aus dem Freitext nur nach Auswahl.
 
+**Word-Bericht …** schreibt ausgewählte Proben als .docx: Tabelle mit Anmerkungen zu veralteten und fehlenden Werten,
+je Probe Ergebniszeilen und Abbildungen im gespeicherten Abbildungsstil (ohne Peakbeschriftung), im Anhang Herkunft und
+Einstellungen. Ordnerpfade stehen nur auf Wunsch darin.
+
 **Vorlage aus den Reitern übernehmen** übernimmt die Einstellungen aus NMR (H-Zahl), IR (Schwelle,
 Basislinie, ATR) und HPLC/GC (Zeitfenster, Mindestfläche, S/N). **Vorschau für diese Probe** zeigt das
 Ergebnis für eine Probe, ohne etwas zu speichern. **Reihe auswerten** bearbeitet alle einbezogenen Proben.
