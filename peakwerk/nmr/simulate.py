@@ -227,25 +227,27 @@ def _group_lines(ks: set[int], units: dict[int, list[int]], nh_of: dict[int, int
         lines = spinsys.lines(nu, J)
     except ValueError:
         return None
-    cen = {k: (delta[k] - d0) * mhz for k in ks}
-    acc: dict[int, dict[float, float]] = {k: {} for k in ks}
-    nspin = {k: sum(nh_of[a] for a in units[k]) for k in ks}
-    for x, w in lines:
-        dm = min(abs(x - cen[q]) for q in ks)
-        near = [q for q in ks if abs(x - cen[q]) < dm + 1e-6]  # gleiche Verschiebung: nach Spinzahl teilen
-        for q in near:
-            acc[q][round(x, 3)] = acc[q].get(round(x, 3), 0.0) + w * nspin[q] / sum(nspin[r] for r in near)
+    keys = list(ks)
+    cen = np.array([(delta[k] - d0) * mhz for k in keys])
+    nspin = np.array([sum(nh_of[a] for a in units[k]) for k in keys], float)
+    f, w = np.array(lines).T
+    dist = np.abs(f[:, None] - cen)
+    near = dist < dist.min(axis=1, keepdims=True) + 1e-6  # gleiche Verschiebung: nach Spinzahl teilen
+    share = w[:, None] * near * nspin / (near @ nspin)[:, None]
+    pos = np.round(f, 3)
     out = {}
-    for k, m in acc.items():
-        tot = sum(m.values())
-        if tot <= 0:
+    for i, k in enumerate(keys):
+        xs, inv = np.unique(pos[near[:, i]], return_inverse=True)
+        sums = np.bincount(inv, share[near[:, i], i], len(xs))
+        if sums.sum() <= 0:
             return None
-        out[k] = sorted(((x - cen[k]) / mhz, w / tot) for x, w in m.items())
+        out[k] = list(zip(((xs - cen[i]) / mhz).tolist(), (sums / sums.sum()).tolist()))
     return out
 
 
-def environments(mol: chem.Mol, mhz: float, exchange: bool = False) -> list[SimEnv]:
-    """Simulierte Umgebungen (nach δ absteigend). ``exchange``: OH/NH/SH weglassen (D2O, CD3OD)."""
+def prepare(mol: chem.Mol, exchange: bool = False):
+    """Klassen mit H vor dem Koppeln: δ, H-Gruppen, H je Gruppe, Gruppe→Klasse, Kopplungen je Atom und je Klasse,
+    Umgebung und (Streuung, Quelle) je Klasse, dazu die austauschbaren H als fertige ``SimEnv``."""
     envs = [e for e in chem.environments(mol, "1H") if not (exchange and e.exchangeable)]
     n = len(mol.atoms)
     pred = {p["atom"]: p for p in hose.predict_h(mol)} if any(not e.exchangeable for e in envs) else {}
@@ -284,6 +286,23 @@ def environments(mol: chem.Mol, mhz: float, exchange: bool = False) -> list[SimE
     upairs = {u: _unit_pairs(mol, u, split) for u in cls}
     cls_all = dict(enumerate(mol.classes)) | cls  # Partner ohne eigene Umgebung behalten ihre Klasse
     raw = {k: _couplings(upairs[us[0]], cls_all) for k, us in units.items()}
+    return delta, units, nh_of, cls, upairs, raw, env_of, info, rest
+
+
+def outer_split(d: float, lines: list[tuple[float, float]], partners: list[tuple[int, int, float]], inside: set[int],
+                mhz: float) -> list[tuple[float, float]]:
+    """Linien einer Klasse aus dem Spinsystem (Versatz in ppm von d) durch schwach gekoppelte Partner außerhalb
+    1. Ordnung aufspalten; Rückgabe (ppm, Höhe)."""
+    ext = _lines(_merge([(n, J) for k, n, J in partners if n and k not in inside]))
+    x, w = np.array(lines).T
+    o, wo = np.array(ext).T
+    xs, inv = np.unique(np.round(d + x[:, None] + o / mhz, 6), return_inverse=True)
+    return list(zip(xs.tolist(), np.bincount(inv.ravel(), np.outer(w, wo).ravel(), len(xs)).tolist()))
+
+
+def environments(mol: chem.Mol, mhz: float, exchange: bool = False) -> list[SimEnv]:
+    """Simulierte Umgebungen (nach δ absteigend). ``exchange``: OH/NH/SH weglassen (D2O, CD3OD)."""
+    delta, units, nh_of, cls, upairs, raw, env_of, info, rest = prepare(mol, exchange)
     glines: dict[int, list[tuple[float, float]]] = {}  # Klasse -> Linien (ppm, Summe 1) aus dem Spinsystem
     too_big: set[int] = set()
     gof: dict[int, set[int]] = {}
@@ -299,14 +318,8 @@ def environments(mol: chem.Mol, mhz: float, exchange: bool = False) -> list[SimE
         d = delta[k0]
         groups = _merge([(n, J) for _, n, J in raw[k0] if n])
         lines = [(d + x / mhz, w) for x, w in _lines(groups)]
-        if k0 in glines:  # schwach gekoppelte Partner außerhalb des Spinsystems 1. Ordnung aufspalten
-            ext = _lines(_merge([(n, J) for k, n, J in raw[k0] if n and k not in gof[k0]]))
-            acc: dict[float, float] = {}
-            for x, w in glines[k0]:
-                for o, wo in ext:
-                    p = round(d + x + o / mhz, 6)
-                    acc[p] = acc.get(p, 0.0) + w * wo
-            lines = sorted(acc.items())
+        if k0 in glines:
+            lines = outer_split(d, glines[k0], raw[k0], gof[k0], mhz)
         out.append(SimEnv(e.atoms, e.label, d, sum(nh_of[u] for u in units[k0]), _text(groups), groups, lines, False,
                           "höhere Ordnung, Darstellung ungefähr" if k0 in too_big else "", *info[k0]))
     return sorted(out, key=lambda x: -x.delta)

@@ -51,7 +51,12 @@ class TitrationDialog(QtWidgets.QDialog):
         self.sigma = QtWidgets.QLineEdit(placeholderText=tr("leer = gleich; z. B. 0,001; 0,01"))
         self.sigma.setToolTip(tr("Unsicherheit je Signal in dessen Einheit, durch Semikolon getrennt; Gewicht 1/σ²"))
         self.noise = QtWidgets.QCheckBox(tr("Gewichte aus dem Rauschen (Residuen)"))
-        self.noise.toggled.connect(lambda on: self.sigma.setEnabled(not on))
+        self.point_sigma = QtWidgets.QCheckBox(tr("Unsicherheit je Messpunkt (Spalten s)"))
+        self.point_sigma.setToolTip(tr("Standardunsicherheit jedes eingetragenen Werts in dessen Einheit (bei Mittelwert "
+                                       "aus n Wiederholungen SD/√n); Gewicht 1/s². Gewichtet wird nur, wenn jeder Punkt "
+                                       "eine hat."))
+        self.noise.toggled.connect(lambda _: self._layout_changed())
+        self.point_sigma.toggled.connect(lambda _: self._layout_changed())
         form = QtWidgets.QFormLayout()
         form.addRow(tr("Modell"), self.model)
         form.addRow(tr("Messgröße"), self.kind)
@@ -66,11 +71,12 @@ class TitrationDialog(QtWidgets.QDialog):
         form.addRow(tr("Temperatur"), self.temperature)
         form.addRow(tr("Unsicherheit je Signal"), self.sigma)
         form.addRow("", self.noise)
+        form.addRow("", self.point_sigma)
         self.form = form
 
         self.where = QtWidgets.QLineEdit()
         self.import_button = ui.button("Aus Spektren übernehmen", self.import_spectra)
-        self.table = QtWidgets.QTableWidget(14, 3 + MAX_SIGNALS)
+        self.table = QtWidgets.QTableWidget(14, 3 + 2 * MAX_SIGNALS)  # hinten s je Signal und Punkt
         self.table.horizontalHeader().setDefaultSectionSize(90)
         QtGui.QShortcut(QtGui.QKeySequence.StandardKey.Paste, self.table, self.paste)
 
@@ -130,12 +136,20 @@ class TitrationDialog(QtWidgets.QDialog):
         conc = [0, 1] if self.input.currentIndex() == 0 else [2]
         return conc + list(range(3, 3 + self.signals.value()))
 
+    def _sd_columns(self) -> list[int]:
+        first = 3 + MAX_SIGNALS
+        return list(range(first, first + self.signals.value())) if self.point_sigma.isChecked() else []
+
     def _layout_changed(self, *_):
         unit = self.unit.currentText()
         heads = [f"[H]0 / {unit}", f"[G]0 / {unit}", tr("V zugegeben gesamt / µL")]
         heads += translated_items([f"Signal {i + 1}" for i in range(MAX_SIGNALS)])
+        heads += [tr("s (Signal {i})").format(i=i + 1) for i in range(MAX_SIGNALS)]
         self.table.setHorizontalHeaderLabels(heads)
-        used = set(self._columns())
+        point = self.point_sigma.isChecked()
+        self.sigma.setEnabled(not point and not self.noise.isChecked())
+        self.noise.setEnabled(not point)
+        used = set(self._columns() + self._sd_columns())
         for c in range(self.table.columnCount()):
             self.table.setColumnHidden(c, c not in used)
         volumes = self.input.currentIndex() == 1
@@ -183,16 +197,17 @@ class TitrationDialog(QtWidgets.QDialog):
         if not parsed:
             return
         width, first = len(parsed[0]), len(self._columns()) - self.signals.value()
+        per = 2 if self.point_sigma.isChecked() else 1  # mit s: erst alle Signale, dann alle s
         if any(len(n) != width for n in parsed):
             self.status.setText(tr("Einfügen: Die Zeilen haben verschieden viele Spalten."))
             return
-        only_signals = width == self.signals.value()
+        only_signals = width == per * self.signals.value()
         if not only_signals:
-            if not first < width <= first + MAX_SIGNALS:
+            if not first < width <= first + per * MAX_SIGNALS or (width - first) % per:
                 self.status.setText(tr("Einfügen: erwartet werden Konzentrationen bzw. Volumen und die Signale."))
                 return
-            self.signals.setValue(width - first)
-        columns = self._columns()[first:] if only_signals else self._columns()
+            self.signals.setValue((width - first) // per)
+        columns = (self._columns() + self._sd_columns())[first if only_signals else 0:]
         rows = self.rows() if only_signals else []
         rows += [[""] * self.table.columnCount() for _ in range(len(parsed) - len(rows))]
         for row, nums in zip(rows, parsed):
@@ -260,7 +275,7 @@ class TitrationDialog(QtWidgets.QDialog):
             raise ValueError("Wellenlänge außerhalb des Spektrums.")
         self.signals.setValue(len(waves))
         rows = self.rows()
-        free = next((i for i, r in enumerate(rows) if not any(r[3:])), len(rows))
+        free = next((i for i, r in enumerate(rows) if not any(r[3:3 + MAX_SIGNALS])), len(rows))
         if free == len(rows):
             rows.append([""] * self.table.columnCount())
         for j, w in enumerate(waves):
@@ -284,6 +299,19 @@ class TitrationDialog(QtWidgets.QDialog):
             raise ValueError("Keine Messwerte")
         return np.array(data)
 
+    def point_uncertainties(self) -> np.ndarray | None:
+        """s je Signal und Punkt für die Zeilen aus ``values``; None, wenn nicht jeder Punkt eine s > 0 hat."""
+        out = []
+        for row in self.rows():
+            if not any(row[c].strip() for c in self._columns()):
+                continue
+            try:
+                out.append([_number(row[c].strip()) for c in self._sd_columns()])
+            except ValueError:
+                return None
+        a = np.array(out, float)
+        return a.T if a.size and np.all(np.isfinite(a) & (a > 0)) else None
+
     def concentrations(self, a: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """[H]0 und [G]0 in mol/L."""
         scale = UNITS[self.unit.currentText()]
@@ -305,7 +333,9 @@ class TitrationDialog(QtWidgets.QDialog):
                     self.temperature.value())
             fit = titration.analyse_12 if self.model.currentIndex() else titration.analyse
             sigma = None
-            if self.noise.isChecked():
+            if self.point_sigma.isChecked():
+                sigma = self.point_uncertainties()
+            elif self.noise.isChecked():
                 sigma = titration.noise_sigma(fit, *args)
             elif self.sigma.text().strip():
                 try:
@@ -405,12 +435,31 @@ class TitrationDialog(QtWidgets.QDialog):
                     "Intervall: Profil (F-Test) in log K.") if res.log_k2 is None else
                  tr("1:2-Modell (Wirt:Gast; Thordarson, Chem. Soc. Rev. 2011), {n} Punkte, {s} Signale, {f} "
                     "Freiheitsgrade; Koeffizienten in {u}, ± Standardfehler. Intervalle: Profil (F-Test) in log K."))
-        if self.weights is not None:
-            parts.append("<p>" + tr("Gewichtet mit 1/σ² je Signal, σ = {w}.").format(
-                w="; ".join(f"{v:.3g}" for v in self.weights)) + "</p>")
+        parts += [f"<p>{html.escape(t)}</p>" for t in self._weight_notes()]
         parts.append("<p>" + model.format(n=len(res.h0), s=len(res.coef), f=res.dof, u=unit)
                      + ("" if res.log_k2 is not None else f" AICc = {res.aicc:.1f}") + "</p>")
         return "".join(parts)
+
+    def _weight_notes(self) -> list[str]:
+        """Ob und womit gewichtet wurde; mit eingetragenen Unsicherheiten dazu das reduzierte χ²."""
+        res = self.result
+        if self.weights is None:
+            why = tr("nicht jeder Punkt hat eine Unsicherheit > 0 in den Spalten s") if self.point_sigma.isChecked() \
+                else tr("keine Unsicherheiten gewählt")
+            return [tr("Ungewichtet ({why}).").format(why=why)]
+        s = np.asarray(self.weights, float)
+        if s.ndim == 2:
+            out = [tr("Gewichtet mit 1/s² je Messpunkt (Spalten s). s aus nur 2–4 Wiederholungen ist selbst sehr "
+                      "unsicher: mit dem ungewichteten Ergebnis vergleichen oder eine gemeinsame (gepoolte) s eintragen.")]
+        else:
+            out = [tr("Gewichtet mit 1/σ² je Signal, σ = {w}.").format(w="; ".join(f"{v:.3g}" for v in s))]
+            if self.noise.isChecked():
+                return out
+            s = s[:, None]
+        out.append(tr("χ²_red = {c} ({f} Freiheitsgrade); weit über 1: Streuung größer als die Unsicherheiten "
+                      "erklären. Fehler und Intervalle sind mit der Streuung um die Kurve skaliert (Student t).").format(
+            c=f"{np.sum((res.residuals / s) ** 2) / res.dof:.3g}", f=res.dof))
+        return out
 
     def copy_result(self) -> None:
         if self.result is not None:
@@ -427,6 +476,10 @@ class TitrationDialog(QtWidgets.QDialog):
             for j in range(len(self.data)):
                 row += [f"{self.data[j, i]:.8g}", f"{res.fit[j, i]:.8g}", f"{res.residuals[j, i]:.4g}"]
             rows.append(row)
+        if np.ndim(self.weights) == 2:
+            head += [f"s {j + 1}" for j in range(len(self.data))]
+            for i, row in enumerate(rows):
+                row += [f"{v:.6g}" for v in self.weights[:, i]]
         rows.append([])
         rows += [[line] for line in self.text.toPlainText().splitlines() if line.strip()]
         return head, rows
@@ -454,7 +507,7 @@ class TitrationDialog(QtWidgets.QDialog):
                 "rows": [r for r in self.rows() if any(r)], "v0": self.v0.text(), "host": self.host.text(),
                 "stock": self.stock.text(), "constant": self.constant.isChecked(), "where": self.where.text(),
                 "temperature": self.temperature.value(), "species": self.species.isChecked(),
-                "sigma": self.sigma.text(), "noise": self.noise.isChecked(),
+                "sigma": self.sigma.text(), "noise": self.noise.isChecked(), "point_sigma": self.point_sigma.isChecked(),
                 "computed": self.result is not None}
 
     def restore(self, state: dict) -> None:
@@ -474,6 +527,7 @@ class TitrationDialog(QtWidgets.QDialog):
         self.species.setChecked(state.get("species", False))
         self.sigma.setText(state.get("sigma", ""))
         self.noise.setChecked(state.get("noise", False))
+        self.point_sigma.setChecked(state.get("point_sigma", False))
         if state.get("computed"):
             self.calculate()
 

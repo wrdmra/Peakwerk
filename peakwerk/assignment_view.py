@@ -184,7 +184,7 @@ class AssignmentDialog(W.QDialog):
         self.mol = candidates.parse_candidate(smiles)
         self.xy = positions(self.mol)
         self.data = data
-        self.matches = {"1H": structure.match_h(self.mol, data.h), "13C": structure.match_c(self.mol, data.c)}
+        self.matches = {"1H": structure.match_h(self.mol, data.h, data.spectra.get("1H")), "13C": structure.match_c(self.mol, data.c)}
         signals = [[(r.ppm, r.env.atoms) for r in m.rows if r.ppm is not None] for m in self.matches.values()]
         self.links = list(candidates.assigned_contacts(self.mol, data.contacts, *signals))
         self.resize(1060, 715)
@@ -260,9 +260,9 @@ class AssignmentDialog(W.QDialog):
         for r in match.rows:
             e = r.env
             status = "offen" if r.ppm is None else (
-                "passt" if r.ok and not r.note and e.lo <= r.ppm <= e.hi else "prüfen")
+                "passt" if r.ok and not r.note and not r.unjudged and e.lo <= r.ppm <= e.hi else "prüfen")
             self.states.update(dict.fromkeys(e.atoms, status))
-            self.rows.append((set(e.atoms), r.ppm, e.label, f"{e.lo:g} – {e.hi:g}", status, r.note))
+            self.rows.append((set(e.atoms), r.ppm, e.label, f"{e.lo:g} – {e.hi:g}", status, f"{r.note} {r.info}".strip()))
         self.rows.extend((set(), ppm, tr("Nicht zugeordnet"), "–", "offen", "") for ppm in match.extra)
         with C.QSignalBlocker(self.table):
             self.table.setRowCount(0)

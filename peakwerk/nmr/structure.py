@@ -23,7 +23,9 @@ class Row:
     ppm: float | None = None  # gemessen
     nh: float | None = None
     ok: bool | None = None  # None: nicht gefunden, aber austauschbar (nicht erwartet sichtbar)
-    note: str = ""
+    note: str = ""  # Widerspruch oder Vorbehalt
+    info: str = ""  # Befund zur Aufspaltung höherer Ordnung (``hoeher``), kein Widerspruch
+    unjudged: bool = False  # Aufspaltung nicht beurteilt
 
 
 @dataclass
@@ -57,7 +59,9 @@ def _dist(e: chem.Env, x: float) -> float:
     return max(e.lo - x, x - e.hi, 0.0)
 
 
-def match_h(mol: chem.Mol, mults: list[Multiplet]) -> Result:
+def match_h(mol: chem.Mol, mults: list[Multiplet], spec=None, later=None) -> Result:
+    """``spec``: gemessenes Spektrum; damit werden Aufspaltungen höherer Ordnung per Simulation beurteilt
+    (``later`` wie in ``hoeher.judge``)."""
     envs = chem.environments(mol, "1H")
     # Ohne Kalibrierung nur Verhältnisse zur Zuordnung nutzen, keine H-Zahlen als Messung ausgeben.
     visible = [e for e in envs if not e.exchangeable]
@@ -80,11 +84,27 @@ def match_h(mol: chem.Mol, mults: list[Multiplet]) -> Result:
 
     rows = [Row(e) for e in envs]
     used = set()
+    assigned: dict[int, Multiplet] = {}
     for i, k in _assign(envs, [m.center for m in mults], cost):
         m, e = mults[k], envs[i]
         used.add(k)
+        assigned[i] = m
         h_ok = m.nh is None or abs(m.nh - e.n) <= 0.6
         rows[i] = Row(e, m.center, m.nh, h_ok, _split_note(e, m) + ("" if h_ok else f" H {m.nh:.1f} statt {e.n}"))
+    if spec is not None and assigned:
+        from . import hoeher
+
+        found = hoeher.judge(mol, [(e.atoms, assigned.get(i)) for i, e in enumerate(envs)], spec, later)
+        for i, r in enumerate(rows):
+            v = found.get(r.env.atoms)
+            if v is None or i not in assigned:
+                continue
+            old = _split_note(r.env, assigned[i])  # die Regel 1. Ordnung gilt hier nicht
+            r.note = r.note.removeprefix(old)
+            if v.kind == "weicht":
+                r.note = v.text + r.note
+            else:
+                r.info, r.unjudged = v.text, v.kind == "offen"
     for r in rows:
         if r.ppm is None and r.env.exchangeable:
             r.note = tr("austauschbar, evtl. nicht sichtbar")

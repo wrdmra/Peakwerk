@@ -1058,3 +1058,56 @@ Nur an künstlichen Daten geprüft (`tests/test_karte.py`), keine echte Reihe od
 | SVD | 0,13 s |
 
 Offen: Die Breite beim Ausblenden des Streulichts (Vorgabe ±10 nm) hängt von der Spaltbreite ab und ist nicht belegt. Das Rauschen der SVD wird als weiß angenommen; bei geglätteten Daten wird es zu klein geschätzt und die Zahl zu groß.
+
+## Y8 Pflege (23. Dezember 2026)
+
+### Gewichte 1/s² in Verläufen und Titration
+
+Monte-Carlo mit bekannten Parametern, Mittelwerte aus n Wiederholungen. „Rauschen 5:1“: jeder zweite Punkt (Titration:
+die erste Hälfte) streut fünfmal so stark. „cov“: Anteil der 95-%-Intervalle (Student t), die den wahren Wert
+enthalten; „SD“: Streuung des Schätzwerts. Gerade (10 Punkte, Steigung, 4000 Läufe), 1. Ordnung (10 Punkte, k, 500
+Läufe), Titration 1:1 (14 Punkte, log K, 400 Läufe). Gepoolte SD bei gleichem n gibt gleiche Gewichte und damit
+dieselben Zahlen wie ungewichtet. „wahr“: Gewichte aus dem wahren s (bestmöglich).
+
+| Fall | n | Rauschen | ungewichtet cov / SD | SD je Punkt cov / SD | wahr cov / SD |
+|---|---|---|---|---|---|
+| Gerade | 2 | 1:1 | 95,5 / 0,038 | 66,0 / 0,085 | 95,5 / 0,038 |
+| Gerade | 3 | 1:1 | 94,5 / 0,031 | 80,7 / 0,048 | 94,5 / 0,031 |
+| Gerade | 4 | 1:1 | 95,2 / 0,027 | 87,8 / 0,035 | 95,2 / 0,027 |
+| Gerade | 5 | 1:1 | 95,0 / 0,024 | 89,7 / 0,030 | |
+| Gerade | 10 | 1:1 | 95,4 / 0,017 | 93,2 / 0,018 | |
+| Gerade | 2 | 5:1 | 97,0 / 0,139 | 72,1 / 0,187 | 95,5 / 0,054 |
+| Gerade | 3 | 5:1 | 96,6 / 0,113 | 87,0 / 0,075 | 95,0 / 0,044 |
+| Gerade | 4 | 5:1 | 96,8 / 0,099 | 90,7 / 0,050 | 95,2 / 0,038 |
+| Gerade | 5 | 5:1 | 97,0 / 0,087 | 92,2 / 0,040 | |
+| Gerade | 10 | 5:1 | 96,7 / 0,062 | 94,0 / 0,026 | |
+| 1. Ordnung | 2 | 1:1 | 93,8 / 0,0165 | 73,6 / 0,0327 | 93,8 / 0,0165 |
+| 1. Ordnung | 3 | 1:1 | 95,2 / 0,0133 | 87,0 / 0,0182 | 95,2 / 0,0133 |
+| 1. Ordnung | 2 | 5:1 | 97,6 / 0,056 | 79,2 / 0,088 | 95,8 / 0,023 |
+| 1. Ordnung | 3 | 5:1 | 98,0 / 0,044 | 91,0 / 0,031 | 95,2 / 0,018 |
+| 1. Ordnung | 4 | 5:1 | 98,2 / 0,038 | 92,4 / 0,019 | 95,4 / 0,016 |
+| Titration | 3 | 1:1 | 95,8 / 0,0069 | 85,0 / 0,0103 | 95,8 / 0,0069 |
+| Titration | 3 | 5:1 | 87,0 / 0,030 | 85,5 / 0,027 | 94,5 / 0,016 |
+
+Folgerung: „Wahl nach n“ (Vorgabe in „Modelle vergleichen“) nimmt die SD je Punkt nur, wenn jeder Punkt n ≥ 5 hat,
+sonst die gepoolte SD; „SD je Punkt“ und „ungewichtet“ sind wählbar. In der Titration gibt der Nutzer s selbst ein
+(n unbekannt); der Bericht warnt vor s aus 2–4 Werten. Ohne Unsicherheiten sind Verläufe, 1:1- und 1:2-Fit
+bitgleich zum Stand davor (22 Ergebnisse verglichen).
+
+### ¹H-Aufspaltung höherer Ordnung (Δν/J < 10)
+
+Spinsystem (höchstens 8 H) mit J aus den Strukturregeln an das gemessene Fenster angepasst; „passt“ ab R² 0,90,
+„weicht ab“ bis 0,60, dazwischen „nicht beurteilt“. Auch „nicht beurteilt“: angepasste J am Rand der Spanne, mehr
+als 8 Spins, überlagerte Signale, Rechenzeit.
+
+| Fall | Ergebnis |
+|---|---|
+| AB analytisch (J 15,9 Hz; Δν 10, 25, 80 Hz; 400 MHz) | passt (R² 0,96–0,99) |
+| zwei Singuletts statt AB, Δν 25 Hz | weicht ab |
+| ABX-Aromat 60 MHz (J 8,7/2,5/0,3 Hz, mit ``spinsys`` erzeugt) | passt |
+| AA′BB′ Ibuprofen, gemessen, 500 MHz (``tests/data``) | passt, R² 0,98, ortho 7,9 Hz |
+| Rechenzeit 8 Spins (CH2-Kette, 400 MHz) | 7–9 s im Hintergrund; sofortiger Aufruf bricht nach 2 s ab |
+
+Grenzen: Die Schwellen sind nur an diesen Fällen geprüft. Gemessen gibt es in ``tests/data`` nur den AA′BB′-Fall;
+Epicatechin hat kein beurteiltes System. Gemessene AB- und ABX-Spektren sind nicht geprüft. Keine geminale
+Kopplung von CH2 im Modell (dort nie „weicht ab“).

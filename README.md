@@ -136,7 +136,8 @@ darunter die Werte aus den Methodenreitern mit Differenz zur ersten Probe (IR: B
 Auch PXRD, Raman, CD, TGA und DSC (getrennte Reiter), HPLC/GC und CV (keine Mittelkurve), mit den Vorgaben der Einzelreiter. Je Probe wählbar: Segment (TG, DSC), Übergang (DSC),
 Redoxpaar (CV); Gruppenmittel nur bei gleicher Wahl.
 Versatz schreibt die Namen an die Kurven. „Größe je Probe“ (Zeit, Temperatur, Konzentration, pH, frei) eintragen oder aus den
-Namen vorschlagen lassen; „Kennwert gegen Größe“ mit Mittelwert ± SD und auf Wunsch Ausgleichsgerade (ab 3 Punkten).
+Namen vorschlagen lassen; „Kennwert gegen Größe“ mit Mittelwert ± SD und auf Wunsch Ausgleichsgerade (ab 3 Punkten). Die Modelle werden mit
+1/s² gewichtet, wenn jeder Punkt eine SD hat (ab n = 5 je Punkt, sonst gepoolt; abschaltbar).
 Bei der Größe Zeit „Modelle vergleichen“: Gerade, 0./1./2. Ordnung, Sättigung, für Teilchengrößen LSW (d³ gegen t),
 mit 95-%-Intervallen, AICc und Residuen; k 1. Ordnung samt Standardfehler an Arrhenius/Eyring.
 Direkt aus einem Archiv (Temp-Ordner) geöffnete Dateien: beim Speichern wird angeboten, sie neben die Sitzung zu kopieren.
@@ -230,7 +231,7 @@ Lösungsmittel meist CDCl3; für Ladungen, Metalle und seltene Umgebungen unsich
 - **Titration …** (1:1-Bindungskonstante K_a aus NMR, UV/Vis oder Fluoreszenz): Tabelle mit [H]0, [G]0 (M, mM, µM) oder
   zugegebenen Volumina plus Startvolumen und Stammlösungen, bis 12 Signale, Einfügen aus Excel. Aus NMR: Lage (δ) je
   ppm-Fenster aus den markierten 1D-Spektren; aus UV/Vis: Absorbanz bei gewählten Wellenlängen, ein Punkt je Spektrum.
-  Exakte quadratische Lösung, globaler Fit (nur log K nichtlinear; optional Gewicht 1/σ² je Signal, σ eingegeben oder aus den Residuen; PXRD-Peakanpassung optional mit σ = √N); K_a mit 95-%-Profilintervall, ΔG (1 M),
+  Exakte quadratische Lösung, globaler Fit (nur log K nichtlinear; optional Gewicht 1/σ² je Signal (σ eingegeben oder aus den Residuen) oder 1/s² je Messpunkt (Spalten s); PXRD-Peakanpassung optional mit σ = √N); K_a mit 95-%-Profilintervall, ΔG (1 M),
   Grenzverschiebungen bzw. ε·d, R², Residuen, Speziesverteilung; Warnungen, wenn die Konzentrationen K_a nicht
   festlegen (dann nur Unter- oder Obergrenze) oder die Residuen gegen 1:1 sprechen. Modell **1:2 (Wirt:Gast)** mit K1, K2
   aus der exakten Massenbilanz (Thordarson 2011), mehreren Startwerten, Profilintervallen, Vergleich zu 1:1 (AICc,
@@ -482,6 +483,8 @@ erst mit gepickten Kreuzpeaks. Es sind Hinweise, kein Beweis und keine Prozentza
 - **Strukturabgleich (SMILES, Tab Zuordnung):** Summenformel, DBE und Gruppen gleichwertiger H/C aus dem SMILES
   (eigener Parser in `peakwerk/chem.py`, ohne RDKit). Multipletts bzw. 13C-Peaks werden den Umgebungen zugeordnet;
   Tabelle mit erwartetem Bereich, Messwert und „passt“, dazu die H-Bilanz. Das SMILES wird in der Auswertung gespeichert.
+  Bei Systemen höherer Ordnung (Δν/J < 10, bis 8 H) wird statt der Regel erster Ordnung das Spinsystem bei der
+  Messfrequenz angepasst (J aus Strukturregeln, angepasste Werte genannt), sonst steht „nicht beurteilt“ da.
 
 ## 2D-NMR
 

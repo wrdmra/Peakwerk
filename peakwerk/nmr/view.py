@@ -1174,7 +1174,7 @@ class NmrView(QtWidgets.QWidget):
     def _fill_signals(self) -> None:
         """Signaltabelle: je Multiplett (13C u. a.: je Peak) Lage, Aufspaltung, H und alle Zuordnungen."""
         ds, s = self.ds, self.ds.spec
-        res, _ = self._struct_result(ds)
+        res, _ = self._struct_result(ds, False)
         envs = [r for r in (res.rows if res else []) if r.ppm is not None]
         hits = [g for g in (ds.match.signals if ds.match else []) if g.found_ppm is not None]
         names: dict[int, list[str]] = {}
@@ -1307,22 +1307,23 @@ class NmrView(QtWidgets.QWidget):
 
     def _struct(self) -> None:
         """Strukturabgleich des aktuellen 1H- bzw. 13C-Spektrums mit dem SMILES-Feld."""
-        res, msg = self._struct_result(self.ds)
+        res, msg = self._struct_result(self.ds, lambda work: ui.background(self, work, lambda _: self._struct()))
         self.struct_sum.setText(msg)
         rows = []
         for r in (res.rows if res else []):
             e = r.env
             rows.append([f"{e.label} ({e.n}{'H' if e.nucleus == '1H' else ' C'})", f"{e.lo:.1f}–{e.hi:.1f}",
                          "—" if r.ppm is None else f"{r.ppm:.2f}" + ("" if r.nh is None else f" ({r.nh:.1f} H)"),
-                         ("passt" if r.ok else "passt nicht" if r.ok is False else "") + (f" {r.note}" if r.note else "")])
+                         ("passt" if r.ok else "passt nicht" if r.ok is False else "") + "".join(f" {t}" for t in (r.note, r.info) if t)])
         _fill(self.struct_table, rows)
         for k, r in enumerate(res.rows if res else []):
             if r.ok is not None:
                 it = self.struct_table.item(k, 3)
                 it.setText(marked(it.text(), "ok" if r.ok else "bad"))
+                it.setToolTip(it.text())
                 it.setBackground(QtGui.QColor("#d5f5e3" if r.ok else "#fadbd8"))
 
-    def _struct_result(self, ds: Dataset | None) -> tuple[structure.Result | None, str]:
+    def _struct_result(self, ds: Dataset | None, later=None) -> tuple[structure.Result | None, str]:
         """Strukturabgleich von ``ds`` mit dem SMILES-Feld: (Ergebnis, Kurztext)."""
         text = self.smiles.text().strip()
         res, msg = None, ""
@@ -1330,7 +1331,7 @@ class NmrView(QtWidgets.QWidget):
             try:
                 mol = chem.parse_smiles(text)
                 if ds.spec.nucleus == "1H":
-                    res = structure.match_h(mol, ds.mults)
+                    res = structure.match_h(mol, ds.mults, ds.spec, later)
                 elif ds.spec.nucleus == "13C":
                     res = structure.match_c(mol, [p.ppm for p in core.drop_solvent(ds.spec, ds.peaks)])
                 else:

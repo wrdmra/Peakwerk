@@ -552,7 +552,8 @@ class MapDialog(QtWidgets.QDialog):
         delta = trend.ranking(found)
         if delta and kind == "time":
             text += f"; ΔAICc = {delta[key]:.1f}"
-        self.fit_text.setText(text + ". " + tr("± ist das 95-%-Intervall."))
+        self.fit_text.setText(text + ". " + tr("Ungewichtet (je Punkt ein Spektrum, keine Unsicherheit); ± ist das "
+                                              "95-%-Intervall."))
 
     # ------------------------------------------------------------ Ausgaben
 

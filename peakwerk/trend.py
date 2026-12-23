@@ -20,6 +20,7 @@ KINDS = {"time": ("Zeit", ({"min": 1.0, "s": 1 / 60, "h": 60.0, "d": 1440.0},)),
          "ph": ("pH", ({"": 1.0},)),
          "free": ("Frei", ())}
 MIN_FIT = 3
+MIN_OWN_SD = 5  # ab so vielen Wiederholungen an jedem Punkt zählt „auto“ die SD je Punkt (docs/VALIDIERUNG.md, Y8)
 _NUMBER = r"(\d+(?:[.,]\d+)?)"
 
 
@@ -138,6 +139,22 @@ class Model(NamedTuple):
     residuals: np.ndarray  # je Punkt, Messwert − Kurve
     k: float | None = None  # nur 1. Ordnung, je Zeiteinheit: Übergabe an Arrhenius/Eyring
     k_se: float = 0.0
+    chi2: float | None = None  # reduziertes χ² zu den angegebenen Unsicherheiten; None: ungewichtet
+
+
+def uncertainties(pts: list[Point], mode: str = "auto") -> tuple[np.ndarray | None, str | None]:
+    """Unsicherheit je Punkt (SEM) für die Gewichte 1/s² und ihre Herkunft: "each" (SD je Punkt) oder "pooled"
+    (gemeinsame SD aller Gruppen, s = s_p/√n). (None, None), wenn abgeschaltet oder nicht jeder Punkt eine SD > 0 hat.
+    ``mode`` "auto": SD je Punkt nur, wenn jeder Punkt n ≥ 5 hat. Aus 2–4 Werten ist eine SD selbst so unsicher, dass
+    das 95-%-Intervall der so gewichteten Gerade nur 66–92 % überdeckt (Monte-Carlo, docs/VALIDIERUNG.md, Y8)."""
+    if mode == "none" or not pts or not all(p.sd and p.sd > 0 and math.isfinite(p.sd) for p in pts):
+        return None, None
+    n = np.array([p.n for p in pts], float)
+    sd = np.array([p.sd for p in pts], float)
+    if mode == "each" or n.min() >= MIN_OWN_SD:
+        return sd / np.sqrt(n), "each"
+    pooled = math.sqrt(float(np.sum((n - 1) * sd ** 2) / np.sum(n - 1)))
+    return pooled / np.sqrt(n), "pooled"
 
 
 def pm(value: float, u: float) -> str:
@@ -146,21 +163,25 @@ def pm(value: float, u: float) -> str:
     return fmt(Stat(value, u, 2), ".4g", count=False) if u and math.isfinite(u) else f"{value:.4g} ± 0"
 
 
-def _line_model(pts: list[Point], t_unit: str, y_unit: str) -> Model:
+def _line_model(pts: list[Point], t_unit: str, y_unit: str, sigma=None) -> Model:
     from scipy.stats import t as student
 
-    fit = line(pts)
+    if sigma is not None:  # dieselben Unsicherheiten wie die übrigen Modelle (auch gepoolt)
+        pts = [p._replace(sd=float(u), n=1) for p, u in zip(pts, sigma)]
+    fit = line(pts, sigma is not None)
     if isinstance(fit, str):
         raise ValueError(fit)
     x, y = np.array([p.x for p in pts]), np.array([p.y for p in pts])
     res = y - fit.slope * x - fit.intercept
-    rss, n, xm = float(res @ res), fit.n, float(x.mean())
-    q, sxx = float(student.ppf(0.975, n - 2)), float(np.sum((x - xm) ** 2))
+    d = reaction.divisors(sigma, fit.n)  # ungewichtet: lauter Einsen
+    w = d ** -2
+    rss, n, xm = float((res / d) @ (res / d)), fit.n, float(np.average(x, weights=w))
+    q, sxx = float(student.ppf(0.975, n - 2)), float(np.sum(w * (x - xm) ** 2))
     params = (f"a = {pm(fit.slope, q * fit.slope_sd)} {_per(y_unit, t_unit)}; "
               f"b = {pm(fit.intercept, q * fit.intercept_sd)} {y_unit}")
     return Model("line", "Gerade", params.strip(), reaction.aicc(n, rss, 3),
                  lambda t: fit.slope * np.asarray(t, float) + fit.intercept,
-                 lambda t: q * np.sqrt(rss / (n - 2) * (1 / n + (np.asarray(t, float) - xm) ** 2 / sxx)), res)
+                 lambda t: q * np.sqrt(rss / (n - 2) * (1 / float(w.sum()) + (np.asarray(t, float) - xm) ** 2 / sxx)), res)
 
 
 def _per(unit: str, t_unit: str) -> str:
@@ -168,18 +189,19 @@ def _per(unit: str, t_unit: str) -> str:
 
 
 def models(pts: list[Point], t_unit: str, y_unit: str, y0: float | None = None, yinf: float | None = None,
-           lsw: bool = False) -> tuple[list[Model], dict[str, str]]:
-    """Gerade, 0./1./2. Ordnung, Sättigung aus null und (für Größen) LSW auf dieselben Punkte, ungewichtet auf die
-    Mittelwerte. Die Kinetik rechnet ``reaction.fit_order`` – gleiche Ergebnisse wie die Reaktionsverfolgung. Zweiter
-    Wert: Modelle ohne Fit mit Grund."""
-    # shortcut: Modelle ungewichtet (Unsicherheiten je Punkt nur bei Gruppen), gewichtete Fits, wenn jemand sie braucht
+           lsw: bool = False, weighting: str = "auto") -> tuple[list[Model], dict[str, str]]:
+    """Gerade, 0./1./2. Ordnung, Sättigung aus null und (für Größen) LSW auf dieselben Punkte (die Mittelwerte). Gewichte 1/s²
+    nach ``uncertainties(pts, weighting)``, für alle Modelle dieselben (sonst sind die AICc nicht vergleichbar); sonst
+    ungewichtet (``Model.chi2`` ist dann None). Die Kinetik rechnet ``reaction.fit_order`` –
+    gleiche Ergebnisse wie die Reaktionsverfolgung. Zweiter Wert: Modelle ohne Fit mit Grund."""
+    sigma = uncertainties(pts, weighting)[0]
     t, y = [p.x for p in pts], [p.y for p in pts]
     out, errors = [], {}
     names = {"line": "Gerade", "o0": "0. Ordnung", "o1": "1. Ordnung", "o2": "2. Ordnung",
              "sat": "Sättigung aus null", "lsw": "LSW (d³ gegen t)"}
 
     def order(key: str, n: int) -> Model:
-        f = reaction.fit_order(t, y, n, y0, yinf, replicates=True)
+        f = reaction.fit_order(t, y, n, y0, yinf, replicates=True, sigma=sigma)
         q = f.k_ci[1] - f.k
         hq = f.half_life_ci[1] - f.half_life
         tq = q / f.k_se if f.k_se else 0.0
@@ -191,23 +213,29 @@ def models(pts: list[Point], t_unit: str, y_unit: str, y0: float | None = None, 
                      f.k if n == 1 else None, f.k_se)
 
     def saturation() -> Model:
-        f = reaction.fit_order(t, y, 2, 0.0, yinf, replicates=True)  # y∞·t/(t½ + t) ist 2. Ordnung mit y0 = 0
+        f = reaction.fit_order(t, y, 2, 0.0, yinf, replicates=True, sigma=sigma)  # y∞·t/(t½ + t) ist 2. Ordnung mit y0 = 0
         tq = (f.k_ci[1] - f.k) / f.k_se if f.k_se else 0.0
         plateau = f"{pm(f.yinf, tq * f.yinf_se)} {y_unit}".strip() if f.yinf_se else f"{f.yinf:.4g} (fest)"
         params = f"y∞ = {plateau}; t½ = {pm(f.half_life, f.half_life_ci[1] - f.half_life)} {t_unit}"
         return Model("sat", names["sat"], params, f.aicc, f.curve, f.band, f.residuals)
 
     def ripening() -> Model:
-        f = reaction.fit_lsw(t, y)
+        f = reaction.fit_lsw(t, y, sigma)
         unit = _per(f"{y_unit}³", t_unit)
         params = f"k = {pm(f.k, f.k_half)} {unit}; d0 = {pm(f.d0, f.d0_half)} {y_unit}"
         return Model("lsw", names["lsw"], params, f.aicc, f.curve, f.band, f.residuals)
 
-    todo = [("line", lambda: _line_model(pts, t_unit, y_unit)), ("o0", lambda: order("o0", 0)),
+    todo = [("line", lambda: _line_model(pts, t_unit, y_unit, sigma)), ("o0", lambda: order("o0", 0)),
             ("o1", lambda: order("o1", 1)), ("o2", lambda: order("o2", 2)), ("sat", saturation)]
+    fitted = {"line": 2, "sat": 2 - (yinf is not None), "lsw": 2,
+              **{o: 3 - (y0 is not None) - (yinf is not None) for o in ("o0", "o1", "o2")}}
     for key, run in todo + ([("lsw", ripening)] if lsw else []):
         try:
-            out.append(run())
+            m = run()
+            if sigma is not None:  # Freiheitsgrade: Punkte minus angepasste Parameter
+                dof = len(pts) - fitted[key]
+                m = m._replace(chi2=float(np.sum((m.residuals / sigma) ** 2)) / dof)
+            out.append(m)
         except ValueError as e:
             errors[names[key]] = str(e)
     return out, errors
