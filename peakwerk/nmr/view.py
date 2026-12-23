@@ -17,7 +17,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from .. import chem, display, ui
 from ..marks import marked
 from ..undo import UndoStack
-from ..plot import label_font, make_plot, spread, text_px
+from ..plot import SpectrumCurve, label_font, make_plot, spread, text_px
 from . import core
 from . import simulate as simmod
 from . import assign2d, core2d, dosy, fragments, gruppen, library, purity, relax, structure
@@ -72,11 +72,9 @@ class NmrView(QtWidgets.QWidget, SeitenMixin, TabellenMixin, ProzessMixin, Auswe
 
         # Mitte oben: Werkzeugleiste, Spektrum, Befehlszeile
         self.plot, self.vb = make_plot("δ / ppm")
-        self.curve = self.plot.plot([], [], pen=pg.mkPen(BLUE, width=1))
-        # nur so viele Punkte wie Pixel zeichnen („peak“ behält jede Spitze): sonst ~0,5 s je Bild beim Größeändern
-        self.curve.setDownsampling(auto=True, method="peak")
+        self.curve = SpectrumCurve([], [], pen=pg.mkPen(BLUE, width=1))  # alle Punkte: ~0,5 s je Bild beim Größeändern
+        self.plot.addItem(self.curve)
         self.curve.setClipToView(True)
-        self.curve.opts["autoDownsampleFactor"] = 1.0  # ein Bereich je Pixel (Vorgabe 5 lässt bei 1,3 px ~40 ms je Bild)
         self.plot.scene().sigMouseMoved.connect(self._sim_hover)
         self.vb.on_range = self._range
         self.vb.on_click = self._click
