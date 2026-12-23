@@ -165,7 +165,13 @@ auf Klassen verteilt); Ausreißer nur als Hinweis (Grubbs, ab n = 4); Häkchen w
 Kennwerten aller Methoden mit Kurven, Mittelwert ± Streuung und n: **Ordner einlesen …**, Zuordnung Datei → Probe
 bestätigen, **Reihe auswerten**. Klick auf eine Zahl öffnet die Messung mit denselben Einstellungen; **Auftragen** setzt
 zwei Kennwerte gegeneinander (ohne Aussage über Ursachen). Wahl von Segment, Übergang und Redoxpaar kommt aus „Proben
-vergleichen“; ⟳ kennzeichnet veraltete Werte. MS, Abklingzeit, EPR, CIF und DC sind nicht enthalten.
+vergleichen“; ⟳ kennzeichnet veraltete Werte. Auch MS (Basispeak), EPR (g, Kopplung), Lebensdauer (τ ohne IRF) und
+CIF (Zelle, Dichte) sind enthalten, DC nicht.
+
+**Synthesebedingungen:** eigene Spalten je Probe (Zahl mit Einheit, Text, Datum) in der Tabelle bearbeiten,
+ausfüllen oder mit Überschriften aus Excel einfügen; Word-Exporte des Laborjournals (`ELN_Reaction_*.docx`),
+Ansatzrechner und Nanopartikel-Blatt liefern Werte. **Auftragen** stellt sie gegen jeden Kennwert, gefärbt nach
+einer dritten Spalte. Temperatur und Zeit aus dem Freitext nur nach Auswahl.
 
 **Vorlage aus den Reitern übernehmen** übernimmt die Einstellungen aus NMR (H-Zahl), IR (Schwelle,
 Basislinie, ATR) und HPLC/GC (Zeitfenster, Mindestfläche, S/N). **Vorschau für diese Probe** zeigt das

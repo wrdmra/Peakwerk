@@ -4632,7 +4632,7 @@ EN.update({  # X3: Probenübersicht
     'HPLC/GC': 'HPLC/GC',
     'ID/IG': 'ID/IG',
     'IR': 'IR',
-    'IR: Gruppen (p ≥ 0,5)': 'IR: groups (p ≥ 0.5)',
+    'IR: Gruppen': 'IR: groups',
     'Im Reiter wurden Einstellungen oder Peaks geändert. Beim Öffnen gehen diese Änderungen verloren, falls sie nicht in einer Auswertung gespeichert sind. Trotzdem öffnen?': 'Settings or peaks were changed in the tab. Opening discards these changes unless they are saved in an analysis file. Open anyway?',
     'Integral (H)': 'Integral (H)',
     'Keine Kennwerte ausgewertet.': 'No values evaluated.',
@@ -4801,4 +4801,89 @@ EN.update({  # Y2: IR-Antworten und bekannte Proben
         "No JCAMP file with a molfile of the same name found.",
     "Nicht übernommen:": "Not imported:", "SMILES nicht lesbar": "SMILES not readable",
     "Molfile nicht lesbar": "Molfile not readable",
+
+})
+
+
+EN.update({  # Y3: Synthesespalten, Laborjournal, Auftragen, Namensregel
+    "Neue Spalte …": "New column …", "Spalte löschen …": "Delete column …", "Ausfüllen …": "Fill …",
+    "Aus Excel einfügen": "Paste from Excel", "Laborjournal (Word) …": "Lab notebook (Word) …",
+    "Aus Ansatzrechner": "From reaction setup", "Aus Nanopartikel-Blatt": "From nanoparticle sheet",
+    "Eigene Spalte je Probe: Zahl mit Einheit, Text oder Datum":
+        "Own column per sample: number with unit, text or date",
+    "Einen Wert in die markierten bzw. alle angezeigten Proben schreiben":
+        "Write one value into the selected or all visible samples",
+    "Kopierter Bereich mit Kopfzeile; erste Spalte ist der Probenname (Strg+V)":
+        "Copied range with header row; first column is the sample name (Ctrl+V)",
+    "ELN-Exporte lesen; die Dateien lassen sich auch hierher ziehen":
+        "Read ELN exports; the files can also be dropped here",
+    "Mengen und Äquivalente in die markierten Proben": "Amounts and equivalents into the selected samples",
+    "Zahlenwerte des Blatts in eine Probe": "Numbers of the sheet into one sample",
+    "Neue Spalte": "New column", "Name": "Name", "Typ": "Type", "Zahl": "Number", "Datum": "Date",
+    "z. B. °C, h, mmol (nur bei Zahlen)": "e.g. °C, h, mmol (numbers only)",
+    "Spalte löschen": "Delete column", "Ausfüllen": "Fill", "Spalte": "Column",
+    "Noch keine eigene Spalte.": "No own column yet.",
+    "Spalte {1} gelöscht (rückgängig mit Strg+Z).": "Column {1} deleted (undo with Ctrl+Z).",
+    "Wert von {1} für {2} Proben (leer löscht):": "Value of {1} for {2} samples (empty deletes):",
+    "{1}: {2} Proben gesetzt.": "{1}: {2} samples set.", "{1} Zellen übernommen.": "{1} cells imported.",
+    "Im Ansatzrechner ist kein Ansatz offen.": "No reaction setup is open in the calculator.",
+    "Zuerst die Proben in der Tabelle markieren.": "Select the samples in the table first.",
+    "Ansatz in {1} Proben übernommen.": "Setup copied into {1} samples.",
+    "Das Nanopartikel-Blatt ist leer.": "The nanoparticle sheet is empty.",
+    "Das Nanopartikel-Blatt enthält keine Zahlenwerte.": "The nanoparticle sheet holds no numbers.",
+    "{1} Werte des Nanopartikel-Blatts in {2} übernommen.": "{1} values of the nanoparticle sheet copied into {2}.",
+    "Laborjournal-Exporte": "Lab notebook exports", "Laborjournal übernehmen": "Import lab notebook",
+    "Zuordnung prüfen. Temperatur und Zeit stammen aus dem Freitext und werden nur übernommen, wenn sie hier "
+    "ausgewählt werden. Vorhandene Werte derselben Spalten werden überschrieben (rückgängig mit Strg+Z).":
+        "Check the assignment. Temperature and time come from the free text and are only taken over when selected "
+        "here. Existing values in the same columns are overwritten (undo with Ctrl+Z).",
+    "Reaktion": "Reaction", "Temperatur": "Temperature", "Zeit": "Time", "Produkt": "Product", "Hinweise": "Notes",
+    "– wählen ({1})": "– choose ({1})", "keine Angabe": "not given", "ohne Ausbeute": "no yield",
+    "– nicht übernehmen": "– do not import", "neue Probe: {1}": "new sample: {1}", "Übernehmen": "Import",
+    "Zwei Reaktionen für dieselbe Probe: {1}. Bitte eine abwählen.":
+        "Two reactions for the same sample: {1}. Please deselect one.",
+    "Keine Dateien.": "No files.", "{1} Reaktionen übernommen.": "{1} reactions imported.",
+    "Kein lesbarer Word-Export: {1}": "Unreadable Word export: {1}",
+    "Kein Reaktionsexport erkannt: {1}": "Not a reaction export: {1}",
+    "{1}: „{2}“ nicht lesbar, nicht übernommen.": "{1}: “{2}” unreadable, not imported.",
+    "Stofftabelle ohne Namensabsatz.": "Substance table without a name paragraph.",
+    "{1}: Masse/Molmasse = {2} mmol, angegeben {3} mmol.": "{1}: mass/molar mass = {2} mmol, stated {3} mmol.",
+    "{1}: Volumen × Dichte = {2} mg, angegeben {3} mg.": "{1}: volume × density = {2} mg, stated {3} mg.",
+    "{1}: {2} aus den Stoffmengen {3}, angegeben {4}.": "{1}: {2} from the amounts {3}, stated {4}.",
+    "Ausbeute": "Yield", "Äquivalente": "Equivalents",
+    "{1}: Formel {2} ergibt {3} g/mol, angegeben {4}.": "{1}: formula {2} gives {3} g/mol, stated {4}.",
+    "Kein Bezugsstoff mit 1,00 Äquivalenten.": "No reference substance with 1.00 equivalents.",
+    "Kein Produkt eingetragen.": "No product entered.",
+    "Die Spalte braucht einen Namen.": "The column needs a name.",
+    "Spalte {1} gibt es schon mit anderem Typ oder anderer Einheit.":
+        "Column {1} already exists with a different type or unit.",
+    "„{1}“ ist kein Datum (TT.MM.JJJJ).": "“{1}” is not a date (DD.MM.YYYY).",
+    "„{1}“ ist keine Zahl in {2}.": "“{1}” is not a number in {2}.",
+    "Erwartet: eine Kopfzeile (Probe, dann Spaltennamen) und darunter je Probe eine Zeile.":
+        "Expected: a header row (sample, then column names) and one row per sample below.",
+    "Zeile {1}: kein Probenname, übersprungen.": "Row {1}: no sample name, skipped.",
+    "Zeile {1}: Probe {2} steht mehrfach da, übersprungen.": "Row {1}: sample {2} appears twice, skipped.",
+    "Zeile {1}: Probe {2} ist unbekannt, übersprungen.": "Row {1}: sample {2} is unknown, skipped.",
+    "Zeile {1}: mehr Zellen als Überschriften, übersprungen.": "Row {1}: more cells than headers, skipped.",
+    "Spalte {1}: ohne Überschrift, übersprungen.": "Column {1}: no header, skipped.",
+    "Spalte {1}: Einheit passt nicht zur vorhandenen Spalte, übersprungen.":
+        "Column {1}: unit does not match the existing column, skipped.",
+    "Datei mit {1} Messungen, ausgewertet ist die erste": "File with {1} measurements, the first one is evaluated",
+    "Neue Spalte: {1}": "New column: {1}", "Spalte {1} steht mehrfach da, übersprungen.": "Column {1} twice, skipped.",
+    "Lücke: {1}, {2} (nicht geändert).": "Gap: {1}, {2} (unchanged).", "Proben ohne Zeile: {1}": "Samples without a row: {1}",
+    "Farbe nach": "Colour by", "keine": "none",
+    "Weniger als 5 Punkte: daraus lässt sich kein Zusammenhang ablesen.":
+        "Fewer than 5 points: no relationship can be read from this.",
+    "Offene Raute: Mittelwert ± s der Proben mit gleichem x und gleicher Farbe.":
+        "Open diamond: mean ± s of the samples with the same x and colour.",
+    "Probenname aus": "Sample name from", "Ordner- und Dateiname (Vorschlag)": "folder and file name (proposal)",
+    "ersten n Zeichen": "first n characters", "Anfang bis zum Trennzeichen": "start up to the separator",
+    "regulärem Ausdruck": "regular expression",
+    "Trennzeichen oder Muster, z. B. ^([A-Z]+\\d+)": "Separator or pattern, e.g. ^([A-Z]+\\d+)",
+    "Regel passt bei {1} Dateien nicht: dort bleibt der Vorschlag.":
+        "Rule does not fit {1} files: the proposal is kept there.",
+    "Ungültiges Muster: {1}": "Invalid pattern: {1}",
+    "Lebensdauer": "Lifetime", "Basispeak m/z": "Base peak m/z", "g der stärksten Linie": "g of the strongest line",
+    "g iso (Multiplett)": "g iso (multiplet)", "Kopplung a (mT)": "Coupling a (mT)", "reduziertes χ²": "reduced χ²",
+    "Zellvolumen (Å³)": "Cell volume (Å³)", "Röntgendichte (g/cm³)": "X-ray density (g/cm³)",
 })

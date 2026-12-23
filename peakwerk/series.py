@@ -15,13 +15,16 @@ import json
 import re
 import sys
 from collections.abc import Callable
+from importlib import import_module
 from pathlib import Path
 
 from . import __version__, vergleich, wiederholung
 
-METHODS = ("nmr", "ir", "chrom", "uv", "thermal", "xrd", "dls", "pl", "raman", "cd", "cv")
+METHODS = ("nmr", "ir", "chrom", "uv", "thermal", "xrd", "dls", "pl", "raman", "cd", "cv",
+           "ms", "epr", "decay", "cif")
 LABELS = {"nmr": "¹H-NMR", "ir": "IR", "chrom": "HPLC/GC", "uv": "UV/Vis", "thermal": "Thermoanalyse", "xrd": "PXRD",
-          "dls": "DLS", "pl": "Fluoreszenz", "raman": "Raman", "cd": "CD", "cv": "CV"}
+          "dls": "DLS", "pl": "Fluoreszenz", "raman": "Raman", "cd": "CD", "cv": "CV",
+          "ms": "MS", "epr": "EPR", "decay": "Lebensdauer", "cif": "CIF"}
 TEMPLATE = {"nmr": {"total_h": 0}, "ir": {"prom": 0.05, "baseline": False, "atr": False},
             "chrom": {"t_from": 0.0, "t_to": 0.0, "min_pct": 0.05, "snr": 10.0,  # t_to 0 = bis zum Ende
                       "channel": 1, "quant": None, "dilution": 1.0, "istd_conc": 0.0},
@@ -33,7 +36,8 @@ TEMPLATE = {"nmr": {"total_h": 0}, "ir": {"prom": 0.05, "baseline": False, "atr"
             "pl": {"lo": 0.0, "rel": 0.1},
             "raman": dict(vergleich.DEFAULTS["raman"]),
             "cd": dict(vergleich.DEFAULTS["cd"]),
-            "cv": {k: vergleich.DEFAULTS["cv"][k] for k in ("ref", "ref_name", "cycle", "rel")}}
+            "cv": {k: vergleich.DEFAULTS["cv"][k] for k in ("ref", "ref_name", "cycle", "rel")},
+            "ms": {}, "epr": {"nu": 9.4, "rel": 0.1, "multiplet": True}, "decay": {"n": 1}, "cif": {}}
 IR_EXT = {".jdx", ".dx", ".jcamp", ".spa"}
 TABLE_EXT = {".csv", ".txt", ".asc", ".tsv", ".xy", ".dat"}
 KEYWORDS = {"chrom": {"hplc", "gc", "lc", "uplc", "chrom"}, "ir": {"ir", "ftir", "atr"}, "uv": {"uv", "vis", "uvvis"},
@@ -46,8 +50,9 @@ def fill(series: dict) -> dict:
     """Alte Sitzungen (vor 2.4) kennen UV, Thermo und PXRD nicht: fehlende Vorlagenschlüssel mit Standard füllen."""
     tpl = series.setdefault("template", {})
     for m, defaults in TEMPLATE.items():
+        own = tpl.setdefault(m, {})
         for k, v in defaults.items():
-            tpl.setdefault(m, {}).setdefault(k, v)
+            own.setdefault(k, v)
     for sample in series.get("samples", []):
         if "temperature" not in sample:
             sample["temperature"] = temperature(sample.get("files", {}).get("nmr"))
@@ -253,8 +258,69 @@ def _curve(method: str, path: str, p: dict) -> dict:
     return out
 
 
+def _ms(path: str, p: dict) -> dict:
+    from .ms import core, lcms
+
+    try:  # wie im Reiter: Lauf mit Zeitachse, sonst einzelnes Spektrum
+        x, y = lcms.read_run(Path(path)).spectrum()
+    except ValueError:
+        x, y = core.read_spectrum(Path(path))
+    peaks = core.pick(x, y)
+    return {"values": {"ms_base": max(peaks, key=lambda q: q[1])[0]} if peaks else {}}
+
+
+def _epr(path: str, p: dict) -> dict:
+    from .epr import core
+
+    b, y, info = core.read(Path(path))
+    nu = info.get("nu_ghz") or p["nu"]  # Frequenz aus dem Dateikopf geht vor, wie im Reiter
+    nu = round(nu, 4)  # Stellen des Eingabefelds
+    found = core.lines(b, y, nu, p["rel"])
+    hf = core.hyperfine(found, nu) if p["multiplet"] else None
+    values = {}
+    if found:
+        values = {"g": max(found, key=lambda q: q.amp).g, "giso": hf and hf.g_iso, "a_mt": hf and hf.a_mt}
+    return {"values": values, "nu": nu, "assumed": not info.get("nu_ghz")}
+
+
+def _decay(path: str, p: dict) -> dict:
+    from .decay import core
+
+    t, y = core.load(Path(path))
+    k = int(y.argmax())  # Fitbereich wie im Reiter: ab Maximum, auf drei Stellen; ohne IRF
+    r = core.fit(t, y, p["n"], None, round(float(t[k]), 3), round(float(t[-1]), 3))
+    if r is None:
+        return {"values": {}}
+    unit = core.file_unit(Path(path)) or "ns"
+    factor = {"ps": 1e-3, "ns": 1.0, "µs": 1e3, "us": 1e3, "ms": 1e6, "s": 1e9}[unit]
+    return {"values": {"tau": (r.taus[0] if len(r.taus) == 1 else r.tau_amp) * factor, "chi2": r.chi2}}
+
+
+def _cif(path: str, p: dict) -> dict:
+    from .cif import core
+
+    d = core.load(Path(path))
+    keys = {"a": "_cell_length_a", "b": "_cell_length_b", "c": "_cell_length_c", "alpha": "_cell_angle_alpha",
+            "beta": "_cell_angle_beta", "gamma": "_cell_angle_gamma", "vol": "_cell_volume"}
+    values = {k: core.number(core.get(d, [tag])) for k, tag in keys.items()}
+    values["rho"] = core.density(d)
+    return {"values": values}
+
+
 EVALUATE = {"nmr": _nmr, "ir": _ir, "chrom": _chrom, "uv": _uv, "thermal": _thermal, "xrd": _xrd, "dls": _dls,
-            **{m: (lambda path, p, m=m: _curve(m, path, p)) for m in ("pl", "raman", "cd", "cv")}}
+            **{m: (lambda path, p, m=m: _curve(m, path, p)) for m in ("pl", "raman", "cd", "cv")},
+            "ms": _ms, "epr": _epr, "decay": _decay, "cif": _cif}
+
+
+def _measurements(m: str, path: str) -> int:
+    """Zahl der Messungen in der Datei (Formate mit Auswahl im Reiter)."""
+    if m == "ir":
+        from .ir import opus as reader
+    elif m in ("xrd", "ms", "epr"):
+        reader = import_module(f".{m}.core", __package__)
+    else:
+        return 1
+    return len(reader.measurements(Path(path)))
 
 
 def evaluate(sample: dict, template: dict, methods: tuple[str, ...] | None = None) -> tuple[dict, dict]:
@@ -272,6 +338,8 @@ def evaluate(sample: dict, template: dict, methods: tuple[str, ...] | None = Non
             try:
                 results[m] = EVALUATE[m](path, template[m])
                 status[m] = "ok"
+                if (count := _measurements(m, path)) > 1:  # ausgewertet ist die erste; die Übersicht weist darauf hin
+                    results[m]["of"] = count
             except (Exception, SystemExit) as exc:  # defekte Messungen sollen die Reihe nicht abbrechen
                 status[m] = f"Fehler: {exc}"
     return results, status
@@ -398,7 +466,7 @@ def line(m: str, r: dict) -> str:
     if m == "xrd":
         top = sorted(r["reflexes"], key=lambda q: -q[2])[:8]
         return tr(f"{len(r['reflexes'])} Reflexe, stärkste 2θ: ") + ", ".join(f"{q[0]:.2f}°" for q in top)
-    if m in ("dls", "pl", "raman", "cd", "cv"):
+    if m in ("dls", "pl", "raman", "cd", "cv", "ms", "epr", "decay", "cif"):
         return "; ".join(f"{tr(WHAT[k])} {format(v, TREND_FMT.get(k, '.4g'))}"
                          for k, v in r["values"].items() if v is not None) or tr("keine")
     return ""
@@ -529,7 +597,8 @@ GLOBAL = {
     "uv": lambda r: {"gap": r["gap"], "lmax_main": _main_band(r["bands"]),
                      **{k: r[k] for k in ("tauc_d", "tauc_i") if k in r}},
     "thermal": lambda r: ({"td5": r["td5"], "residue": r["residue"]} if r["kind"] == "TGA" else {}) | r.get("values", {}),
-    **{m: (lambda r: r.get("values", {})) for m in ("xrd", "dls", "pl", "raman", "cd", "cv")},
+    **{m: (lambda r: r.get("values", {})) for m in ("xrd", "dls", "pl", "raman", "cd", "cv",
+                                                    "ms", "epr", "decay", "cif")},
 }
 # Gleiche Spalte nur bei gleicher Definition: DLS je Gewichtung, Bandlücke je Bestimmungsart ein eigener Schlüssel
 _DLS = {f"{a}_{b}": f"{n} {t} (nm)" for a, n in (("mode", "Modus"), ("mean", "Mittelwert"), ("d10", "D10"),
@@ -545,7 +614,11 @@ WHAT = {"integral": "Integral (H)", "pct": "Fläche (%)", "main_pct": "Hauptpeak
         "idig": "ID/IG", "lp": "λ(+) (nm)", "dep": "Δε(+)", "lm": "λ(−) (nm)", "dem": "Δε(−)", "ehalf": "E½ (V)",
         "depeak": "ΔEp (mV)", "dtg_max": "DTG-Maximum (°C)", "main_onset": "Übergang: Onset (°C)",
         "main_peak": "Übergang: Peak (°C)", "main_dh": "Übergang: ΔH (J/g)", "main_2theta": "stärkster Reflex 2θ (°)", "main_d": "stärkster Reflex d (Å)",
-        "main_fwhm": "stärkster Reflex FWHM (°)", "size": "Kristallitgröße (nm)"}
+        "main_fwhm": "stärkster Reflex FWHM (°)", "size": "Kristallitgröße (nm)",
+        "ms_base": "Basispeak m/z", "g": "g der stärksten Linie", "giso": "g iso (Multiplett)",
+        "a_mt": "Kopplung a (mT)", "tau": "τ (ns)", "chi2": "reduziertes χ²", "a": "a (Å)", "b": "b (Å)",
+        "c": "c (Å)", "alpha": "α (°)", "beta": "β (°)", "gamma": "γ (°)", "vol": "Zellvolumen (Å³)",
+        "rho": "Röntgendichte (g/cm³)"}
 UNIT_POS = {"ir": "cm⁻¹", "nmr": "ppm", "chrom": "min", "uv": "nm", "thermal": "°C", "xrd": "° 2θ"}
 
 
@@ -599,7 +672,10 @@ TREND_FMT = {"lmax": ".1f", "lmax_main": ".1f", "band": ".0f", "gap": ".2f", "in
              "2theta": ".2f", "onset": ".1f", "peak": ".1f", "td5": ".0f", "tauc_d": ".2f", "tauc_i": ".2f",
              **{k: ".1f" for k in _DLS}, "zavg": ".1f", "pdi": ".3f", "max": ".1f", "fwhm": ".3g", "idig": ".2f",
              "lp": ".1f", "dep": ".2f", "lm": ".1f", "dem": ".2f", "ehalf": ".3f", "depeak": ".0f",
-             "dtg_max": ".1f", "main_onset": ".1f", "main_peak": ".1f", "main_dh": ".1f", "main_2theta": ".2f", "main_d": ".3f", "main_fwhm": ".3f", "size": ".0f"}
+             "dtg_max": ".1f", "main_onset": ".1f", "main_peak": ".1f", "main_dh": ".1f", "main_2theta": ".2f", "main_d": ".3f", "main_fwhm": ".3f", "size": ".0f",
+             "ms_base": ".4f", "g": ".4f", "giso": ".4f", "a_mt": ".3f", "tau": ".4g", "chi2": ".2f",
+             "a": ".4f", "b": ".4f", "c": ".4f", "alpha": ".3f", "beta": ".3f", "gamma": ".3f", "vol": ".1f",
+             "rho": ".3f"}
 REPLICATE_HEAD = ["Gruppe", "Wiederholt", "Kennwert", "Mittelwert ± SD", "Δ Referenzgruppe", "Einzelwerte"]
 
 
@@ -643,10 +719,18 @@ def replicates(series: dict) -> list[list[str]]:
 
 TABLE_HEAD = ["Probe", "Referenz", "¹H-NMR", "Signale", "IR-Gruppen", "Hauptpeak (min)", "Hauptpeak (%)", "Peaks",
               "UV/Vis", "Thermoanalyse", "PXRD", "Offene Prüfungen", "Temperatur (K)", "k (1/s)", "Gehalt (HPLC/GC)", "Gruppe",
-              "Wiederholt", "DLS, Fluoreszenz, Raman, CD, CV"]
+              "Wiederholt", "DLS, Fluoreszenz, Raman, CD, CV, MS, EPR, Lebensdauer, CIF"]
+
+
+def table_head(series: dict) -> list[str]:
+    from . import spalten
+
+    return TABLE_HEAD + [spalten.label(f) for f in spalten.fields(series)]
 
 
 def table(series: dict) -> list[list[str]]:
+    from . import spalten
+
     rows = []
     for s in series["samples"]:
         r, st = s.get("results", {}), s.get("status", {})
@@ -664,7 +748,8 @@ def table(series: dict) -> list[list[str]]:
                      content_text(ch) if ch else "", s.get("group", ""),
                      wiederholung.repeat_text(series.get("repeat"), s["group"]) if s.get("group") else "",
                      " | ".join(f"{LABELS[m]}: {line(m, r[m]) if m in r else st.get(m) or 'offen'}"
-                                for m in METHODS[6:] if s["files"].get(m))])
+                                for m in METHODS[6:] if s["files"].get(m)),
+                     *(spalten.show(f, s.get("extra", {}).get(f["name"])) for f in spalten.fields(series))])
     return rows
 
 
@@ -698,7 +783,7 @@ def _csv(path: Path, head: list[str], rows: list[list[str]]) -> None:
     with open(path, "w", newline="", encoding="utf-8-sig") as f:
         w = csv.writer(f, delimiter=";")
         w.writerow([tr(c) for c in head])
-        w.writerows([[("'" + c) if c.startswith(("=", "+", "-", "@")) else c for c in (tr(str(v)) for v in r)] for r in rows])
+        w.writerows([[("'" + c) if c.startswith(("=", "+", "-", "@")) and not re.fullmatch(r"[+-]\d+([.,]\d+)?", c) else c for c in (tr(str(v)) for v in r)] for r in rows])
 
 
 def sample_report(series: dict, sample: dict, include_head=False) -> str:
@@ -772,7 +857,7 @@ def write_reports(series: dict, folder: Path, pdf=False, include_head=False) -> 
             p = folder / f"{k:02d}_{safe}.html"
             p.write_text(sample_report(series, s, include_head=include_head), encoding="utf-8")
         out.append(p)
-    _csv(folder / "vergleich.csv", TABLE_HEAD, table(series))
+    _csv(folder / "vergleich.csv", table_head(series), table(series))
     _csv(folder / "messdateien.csv", FILES_HEAD, files(series))
     out += [folder / "vergleich.csv", folder / "messdateien.csv"]
     if rows := replicates(series):
