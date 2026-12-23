@@ -1,7 +1,7 @@
 """Rückgängig in jedem Reiter: nach einer Eingabe wird der Zustand (`state()` wie in der Sitzung) verglichen und bei
 Änderung als Schritt gemerkt. Zurückgenommen wird im Speicher – die Messdatei wird nicht neu gelesen und nie beschrieben.
 
-Bereiche mit eigenem Stapel: jeder Reiter, „Proben vergleichen“, Messreihe, Nanopartikel-Blatt.
+Bereiche mit eigenem Stapel: jeder Reiter, „Proben vergleichen“, Messreihe, Nanopartikel-Blatt, Karte.
 
 # shortcut: nur was in `state()` steht (nicht Zoom, Auswahl, Vorschau im Molekül-Reiter); bei Bedarf in `state()` aufnehmen.
 # shortcut: Referenzdateien (IR, Fluoreszenz, PXRD) und eine IR-Neuzeichnung lesen beim Zurücknehmen erneut von der
@@ -224,6 +224,11 @@ def _refresh_series(window) -> None:
         dlg.update_trend_keys()
 
 
+def _refresh_map(window) -> None:
+    if window._karte_dialog:
+        window._karte_dialog.restore()
+
+
 def _refresh_sheet(window) -> None:
     old = window._blatt_dialog
     if not old:
@@ -281,7 +286,7 @@ class History(QtCore.QObject):
                 if s.key().toString() in ("Ctrl+Z", "Ctrl+Y", "Ctrl+Shift+Z"):
                     s.setEnabled(False)
         for name, attr, refresh in (("vergleich", "vergleich", _refresh_compare), ("series", "series", _refresh_series),
-                                    ("blatt", "blatt", _refresh_sheet)):
+                                    ("blatt", "blatt", _refresh_sheet), ("karte", "karte", _refresh_map)):
             self.recorders[name] = Recorder(UndoStack(), *_dict(window, attr, refresh), after=self.rebase)
 
     def poke(self, obj=None) -> None:

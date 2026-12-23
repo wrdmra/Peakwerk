@@ -45,9 +45,11 @@ def suggest(name: str, kind: str, unit: str) -> float | None:
             return None
         alt = "|".join(re.escape(u) for u in sorted(family, key=len, reverse=True))
         found = []
-        for m in re.finditer(rf"(?<![\d.,]){_NUMBER}[ _]?({alt})(?![A-Za-z0-9/])", name):
-            v, u = float(m[1].replace(",", ".")), m[2]
+        # Minus nur am Wortanfang („T -20 °C“); in „probe-20°C“ ist es ein Bindestrich
+        for m in re.finditer(rf"((?<![\w)])[-−])?(?<![\d.,]){_NUMBER}[ _]?({alt})(?![A-Za-z0-9/])", name):
+            v, u = float(m[2].replace(",", ".")), m[3]
             if kind == "temp":
+                v = -v if m[1] else v
                 v += {("K", "°C"): -273.15, ("°C", "K"): 273.15}.get((u, unit), 0.0)
                 found.append(v)
             else:

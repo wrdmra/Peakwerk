@@ -144,6 +144,10 @@ Direkt aus einem Archiv (Temp-Ordner) geöffnete Dateien: beim Speichern wird an
 Unter „Darstellung“ lassen sich die Achsen wählen (UV/Vis: A, %T, nm, eV, cm⁻¹; Fluoreszenz: nm, eV, cm⁻¹; IR:
 Transmission/Absorption, cm⁻¹/µm; DLS: Kurve, Histogramm mit angepasster Kurve oder beides). Die Tabelle bleibt in nm bzw. cm⁻¹.
 
+## Karte aus einer Reihe (Menü → Probe)
+
+UV/Vis, Fluoreszenz, IR, Raman und PXRD: viele Spektren (einzelne Dateien oder eine Tabelle mit vielen Spalten) als Karte mit Farbe = Signal über x und Zeit, Temperatur, Konzentration oder Anregungswellenlänge. Die Werte der zweiten Achse werden aus Spaltenkopf, Dateikopf oder Dateiname vorgeschlagen und gelten erst mit OK. Waagerechter Schnitt = gemessenes Spektrum (auch „in den Vergleich“), senkrechter Schnitt = Verlauf mit Gerade, 0.–2. Ordnung oder Sättigung. Anregungs-Emissions-Karte: Rayleigh (1./2. Ordnung) und Lösungsmittel-Raman markieren oder ausblenden (nie ergänzt). Export als PNG/SVG/PDF und CSV-Matrix; „Zahl der Beiträge (SVD)“ nennt nur, wie viele unabhängige Anteile über dem Rauschen liegen.
+
 ## Nanopartikel-Blatt
 
 **Menü → Probe → Nanopartikel-Blatt:** DLS-Größe, Tauc-Kante, Emission, Quantenausbeute und IR-Banden vor/nach dem Ligandenaustausch einer Probe auf einer Seite (aus den Reitern übernommen oder Datei), Export als PDF und CSV.

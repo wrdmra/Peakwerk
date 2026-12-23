@@ -85,6 +85,7 @@ def to_dict(window, base: Path) -> dict:
             "series": window.series,
             "vergleich": copy.deepcopy(window.vergleich),  # Kopie: Speichern schreibt die Pfade um
             "blatt": copy.deepcopy(window.blatt),  # Nanopartikel-Blatt
+            "karte": copy.deepcopy(window.karte),  # Karte aus einer Reihe
             "publication": window.publication,
             "ir": ir.state(), "table_tools": window.table_tool_state(),
             "ms": window.views[2].state(), "uv": window.views[3].state(), "chrom": window.views[4].state(),
@@ -140,6 +141,9 @@ def _sources(data):
         for key in ("path", "ref"):
             if slot.get(key):
                 yield slot, key
+    for f in (data.get("karte") or {}).get("files") or []:  # Karte aus einer Reihe
+        if f.get("path"):
+            yield f, "path"
     for entry in (data.get("vergleich") or {}).values():  # Proben vergleichen
         for s in entry.get("samples") or []:
             if s.get("path"):
@@ -431,6 +435,14 @@ def _restore(window, data: dict, path: Path) -> list[str]:
                  "group": str(s.get("group") or "")} for i, s in enumerate(samples)]}
             if not isinstance(window.vergleich[method].get("repeat", {}), dict):
                 del window.vergleich[method]["repeat"]
+    card = data.get("karte")  # fehlt bis 2.15
+    window.karte = dict(card) if isinstance(card, dict) else {}
+    files = window.karte.get("files")
+    window.karte["files"] = [f for f in files if isinstance(f, dict) and isinstance(f.get("path"), str) and f["path"]
+                             ] if isinstance(files, list) else []
+    errors += [f"{f['path']}: nicht gefunden" for f in window.karte["files"] if not Path(f["path"]).exists()]
+    if not window.karte["files"] and len(window.karte) == 1:
+        window.karte = {}
     sheet = data.get("blatt")  # fehlt bis 2.12
     window.blatt = dict(sheet) if isinstance(sheet, dict) else {}
     slots = window.blatt.get("slots")

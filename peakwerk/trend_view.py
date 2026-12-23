@@ -15,7 +15,8 @@ from .nmr.view import _fill, _table
 from .plot import make_plot
 
 
-def enter_values(parent, names: list[str], values: list, label: str, suggested: bool) -> list | None:
+def enter_values(parent, names: list[str], values: list, label: str, suggested: bool,
+                 hint: str = "Vorschlag aus den Dateinamen: bitte prüfen, übernommen wird erst mit OK.") -> list | None:
     """Größe je Probe eintragen; Vorschläge gelten erst mit OK. None bei Abbruch, leere Zelle = keine Angabe."""
     d = QtWidgets.QDialog(parent, windowTitle=tr("Größe je Probe"))
     t = _table(["Probe", label])
@@ -26,7 +27,7 @@ def enter_values(parent, names: list[str], values: list, label: str, suggested: 
     buttons.rejected.connect(d.reject)
     lay = QtWidgets.QVBoxLayout(d)
     if suggested:
-        note = QtWidgets.QLabel(tr("Vorschlag aus den Dateinamen: bitte prüfen, übernommen wird erst mit OK."))
+        note = QtWidgets.QLabel(tr(hint))
         note.setWordWrap(True)
         lay.addWidget(note)
     lay.addWidget(t)

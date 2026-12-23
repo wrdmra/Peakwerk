@@ -261,6 +261,7 @@ class MainWindow(QtWidgets.QMainWindow):
                      ).setShortcutContext(QtCore.Qt.ShortcutContext.ApplicationShortcut)
         pr.addAction("Probenübersicht (mehrere Proben) …", self.series_dialog)
         pr.addAction("Proben vergleichen (alle Methoden) …", self.compare_samples)
+        pr.addAction("Karte aus einer Reihe …", self.series_map)
         pr.addAction("Nanopartikel-Blatt …", self.nanoparticle_sheet)
         pr.addAction("Ansatzrechner …", lambda: self._tool("ansatz_dialog"))
         pr.addAction("Substanzdatenbank und Fremdsignale …", self.substances, QtGui.QKeySequence("Ctrl+Shift+D"))
@@ -326,6 +327,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self._vergleich_dialog = None
         self.blatt: dict = {}  # Nanopartikel-Blatt: Quellen und Auswahl, Teil der Sitzung
         self._blatt_dialog = None
+        self.karte: dict = {}  # Karte aus einer Reihe: Dateien und Werte, Teil der Sitzung
+        self._karte_dialog = None
         self._temp_noted = False
         self.history = history.History(self)  # Rückgängig je Reiter und Fenster
         self._saved = self._state()  # leeres Fenster gilt als unverändert
@@ -788,6 +791,10 @@ class MainWindow(QtWidgets.QMainWindow):
             self._blatt_dialog.close()
             self._blatt_dialog.deleteLater()
             self._blatt_dialog = None
+        if self._karte_dialog:
+            self._karte_dialog.close()
+            self._karte_dialog.deleteLater()
+            self._karte_dialog = None
         try:
             errors = session.load(self, p, *choices)
         except Exception as e:
@@ -797,6 +804,8 @@ class MainWindow(QtWidgets.QMainWindow):
             QtWidgets.QApplication.restoreOverrideCursor()
         if self.vergleich:
             self._compare_window().show()
+        if self.karte.get("files"):
+            self.series_map()
         self.history.rebase()  # Öffnen ist kein Rückgängig-Schritt
         self._clear_backup()
         self.session_path = None if errors or recovery or example else p  # nie in den Beispielordner speichern
@@ -1643,8 +1652,8 @@ class MainWindow(QtWidgets.QMainWindow):
         t = e.type()
         if t in (QtCore.QEvent.Type.DragEnter, QtCore.QEvent.Type.DragMove, QtCore.QEvent.Type.Drop):
             paths = self._dropped(e.mimeData())
-            dlg = self._vergleich_dialog
-            if paths and isinstance(obj, QtWidgets.QWidget) and obj.window() in (self, dlg):
+            dlg, card = self._vergleich_dialog, self._karte_dialog
+            if paths and isinstance(obj, QtWidgets.QWidget) and obj.window() in (self, dlg, card):
                 e.acceptProposedAction()
                 if t == QtCore.QEvent.Type.Drop:
                     if obj.window() is self:
@@ -1653,7 +1662,7 @@ class MainWindow(QtWidgets.QMainWindow):
                         else:
                             self.open_paths(paths)
                     else:
-                        dlg.add_paths([p.resolve() for p in paths])
+                        (card if obj.window() is card else dlg).add_paths([p.resolve() for p in paths])
                 return True
         return ui.table_event(obj, e) or super().eventFilter(obj, e)
 
@@ -1721,6 +1730,16 @@ class MainWindow(QtWidgets.QMainWindow):
             self._vergleich_dialog = CompareDialog(self)
             self._undo_keys(self._vergleich_dialog, "vergleich")
         return self._vergleich_dialog
+
+    def series_map(self) -> None:
+        if self._karte_dialog is None:
+            from .karte_view import MapDialog
+
+            self._karte_dialog = MapDialog(self)
+            i18n.translate_tree(self._karte_dialog)
+            self._undo_keys(self._karte_dialog, "karte")
+        self._karte_dialog.show()
+        self._karte_dialog.raise_()
 
     def compare(self, method: str, paths: list[Path], only: list[str] | None = None) -> None:
         dlg = self._compare_window()
