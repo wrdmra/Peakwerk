@@ -97,6 +97,7 @@ class NmrView(QtWidgets.QWidget):
         self.lib_path = Path(QtCore.QStandardPaths.writableLocation(
             QtCore.QStandardPaths.StandardLocation.AppDataLocation)) / "nmr_bibliothek.json"
         self._overlay: list[pg.GraphicsObject] = []
+        self.hit_lines: tuple[str, list[float]] | None = None  # Treffer der Substanzsuche: (Quelle, ¹³C-ppm)
         self._ann: list[pg.GraphicsObject] = []  # Beschriftung, nach jedem Zoom in Pixeln neu gesetzt
         self._ann_timer = QtCore.QTimer(self, singleShot=True, interval=0)
         self._ann_timer.timeout.connect(self._annotate)
@@ -746,6 +747,15 @@ class NmrView(QtWidgets.QWidget):
         self.curve.setData(s.ppm[::-1], s.real[::-1])
         top = float(s.real.max()) or 1.0
         self._overlays(top)
+        if self.hit_lines and s.nucleus == "13C":  # gemessene Liste eines Treffers: gestrichelte Striche
+            label, ppms = self.hit_lines
+            sticks = pg.PlotDataItem(np.repeat(ppms, 2), np.tile([0.0, 0.7 * top], len(ppms)), connect="pairs",
+                                     pen=pg.mkPen(HL_C, width=1.5, style=QtCore.Qt.PenStyle.DashLine))
+            text = pg.TextItem(label, color=HL_C, anchor=(0, 0.5))
+            text.setPos(max(ppms), 0.7 * top)
+            for it in (sticks, text):
+                self.plot.addItem(it, ignoreBounds=True)
+                self._overlay.append(it)
         if autorange:
             self.vb.autoRange()
 

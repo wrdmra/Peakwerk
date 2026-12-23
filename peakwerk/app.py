@@ -255,6 +255,7 @@ class MainWindow(QtWidgets.QMainWindow):
         pr.addAction("Probe und Zuordnung …", self.sample_dialog)
         pr.addAction("Probe gesamt prüfen …", self.crosscheck)
         pr.addAction("Fragmente aus NMR und IR …", self.fragment_dialog)
+        pr.addAction("Substanz am NMR suchen …", self.substance_search)
         # Programmweit, damit das Kürzel auch im Fenster „Messreihe“ und anderen eigenen Fenstern wirkt
         pr.addAction("Strukturaufklärung …", self.compare_candidates, QtGui.QKeySequence("Ctrl+Shift+K")
                      ).setShortcutContext(QtCore.Qt.ShortcutContext.ApplicationShortcut)
@@ -1491,6 +1492,11 @@ class MainWindow(QtWidgets.QMainWindow):
         dialog = FragmentDialog(self)  # nicht modal: der Sprung zum Signal bleibt sichtbar
         dialog.setAttribute(QtCore.Qt.WidgetAttribute.WA_DeleteOnClose)
         dialog.show()
+
+    def substance_search(self) -> None:
+        from .nmr import suche_view
+
+        suche_view.open_dialog(self)  # nicht modal: die Treffer liegen über dem Spektrum
 
     def crosscheck(self) -> None:
         QtWidgets.QMessageBox.information(self, tr("Probe gesamt prüfen"), self.crosscheck_text())

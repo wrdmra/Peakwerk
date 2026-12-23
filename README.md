@@ -467,6 +467,9 @@ erst mit gepickten Kreuzpeaks. Es sind Hinweise, kein Beweis und keine Prozentza
 - **Fragmente aus NMR und IR (Menü Probe):** eine Liste je Probe mit Beleg 1H/13C und IR, Formel und Urteil
   („stimmen überein“, „nur NMR“, „nur IR“, „widerspricht“, „offen“), ohne gemeinsame Wahrscheinlichkeit; offene H, C und
   Doppelbindungsäquivalente; 31P/19F/11B mit häufigsten Klassen. Klick springt zum Signal bzw. zur Bande; auch im Probenbericht.
+- **Substanz am NMR suchen (Menü Probe):** 13C-Liste (wahlweise 1H, DEPT, Summenformel) gegen die gemessenen Listen aus
+  NMRShiftDB2; Rangliste mit fehlenden und überzähligen Signalen, Betriebsart Mischung, Überlagern, Übergabe an den
+  Strukturvergleich. Name und Struktur auf Klick von PubChem (gesendet wird nur der InChIKey). Kein Treffer heißt „nicht in der Tabelle“.
 - **Strukturabgleich (SMILES, Tab Zuordnung):** Summenformel, DBE und Gruppen gleichwertiger H/C aus dem SMILES
   (eigener Parser in `peakwerk/chem.py`, ohne RDKit). Multipletts bzw. 13C-Peaks werden den Umgebungen zugeordnet;
   Tabelle mit erwartetem Bereich, Messwert und „passt“, dazu die H-Bilanz. Das SMILES wird in der Auswertung gespeichert.

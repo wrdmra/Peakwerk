@@ -949,3 +949,35 @@ Schwellen, 260 nur zum Messen. Unsicherheit: 95-%-Bereich aus 2000 Bootstrap-Zie
 - Alle Temperaturangaben mit „°C“ werden als Vorschlag gefunden; Zeitangaben nur in den erkannten Schreibweisen.
 - MS, EPR, Lebensdauer, CIF: Wert der Übersicht = Wert des Reiters an erfundenen Dateien (`tests/test_spalten.py`).
 - 50 Proben × 10 Spalten (offscreen): Zelle bearbeiten samt Neuaufbau und Auftragen ≈ 0,05 s, Sortieren ≈ 0,01 s.
+## Y4 Substanz am NMR erkennen (23. Dezember 2026)
+
+`peakwerk/nmr/suche.py` gegen `nmrshiftdb_ref.json.gz`. Messung: Stoffe (InChIKey ohne Stereoblock) mit mindestens zwei
+verschiedenen 13C-Listen; eine Liste ist die Anfrage, alle gleichlautenden Listen der ganzen Tabelle sind entfernt. Parameter auf
+der einen Hälfte der Stoffe gewählt, gemessen auf der anderen (Teilung nach MD5 des Schlüssels). Gleichstände zählen gegen den
+gesuchten Stoff. Gestört = gemeinsamer Fehler ±0,3 ppm, 1–2 Signale fehlen, 1 zufälliges Fremdsignal.
+
+| Anfrage (13C) | n | Rang 1 | Top 5 | Top 10 |
+|---|---|---|---|---|
+| ohne Multiplizität | 800 | 59,8 % | 71,4 % | 74,4 % |
+| mit Multiplizität | 800 | 63,1 % | 74,2 % | 77,4 % |
+| ohne Multiplizität, gestört | 800 | 42,0 % | 57,5 % | 63,5 % |
+| mit Multiplizität, gestört | 800 | 47,4 % | 64,6 % | 69,1 % |
+| mit Mult., auch fast gleiche Listen (≤ 0,05 ppm) entfernt | 772 | 61,5 % | 73,2 % | 76,4 % |
+| mit Mult. und wahrer Summenformel als C/H-Grenze | 800 | 65,0 % | 74,9 % | 78,0 % |
+
+1H zusätzlich (nur Stoffe mit je zwei 1H- und 13C-Listen, gepaart, n = 156): Rang 1 59,0 → 64,7 %, Top 10 71,2 → 77,6 %.
+
+- Die Fehlschläge in einer Stichprobe der Abstimmhälfte sind überwiegend Datensätze desselben Stoffs, die um mehrere ppm
+  voneinander abweichen. Zwei Listen eines Stoffs können aus derselben Quelle stammen: die Zahlen sind eher günstig.
+- **Einstufung** (bester Treffer, n = 800, mit Multiplizität): „alle Signale passen“ war in 159 von 167 Fällen der richtige
+  Stoff (95 %). Stoff ganz entfernt (ab 6 Signalen, n = 614): trotzdem „alle Signale passen“ 1,1 % (ohne Multiplizität 1,6 %),
+  „teilweise“ 40 % (46 %). „teilweise“ ist deshalb kein Beleg.
+- **Mischung** (Vereinigung zweier Stoffe, n = 177): Komponente in den Top 10 43 %, beide 17 % (normale Suche 11 %). Die
+  Betriebsart ist schwach; das Ergebnis sind Vorschläge.
+- **C/H-Grenze:** 0,47 % (C) bzw. 0,58 % (H) der Spektren ordnen mehr Atome zu als ihre InChI-Formel hat; ein solcher
+  richtiger Treffer fiele bei Formelvorgabe weg.
+- **Echte Daten** (`tests/data/ibuprofen_13c`): Ibuprofen Rang 1, „alle Signale passen“, Übereinstimmung 0,99; zweiter Treffer 0,53.
+- **Zeit:** Laden der Tabelle und erste Suche zusammen 0,8–0,9 s; weitere Suchen im Median 19 ms,
+  höchstens 0,26 s. Beim Programmstart wird nichts davon geladen.
+- Ungeprüft: PubChem-Abruf am Netz (Tests mit nachgestellter Antwort); eigene Messungen außer Ibuprofen; DEPT aus echten Daten.
+  Für 13C gibt es keine Tabelle weiterer Fremdsignale: ausgenommen werden nur Lösungsmittel und TMS.
