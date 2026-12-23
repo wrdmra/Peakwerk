@@ -118,17 +118,21 @@ def load(path: Path) -> tuple[np.ndarray, np.ndarray]:
         if sep != ",":
             cells = [c.replace(",", ".") for c in cells]
         try:
-            # mit Kopfzeile bleiben leere Zellen als Lücke stehen, sonst verrutschen die Spalten
-            vals = [float(c) if c else np.nan for c in cells if c or header]
-        except ValueError:
+            # mit Kopfzeile nur ihre beiden Spalten lesen: Notizen daneben dürfen die Zeile nicht kosten
+            vals = ([float(cells[k]) if cells[k] else np.nan for k in (e_col, i_col)] if header
+                    else [float(c) for c in cells if c])
+        except (ValueError, IndexError):
             low = [c.lower() for c in cells]
             e = [k for k, c in enumerate(low) if re.search(r"potential|^e\b|^we|volt|\(v\)|/ ?v\b|\(mv\)|/ ?mv\b", c)]
             i = [k for k, c in enumerate(low) if re.search(CURRENT_COLUMN, c) and k not in e]
             if e and i:
+                if not header:
+                    rows = []  # Zahlenzeilen über dem Kopf (z. B. Vorschübe) sind keine Messwerte
                 e_col, i_col, mv, header = e[0], i[0], "mv" in low[e[0]], True
             continue
-        if len(vals) > max(e_col, i_col) and np.isfinite((vals[e_col], vals[i_col])).all():
-            rows.append((vals[e_col], vals[i_col]))
+        pair = vals if header else [vals[k] for k in (e_col, i_col) if k < len(vals)]
+        if len(pair) == 2 and np.isfinite(pair).all():
+            rows.append(tuple(pair))
     if len(rows) < 10:
         raise ValueError(f"Keine Potential- und Stromspalte in {path}")
     a = np.array(rows)
@@ -156,22 +160,25 @@ class Peak:
 def peaks(e: np.ndarray, i: np.ndarray, rel: float = 0.1, cycle: int = 1) -> list[Peak]:
     """Peaks im Zyklus ``cycle`` (1 = erster vollständiger: ein Hin- und ein Rücklauf). Anodisch: Strommaxima auf
     steigendem Potential; kathodisch: Minima auf fallendem. Grundlinie: Gerade vom Beginn des Abschnitts
-    (kapazitiver Strom) – shortcut: lineare Grundlinie, bei stark geneigtem Untergrund Werte nur näherungsweise."""
+    (kapazitiver Strom). Ein Gegenpeak zu einem Peak ohne Partner (höchstens 0,3 V daneben) genügt mit der halben Schwelle
+    und dem Zehnfachen des Rauschens (Spitze zu Spitze im Rücklauf etwa das 7-Fache):
+    auf geneigtem Untergrund ist seine Prominenz kleiner als seine Höhe – shortcut: lineare Grundlinie, bei stark geneigtem Untergrund Werte nur näherungsweise."""
     from scipy.signal import find_peaks
     e, i = np.asarray(e, dtype=float), np.asarray(i, dtype=float)
     sw = sweeps(e)
     k = 2 * (cycle - 1)
     sel = sw[k:k + 2] or sw[:2]
     span = float(np.ptp(i)) or 1.0
-    out = []
+    out, weak = [], []
     for s in sel:
         es, cur = e[s], i[s]
         up = bool(es[-1] > es[0])
         z = cur if up else -cur
         base = z[: max(3, len(z) // 20)].mean()
         n = len(z)
-        idx, _ = find_peaks(z, prominence=rel * span, distance=max(1, n // 50))
-        for j in idx:
+        idx, prop = find_peaks(z, prominence=rel * span / 2, distance=max(1, n // 50))
+        noise = 1.4826 * np.median(np.abs(np.diff(z, 2))) / np.sqrt(6) if n > 2 else 0.0
+        for j, prominence in zip(idx, prop["prominences"]):
             h = z[j] - base
             # Onset: steilste Stelle vor dem Peak, Tangente ∩ Grundlinie
             keep = np.r_[True, np.diff(es[: j + 1]) != 0]  # gerundete Potentiale doppeln sich: sonst Division durch 0
@@ -181,7 +188,13 @@ def peaks(e: np.ndarray, i: np.ndarray, rel: float = 0.1, cycle: int = 1) -> lis
                 d = np.gradient(zs, xs)
                 m = int(np.argmax(np.abs(d)))
                 on = float(xs[m] - (zs[m] - base) / d[m]) if d[m] else None
-            out.append(Peak(float(es[j]), float(h if up else -h), up, on))
+            if prominence >= rel * span or prominence >= 10 * noise:
+                (out if prominence >= rel * span else weak).append(Peak(float(es[j]), float(h if up else -h), up, on))
+    lone = [p for p in out if not any(q.anodic != p.anodic and abs(q.e - p.e) <= 0.3 for q in out)]
+    for p in lone:
+        near = [q for q in weak if q.anodic != p.anodic and abs(q.e - p.e) <= 0.3]
+        if near and (best := min(near, key=lambda q: abs(q.e - p.e))) not in out:
+            out.append(best)
     return sorted(out, key=lambda p: p.e)
 
 
@@ -271,18 +284,41 @@ def current_factor(path: Path) -> float | None:
     h = _head(Path(path))
     if h.startswith("EXPLAIN") or h.startswith("EC-Lab ASCII FILE"):
         return 1.0
-    raw = Path(path).read_bytes()
-    try:
-        text = raw.decode("utf-8-sig")
-    except UnicodeDecodeError:  # Geräte-CSVs unter Windows oft cp1252 (µ = 0xB5)
-        text = raw.decode("cp1252", errors="replace")
-    for line in text.splitlines():
+    path = Path(path)
+    if path.suffix.lower() == ".xlsx" or path.read_bytes()[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        text = tabelle.read_text(path)
+    else:
+        raw = path.read_bytes()
+        try:
+            text = raw.decode("utf-8-sig")
+        except UnicodeDecodeError:  # Geräte-CSVs unter Windows oft cp1252 (µ = 0xB5)
+            text = raw.decode("cp1252", errors="replace")
+    factors = {"µa": 1e-6, "μa": 1e-6, "ua": 1e-6, "na": 1e-9, "pa": 1e-12, "ma": 1e-3, "a": 1.0}
+    lines = text.splitlines()
+    for k, line in enumerate(lines):
         sep = "\t" if "\t" in line else ";" if ";" in line else ","
-        col = next((c for c in (c.strip().lower() for c in line.split(sep)) if re.search(CURRENT_COLUMN, c)), "")
-        if col:
-            unit = re.search(r"[(/\[]\s*(µa|μa|ua|na|pa|ma|a)\b", col)
-            return unit and {"µa": 1e-6, "μa": 1e-6, "ua": 1e-6, "na": 1e-9, "pa": 1e-12, "ma": 1e-3, "a": 1.0}[unit[1]]
+        cols = [c.strip().lower() for c in line.split(sep)]
+        j = next((j for j, c in enumerate(cols) if re.search(CURRENT_COLUMN, c)), None)
+        if j is not None:
+            unit = re.search(r"[(/\[]\s*(µa|μa|ua|na|pa|ma|a)\b", cols[j])
+            if unit:
+                return factors[unit[1]]
+            # Einheit in der Zeile darunter (Tabellenblätter: „Current“ über „A“)
+            below = lines[k + 1].split(sep) if k + 1 < len(lines) else []
+            return factors.get(below[j].strip().lower().strip("()[]")) if j < len(below) else None
     return None
+
+
+def column_pairs(path: Path) -> int:
+    """Zahl der nebeneinanderstehenden Potential/Strom-Paare im Tabellenkopf (``load`` liest nur das erste)."""
+    for line in tabelle.read_text(path).splitlines()[:40]:
+        sep = "\t" if "\t" in line else ";" if ";" in line else ","
+        cols = [c.strip().lower() for c in line.split(sep)]
+        n = sum(bool(re.search(r"potential|\(v\)|/ ?v\b", c)) for c in cols)
+        m = sum(bool(re.search(CURRENT_COLUMN, c)) for c in cols)
+        if n and m:
+            return min(n, m)
+    return 1
 
 
 def auto_unit(max_abs_a: float) -> str:

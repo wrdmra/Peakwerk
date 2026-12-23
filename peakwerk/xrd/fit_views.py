@@ -289,6 +289,8 @@ class RefineDialog(_Dialog):
         form.addRow(tr("Raumgruppe / Auslöschungen"), self.spacegroup)
         for label, w in zip(CELL_LABELS, self.cell):
             form.addRow(label, w)
+        self.mode.setToolTip(tr("Bei kalibriertem Gerät „keine“ wählen: Nullpunkt bzw. Probenhöhe und Gitterkonstante "
+                                "korrelieren stark."))
         form.addRow(tr("Verschiebung"), self.mode)
         form.addRow("", self.ka2)
         form.addRow(tr("Untergrund (Chebyshev-Terme)"), self.terms)

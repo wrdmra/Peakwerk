@@ -54,7 +54,7 @@ def load_view(kind: str, state: dict) -> tuple[QtWidgets.QWidget | None, str]:
         elif kind == "pl":
             pl.load(path)
         elif kind == "xrd":
-            xrd.read(path, xrd.ANODES[state.get("anode", "Cu Kα")])
+            xrd.read(path, xrd.wavelength_of(state.get("anode", "Cu Kα")))
         elif kind == "tga":
             thermal.load(path, state.get("segment"))
         else:

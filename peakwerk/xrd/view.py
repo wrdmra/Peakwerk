@@ -89,6 +89,8 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
         self.choose_button = ui.measurement_button(self, core, "xrd")
         f.addRow(self.choose_button)
         f.addRow("Strahlung", self.anode)
+        f.addRow(ui.button(tr("Andere Wellenlänge …"), self.ask_wavelength,
+                           tr("λ eintragen, z. B. Synchrotron, wenn die Datei sie nicht nennt")))
         f.addRow("min. Intensität", self.min_rel)
         f.addRow("Gerätebreite", self.instr)
         f.addRow("Scherrer K", self.k)
@@ -184,10 +186,8 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
         except (OSError, ValueError) as e:
             QtWidgets.QMessageBox.warning(self, tr("PXRD"), tr(str(e)))
             return
-        if info.get("anode"):  # Strahlung aus dem Dateikopf (Gerätedateien)
-            self.anode.blockSignals(True)
-            self.anode.setCurrentText(info["anode"])
-            self.anode.blockSignals(False)
+        if info.get("anode"):  # Strahlung aus dem Dateikopf
+            self._select_anode(info["anode"])
         self._lam_assumed = info.get("assumed", False)
         self.sigma = core.counting_sigma(path, name)
         self.spectrum = info.get("scan", "")
@@ -355,6 +355,22 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
 
     def set_axes(self, x: str | None = None, y: str | None = None) -> None:
         ui.select_axes(self, x, y)
+
+    def _select_anode(self, name: str) -> None:
+        """Strahlung einstellen, ohne neu zu rechnen; eine eigene λ kommt dafür in die Liste."""
+        core.wavelength_of(name)
+        self.anode.blockSignals(True)
+        if self.anode.findData(name) < 0 and name in core.ANODES:
+            self.anode.addItem(name)
+        self.anode.setCurrentText(name)
+        self.anode.blockSignals(False)
+
+    def ask_wavelength(self) -> None:
+        lam, ok = QtWidgets.QInputDialog.getDouble(self, tr("PXRD"), tr("Wellenlänge λ / Å"),
+                                                   core.ANODES[self.anode.currentText()], 0.05, 5.0, 6)
+        if ok:
+            self._select_anode(core.anode_name(lam, exact=True))
+            self._anode_changed()
 
     def _anode_changed(self) -> None:
         if self._lam_assumed and self.path:  # 2θ wurde mit der eingestellten λ aus d/Q berechnet
@@ -560,11 +576,12 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
             w.blockSignals(True)
             w.setValue(s.get(key, default))
             w.blockSignals(False)
-        self.anode.blockSignals(True)
-        self.anode.setCurrentText(s.get("anode", "Cu Kα"))
-        self.anode.blockSignals(False)
+        self._select_anode(s.get("anode", "Cu Kα"))
         if path:
             self.open_path(path, s.get("spectrum", ""))
+            if s.get("anode") not in (None, self.anode.currentText()):  # von Hand gewählt, gilt vor dem Dateikopf
+                self._select_anode(s["anode"])
+                self._anode_changed()
         self.restore_baseline(s)
         self.wh_selection = s.get("wh_selection")
         self.set_cell(s.get("cell"),s.get("spacegroup"))

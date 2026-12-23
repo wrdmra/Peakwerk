@@ -194,6 +194,7 @@ def load(path):
 
 def spectrum_rows(spec, lo, hi=None):
     """Intensitäten aus gleich verarbeiteten SER-Zeilen, am Peak oder im Integralbereich."""
+    from . import relax
     g, delta, big = parameters(spec.path)
     if spec.series is None or len(g) != len(spec.series):
         raise ValueError("Gradientenliste und SER-Zeilen stimmen nicht überein.")
@@ -203,5 +204,5 @@ def spectrum_rows(spec, lo, hi=None):
         intensities = [float(y[i] - np.median(y)) for y in phased]
     else:
         sl = spec.window(lo, hi)
-        intensities = [float(np.sum(y[sl] - np.median(y))) for y in phased]
+        intensities = [relax.region_integral(y, sl) for y in phased]
     return np.column_stack((g, intensities)), delta, big

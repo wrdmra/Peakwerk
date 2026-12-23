@@ -212,10 +212,11 @@ def _thermal(path: str, p: dict) -> dict:
 def _xrd(path: str, p: dict) -> dict:
     from .xrd import core
 
-    lam = core.ANODES.get(p.get("anode", "Cu Kα"), core.ANODES["Cu Kα"])
-    tt, y = core.load(Path(path), lam)
+    lam = core.wavelength_of(p.get("anode", "Cu Kα"))
+    tt, y, info = core.read(Path(path), lam)
+    anode = info.get("anode") or p.get("anode", "Cu Kα")
+    lam = core.wavelength_of(anode)  # die λ der Datei gilt vor der Vorlage
     refl = core.reflexes(tt, y, lam, p.get("min_rel", 2.0), p.get("instr", 0.0), p.get("k", 0.9))
-    anode = core.read(path, lam)[2].get("anode") or p.get("anode", "Cu Kα")
     values = {}
     if refl:  # stärkster Reflex wie im Vergleich
         top = max(refl, key=lambda r: r.rel)
