@@ -1,6 +1,6 @@
 """peakwerk – Spektrenauswertung (NMR, IR) für den Laboralltag."""
 
-__version__ = "2.16.0"
+__version__ = "2.16.1"
 
 import os
 
