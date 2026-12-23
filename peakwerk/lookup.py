@@ -4,6 +4,7 @@ Der Netzabruf ist austauschbar (``fetch``), die Tests laufen ohne Netz."""
 from __future__ import annotations
 
 import json
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -11,6 +12,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 PUBCHEM = "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/{q}/property/MolecularFormula,MolecularWeight,SMILES,ConnectivitySMILES,CanonicalSMILES,IUPACName/JSON"
+PUBCHEM_KEY = PUBCHEM.replace("compound/name/{q}", "compound/inchikey/{q}").replace("IUPACName", "IUPACName,Title")
 COD_SEARCH = "https://www.crystallography.net/cod/result?text={q}&format=json"
 COD_CIF = "https://www.crystallography.net/cod/{code}.cif"
 
@@ -73,7 +75,7 @@ def parse_pubchem(text: str) -> list[Compound]:
                 formula=str(item["MolecularFormula"]),
                 mass=float(item["MolecularWeight"]),
                 smiles=str(smiles),
-                name=str(item.get("IUPACName") or ""),
+                name=str(item.get("Title") or item.get("IUPACName") or ""),
             ))
         except (KeyError, TypeError, ValueError):
             continue
@@ -89,6 +91,16 @@ def lookup_name(query: str, fetch: Callable[[str], str] = fetch_text) -> list[Co
     url = PUBCHEM.format(q=urllib.parse.quote(query, safe=""))
     try:
         return parse_pubchem(fetch(url))
+    except LookupError:
+        return []
+
+
+def lookup_inchikey(key: str, fetch: Callable[[str], str] = fetch_text) -> list[Compound]:
+    """Name, Summenformel und SMILES zu einem InChIKey; gesendet wird nur dieser Schlüssel. Unbekannt: leere Liste."""
+    if not re.fullmatch(r"[A-Z]{14}-[A-Z]{10}-[A-Z]", key or ""):
+        raise ValueError("Kein gültiger InChIKey.")
+    try:
+        return parse_pubchem(fetch(PUBCHEM_KEY.format(q=key)))
     except LookupError:
         return []
 
