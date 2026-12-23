@@ -7,6 +7,7 @@ from .i18n import tr
 import math
 from typing import Callable
 
+import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
@@ -148,6 +149,48 @@ class SpectrumViewBox(pg.ViewBox):
             (y0, y1), b = self.viewRange()[1], self.y_base
             return self.setYRange(b + (y0 - b) / f, b + (y1 - b) / f, padding=0)
         return super().wheelEvent(ev, axis=1)
+
+
+def thin(x: np.ndarray, y: np.ndarray, step: int, start: int = 0) -> np.ndarray:
+    """Indizes der Punkte, die beim Zeichnen zählen: je ``step`` Punkte der erste, höchste, tiefste und letzte.
+    ``start``: Lage von ``x[0]`` im ganzen Spektrum, damit die Teilstücke beim Verschieben nicht wandern."""
+    edges = np.unique(np.r_[0, np.arange(step - start % step, len(x), step), len(x)])
+    first, size = edges[:-1], np.diff(edges)
+    keep = [first, edges[1:] - 1]
+    for extreme in (np.maximum, np.minimum):
+        hits = np.flatnonzero(y == np.repeat(extreme.reduceat(y, first), size))
+        part = np.searchsorted(edges, hits, side="right")
+        keep.append(hits[np.r_[True, part[1:] != part[:-1]]] if len(hits) else hits)
+    return np.unique(np.concatenate(keep))
+
+
+class SpectrumCurve(pg.PlotDataItem):
+    """Kurve mit vielen Punkten: gezeichnet wird nur, was auf dem Bildschirm zu sehen ist, an der echten Stelle.
+    pyqtgraphs „peak“ legt Höchst- und Tiefstwert auf dieselbe x-Lage, die Flanken werden Treppen (unscharf).
+    Nach dem Hinzufügen ``setClipToView(True)`` (addItem setzt es zurück); dafür muss ``x`` steigen."""
+
+    _thinned = None
+
+    def setExportMode(self, export, opts=None):  # noqa: N802
+        super().setExportMode(export, opts)
+        self._datasetDisplay = None  # Abbildungen werden vergrößert ausgegeben und brauchen mehr Punkte
+        self.updateItems(styleUpdate=False)
+
+    def _getDisplayDataset(self):  # noqa: N802
+        data = super()._getDisplayDataset()
+        view = self.getViewBox()
+        if (data is None or data is self._thinned or not isinstance(view, pg.ViewBox) or len(data.x) < 2
+                or data.connect is not None):
+            return data
+        dx = abs(float(data.x[-1] - data.x[0])) / (len(data.x) - 1)
+        pixels = view.width()
+        parts = 16 if self._exportOpts else 2  # Teilstücke je Pixel
+        step = int(view.viewRect().width() / dx / pixels / parts) if dx and pixels else 1
+        if step > 4:  # sonst blieben alle Punkte übrig
+            k = thin(data.x, data.y, step, int(np.searchsorted(self._dataset.x, data.x[0])))
+            data = type(data)(data.x[k], data.y[k], data.xAllFinite, data.yAllFinite)
+        self._thinned = self._datasetDisplay = data
+        return data
 
 
 class SpectrumPlot(pg.PlotWidget):
