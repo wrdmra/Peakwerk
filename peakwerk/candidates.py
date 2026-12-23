@@ -144,7 +144,7 @@ def _nmr(result, match):
             status = "passt" if fits else "widerspricht"
             obs = f"{row.ppm:.2f} ppm" + ("" if inside else " " + tr("außerhalb"))
             assigned.append((row.ppm, e.atoms))
-        text = f"{e.label} ({e.lo:g}–{e.hi:g} ppm) → {obs} {row.note}".strip()
+        text = f"{e.label} ({e.lo:g}–{e.hi:g} ppm) → {obs} {row.note} {row.info}".strip()
         result.details.append(f"{match.nucleus}  {text}")
         result.find(status, match.nucleus, text, (match.nucleus, row.ppm) if row.ppm is not None else None)
     if match.extra:
@@ -296,7 +296,7 @@ def compare(smiles, name, data, mol):
                f"{data.adduct} {delta:+.2f} ppm (±{data.tolerance:g})")
     else:
         r.find("offen", "HRMS", tr("kein gemessenes m/z"))
-    h = _nmr(r, structure.match_h(mol, data.h)) if data.h else []
+    h = _nmr(r, structure.match_h(mol, data.h, data.spectra.get("1H"), later=False)) if data.h else []
     c = _nmr(r, structure.match_c(mol, data.c)) if data.c else []
     _contacts(r, mol, data.contacts, h, c)
     if data.contacts:

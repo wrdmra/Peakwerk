@@ -133,8 +133,12 @@ def _design(log_k: float, h0, g0, mode: str, guest: bool) -> np.ndarray:
     return np.column_stack([h0 - hg, hg] + ([g0 - hg] if guest else []))
 
 
-def _solve(x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, float]:
-    """Koeffizienten (Signale × Spalten) und RSS; spaltenweise skaliert, da Konzentrationen klein sind."""
+def _solve(x: np.ndarray, y: np.ndarray, w: np.ndarray | None = None) -> tuple[np.ndarray, float]:
+    """Koeffizienten (Signale × Spalten) und RSS; spaltenweise skaliert, da Konzentrationen klein sind. ``w``:
+    Wurzel der Gewichte je Signal und Punkt – dann je Signal gelöst, RSS gewichtet."""
+    if w is not None:
+        parts = [_solve(x * wj[:, None], (yj * wj)[None]) for yj, wj in zip(y, w)]
+        return np.vstack([p[0] for p in parts]), sum(p[1] for p in parts)
     norm = np.linalg.norm(x, axis=0)
     norm[norm == 0] = 1.0
     beta = np.linalg.lstsq(x / norm, y.T, rcond=1e-12)[0].T / norm
@@ -153,6 +157,21 @@ def _weighted(fit, sigma, h0, g0, signals, mode, guest_signal, temperature) -> R
     r = fit(h0, g0, y / s[:, None], mode, guest_signal, temperature)
     r.coef, r.coef_se, r.fit, r.residuals = (a * s[:, None] for a in (r.coef, r.coef_se, r.fit, r.residuals))
     return r
+
+
+def _point_weights(sigma, signals) -> np.ndarray:
+    """1/s je Signal und Punkt, auf geometrisches Mittel 1 normiert (gleiche s: genau der ungewichtete Fit)."""
+    s = np.asarray(sigma, float)
+    if s.shape != np.atleast_2d(np.asarray(signals, float)).shape or not np.all(np.isfinite(s) & (s > 0)):
+        raise ValueError("Je Punkt eine Unsicherheit größer als 0 angeben")
+    return np.exp(np.mean(np.log(s))) / s
+
+
+def _centered(y: np.ndarray, w: np.ndarray | None) -> np.ndarray:
+    """Abweichung vom (gewichteten) Mittel je Signal, mit den Gewichten skaliert."""
+    if w is None:
+        return y - y.mean(axis=1, keepdims=True)
+    return (y - np.sum(y * w**2, axis=1, keepdims=True) / np.sum(w**2, axis=1, keepdims=True)) * w
 
 
 def noise_sigma(fit, h0, g0, signals, mode: str = "nmr", guest_signal: bool = False,
@@ -174,11 +193,11 @@ def analyse(h0, g0, signals, mode: str = "nmr", guest_signal: bool = False, temp
             sigma=None) -> Result:
     """``h0``, ``g0`` in mol/L je Punkt; ``signals``: Signale × Punkte. Ungeeignete Daten: ``ValueError``.
 
-    ``sigma``: Unsicherheit je Signal (Gewicht 1/σ²); ohne Angabe ungewichtet.
-    # shortcut: ein σ je Signal, nicht je Messpunkt.
+    ``sigma``: Unsicherheit je Signal (1-D) oder je Signal und Punkt (2-D), Gewicht 1/σ²; ohne Angabe ungewichtet.
     """
-    if sigma is not None:
+    if sigma is not None and np.ndim(sigma) < 2:
         return _weighted(analyse, sigma, h0, g0, signals, mode, guest_signal, temperature)
+    w = None if sigma is None else _point_weights(sigma, signals)
     from scipy.optimize import brentq, minimize_scalar
     from scipy.stats import t as student
 
@@ -206,7 +225,7 @@ def analyse(h0, g0, signals, mode: str = "nmr", guest_signal: bool = False, temp
         raise ValueError("Die Signale ändern sich nicht – daraus folgt keine Bindungskonstante")
 
     def rss(x):
-        return _solve(_design(x, h0, g0, mode, guest_signal), y)[1]
+        return _solve(_design(x, h0, g0, mode, guest_signal), y, w)[1]
 
     grid = np.array([rss(x) for x in _GRID])
     i = int(np.argmin(grid))
@@ -215,7 +234,7 @@ def analyse(h0, g0, signals, mode: str = "nmr", guest_signal: bool = False, temp
                           options={"xatol": 1e-10})
     best, low = (float(sol.x), float(sol.fun)) if sol.fun <= grid[i] else (float(_GRID[i]), float(grid[i]))
     tq = float(student.ppf(0.975, dof))
-    spread = float(np.sum((y - y.mean(axis=1, keepdims=True)) ** 2))
+    spread = float(np.sum(_centered(y, w) ** 2))
     limit = low * (1 + tq**2 / dof) + 1e-20 * spread  # Untergrenze für rauschfreie Daten
 
     def bound(side: int) -> float:
@@ -234,7 +253,7 @@ def analyse(h0, g0, signals, mode: str = "nmr", guest_signal: bool = False, temp
     at_edge = best <= _GRID[0] + step or best >= _GRID[-1] - step
 
     x = _design(best, h0, g0, mode, guest_signal)
-    beta, total = _solve(x, y)
+    beta, total = _solve(x, y, w)
     model = beta @ x.T
     res = y - model
 
@@ -244,6 +263,8 @@ def analyse(h0, g0, signals, mode: str = "nmr", guest_signal: bool = False, temp
     jac[:, 0] = (beta @ dx.T).ravel()
     for j in range(len(y)):
         jac[j * n:(j + 1) * n, 1 + j * p:1 + (j + 1) * p] = x
+    if w is not None:
+        jac *= w.ravel()[:, None]
     norm = np.linalg.norm(jac, axis=0)
     cov = np.full((jac.shape[1],) * 2, np.nan)
     if np.all(norm > 0) and not at_edge:
@@ -260,8 +281,9 @@ def analyse(h0, g0, signals, mode: str = "nmr", guest_signal: bool = False, temp
     else:
         names = ["ε_H·d", "ε_HG·d"] + (["ε_G·d"] if guest_signal else [])
         se = [np.sqrt(np.clip(np.diag(b), 0, None)) for b in blocks]
-    ss = np.sum((y - y.mean(axis=1, keepdims=True)) ** 2, axis=1)
-    r2 = [float(1 - np.sum(r**2) / s) if s > 0 else float("nan") for r, s in zip(res, ss)]
+    ss = np.sum(_centered(y, w) ** 2, axis=1)
+    scaled = res if w is None else res * w
+    r2 = [float(1 - np.sum(r**2) / s) if s > 0 else float("nan") for r, s in zip(scaled, ss)]
     result = Result(best, float(np.sqrt(max(cov[0, 0], 0))) if np.isfinite(cov[0, 0]) else float("nan"), lo, hi,
                     mode, names, coef, np.array(se), model, res, r2, dof, float(temperature), h0, g0,
                     complex_conc(10.0**best, h0, g0))
@@ -290,8 +312,9 @@ def analyse_12(h0, g0, signals, mode: str = "nmr", guest_signal: bool = False,
     """Wie ``analyse``, Modell 1:2. Globaler Fit von log K1 und log K2 aus mehreren Startwerten (Raster), Profilintervalle
     je Konstante (die andere jeweils neu angepasst). Warnt, wenn eine Konstante offen ist oder verschiedene Startwerte
     zu verschiedenen, statistisch gleichwertigen Lösungen führen."""
-    if sigma is not None:
+    if sigma is not None and np.ndim(sigma) < 2:
         return _weighted(analyse_12, sigma, h0, g0, signals, mode, guest_signal, temperature)
+    w = None if sigma is None else _point_weights(sigma, signals)
     from scipy.optimize import brentq, least_squares, minimize_scalar
     from scipy.stats import t as student
 
@@ -308,13 +331,14 @@ def analyse_12(h0, g0, signals, mode: str = "nmr", guest_signal: bool = False,
         raise ValueError("Zu wenige verschiedene Verhältnisse von Gast zu Wirt")
 
     def rss(a: float, b: float) -> float:
-        return _solve(_design_12(a, b, h0, g0, mode, guest_signal), y)[1]
+        return _solve(_design_12(a, b, h0, g0, mode, guest_signal), y, w)[1]
 
     scale = np.ptp(y, axis=1).max()
 
     def resid(q) -> np.ndarray:
         x = _design_12(q[0], q[1], h0, g0, mode, guest_signal)
-        return ((y - _solve(x, y)[0] @ x.T) / scale).ravel()
+        res = (y - _solve(x, y, w)[0] @ x.T) / scale
+        return (res if w is None else res * w).ravel()
 
     axes = [np.arange(lo, hi + 0.1, 0.5) for lo, hi in _BOUNDS]
     grid = np.array([[rss(a, b) for b in axes[1]] for a in axes[0]])
@@ -334,7 +358,7 @@ def analyse_12(h0, g0, signals, mode: str = "nmr", guest_signal: bool = False,
     low, lk1, lk2 = min(found)
     best = (lk1, lk2)
     tq = float(student.ppf(0.975, dof))
-    spread = float(np.sum((y - y.mean(axis=1, keepdims=True)) ** 2))
+    spread = float(np.sum(_centered(y, w) ** 2))
     limit = low * (1 + tq**2 / dof) + 1e-20 * spread
 
     def profile(i: int, v: float) -> float:
@@ -361,7 +385,7 @@ def analyse_12(h0, g0, signals, mode: str = "nmr", guest_signal: bool = False,
 
     intervals = [(bound(i, -1), bound(i, 1)) for i in (0, 1)]
     x = _design_12(lk1, lk2, h0, g0, mode, guest_signal)
-    beta, total = _solve(x, y)
+    beta, total = _solve(x, y, w)
     model = beta @ x.T
     res = y - model
 
@@ -374,6 +398,8 @@ def analyse_12(h0, g0, signals, mode: str = "nmr", guest_signal: bool = False,
         jac[:, i] = (beta @ dx.T).ravel()
     for j in range(len(y)):
         jac[j * n:(j + 1) * n, 2 + j * p:2 + (j + 1) * p] = x
+    if w is not None:
+        jac *= w.ravel()[:, None]
     norm = np.linalg.norm(jac, axis=0)
     cov = np.full((jac.shape[1],) * 2, np.nan)
     if np.all(norm > 0):
@@ -387,8 +413,9 @@ def analyse_12(h0, g0, signals, mode: str = "nmr", guest_signal: bool = False,
     else:
         names = ["ε_H·d", "ε_HG·d", "ε_HG2·d"] + (["ε_G·d"] if guest_signal else [])
     se = [np.sqrt(np.clip(np.diag(b), 0, None)) for b in blocks]
-    ss = np.sum((y - y.mean(axis=1, keepdims=True)) ** 2, axis=1)
-    r2 = [float(1 - np.sum(r**2) / s) if s > 0 else float("nan") for r, s in zip(res, ss)]
+    ss = np.sum(_centered(y, w) ** 2, axis=1)
+    scaled = res if w is None else res * w
+    r2 = [float(1 - np.sum(r**2) / s) if s > 0 else float("nan") for r, s in zip(scaled, ss)]
 
     def error(i: int) -> float:
         return float(np.sqrt(max(cov[i, i], 0))) if np.isfinite(cov[i, i]) else float("nan")

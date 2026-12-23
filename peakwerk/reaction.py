@@ -142,6 +142,17 @@ def aicc(n: int, rss: float, n_par: int) -> float:
     return n * float(np.log(max(rss, 1e-300) / n)) + 2 * n_par + 2 * n_par * (n_par + 1) / (n - n_par - 1)
 
 
+def divisors(sigma, n: int) -> np.ndarray:
+    """Teiler der Residuen für Gewichte 1/s², auf geometrisches Mittel 1 normiert: gleiche s ergeben genau den
+    ungewichteten Fit (auch AICc), Fits mit denselben s sind im AICc vergleichbar. None: ungewichtet."""
+    if sigma is None:
+        return np.ones(n)
+    s = np.asarray(sigma, float)
+    if s.shape != (n,) or not np.all(np.isfinite(s) & (s > 0)):
+        raise ValueError("Je Punkt eine Unsicherheit größer als 0 angeben")
+    return s / np.exp(np.mean(np.log(s)))
+
+
 def _check(t, y, replicates: bool = False) -> tuple[np.ndarray, np.ndarray]:
     t, y = np.asarray(t, float), np.asarray(y, float)
     if t.ndim != 1 or t.shape != y.shape:
@@ -160,15 +171,16 @@ def _check(t, y, replicates: bool = False) -> tuple[np.ndarray, np.ndarray]:
 
 
 def fit_order(t, y, order: int, y0: float | None = None, yinf: float | None = None,
-              conc_scale: float | None = None, replicates: bool = False) -> OrderFit:
+              conc_scale: float | None = None, replicates: bool = False, sigma=None) -> OrderFit:
     """Fit einer Ordnung. ``y0``/``yinf`` = None: mitangepasst, sonst fest. ``conc_scale``: Konzentration je
     Einheit von y (z. B. c0 bei Umsatz, 1 bei Konzentrationen); None: k bezogen auf [A]₀. ``replicates``: mehrere
-    Werte zur selben Zeit erlaubt."""
+    Werte zur selben Zeit erlaubt. ``sigma``: Unsicherheit je Punkt (Gewicht 1/s²)."""
     from scipy.optimize import least_squares
     from scipy.stats import t as student
 
     t, y = _check(t, y, replicates)
     n = len(t)
+    d = divisors(sigma, n)
     free = [i for i, v in enumerate((y0, yinf)) if v is None] + [2]  # Plätze in (y0, y∞, κ)
     if n < len(free) + 2:
         raise ValueError(f"Zu wenige Messpunkte: mindestens {len(free) + 2} nötig")
@@ -189,7 +201,7 @@ def fit_order(t, y, order: int, y0: float | None = None, yinf: float | None = No
 
     def res(q):
         a, b, kappa = full(q)
-        return b + (a - b) * remaining(order, kappa, t) - y
+        return (b + (a - b) * remaining(order, kappa, t) - y) / d
 
     lo = [-np.inf] * len(free)
     lo[-1] = 1e-9 / span
@@ -235,11 +247,12 @@ def fit_order(t, y, order: int, y0: float | None = None, yinf: float | None = No
     par_se = [0.0, 0.0, 0.0]
     for j, i in enumerate(free):
         par_se[i] = float(np.sqrt(max(cov[j, j], 0)))
-    ss_tot = float(np.sum((y - y.mean()) ** 2))
+    mean = y.mean() if sigma is None else np.average(y, weights=d ** -2)
+    ss_tot = float(np.sum(((y - mean) / d) ** 2))
     ci = lambda i: (float(value[i] - tq * se[i]), float(value[i] + tq * se[i]))
     return OrderFit(order, float(a), float(b), float(kappa), float(value[0]), float(se[0]), ci(0),
                     float(value[1]), float(se[1]), ci(1), par_se[0], par_se[1], 1 - rss / ss_tot, rss,
-                    aicc(n, rss, len(free) + 1), dof, -r, cov, tuple(free))
+                    aicc(n, rss, len(free) + 1), dof, -r * d, cov, tuple(free))
 
 
 @dataclass
@@ -262,7 +275,7 @@ class LswFit:
         return _band(lambda q: np.cbrt(q[0] ** 3 + q[1] * t), np.array([self.d0, self.k]), self.cov, self.dof)
 
 
-def fit_lsw(t, d) -> LswFit:
+def fit_lsw(t, d, sigma=None) -> LswFit:
     """d(t) = (d0³ + k·t)^(1/3), angepasst an d selbst (nicht an d³), damit AICc und Residuen mit den anderen Modellen
     vergleichbar sind. Wiederholungen zur selben Zeit sind erlaubt."""
     from scipy.optimize import least_squares
@@ -274,15 +287,16 @@ def fit_lsw(t, d) -> LswFit:
         raise ValueError("Zu wenige Messpunkte: mindestens 4 nötig")
     if np.any(d <= 0):
         raise ValueError("Teilchengrößen müssen größer als 0 sein")
+    w = divisors(sigma, n)
     slope, intercept = np.polyfit(t, d ** 3, 1)
     if slope <= 0:
         raise ValueError("Keine Zunahme von d³ mit der Zeit: LSW beschreibt nur Wachstum")
     start = [float(np.cbrt(max(intercept, (0.1 * d.min()) ** 3))), float(slope)]
-    sol = least_squares(lambda q: np.cbrt(q[0] ** 3 + q[1] * t) - d, start, x_scale=start,
+    sol = least_squares(lambda q: (np.cbrt(q[0] ** 3 + q[1] * t) - d) / w, start, x_scale=start,
                         bounds=([1e-6 * d.min(), 0.0], [np.inf, np.inf]))
     d0, k = (float(v) for v in sol.x)
     r = d - np.cbrt(d0 ** 3 + k * t)
-    rss = float(r @ r)
+    rss = float((r / w) @ (r / w))
     cov = _covariance(sol.jac, rss, n - 2)
     if cov is None or d0 <= 1e-3 * d.min():
         raise ValueError("d0 aus diesen Daten nicht bestimmbar")

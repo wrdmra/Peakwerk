@@ -54,6 +54,24 @@ def enter_values(parent, names: list[str], values: list, label: str, suggested: 
         QtWidgets.QMessageBox.warning(d, tr("Größe je Probe"), tr("Keine Zahl: {a}").format(a=", ".join(bad)))
 
 
+def weight_notes(points: list, mode: str, found: list) -> list[str]:
+    """Ob und womit die Modelle gewichtet sind; ± bleibt das 95-%-Intervall mit Student t."""
+    sigma, source = trend.uncertainties(points, mode)
+    if sigma is None:
+        why = (tr("abgeschaltet") if mode == "none" else
+               tr("nicht jeder Punkt hat eine SD > 0 (Gruppen mit n ≥ 2)"))
+        return [tr("Modelle ungewichtet auf die Mittelwerte ({why}); ± ist das 95-%-Intervall.").format(why=why)]
+    notes = [tr("Modelle gewichtet (1/s²), {what}; ± ist das 95-%-Intervall (Student t, mit der Streuung um die Kurve "
+                "skaliert). χ²_red weit über 1: Streuung größer als die Unsicherheiten erklären.").format(
+        what=tr("s = SD/√n je Punkt") if source == "each" else tr("s = gepoolte SD/√n"))]
+    few = min(p.n for p in points)
+    if few < trend.MIN_OWN_SD:
+        notes.append(tr("Nur n = {n} Wiederholungen: Eine SD daraus ist selbst sehr unsicher. {then}").format(
+            n=few, then=tr("Deshalb gepoolt; die Gewichte unterscheiden sich nur durch n.") if source == "pooled" else
+            tr("Das 95-%-Intervall ist dann deutlich zu eng; mit ungewichtet vergleichen.")))
+    return notes
+
+
 class ModelPanel:
     """„Modelle vergleichen“: Bedienzeile, Residuen und Modelltabelle zu ``TrendPanel``."""
 
@@ -79,10 +97,14 @@ class ModelPanel:
         self.temperature.valueChanged.connect(lambda v: state.__setitem__("trend_temp", v))
         self.handover = ui.button("k an Arrhenius/Eyring", self.hand_over,
                                   "k 1. Ordnung in s⁻¹ mit Standardfehler und der Temperatur übergeben")
+        self.weighting = ui.choice((("auto", "gewichtet (1/s²), Wahl nach n"), ("each", "gewichtet, SD je Punkt"),
+                                    ("none", "ungewichtet")))
+        ui.pick(self.weighting, state.get("trend_weight", "auto"))
+        self.weighting.currentIndexChanged.connect(lambda _: self._set("trend_weight", self.weighting.currentData()))
         label = lambda t: QtWidgets.QLabel(tr(t))
         self.bar = ui.row(label("Kurve"), self.model, label("Anfangswert"), self.y0, label("Plateau"), self.yinf,
                           label("Wert bei t ="), self.at, label("T"), self.temperature, self.handover)
-        self.bar = ui.column(self.bar)
+        self.bar = ui.column(self.bar, ui.row(label("Gewichte"), self.weighting))
         self.residual_plot, vb = make_plot("")
         vb.invertX(False)
         self.residual_plot.getPlotItem().showAxis("left")
@@ -126,7 +148,8 @@ class ModelPanel:
         unit = name.split(" / ")[1] if " / " in name else ""
         size = p.view.method == "dls" or name.startswith("Kristallit")
         y0, yinf, at = (self._number(e, notes) for e in (self.y0, self.yinf, self.at))
-        self.found, errors = trend.models(p.points, q["unit"], unit, y0, yinf, lsw=size)
+        mode = self.weighting.currentData()
+        self.found, errors = trend.models(p.points, q["unit"], unit, y0, yinf, lsw=size, weighting=mode)
         self.delta = trend.ranking(self.found)
         x = [pt.x for pt in p.points]
         if at is not None and not x[0] <= at <= x[-1]:
@@ -141,23 +164,26 @@ class ModelPanel:
                 notes.append(tr("Nur {n} Punkte: Unterschiede im AICc sind wenig belastbar.").format(n=len(p.points)))
         elif len(self.found) > 1:
             notes.append(tr("Zu wenige Punkte für AICc ({n}): keine Rangliste.").format(n=len(p.points)))
-        notes.append(tr("Modelle ungewichtet auf die Mittelwerte; ± ist das 95-%-Intervall."))
+        notes += weight_notes(p.points, mode, self.found)
         if any(m.key == "lsw" for m in self.found):
             notes.append(tr("Ein guter LSW-Fit beweist keine Ostwald-Reifung; auch Aggregation oder andere Gesetze "
                             "können passen."))
             if p.view.method == "dls":
                 notes.append(tr("DLS-Größen sind intensitätsgewichtet."))
-        head = ["Modell", "Parameter", "AICc", "ΔAICc"] + ([tr("Wert bei t = {t}").format(t=f"{at:g}")]
+        chi = any(m.chi2 is not None for m in self.found)
+        head = ["Modell", "Parameter", "AICc", "ΔAICc"] + (["χ²_red"] if chi else []) + ([tr("Wert bei t = {t}").format(t=f"{at:g}")]
                                                            if at is not None else [])
         rows = []
         for m in self.found:
             row = [tr(m.name), m.params.replace("(fest)", f"({tr('fest')})"),
                    f"{m.aicc:.1f}" if np.isfinite(m.aicc) else "–",
                    f"{self.delta[m.key]:.1f}" if self.delta else "–"]
+            if chi:
+                row.append(f"{m.chi2:.3g}" if m.chi2 is not None else "–")
             if at is not None:
                 row.append(f"{trend.pm(float(m.curve(at)), float(m.band(at)))} {unit}".strip())
             rows.append(row)
-        rows += [[tr(n), tr(e), "–", "–"] + ([""] if at is not None else []) for n, e in errors.items()]
+        rows += [[tr(n), tr(e), "–", "–"] + ([""] * (chi + (at is not None))) for n, e in errors.items()]
         self.table.setColumnCount(len(head))
         self.table.setHorizontalHeaderLabels([tr(h) for h in head])
         _fill(self.table, rows)
@@ -307,6 +333,16 @@ class TrendPanel(QtWidgets.QWidget):
                           "aus der Streuung um die Gerade.").format(
                     kind=tr("gewichtet (1/SEM²)" if fit.weighted else "ungewichtet"), n=fit.n, a=a, b=b, r=r2)
                 notes.insert(0, text)
+                from scipy.stats import t as student
+
+                notes.insert(1, tr("95-%-Intervall: ± mal t = {t} ({f} Freiheitsgrade).").format(
+                    t=f"{student.ppf(0.975, fit.n - 2):.2f}", f=fit.n - 2))
+                if fit.weighted:
+                    chi = sum(p.n / p.sd ** 2 * (p.y - fit.slope * p.x - fit.intercept) ** 2 for p in self.points)
+                    notes.insert(2, tr("χ²_red = {c}").format(c=f"{chi / (fit.n - 2):.3g}"))
+                    if min(p.n for p in self.points) < trend.MIN_OWN_SD:
+                        notes.insert(3, tr("Gewichte aus weniger als 5 Wiederholungen sind sehr unsicher: Die "
+                                           "Fehlerangaben sind dann zu klein; mit ungewichtet vergleichen."))
         self.info.setText(" · ".join(notes))
         head, rows = self.table_data()
         self.table.setColumnCount(len(head))
