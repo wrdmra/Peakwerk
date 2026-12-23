@@ -997,3 +997,28 @@ gesuchten Stoff. Gestört = gemeinsamer Fehler ±0,3 ppm, 1–2 Signale fehlen, 
   angesehen): Tabellen, wiederholte Kopfzeile, Abbildungen und die Zeichen ⟳ ◆ ≠ stimmen.
 - **Ungeprüft:** Einfügen aus der Zwischenablage (X2) in den Bericht, LibreOffice.
 
+
+## Y6 Karte aus einer Reihe (23. Dezember 2026)
+
+Nur an künstlichen Daten geprüft (`tests/test_karte.py`), keine echte Reihe oder Anregungs-Emissions-Messung.
+
+| Prüfung | Soll | Ist |
+|---|---|---|
+| 1, 2, 3 Gauß-Banden mit verschiedenen Verläufen (40 × 300), ohne Rauschen und mit σ = 0,01 | 1, 2, 3 Beiträge | richtig; σ auf ±30 % geschätzt, Rest nach k ≤ 1,1 σ |
+| Waagerechter Schnitt bei gemessenem Wert gegen das Einzelspektrum | gleich | identisch (Feld für Feld); zwischen zwei Werten das nächste gemessene, nicht interpoliert |
+| Rayleigh 1./2. Ordnung, Wasser-Raman bei λex = 300 und 350 nm | λex, 2 λex, 1/(1/λex − ν̃) mit 3200–3600 cm⁻¹ | gleich (Banden aus `verrechnen.RAMAN`, Quellen dort) |
+| IR in %T, Banden mit A = 0,8 und 0,2, als Tabelle und als Einzeldatei | 0,8 und 0,2 | gleich (Absorbanz ohne Normierung auf 0–1, die der IR-Reiter je Spektrum macht) |
+| Außerhalb des eigenen Messbereichs | leer | NaN in Bild, Schnitt und CSV |
+
+200 Spektren × 2000 Punkte (Entwicklungsrechner unter Last durch eine parallele Testsuite, Fenster 1280 × 760, ein Lauf):
+
+| Schritt | Zeit |
+|---|---|
+| Erster Aufbau mit Lesen von 200 CSV-Dateien | 8,7 s (≈ 40 ms je Datei im vorhandenen Leser) |
+| Eine Tabelle mit 200 Spalten prüfen und lesen | 2,3 s |
+| Neuaufbau aus dem Speicher | 0,06 s |
+| Schnitt ziehen, je Schritt mit Neuzeichnen (Median / Maximum aus 40) | 18 / 25 ms |
+| Davon Rechnen | 1,5–2 ms |
+| SVD | 0,13 s |
+
+Offen: Die Breite beim Ausblenden des Streulichts (Vorgabe ±10 nm) hängt von der Spaltbreite ab und ist nicht belegt. Das Rauschen der SVD wird als weiß angenommen; bei geglätteten Daten wird es zu klein geschätzt und die Zahl zu groß.

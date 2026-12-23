@@ -27,6 +27,7 @@ class Spc:
     fytype: int
     fexper: int
     nsub: int  # Zahl der Unterspektren in der Datei
+    z: float = 0.0  # z-Wert (subtime) des Unterspektrums
 
     @property
     def hint(self) -> str:
@@ -115,7 +116,7 @@ def read(path: Path, index: int = 0) -> Spc:
         y = _arr(b, o + ("i2" if tsprec else "i4"), n, pos) * 2.0 ** (exp - (16 if tsprec else 32))
     if x is None:  # gleichmäßige Achse
         x = np.linspace(first, last, n)
-    return Spc(x, y, xt, yt, exper, nsub)
+    return Spc(x, y, xt, yt, exper, nsub, float(sub[3]))
 
 
 def to_cm1(s: Spc) -> np.ndarray:

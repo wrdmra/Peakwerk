@@ -65,6 +65,13 @@ def read(method: str, path, spectrum: str = "", basis: str = "", settings: dict 
     """x, y und Angaben aus der Datei (Wellenlänge, Laser, Einheit, Zeit) wie im Einzelreiter; ``segment`` nur
     TGA/DSC (None: Vorgabe des Reiters). ``ValueError`` bei unlesbarer Datei."""
     c = config(method, settings)
+    if spectrum and method in ("uv", "pl", "ir", "raman", "xrd"):  # Spalte/Unterspektrum, z. B. aus der Karte
+        from . import karte
+
+        if hit := karte.pick(method, path, spectrum):
+            if method == "ir" and np.ptp(hit[1]) > 0:  # wie irlib.load: 0–1
+                hit = hit[0], (hit[1] - hit[1].min()) / np.ptp(hit[1])
+            return (*hit, {"anode": c["anode"], "lam": xrd.ANODES[c["anode"]]} if method == "xrd" else {})
     try:
         if method == "xrd":
             x, y, info = xrd.read(path, xrd.ANODES.get(c["anode"], xrd.ANODES["Cu Kα"]), spectrum)

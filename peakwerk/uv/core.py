@@ -133,6 +133,31 @@ def _float(cell: str) -> float:
 def _table(path: Path) -> list[tuple[str, np.ndarray, np.ndarray]]:
     """Tabelle „x | y1 | y2 …“ oder Paare „x1 | y1 | x2 | y2 …“ mit beliebiger Kopfzeile; [] bei weniger als zwei
     Messspalten."""
+    head, a, pairs = table_rows(path)
+    if a is None:
+        return []
+    spalten = tabelle.kopf(path)
+    out: list[tuple[str, np.ndarray, np.ndarray]] = []
+    for name, i, j in table_names(head, a.shape[1], pairs):
+        m = np.isfinite(a[:, i]) & np.isfinite(a[:, j])
+        if m.sum() < 2:
+            continue
+        while name in [k for k, _, _ in out]:
+            name += "*"
+        x, y = from_head(a[m, i], a[m, j], tabelle.column(spalten, i), tabelle.column(spalten, j))
+        o = np.argsort(x)
+        out.append((name, x[o], y[o]))
+    return out if len(out) > 1 else []
+
+
+def table_names(head: list[str], n: int, pairs: bool) -> list[tuple[str, int, int]]:
+    """(Name, x-Spalte, y-Spalte) je Messspalte einer Tabelle aus ``table_rows``."""
+    return [((head[j] if j < len(head) else "") or (head[i] if pairs and i < len(head) else "") or f"Spalte {j + 1}",
+             i, j) for i, j in ([(k, k + 1) for k in range(0, n - 1, 2)] if pairs else [(0, k) for k in range(1, n)])]
+
+
+def table_rows(path: Path) -> tuple[list[str], np.ndarray | None, bool]:
+    """Kopfzeile, Zahlen (NaN für leere Zellen) und „Paare x|y“ einer Tabelle mit mindestens drei Spalten."""
     rez = tabelle.lookup(path)
     text = tabelle.normalized(tabelle.lines(path), rez) if rez else tabelle.decode(Path(path).read_bytes())
     head: list[str] = []
@@ -147,24 +172,12 @@ def _table(path: Path) -> list[tuple[str, np.ndarray, np.ndarray]]:
         elif len(cells) >= 3:
             head = cells
     if len(rows) < 2:
-        return []
+        return head, None, False
     n = max(map(len, rows))
-    spalten = tabelle.kopf(path)
     a = np.array([r + [np.nan] * (n - len(r)) for r in rows])
     both = np.isfinite(a[:, 0]) & np.isfinite(a[:, 2])
     pairs = n >= 4 and both.any() and np.allclose(a[both, 0], a[both, 2], atol=1.0)  # x-Spalte wiederholt sich
-    out: list[tuple[str, np.ndarray, np.ndarray]] = []
-    for i, j in ([(k, k + 1) for k in range(0, n - 1, 2)] if pairs else [(0, k) for k in range(1, n)]):
-        m = np.isfinite(a[:, i]) & np.isfinite(a[:, j])
-        if m.sum() < 2:
-            continue
-        name = (head[j] if j < len(head) else "") or (head[i] if pairs and i < len(head) else "") or f"Spalte {j + 1}"
-        while name in [k for k, _, _ in out]:
-            name += "*"
-        x, y = from_head(a[m, i], a[m, j], tabelle.column(spalten, i), tabelle.column(spalten, j))
-        o = np.argsort(x)
-        out.append((name, x[o], y[o]))
-    return out if len(out) > 1 else []
+    return head, a, bool(pairs)
 
 
 def default_name(names: list[str]) -> str:
