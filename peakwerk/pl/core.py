@@ -109,6 +109,7 @@ class Standard:
     n: float
     note: str = ""  # Herkunft und Streit um den Wert, als Kurzinfo am Standard
     u: float = 0.0  # Standardunsicherheit von Φ laut Quelle; 0 = keine angegeben
+    warn: str = ""  # Streuung der Literatur, sichtbar unter der Auswahl
 
 
 # Fluoreszenzstandards. Brouwer, Pure Appl. Chem. 2011, 83, 2213 (Tabellen 1–3), soweit nicht anders vermerkt;
@@ -120,8 +121,10 @@ STANDARDS = [
     Standard("rhodamine 101", "EtOH", 0.913, 1.361, "Rurack, Spieles, Anal. Chem. 2011, 83, 1232 (Zusammenfassung). "
              "Unsicherheit dort nicht eingesehen; Brouwer 2011 nennt Werte von 0,90 bis 1,0."),
     Standard("9,10-diphenylanthracene", "Cyclohexan", 0.97, 1.426, u=0.03),
-    Standard("coumarin 153", "EtOH", 0.53, 1.361, "Herkunft von 0,53 nicht am Original geprüft. Brouwer 2011 "
-             "(Tabelle 3) nennt 0,38 (entgast, 1985), Rurack und Spieles 2011 verwenden 0,544."),
+    Standard("coumarin 153", "EtOH", 0.53, 1.361, "0,53 wird meist Würth et al., Nat. Protoc. 2013, 8, 1535 "
+             "zugeschrieben (aus Zitaten, nicht am Original geprüft). Brouwer 2011 (Tabelle 3) nennt 0,38 (entgast, "
+             "1985), Rurack und Spieles 2011 verwenden 0,544.",
+             warn="Literaturwerte streuen: 0,38 bis 0,544. Quelle von 0,53 nicht am Original geprüft."),
     Standard("cresyl violet", "MeOH", 0.54, 1.329, u=0.03),
 ]
 
@@ -135,9 +138,11 @@ STANDARDS += [
     Standard("IR-140", "EtOH", 0.167, 1.361, _RURACK),
     Standard("IR-26", "1,2-Dichlorethan", 0.00048, 1.444,
              "Umstritten: 0,048 ± 0,002 % (Semonin et al., J. Phys. Chem. Lett. 2010, 1, 2445, absolut), 0,11 % (Hatami "
-             "et al., Nanoscale 2015, 7, 133, absolut), ältere Angaben bis 0,5 %. Gewählt: Semonin. Nur "
-             "Zusammenfassungen eingesehen, Anregungswellenlänge nicht geprüft. Φ damit um mindestens den Faktor 2 "
-             "unsicher.", u=0.00002),
+             "et al., Nanoscale 2015, 7, 133, absolut), 0,0284 % (Shen et al., Small 2025, relativ), ältere Angaben bis "
+             "0,5 %. Gewählt: Semonin. Nur "
+             "Zusammenfassungen eingesehen, Anregungswellenlänge nicht geprüft. Φ damit um etwa den Faktor 4 "
+             "unsicher.", u=0.00002, warn="Literaturwerte streuen um den Faktor 4 (0,028 bis 0,11 %): nur "
+             "Größenordnung."),
 ]
 
 

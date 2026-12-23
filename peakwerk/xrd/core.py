@@ -15,6 +15,7 @@ from .. import tabelle
 # Wellenlängen Kα1 in Å
 ANODES = {"Cu Kα": 1.540598, "Co Kα": 1.788965, "Mo Kα": 0.709300, "Fe Kα": 1.936042, "Cr Kα": 2.289760,
           "Ag Kα": 0.559421}
+_TUBES = tuple(ANODES)  # eigene Wellenlängen kommen in ANODES dazu
 
 
 def _zip_has(path: Path, name: str) -> bool:
@@ -49,8 +50,26 @@ def _nearest_anode(lam: float | None) -> str | None:
     """Anode, deren Kα1 höchstens 0,005 Å von ``lam`` abweicht (Cu: 1,5406 aus den Dateien)."""
     if not lam:
         return None
-    k = min(ANODES, key=lambda a: abs(ANODES[a] - lam))
-    return k if abs(ANODES[k] - lam) < 0.005 else None
+    # 0,002 Å deckt Kα1 und den Mittelwert Kα1/Kα2 ab; mehr würde Synchrotronwellenlängen auf eine Röhre runden
+    k = min(_TUBES, key=lambda a: abs(ANODES[a] - lam))
+    return k if abs(ANODES[k] - lam) < 0.002 else None
+
+
+def anode_name(lam: float, exact: bool = False) -> str:
+    """Name in ``ANODES``; eine andere Wellenlänge (Synchrotron, Neutronen) wird als „λ = … Å“ aufgenommen,
+    mit ``exact`` jede (von Hand eingetragen)."""
+    name = None if exact else _nearest_anode(lam)
+    if not name:
+        name = f"λ = {lam:.6f} Å"
+        ANODES[name] = float(lam)
+    return name
+
+
+def wavelength_of(name: str | None) -> float:
+    """λ in Å zu einem gespeicherten Strahlungsnamen (auch „λ = … Å“ aus einer früheren Sitzung), sonst Cu Kα."""
+    if m := re.fullmatch(r"λ = (\d+\.\d+) Å", str(name)):
+        ANODES[name] = float(m.group(1))
+    return ANODES.get(name, ANODES["Cu Kα"])
 
 
 def _float(el, tag: str, ns: str = "") -> float | None:
@@ -293,10 +312,13 @@ def read(path: Path, wavelength: float | None = None, name: str | None = None) -
     if suf not in _SCANS:
         tt, y = read_spectrum(path)
         hx = tabelle.column(tabelle.kopf(path), 0)
-        return (tt, y, {}) if hx.q not in ("d", "q") else _to_two_theta(path, tt, y, hx, wavelength)
+        if hx.q in ("d", "q"):
+            return _to_two_theta(path, tt, y, hx, wavelength)
+        lam = file_wavelength(path)  # z. B. „Calibrated wavelength = 0.412359“ im Kopf eines Synchrotron-Profils
+        return tt, y, {"wavelength": lam, "anode": anode_name(lam)} if lam else {}
     label, count, (tt, y, lam, _, atten) = _scan(path, name)
     o = np.argsort(tt)
-    info = {"wavelength": lam, "anode": _nearest_anode(lam), "attenuation": atten}
+    info = {"wavelength": lam, "anode": lam and anode_name(lam), "attenuation": atten}
     if count > 1:
         info |= {"scan": label, "n_scans": count}
     return tt[o], y[o], {k: v for k, v in info.items() if v}
@@ -339,7 +361,7 @@ def _to_two_theta(path, v, y, hx, wavelength) -> tuple[np.ndarray, np.ndarray, d
     o = np.argsort(tt, kind="stable")
     info = {"from": hx.q, "converted_with": lam, "assumed": not named}
     if named:
-        info.update(wavelength=named, anode=_nearest_anode(named))
+        info.update(wavelength=named, anode=anode_name(named))
     return tt[o], y[keep][o], {k: v for k, v in info.items() if v is not None}
 
 

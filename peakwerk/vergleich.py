@@ -71,10 +71,10 @@ def read(method: str, path, spectrum: str = "", basis: str = "", settings: dict 
         if hit := karte.pick(method, path, spectrum):
             if method == "ir" and np.ptp(hit[1]) > 0:  # wie irlib.load: 0–1
                 hit = hit[0], (hit[1] - hit[1].min()) / np.ptp(hit[1])
-            return (*hit, {"anode": c["anode"], "lam": xrd.ANODES[c["anode"]]} if method == "xrd" else {})
+            return (*hit, {"anode": c["anode"], "lam": xrd.wavelength_of(c["anode"])} if method == "xrd" else {})
     try:
         if method == "xrd":
-            x, y, info = xrd.read(path, xrd.ANODES.get(c["anode"], xrd.ANODES["Cu Kα"]), spectrum)
+            x, y, info = xrd.read(path, xrd.wavelength_of(c["anode"]), spectrum)
             anode = info.get("anode") or (c["anode"] if c["anode"] in xrd.ANODES else "Cu Kα")
             return np.asarray(x, float), np.asarray(y, float), {"anode": anode, "lam": xrd.ANODES[anode]}
         if method == "raman":
@@ -197,7 +197,7 @@ def dsc_mass(c: dict) -> float:
 
 def _new_values(method: str, x: np.ndarray, y: np.ndarray, c: dict) -> list[float | None]:
     if method == "xrd":
-        r = xrd.reflexes(x, y, c.get("lam", xrd.ANODES[c["anode"]]), c["min_rel"], c["instr"], c["k"])
+        r = xrd.reflexes(x, y, c.get("lam", xrd.wavelength_of(c["anode"])), c["min_rel"], c["instr"], c["k"])
         if not r:
             return [None] * 4
         top = max(r, key=lambda p: p.rel)

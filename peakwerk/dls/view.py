@@ -176,7 +176,7 @@ class DlsView(QtWidgets.QWidget):
     def open_dialog(self) -> None:
         start = ui.settings().value("last_dir", "")
         f, _ = QtWidgets.QFileDialog.getOpenFileName(self, "DLS-Messung öffnen", start,
-                                                     "DLS-Export (*.csv *.txt *.dat *.asc);;Alle (*)")
+                                                     "DLS-Export (*.csv *.txt *.dat *.asc *.xlsx);;Alle (*)")
         if f:
             self.open_path(Path(f))
 

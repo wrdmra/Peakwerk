@@ -113,7 +113,7 @@ class CvView(QtWidgets.QWidget):
     def open_dialog(self) -> None:
         start = ui.settings().value("last_dir", "")
         f, _ = QtWidgets.QFileDialog.getOpenFileName(self, "Voltammogramm öffnen", start,
-                                                     "Voltammogramm (*.csv *.txt *.dat *.asc *.dta *.mpt);;Alle (*)")
+                                                     "Voltammogramm (*.csv *.txt *.dat *.asc *.xlsx *.dta *.mpt);;Alle (*)")
         if f:
             self.open_path(Path(f))
 
@@ -121,12 +121,15 @@ class CvView(QtWidgets.QWidget):
         try:
             self.e, self.i = core.load(path)
             self.i_factor = core.current_factor(path)
+            pairs = core.column_pairs(path)
         except (OSError, ValueError) as e:
             QtWidgets.QMessageBox.warning(self, tr("CV"), tr(str(e)))
             return
         self.path = path
         n = max(1, len(core.sweeps(self.e)) // 2)
-        self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.e.min():.2f} bis {self.e.max():.2f} V, {n} Zyklus/Zyklen") + ui.head_note(path))
+        self.name.setText(tr(f"<b>{ui.breakable(path.name)}</b><br>{self.e.min():.2f} bis {self.e.max():.2f} V, {n} Zyklus/Zyklen") + ui.head_note(path)
+                          + ("<br>" + tr("{n} Potential/Strom-Paare in der Datei; gelesen wird nur das erste.").format(n=pairs)
+                             if pairs > 1 else ""))
         ui.file_axes(self, *tabelle.axes("cv", tabelle.kopf(path)))
         self.cycle.setMaximum(n)
         self.curve.setData(self.e, self.i)

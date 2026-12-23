@@ -107,6 +107,8 @@ class PlView(QtWidgets.QWidget, CorrectionMixin):
 
         self.standard = KeyComboBox()
         self.standard.addItems(["– keine –"] + [f"{s.name} ({s.solvent}), Φ = {s.phi}" for s in core.STANDARDS])
+        self.std_warn = ui.muted("")
+        self.std_warn.setWordWrap(True)
         self.phi_ref = QtWidgets.QDoubleSpinBox(decimals=5, minimum=0, maximum=1, singleStep=0.01, value=0)
         self.n_ref = QtWidgets.QDoubleSpinBox(decimals=3, minimum=1.0, maximum=2.0, singleStep=0.001, value=1.333)
         self.a_ref = QtWidgets.QDoubleSpinBox(decimals=4, minimum=0, maximum=3, singleStep=0.01, value=0)
@@ -133,6 +135,7 @@ class PlView(QtWidgets.QWidget, CorrectionMixin):
         f.addRow(self.corr_name)
         g = QtWidgets.QFormLayout()
         g.addRow("Standard", self.standard)
+        g.addRow(self.std_warn)
         g.addRow("Φ Standard", self.phi_ref)
         g.addRow("u(Φ Standard)", self.u_phi_ref)
         g.addRow("u(n)", self.u_n)
@@ -261,6 +264,7 @@ class PlView(QtWidgets.QWidget, CorrectionMixin):
 
     def _standard(self, i: int) -> None:
         self.standard.setToolTip(tr(core.STANDARDS[i - 1].note) if i > 0 else "")
+        self.std_warn.setText(tr(core.STANDARDS[i - 1].warn) if i > 0 and core.STANDARDS[i - 1].warn else "")
         if i > 0:
             s = core.STANDARDS[i - 1]
             self.phi_ref.setValue(s.phi)
@@ -601,7 +605,8 @@ class PlView(QtWidgets.QWidget, CorrectionMixin):
             f"<p>{html.escape(tr(self.info.text()))}</p>" if self.info.text() else "",
             "".join(f"<p>{html.escape(line)}</p>" for line in self.calc_lines()),
             f"<p>Standard: {html.escape(tr(self.standard.currentText()))}"
-            + (f", {tr('Spektrum')} {html.escape(self.ref_path.name)}" if self.ref_path else "") + "</p>"
+            + (f", {tr('Spektrum')} {html.escape(self.ref_path.name)}" if self.ref_path else "")
+            + (f". {html.escape(self.std_warn.text())}" if self.std_warn.text() else "") + "</p>"
             if self.standard.currentIndex() > 0 else "",
             f"<h3>{tr('Emissionsmaxima')}</h3>" + ui.html_table(self.table) if self.table.rowCount() else "",
         ]), self.path.name if self.path else tr("Fluoreszenz"))

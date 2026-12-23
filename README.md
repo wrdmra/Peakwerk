@@ -209,7 +209,8 @@ Lösungsmittel meist CDCl3; für Ladungen, Metalle und seltene Umgebungen unsich
   einfügen; mit δ, Δ, Temperatur und Viskosität ergibt sich D (± Fehler) und der Radius nach Stokes-Einstein, dazu das Diagramm ln I gegen b.
   Bei Bruker-Pseudo-2D mit ser und difflist übernimmt der Dialog das ausgewählte Signal oder Integral, Gradienten in T/m (bzw. G/cm) und D20/P30.
   Der Integralfaktor geformter Gradienten steckt laut Bruker-AU-Programm `dosy` schon in der `difflist` und wird nicht noch einmal
-  angewendet. Die kleine Δ-Korrektur für Pulsform und bipolare Pause wird angezeigt und ist zuschaltbar (Vorgabe: aus). Echte DOSY-Daten sind noch nicht validiert.
+  angewendet. Die kleine Δ-Korrektur für Pulsform und bipolare Pause ist Vorgabe (abschaltbar) und wird angezeigt. Integralbereiche
+  zählen über der Geraden zwischen ihren Rändern; schwache Signale besser integrieren als über die Peakhöhe auswerten.
 - **Kalibriergerade (UV/Vis) …:** Konzentration und Absorption; Steigung, R², Nachweis- (3,3·s/m) und Bestimmungsgrenze (10·s/m),
   auf Wunsch die Konzentration einer Probe aus ihrer Absorption. Im UV-Reiter lassen sich Konzentration und Absorption bei gewählter
   Wellenlänge sammeln; alle Punkte verwenden dieselbe Einheit und Wellenlänge und werden in der Sitzung gespeichert.
@@ -738,6 +739,7 @@ Darstellung: x als 2θ, d oder Q (eingestellte Strahlung); y als Counts, normier
 - **Öffnen:** `.xy` (wird immer als Diffraktogramm geöffnet), CSV/TXT/DAT mit 2θ und Intensität.
   Gerätedateien: PANalytical `.xrdml`, Bruker `.brml`, Rigaku `.rasx` und `.ras` (Strahlung wird aus dem Kopf übernommen;
   Bruker `.raw` wird nicht gelesen, bitte als `.xy`/`.brml` exportieren).
+  Nennt der Kopf einer Textdatei die Wellenlänge (Synchrotron), gilt sie; sonst »Andere Wellenlänge …«.
 - **Reflexe:** Untergrund nach SNIP (gestrichelt), Lage (Schwerpunkt der oberen Hälfte), d-Wert nach Bragg für
   Cu/Co/Mo/Fe/Cr/Ag Kα1, relative Intensität, Halbwertsbreite und Kristallitgröße nach Scherrer (K einstellbar,
   Gerätebreite eines Standards wird abgezogen). Doppelklick zoomt zum Reflex.
@@ -766,7 +768,8 @@ Darstellung: x als 2θ, d oder Q (eingestellte Strahlung); y als Counts, normier
 Darstellung: E in V/mV (um den Fc-Versatz verschoben, „vs.“ an der Achse), Strom in A…nA oder Stromdichte (mit Elektrodenfläche), IUPAC- oder US-Konvention.
 
 - **Öffnen:** CSV/TXT mit Potential und Strom (Spalten über die Kopfzeile, mV wird erkannt) sowie Originaldateien von
-  Gamry (`.DTA`, nur CV/LSV), BioLogic EC-Lab (`.mpt`, Textexport) und CH Instruments (Text); die Messreihenfolge
+  Gamry (`.DTA`, nur CV/LSV), BioLogic EC-Lab (`.mpt`, Textexport) und CH Instruments (Text), auch `.xlsx` (erstes Blatt,
+  erstes Spaltenpaar) und UTF-16; die Messreihenfolge
   bleibt erhalten, Hin- und Rückläufe werden an den Umkehrpunkten getrennt. Alle Zyklen blass, der gewählte kräftig.
 - **Redoxpaare:** anodische und kathodische Peaks (Strom über der Grundlinie des Abschnitts) werden zu Paaren
   zusammengefasst: Epa, Epc, E1/2, ΔEp, ipc/ipa und Einstufung reversibel (ΔEp ≤ 90 mV, ipc/ipa 0,8–1,2),

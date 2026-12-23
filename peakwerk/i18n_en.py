@@ -3729,7 +3729,7 @@ EN.update({
     'Methode Reiter wechseln': 'Switch method tab',
     'DSC/Smp.': 'DSC/m.p.',
     'TGA/Solvat': 'TGA/solvate',
-    'Voltammogramm (*.csv *.txt *.dat *.asc *.dta *.mpt);;Alle (*)': 'Voltammogram (*.csv *.txt *.dat *.asc *.dta *.mpt);;All (*)',
+    'Voltammogramm (*.csv *.txt *.dat *.asc *.xlsx *.dta *.mpt);;Alle (*)': 'Voltammogram (*.csv *.txt *.dat *.asc *.xlsx *.dta *.mpt);;All (*)',
     ' (kathodisch positiv)': ' (cathodic positive)',
     'Warnung: Ausgangsgemisch laut Datenbank „{0}“ – Ergebnisse trotzdem berechnet.': 'Warning: starting mixture according to database “{0}” – results calculated anyway.',
     'Unbekannte Phase: {0}': 'Unknown phase: {0}',
@@ -3752,7 +3752,7 @@ EN.update({
     'Gitterlinien': 'Grid lines',
     'Peakwerte oben': 'Peak values on top',
     'Anzeige – {0}': 'Display – {0}',
-    'DLS-Export (*.csv *.txt *.dat *.asc);;Alle (*)': 'DLS export (*.csv *.txt *.dat *.asc);;All (*)',
+    'DLS-Export (*.csv *.txt *.dat *.asc *.xlsx);;Alle (*)': 'DLS export (*.csv *.txt *.dat *.asc *.xlsx);;All (*)',
     'Mittelwert ({0})': 'Mean ({0})',
     'EPR (*.csv *.txt *.dat *.asc *.dsc *.dta *.par *.spc);;Alle (*)': 'EPR (*.csv *.txt *.dat *.asc *.dsc *.dta *.par *.spc);;All (*)',
     'Doppelintegral (rel.)': 'Double integral (rel.)',
@@ -4954,6 +4954,28 @@ EN.update({  # Y3: Synthesespalten, Laborjournal, Auftragen, Namensregel
     "Signalliste nicht lesbar bei „{t}“.": "Cannot read the signal list at “{t}”.",
     "Verschiebung außerhalb −50 bis 300 ppm.": "Shift outside −50 to 300 ppm.",
     "Referenztabelle nmrshiftdb_ref.json.gz fehlt oder ist nicht lesbar.": "Reference table nmrshiftdb_ref.json.gz is missing or unreadable.",
+})
+# Y1: Belege aus offenen Messdaten
+EN.update({
+    "Andere Wellenlänge …": "Other wavelength …",
+    "λ eintragen, z. B. Synchrotron, wenn die Datei sie nicht nennt": "Enter λ, e.g. synchrotron, if the file does not state it",
+    "Wellenlänge λ / Å": "Wavelength λ / Å",
+    "Bei kalibriertem Gerät „keine“ wählen: Nullpunkt bzw. Probenhöhe und Gitterkonstante korrelieren stark.":
+        "Choose “none” for a calibrated instrument: zero point or sample height correlates strongly with the lattice constant.",
+})
+EN.update({
+    "{n} Potential/Strom-Paare in der Datei; gelesen wird nur das erste.":
+        "{n} potential/current pairs in the file; only the first one is read.",
+})
+EN.update({
+    '0,53 wird meist Würth et al., Nat. Protoc. 2013, 8, 1535 zugeschrieben (aus Zitaten, nicht am Original geprüft). Brouwer 2011 (Tabelle 3) nennt 0,38 (entgast, 1985), Rurack und Spieles 2011 verwenden 0,544.':
+        '0.53 is mostly attributed to Würth et al., Nat. Protoc. 2013, 8, 1535 (from citations, original not checked). Brouwer 2011 (Table 3) gives 0.38 (degassed, 1985), Rurack and Spieles 2011 use 0.544.',
+    'Literaturwerte streuen: 0,38 bis 0,544. Quelle von 0,53 nicht am Original geprüft.':
+        'Literature values scatter: 0.38 to 0.544. Source of 0.53 not checked against the original.',
+    'Umstritten: 0,048 ± 0,002 % (Semonin et al., J. Phys. Chem. Lett. 2010, 1, 2445, absolut), 0,11 % (Hatami et al., Nanoscale 2015, 7, 133, absolut), 0,0284 % (Shen et al., Small 2025, relativ), ältere Angaben bis 0,5 %. Gewählt: Semonin. Nur Zusammenfassungen eingesehen, Anregungswellenlänge nicht geprüft. Φ damit um etwa den Faktor 4 unsicher.':
+        'Disputed: 0.048 ± 0.002 % (Semonin et al., J. Phys. Chem. Lett. 2010, 1, 2445, absolute), 0.11 % (Hatami et al., Nanoscale 2015, 7, 133, absolute), 0.0284 % (Shen et al., Small 2025, relative), older values up to 0.5 %. Chosen: Semonin. Only abstracts read, excitation wavelength not checked. Φ is therefore uncertain by about a factor of 4.',
+    'Literaturwerte streuen um den Faktor 4 (0,028 bis 0,11 %): nur Größenordnung.':
+        'Literature values scatter by a factor of 4 (0.028 to 0.11 %): order of magnitude only.',
 })
 
 # Y7 Projektbericht

@@ -480,10 +480,10 @@ Echte Dateien aus eigener Messung, nur gelesen; keine davon liegt im Repository.
 | UV/Vis (2) | Cary-WinUV-CSV, mehrere Spektren | Spalten der Datei | alle Spektren mit Namen gelesen; Werte gegen Cary-Software ungeprüft |
 | IR (2) | CSV `;`, Dezimalkomma, ohne Kopf, %T | Tabellenwerte L-Cystein (2550, 1520, 1580, 1400 cm⁻¹) | höchstens 11 cm⁻¹; das IR-Gruppenmodell nennt Thiol dabei nicht unter den ersten acht Gruppen |
 | Einkristall | SHELX .res und CIF derselben Struktur | gleiche Werte in beiden | Zelle, Z, R1 gleich, 263 Atome; Besetzung ≤ 0,004, Uiso ≤ 0,043 Å² (H, U gerundet); kein Vergleich mit dem checkCIF-Bericht |
-| DOSY | – | – | keine echten Daten vorhanden, ungeprüft |
+| DOSY | – | – | damals keine echten Daten; siehe Y1 |
 | HPLC | – | – | keine echten Daten vorhanden, ungeprüft |
-| PXRD | – | – | keine echten Daten vorhanden, ungeprüft |
-| Kinetik-Reihen | – | – | keine echten Daten vorhanden, ungeprüft |
+| PXRD | – | – | damals keine echten Daten; siehe Y1 |
+| Kinetik-Reihen | – | – | damals keine echten Daten; siehe Y1, gegen veröffentlichtes k weiter ungeprüft |
 
 Durchlauf durch das Hauptfenster (offscreen): alle Dateien öffnen, auswerten, Sitzung speichern und laden, PDF-Berichte.
 Keine Ausnahme, keine blockierende Meldung, kein Schritt über 3 s (NMR 54 Experimente zusammen 39 s, übrige 9 s).
@@ -949,6 +949,42 @@ Schwellen, 260 nur zum Messen. Unsicherheit: 95-%-Bereich aus 2000 Bootstrap-Zie
 - Alle Temperaturangaben mit „°C“ werden als Vorschlag gefunden; Zeitangaben nur in den erkannten Schreibweisen.
 - MS, EPR, Lebensdauer, CIF: Wert der Übersicht = Wert des Reiters an erfundenen Dateien (`tests/test_spalten.py`).
 - 50 Proben × 10 Spalten (offscreen): Zelle bearbeiten samt Neuaufbau und Auftragen ≈ 0,05 s, Sortieren ≈ 0,01 s.
+
+## Y1 · Belege aus offenen Messdaten (23. Dezember 2026)
+
+Sollwerte vor der Auswertung notiert. Kleine Auszüge: `tests/data/y1/QUELLE.md`, Test `tests/test_y1_belege.py`.
+
+| Methode | Daten | Soll | Ist (Peakwerk) |
+|---|---|---|---|
+| PXRD, a(Si) | NIST SRM 640c, APS 11-BM, λ = 0,412359 Å (rietx `11BM_Si640c.xy`) | 5,4311946(92) Å, 22,5 °C | Pawley ohne Verschiebung 5,431221(5) Å (+5 ppm); mit freiem Nullpunkt 5,430854(11) Å (−63 ppm); 111…620 aus den Reflexlagen 5,43109–5,43178 Å |
+| DOSY, D je Signal | Zenodo 10.5281/zenodo.25152513, ledbpgp2s, 3 Proben | Methode der Autoren, selbst nachgerechnet (keine veröffentlichten Zahlen) | 24 Signale: 23 innerhalb 1,3 %, BA H-2,6 −5,5 % (Soll selbst ±4 %), Mittel je Substanz innerhalb 0,9 % außer Benzoesäure −2,7 % |
+| UV/Vis-Kalibrierung Rhodamin B | Zenodo 10.5281/zenodo.24979686, 9 Stufen | linear, durch den Ursprung | 0,206 L/mg bei 554 nm, R² = 0,9993, Achsenabschnitt +0,048 (etwa 2 % des Höchstwerts) |
+| Kinetik, k(1. Ordnung) | ebenda, 21 Läufe | kein veröffentlichter Wert gefunden | 0,018–0,025 min⁻¹ je Protokoll (Plateau 0), SD der Wiederholungen 0,0004–0,003; **nicht belegt** |
+| CV Ferrocyanid | Zenodo 10.5281/zenodo.11179882 | ip ∝ √v; D nicht bestimmbar (Fläche fehlt) | E½ = 0,253 V gegen Ag/AgCl, ΔEp 80–106 mV; bei allen sechs Vorschüben ein Paar (vorher ab 100 mV/s „irreversibel“: der Gegenpeak genügt jetzt mit halber Schwelle und 10-fachem Rauschen); die Spalten 150 und 200 mV/s der Datei sind identisch |
+| DLS, Ringversuch | Zenodo 10.5281/zenodo.17105630, 486 Intensitätsverteilungen | Z-Average (ungewichtet) PS 57, nanoPET 83, nanoPP 187 nm in Wasser | Median der Labore von D50: 58,0 / 85,3 / 188,9 nm (+2 %, +3 %, +1 %); Mittel der Verteilung 60,5 / 92,1 / 199,5 nm. Z-Average selbst nicht nachrechenbar (keine Korrelogramme) |
+
+DOSY: Integral über der Geraden zwischen den Bereichsrändern; vorher galt der Median des ganzen Spektrums als Null, das
+Lösungsmittelsignal kam damit −6 bis +66 % falsch heraus, einzelne kleine Signale 2–9 % zu klein (ebenso T1/T2). Peakhöhen
+rechnen weiter gegen den Median: schwache Signale integrieren (DMSO-d5 als Höhe 12 % zu groß). Die Δ-Korrektur ist jetzt
+Vorgabe (−0,10 ms, D +0,17 %; Autoren τ = D16, Peakwerk τ = D16 + P2). Die Diffusionskarte wählt bei sehr hohem
+Signal-Rausch-Verhältnis teils »bi« mit einem Scheinanteil unter 5 %.
+
+PXRD: 11-BM-Profile nennen λ nur im Kopftext; der Reiter rechnete still mit Cu Kα. Nullpunkt und Gitterkonstante
+korrelieren (kein Asymmetrieparameter): bei kalibriertem Gerät »keine« Verschiebung wählen.
+
+Stand der früher als ungeprüft geführten Punkte:
+
+- **Belegt:** PXRD-Lagen und Pawley (ein Synchrotronprofil, kubisch), DOSY-Rechenweg (gegen nachgerechnete Methode, nicht
+  gegen eine Referenzsubstanz), UV/Vis-Linearität und UTF-16-Export (GENESYS 150), DLS-Verteilungskennwerte.
+- **Weiterhin ungeprüft, keine freie Datei gefunden:** Quantenausbeute-Verdünnungsreihe, HPLC/GC-Kalibrierung mit
+  Rohchromatogrammen (auch gewichtet), echte Titration 1:1 und 1:2, TGA/DSC, CD, Raman, Abklingzeit, DOSY an einer
+  Standardprobe mit Literatur-D, Zetasizer-Zeilenexport.
+- **Weiterhin ungeprüft, Daten nicht ausreichend oder nicht gesucht:** Kinetik gegen veröffentlichtes k, NMR-Zeitreihe,
+  Zellbestimmung monoklin und triklin, gewichtete PXRD-Peakanpassung, LSW, HMBC-Kreuzpeaks, Cary-Werte, JCAMP-Export
+  mit Fremdleser.
+- **Standards:** Coumarin 153 bleibt bei 0,53 (meist Würth 2013 zugeschrieben, Original nicht gelesen; 0,38 und 0,544
+  daneben), IR-26 bleibt bei 0,048 % (0,028–0,11 % in der Literatur). Beide zeigen die Streuung jetzt unter der Auswahl.
+
 ## Y4 Substanz am NMR erkennen (23. Dezember 2026)
 
 `peakwerk/nmr/suche.py` gegen `nmrshiftdb_ref.json.gz`. Messung: Stoffe (InChIKey ohne Stereoblock) mit mindestens zwei

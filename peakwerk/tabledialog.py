@@ -287,6 +287,7 @@ def dosy_dialog(parent=None) -> TableFitDialog:
               ("shift", "Δ-Korrektur Pulsform/Pause (ms)", _spin(0.0, -100, 100, 4)),
               ("apply", "Δ-Korrektur anwenden", QtWidgets.QCheckBox())]
     params[0][2].setChecked(True)
+    params[-1][2].setChecked(True)  # Δ-Korrektur: ohne bekannte Pulsfolge ist sie 0
     params[2][2].setToolTip(tr("Rechteckäquivalent: Scheitelwert × Integralfaktor der Pulsform (SMSQ10.100: 0,900; SINE.100: 0,637)."))
     return DosyDialog("DOSY-Auswertung …", ["Gradient", "Intensität"], params, _dosy,
                           "Signalintensität eines Peaks gegen den Gradienten (Integrale je Gradientenschritt).", parent)

@@ -565,6 +565,12 @@ def template(text: list[str], rez: dict) -> dict:
 
 
 def read_text(path, encoding: str = "utf-8-sig", errors: str = "replace") -> str:
-    """Wie ``Path.read_text``, aber für Dateien mit Leseregel die daraus erzeugte Tabelle."""
+    """Wie ``Path.read_text``, aber für Dateien mit Leseregel die daraus erzeugte Tabelle, für .xlsx das erste Blatt
+    als Tab-Text und bei UTF-16-Kennung (Geräteexporte) entsprechend dekodiert."""
     rez = lookup(path)
-    return Path(path).read_text(encoding=encoding, errors=errors) if rez is None else normalized(lines(path), rez)
+    if rez is not None:
+        return normalized(lines(path), rez)
+    if Path(path).suffix.lower() == ".xlsx":
+        return "\n".join(lines(path))
+    raw = Path(path).read_bytes()
+    return decode(raw) if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else raw.decode(encoding, errors)

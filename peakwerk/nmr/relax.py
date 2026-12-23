@@ -92,6 +92,14 @@ class T1Fit:
     ints: np.ndarray  # Integral je Wartezeit
 
 
+def region_integral(y: np.ndarray, sl: slice) -> float:
+    """Summe im Bereich über der Geraden zwischen seinen beiden Rändern (je 1/15 der Punkte, mindestens 3). Ein
+    Nullpunkt aus dem ganzen Spektrum genügt nicht: eine örtliche Basislinie verfälscht schwache Signale je Stufe."""
+    seg = y[sl]
+    n = max(1, min(max(3, len(seg) // 15), len(seg) // 4))
+    return float(np.sum(seg - np.linspace(seg[:n].mean(), seg[-n:].mean(), len(seg))))
+
+
 def fit_t1(t: np.ndarray, y: np.ndarray) -> tuple[float, float, float]:
     """I(t) = I0·(1 − 2A·exp(−t/T1)) wie TopSpins Funktion „invrec“; gibt (T1, I0, A) zurück."""
     from scipy.optimize import least_squares
@@ -123,7 +131,7 @@ def t1_regions(spec: core.Spectrum, regions: list[tuple[float, float]]) -> list[
     for lo, hi in regions:
         sl = spec.window(lo, hi)
         ys = [spec.phased(r) for r in spec.series]
-        ints = np.array([float(np.sum(y[sl] - np.median(y))) for y in ys])
+        ints = np.array([region_integral(y, sl) for y in ys])
         if kind(spec.path) == "T2":
             out.append(T1Fit(lo, hi, *fit_t2(spec.delays, ints), 0.0, ints))
         else:

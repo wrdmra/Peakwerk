@@ -52,6 +52,7 @@ class DosyMapPanel(W.QWidget):
         self.log = W.QCheckBox(tr("Logarithmische Intensität"))
         self.log.toggled.connect(self.show_decay)
         self.shape = W.QCheckBox(tr("Δ-Korrektur Pulsform/Pause"))
+        self.shape.setChecked(True)  # wirkt nur, wenn die Pulsfolge bekannt und aus acqus ablesbar ist
         self.shape.toggled.connect(lambda _: self.calculate() if self.peaks else None)
         self.table = self._table(self.HEADERS)
         self.components = self._table(["D (m²/s)", "± (m²/s)", "Signale (ppm)", "Radius (Å)"])
@@ -126,7 +127,7 @@ class DosyMapPanel(W.QWidget):
             self.method.setCurrentIndex(index)
         self.log.setChecked(state.get("log",False))
         self.selected = state.get("selected")
-        self.shape.setChecked(state.get("shape",False))
+        self.shape.setChecked(state.get("shape",True))
 
     def calculate(self):
         if self.source is None:
