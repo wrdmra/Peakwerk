@@ -9,6 +9,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import numpy as np
 import pytest
 
+from peakwerk import series, uebersicht
 from peakwerk.chrom import core as chrom
 from peakwerk.epr import core as epr
 from peakwerk.ir import opus
@@ -38,6 +39,12 @@ def test_xrdml_scans_und_abschwaecher(tmp_path):
     tt, y, info = xrd.read(p, name="Scan 2")
     assert tt[0] == 30 and list(y) == [2, 1250, 2] and info["attenuation"] == ("applied", 100)
     assert list(xrd.counting_sigma(p, "Scan 2")) == [1, 250, 1]  # √25·100/2
+    # Übersicht: nimmt die erste und sagt es
+    sample = {"name": "a", "files": {"xrd": str(p)}}
+    results, status = series.evaluate(sample, {}, ("xrd",))
+    assert status == {"xrd": "ok"} and results["xrd"]["of"] == 2
+    ser = series.fill({"samples": [sample | {"results": results, "status": status}]})
+    assert "2 Messungen" in uebersicht.table(ser, ["xrd:size"])[0][1][0].note
     # <intensities> gelten als korrigiert: y bleibt, σ über die gezählten Impulse
     q = xrdml(tmp_path / "b.xrdml", [(10, "4 2500 4", "1 100 1")])
     assert xrd.read(q)[1][1] == 1250 and xrd.counting_sigma(q)[1] == 250

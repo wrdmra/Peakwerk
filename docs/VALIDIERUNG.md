@@ -939,3 +939,13 @@ Schwellen, 260 nur zum Messen. Unsicherheit: 95-%-Bereich aus 2000 Bootstrap-Zie
 - Fall „Säure und C=O verschwunden, primäres Amin 0,80“: Ursache ist das Modell, nicht Messart, Grundlinie oder Auflösung
   (2, 4, 8 cm⁻¹ gleich). Das Spektrum eines Zwitterions hat keine C=O-Bande bei 1650–1850 cm⁻¹ (Carboxylat); Säure und
   C=O stehen jetzt als „nicht entscheidbar“.
+## Y3 Synthese und Eigenschaft (23. Dezember 2026)
+
+- Laborjournal-Import: an 30 echten Exporten (privat) jede Zelle der Stofftabellen (888 Werte) gegen einen
+  unabhängigen Gegenleser verglichen, 0 Abweichungen. Nachrechnen mit der Anzeigerundung als Toleranz (Masse/Molmasse,
+  Volumen × Dichte, Äquivalente, Ausbeute auf den Stoff mit 1,00 Äq.) ohne Befund; gemeldet werden fehlende Produkte und
+  Summenformeln, die nicht zur Molmasse passen (im Export fehlt dort ein H). Ausbeuten ohne stöchiometrischen Faktor,
+  wie im Export.
+- Alle Temperaturangaben mit „°C“ werden als Vorschlag gefunden; Zeitangaben nur in den erkannten Schreibweisen.
+- MS, EPR, Lebensdauer, CIF: Wert der Übersicht = Wert des Reiters an erfundenen Dateien (`tests/test_spalten.py`).
+- 50 Proben × 10 Spalten (offscreen): Zelle bearbeiten samt Neuaufbau und Auftragen ≈ 0,05 s, Sortieren ≈ 0,01 s.

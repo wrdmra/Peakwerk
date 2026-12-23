@@ -144,7 +144,7 @@ class SeriesDialog(W.QDialog):
             if not path:
                 return
         try:
-            series._csv(Path(path), series.TABLE_HEAD, series.table(self.ser))
+            series._csv(Path(path), series.table_head(self.ser), series.table(self.ser))
         except OSError as exc:
             W.QMessageBox.warning(self, tr("CSV"), tr(f"Nicht gespeichert: {exc}"))
             return

@@ -7,12 +7,21 @@ import re
 from pathlib import Path
 from typing import NamedTuple
 
-from . import series, vergleich, wiederholung
+from . import series, spalten, vergleich, wiederholung
 from .series import LABELS, tr
 
 MISSING, PENDING, FAILED, OK = "nicht gemessen", "nicht ausgewertet", "nicht auswertbar", "ok"
 # Kennwerte, die als Text nebeneinanderstehen (nicht gemittelt, nicht auftragbar)
-TEXT = {"ir:groups": ("IR: Gruppen (p ≥ 0,5)", lambda r: ", ".join(tr(g) for g, _ in r["groups"]) or tr("keine")),
+def _ir_groups(r: dict) -> str:
+    """Vorhandene Gruppen, dahinter die nicht entscheidbaren (ohne die, deren Fehlen das IR nie belegt)."""
+    from .ir.status import BLIND
+
+    text = ", ".join(tr(g) for g, _ in r["groups"]) or tr("keine")
+    unsure = ", ".join(tr(g) for g in r.get("open", []) if g not in BLIND)
+    return text + (f" ({tr('nicht entscheidbar')}: {unsure})" if unsure else "")
+
+
+TEXT = {"ir:groups": ("IR: Gruppen", _ir_groups),
         "nmr:line": ("¹H-NMR: Experimentalzeile", lambda r: r["line"])}
 
 
@@ -75,7 +84,8 @@ def _differently_chosen(m: str, what: str, members: list[dict]) -> bool:
 def columns(ser: dict) -> list[tuple[str, str]]:
     """Alle wählbaren Kennwerte: Textangaben der ausgewerteten Methoden und die Kennwerte der Messreihe."""
     have = {m for s in ser["samples"] for m in s.get("results", {})}
-    return [(k, label) for k, (label, _) in TEXT.items() if k.split(":")[0] in have] + series.trend_keys(ser)
+    own = [("syn:" + f["name"], spalten.label(f)) for f in spalten.fields(ser)]
+    return own + [(k, label) for k, (label, _) in TEXT.items() if k.split(":")[0] in have] + series.trend_keys(ser)
 
 
 def chosen(ser: dict, cols: list[tuple[str, str]] | None = None) -> list[str]:
@@ -83,9 +93,11 @@ def chosen(ser: dict, cols: list[tuple[str, str]] | None = None) -> list[str]:
     keys = [k for k, _ in (columns(ser) if cols is None else cols)]
     if ser.get("columns") is not None:
         return [k for k in ser["columns"] if k in keys]
+    own = [k for k in keys if k.startswith("syn:")]
+    keys = [k for k in keys if not k.startswith("syn:")]
     plain = [k for k in keys if "@" not in k and k != "nmr:line" and not re.match(r"dls:(mode|d10|d90)", k)
              and not re.match(r"dls:\w+_(vol|num)", k) and not k.startswith("xrd:main_")]
-    return plain or keys[:6]
+    return own + (plain or keys[:6])
 
 
 def _reason(what: str, result: dict) -> str:
@@ -110,13 +122,17 @@ def table(ser: dict, keys: list[str], files: dict | None = None) -> list[tuple[s
     files = {} if files is None else files
     samples = ser["samples"]
     index = {id(s): i for i, s in enumerate(samples)}
-    values = {k: [v for _, v in series.trend(ser, k)] for k in keys if k not in TEXT}
+    values = {k: [v for _, v in series.trend(ser, k)] for k in keys if k not in TEXT and not k.startswith("syn:")}
     stale: dict[tuple[int, str], str] = {}
     out = []
     for name, members in probes(ser):
         cells = []
         for key in keys:
             m, what = key.split(":", 1)
+            if m == "syn":
+                text, value, sd, n, note = spalten.summary(spalten.field(ser, what), members)
+                cells.append(Cell(OK if n else MISSING, text, value, sd, n, note, members=tuple(members)))
+                continue
             what = what.partition("@")[0]
             has = [s for s in members if s["files"].get(m)]
             used = [s for s in has if not s.get("excluded")]
@@ -141,6 +157,8 @@ def table(ser: dict, keys: list[str], files: dict | None = None) -> list[tuple[s
                 if why := stale[id(s), m]:
                     old = True
                     notes.append(f"{s['name']}: " + tr(why))
+                if count := s["results"][m].get("of"):
+                    notes.append(f"{s['name']}: " + tr(f"Datei mit {count} Messungen, ausgewertet ist die erste"))
             own = any(LABELS[m] in series.deviations(ser, s) for s in ready)
             if own:
                 notes.append(tr("eigene Einstellung, weicht von der Reihe ab"))
@@ -200,6 +218,8 @@ def mixed_columns(ser: dict, keys: list[str]) -> dict[str, set[str]]:
     out = {}
     for key in keys:
         m, what = key.split(":", 1)
+        if m == "syn":
+            continue
         found = _definition(m, what.partition("@")[0], [s for s in ser["samples"] if m in s.get("results", {})])
         if len(found) > 1:
             out[key] = found
@@ -229,18 +249,29 @@ def pairs(ser: dict, kx: str, ky: str) -> tuple[list[tuple[str, Cell, Cell]], li
     """Proben mit beiden Werten und, mit Grund, die ohne."""
     points, missing = [], []
     labels = dict(columns(ser))
+
+    def usable(k: str, c: Cell) -> bool:  # Textspalten sind Kategorien
+        return c.value is not None or (is_category(ser, k) and c.state == OK)
+
     for name, (a, b) in table(ser, [kx, ky]):
-        if a.value is not None and b.value is not None:
+        if usable(kx, a) and usable(ky, b):
             points.append((name, a, b))
         else:
-            missing.append((name, "; ".join(f"{tr(labels.get(k, k))}: {c.text}"
-                                            for k, c in ((kx, a), (ky, b)) if c.value is None)))
+            missing.append((name, "; ".join(f"{tr(labels.get(k, k))}: {c.text or tr('keine Angabe')}"
+                                            for k, c in ((kx, a), (ky, b)) if not usable(k, c))))
     return points, missing
+
+
+def is_category(ser: dict, key: str) -> bool:
+    """Eigene Textspalte: wird als Kategorie aufgetragen."""
+    f = spalten.field(ser, key[4:]) if key.startswith("syn:") else None
+    return bool(f) and f["kind"] == spalten.TEXT
 
 
 # ------------------------------------------------------------------ Füllen aus der Fundliste
 
 _GENERIC = set("nmr dls ir ftir atr uv vis uvvis pl fluoreszenz xrd pxrd xrpd raman cd cv tga dsc sta hplc gc lc uplc "
+               "ms epr cif lebensdauer lifetime decay tcspc "
                "chrom thermal daten data messdaten messungen raw spektren spectra".split())
 _STRIP = _GENERIC - {"sta"}
 SUPPORTED = set(series.METHODS) | {"tga", "dsc"}
@@ -255,6 +286,29 @@ class Proposal(NamedTuple):
 
 def _words(text: str) -> list[str]:
     return [w for w in re.split(r"[^a-zäöü0-9]+", text.lower()) if w]
+
+
+RULES = ("folder", "first", "until", "regex")
+
+
+def rule_name(path: Path, rule: str, arg, fallback: str) -> tuple[str, bool]:
+    """Probenname nach der Namensregel des Nutzers; (Name, Regel hat gepasst). Zahlenordner (Bruker-Experimente)
+    zählen nicht als Name. ``regex``: erste Klammer, sonst der ganze Treffer. ValueError bei ungültigem Muster."""
+    stem = path.stem if not path.is_dir() else (path.parent.name if path.name.isdigit() else path.name)
+    if rule == "first":
+        name = stem[:max(int(arg), 1)]
+    elif rule == "until":
+        name = stem.split(arg)[0] if arg and arg in stem else ""
+    elif rule == "regex":
+        try:
+            found = re.search(arg, stem) if arg else None
+        except re.error as e:
+            raise ValueError(f"Ungültiges Muster: {e}") from None
+        name = (found[1] if found and found.re.groups else found[0]) if found else ""
+    else:
+        return fallback, True
+    name = (name or "").strip(" _-")
+    return (name, True) if name else (fallback, False)
 
 
 def probe_name(root: Path, path: Path, is_experiment: bool = False) -> str:
