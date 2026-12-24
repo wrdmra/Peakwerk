@@ -55,7 +55,8 @@ eine Strukturidentität lässt sich daraus allein nicht ableiten.
 ## Molekül und Signale
 
 Im Kandidatenvergleich eine Zeile doppelt anklicken oder im NMR-Reiter ein SMILES eintragen und
-**Molekül und Signale …** wählen. Die Nummern entsprechen der Reihenfolge der Schweratome im SMILES.
+**Molekül und Signale …** wählen. SMILES dürfen alle 118 Elemente enthalten, Metalle in eckigen Klammern (`[Ag+]`, `[Pt]`,
+auch mit koordinativer Bindung `->[Ag+]`). Atome direkt am Metall bekommen nur einen breiten, als „unsicher“ markierten Bereich. Die Nummern entsprechen der Reihenfolge der Schweratome im SMILES.
 Über **¹H** und **¹³C** zwischen den Spektren wechseln. Ein Klick auf ein Atom, eine Tabellenzeile
 oder ein Signal markiert die zugehörige Umgebung. Das Mausrad vergrößert die Struktur, Ziehen verschiebt sie.
 

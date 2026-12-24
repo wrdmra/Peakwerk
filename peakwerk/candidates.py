@@ -270,8 +270,9 @@ def parse_candidate(smiles):
     if len(smiles) > 300:
         raise ValueError("SMILES zu lang (bis 300 Zeichen).")
     mol = chem.parse_smiles(smiles)  # bei Salzen/Gemischen („.“) nur der Hauptteil, der Rest steht in mol.hints
-    # Metalle haben keine Wertigkeit; eine Ladung erlaubt eine Bindung mehr (z. B. [N+], [O+])
-    if any(a.el in chem._VALENCE and sum(o for _, o in a.nbrs) > max(chem._VALENCE[a.el]) + abs(a.charge)
+    # Metalle haben keine Wertigkeit, und Bindungen an ein Metall zählen nicht (Ligand, z. B. H2O, CO, verbrückendes Cl);
+    # eine Ladung erlaubt eine Bindung mehr (z. B. [N+], [O+])
+    if any(a.el in chem._VALENCE and sum(o for j, o in a.nbrs if mol.atoms[j].el not in chem._METALS) > max(chem._VALENCE[a.el]) + abs(a.charge)
            for a in mol.atoms if not a.arom):
         raise ValueError("Unzulässige Bindungszahl.")
     return mol

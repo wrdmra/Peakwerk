@@ -12,6 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .. import chem
 from ..chem import Mol
 from . import hose
 
@@ -43,11 +44,12 @@ def _features(mol: Mol) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         atom.SetFormalCharge(a.charge)
         atom.SetIsAromatic(any(o == 1.5 for _, o in a.nbrs))
         rw.AddAtom(atom)
-    kinds = {1: Chem.BondType.SINGLE, 2: Chem.BondType.DOUBLE, 3: Chem.BondType.TRIPLE, 1.5: Chem.BondType.AROMATIC}
+    kinds = {1: Chem.BondType.SINGLE, 2: Chem.BondType.DOUBLE, 3: Chem.BondType.TRIPLE, 1.5: Chem.BondType.AROMATIC,
+             0: Chem.BondType.DATIVE}
     for i, a in enumerate(mol.atoms):
         for j, order in a.nbrs:
             if i < j:
-                rw.AddBond(i, j, kinds[order])
+                rw.AddBond(*((j, i) if order == 0 and a.el in chem._METALS else (i, j)), kinds[order])  # Donor zuerst
                 rw.GetBondBetweenAtoms(i, j).SetIsAromatic(order == 1.5)
     Chem.SanitizeMol(rw)
     Chem.AssignStereochemistry(rw, cleanIt=True, force=True)
@@ -104,7 +106,18 @@ def _forward(x, edges, e, solvent) -> tuple[np.ndarray, np.ndarray]:
 
 def predict(mol: Mol, solvent: str | None = None) -> list[dict]:
     """Je Kohlenstoff ``{"atom", "shift", "sd", "source"}``; ``solvent``: Schlüssel aus ``SOLVENTS``, sonst unbekannt.
-    Fehlt die Gewichtsdatei oder lehnt RDKit die Struktur ab: Werte aus ``hose.predict`` (dort zusätzlich n und Schale)."""
+    Fehlt die Gewichtsdatei oder lehnt RDKit die Struktur ab: Werte aus ``hose.predict`` (dort zusätzlich n und Schale).
+    C direkt an einem Metall: Mitte des Bereichs aus ``chem``, denn das Netz kennt Metalle nicht (Carben-C am Ag: 149 ± 3
+    statt um 180 ppm)."""
+    rows = _predict(mol, solvent)
+    for k, p in enumerate(rows):
+        if chem.am_metall(mol, p["atom"]):
+            lo, hi = chem._range_c(mol, p["atom"])
+            rows[k] = {"atom": p["atom"], "shift": (lo + hi) / 2, "sd": (hi - lo) / 2, "source": "Bereichsmitte"}
+    return rows
+
+
+def _predict(mol: Mol, solvent: str | None) -> list[dict]:
     try:
         x, edges, e = _features(mol)
         shift, sd = _forward(x, edges, e, np.array([solvent == s for s in SOLVENTS] + [False], np.float32))
