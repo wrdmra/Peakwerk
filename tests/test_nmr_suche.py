@@ -1,6 +1,7 @@
 """Substanz am NMR erkennen: Zuordnung, Rangfolge, Lösungsmittel, Formelgrenze, echte Ibuprofen-Daten, Dialog."""
 import json
 import os
+import gc
 import time
 from pathlib import Path
 
@@ -102,6 +103,7 @@ def test_ibuprofen_echt():
     spec = core.load(DATA / "ibuprofen_13c")
     signals, out = suche.split_solvent([S(round(p.ppm, 2)) for p in core.pick_peaks(spec)], spec.solvent, spec.mhz)
     suche.index()
+    gc.collect()  # sonst fällt die Speicherbereinigung des Tabellenaufbaus in die Messung (in der ganzen Suite über 1 s)
     start = time.perf_counter()
     hits = suche.search(signals)
     assert time.perf_counter() - start < 1.0
