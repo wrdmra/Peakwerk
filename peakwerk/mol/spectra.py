@@ -1,5 +1,5 @@
 """Vorhergesagte Spektren zu einem ``core.Molecule`` (ohne Oberfläche): ¹H, ¹³C, Isotopenmuster, IR-Gruppenbanden,
-dazu der Vergleich mit gemessenen Peaks. Die Strukturlogik liegt in ``nmr/simulate.py``, ``nmr/hose.py``, ``ms/core.py``
+dazu der Vergleich mit gemessenen Peaks. Die Strukturlogik liegt in ``nmr/simulate.py``, ``nmr/c13net.py``, ``ms/core.py``
 und ``ir/structure.py``; hier wird nur zusammengefügt. Kein RDKit, kein Netz."""
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import numpy as np
 from .. import chem
 from ..ir import structure
 from ..ms import core as mscore
-from ..nmr import hose, simulate
+from ..nmr import c13net, simulate
 
 ADDUCTS = ("[M]+", "[M+H]+", "[M+Na]+")
 
@@ -50,7 +50,7 @@ class Signal:
     atoms: tuple[int, ...] = ()  # Schweratome der Klasse (Index im ``chem.Mol``)
     lines: list[tuple[float, float]] = field(default_factory=list)  # (ppm, Höhe, Summe = n), nur ¹H
     sd: float | None = None  # Streuung bzw. Unsicherheit (ppm)
-    source: str = ""  # "Schalentabelle", "Inkrementregel", "Bereichsmitte" …; austauschbare ¹H: ``simulate.BREIT``
+    source: str = ""  # "Neuronales Netz", "Schalentabelle", "Inkrementregel", "Bereichsmitte" …; austauschbare ¹H: ``simulate.BREIT``
 
 
 def _mol(m) -> chem.Mol:
@@ -63,16 +63,17 @@ def predict_1h(m, mhz: float = 400.0, exchange: bool = False) -> list[Signal]:
             for e in simulate.environments(_mol(m), mhz, exchange)]
 
 
-def predict_13c(m) -> list[Signal]:
-    """¹³C-Signale (δ absteigend), je Äquivalenzklasse eines: Schalentabelle ``hose``, ohne Treffer Mitte des Bereichs aus ``chem``."""
+def predict_13c(m, solvent: str | None = None) -> list[Signal]:
+    """¹³C-Signale (δ absteigend), je Äquivalenzklasse eines: Netz ``c13net`` (ersatzweise Schalentabelle), ohne Treffer
+    Mitte des Bereichs aus ``chem``. ``solvent``: Schlüssel aus ``c13net.SOLVENTS`` oder ``None``."""
     mol = _mol(m)
-    hs = {p["atom"]: p for p in hose.predict(mol)}
+    hs = {p["atom"]: p for p in c13net.predict(mol, solvent)}
     out = []
     for e in chem.environments(mol, "13C"):
         p = hs.get(e.atoms[0])
         # Schale 0 (nur das Atom) ist keine Aussage (Aceton-C=O hätte 145 ppm), dann besser die Bereichsmitte
-        if p and p["shift"] is not None and p["sphere"] >= 1:
-            out.append(Signal(p["shift"], e.n, e.label, "", e.atoms, [], p["sd"], "Schalentabelle"))
+        if p and p["shift"] is not None and p.get("sphere", 1) >= 1:
+            out.append(Signal(p["shift"], e.n, e.label, "", e.atoms, [], p["sd"], p["source"]))
         else:
             out.append(Signal((e.lo + e.hi) / 2, e.n, e.label, "", e.atoms, [], None, "Bereichsmitte"))
     return sorted(out, key=lambda s: -s.delta)

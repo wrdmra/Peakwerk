@@ -1111,3 +1111,18 @@ als 8 Spins, überlagerte Signale, Rechenzeit.
 Grenzen: Die Schwellen sind nur an diesen Fällen geprüft. Gemessen gibt es in ``tests/data`` nur den AA′BB′-Fall;
 Epicatechin hat kein beurteiltes System. Gemessene AB- und ABX-Spektren sind nicht geprüft. Keine geminale
 Kopplung von CH2 im Modell (dort nie „weicht ab“).
+
+## ¹³C-Vorhersage: Netz (`nmr/c13net.py`) gegen Schalentabelle (24.12.2026)
+
+Gemessene, zugeordnete ¹³C-Werte aus der BMRB (Metabolomics-Einträge `bmse…`, api.bmrb.io), ungeladene Stoffe in organischen
+Lösungsmitteln. Weggelassen: Stoffe aus NMRShiftDB2 oder NMRexp (Trainingsdaten, gleicher erster InChIKey-Block) und 61 Stoffe der ganzen
+Liste mit Datenbankfehlern (Wert außerhalb −10…240 ppm oder alle Methoden mehr als 25 ppm daneben).
+
+| Methode | 391 Stoffe, 7276 C: MAE / Median / über 5 ppm | ohne Lignin-Modellstoffe, 108 Stoffe, 1528 C |
+|---|---|---|
+| Schalentabelle `hose` | 2,66 / 1,21 ppm / 17,6 % | 2,88 / 1,35 ppm / 18,5 % |
+| Netz, Lösungsmittel unbekannt | 1,08 / 0,47 ppm / 3,2 % | 1,85 / 0,79 ppm / 8,0 % |
+| Netz mit Lösungsmittel | 0,98 / 0,36 ppm / 3,1 % | 1,78 / 0,69 ppm / 7,7 % |
+
+Die rechte Spalte ist der vorsichtigere Wert, weil die Lignin-Stoffe einander ähneln. D2O (16 Stoffe): 4,19 → 2,63 ppm.
+Die Streuung des Netzes ist zu klein (54 % der Fehler innerhalb ±1σ) und wird deshalb mit 1,5 malgenommen (68 %, ohne Lignin 65 %).

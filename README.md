@@ -201,10 +201,11 @@ gehen mit in die Projektkopie.
 **Rechner … (Strg+Umschalt+R):** Einheiten, Karplus, ESI-Addukte, Chromatographie-Kennzahlen,
 Randles–Ševčík und Gitterparameter in einem Dialog. Zusätzlich stehen DSC-Kinetik,
 Kristallinität, AB-System und Kendrick-Defekt zur Verfügung. Zahlen akzeptieren Komma oder Punkt;
-die Ergebnisse lassen sich als Text kopieren. **¹³C-Vorhersage:** SMILES eingeben, je Kohlenstoff kommt Verschiebung ± Streuung,
-Zahl der Vergleichswerte und die Schale (0–4, höher = genauere Umgebung). Grundlage ist eine Tabelle aus gemessenen NMRShiftDB2-Werten
-(Prüfung an zurückgehaltenen Molekülen: mittlerer Fehler 3,1 ppm, Median 1,3 ppm; Schale 4 etwa 1,5 ppm). Ohne Stereochemie,
-Lösungsmittel meist CDCl3; für Ladungen, Metalle und seltene Umgebungen unsicher.
+die Ergebnisse lassen sich als Text kopieren. **¹³C-Vorhersage:** SMILES eingeben, je Kohlenstoff kommt Verschiebung ± Unsicherheit
+(etwa zwei Drittel der Werte liegen darin), wahlweise für ein Lösungsmittel. Es rechnet das neuronale Netz von shiftpred (ohne Internet,
+wenige ms je Molekül). Prüfung an 391 Stoffen, die nicht in den Trainingsdaten vorkommen: mittlerer Fehler 1,1 ppm, Median 0,5 ppm
+(vorherige Tabelle 2,7 und 1,2 ppm); an chemisch gemischten Stoffen 1,9 ppm. Ohne Stereochemie (E/Z und Diastereomere gleich); in D2O,
+für Ladungen, Metalle und seltene Umgebungen unsicherer. Kann das Netz eine Struktur nicht lesen, gilt die frühere Schalentabelle aus NMRShiftDB2.
 
 - **Diffusion (DOSY) auswerten …:** Gradient (in % von g_max oder absolut) und Signalintensität eintragen oder aus der Zwischenablage
   einfügen; mit δ, Δ, Temperatur und Viskosität ergibt sich D (± Fehler) und der Radius nach Stokes-Einstein, dazu das Diagramm ln I gegen b.
@@ -342,7 +343,7 @@ Valenzfehler sind rot markiert. Gut 0,4 s nach der letzten Änderung ziehen Kenn
 Keilbindungen unterstützen Chiralität an tetraedrischen Zentren; E/Z-Stereochemie und CDX sind noch nicht vollständig unterstützt.
 
 **Spektren:** ¹H (Verschiebung aus der ¹H-Schalentabelle aus NMRShiftDB2, Kopplungen und Multipletts wie in der
-Simulation), ¹³C (Schalentabelle), MS-Isotopenmuster für [M]⁺, [M+H]⁺, [M+Na]⁺ und erwartete IR-Banden mit qualitativer
+Simulation), ¹³C (neuronales Netz, Lösungsmittel wählbar), MS-Isotopenmuster für [M]⁺, [M+H]⁺, [M+Na]⁺ und erwartete IR-Banden mit qualitativer
 Bandenbreite, Intensität und charakteristischer Form. NMR zeigt zusammenhängende Lorentzlinien mit einstellbarer
 Halbwertsbreite (Hz); IR zeigt eine schematische relative Absorptionskurve der erwarteten Gruppenbanden.
 Die IR-Lage, -Breite und -Intensität sind Näherungen und kein berechnetes vollständiges Schwingungsspektrum.
@@ -1081,6 +1082,8 @@ eine DSC-Messung prüft den ersten Schmelzonset gegen den Smp. aus der Charakter
   Modell enthält Gewichte, keine Spektren. Einzelheiten: `peakwerk/ir/data/QUELLEN.md`.
 - **NMR-Tabellen und Referenzsignale:** abgeleitet aus nmrshiftdb2 (Steinbeck, Kuhn, Schlörer u. a.,
   https://nmrshiftdb.nmr.uni-koeln.de). Einzelheiten: `peakwerk/nmr/data/QUELLEN.md`.
+- **¹³C-Vorhersagenetz:** shiftpred 1.2.0, MIT-Lizenz, Copyright (c) 2026 Christoph Steinbeck
+  (https://github.com/steinbeck/shiftpred); trainiert mit nmrshiftdb2 und NMRexp (https://doi.org/10.5281/zenodo.17296666, CC BY 4.0).
 - **NMR-Gruppenregeln:** aus AILSA, MIT-Lizenz, Copyright (c) 2026 Christoph Steinbeck (`peakwerk/nmr/vendor/LICENSE`).
 - **Beispielprojekt:** `peakwerk/beispiel/LIZENZEN.txt`.
 

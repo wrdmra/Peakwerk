@@ -19,7 +19,7 @@ DATA = Path(__file__).parent / "data"
 
 # Literaturwerte in CDCl3 (SDBS, Spectral Database for Organic Compounds, AIST): (δ, Zahl); ¹H und ¹³C je Stoff.
 # Toleranzen: ¹H 0,25 ppm (Lösungsmittel-/Konzentrationseffekte, Schalentabelle MAE 0,24 ppm), ¹³C 3 ppm
-# (Schalentabelle MAE 3,0 ppm). Sonderfälle sind unten begründet.
+# (Netz MAE 1,1–1,9 ppm). Sonderfälle sind unten begründet.
 LIT = {
     "CCOC(C)=O": {  # Ethylacetat
         "1H": [(4.12, 2), (2.05, 3), (1.26, 3)],
@@ -34,10 +34,8 @@ LIT = {
         "1H": [(2.33, 4), (1.85, 4), (1.71, 2)],
         "13C": [(211.9, 1), (41.9, 2), (27.0, 2), (25.0, 1)]},
 }
-# Toleranzen je Stoff: Toluol-C ortho (Tabelle nur 4 Belege, 122 statt 129 ppm) und Cyclohexanon-C4 (31 statt 25 ppm) und
-# -H4 (1,33 statt 1,71 ppm) liegen daneben. Das ist die Datenlage der Tabelle (n < 10 bzw. gemischte Umgebung), kein Rechenfehler.
+# Cyclohexanon-H4 (1,33 statt 1,71 ppm) liegt daneben. Das ist die Datenlage der Tabelle, kein Rechenfehler.
 TOL_1H = {"O=C1CCCCC1": 0.4}
-TOL_13C = {"Cc1ccccc1": 7.5, "O=C1CCCCC1": 6.5}
 
 
 def _mol(smiles: str) -> core.Molecule:
@@ -63,13 +61,30 @@ def test_c_literatur(smiles):
     sigs = spectra.predict_13c(m)
     lit = LIT[smiles]["13C"]
     assert sum(s.n for s in sigs) == sum(n for _, n in lit)
-    tol = TOL_13C.get(smiles, 3.0)
+    tol = 3.0
     pred = [s.delta for s in sigs]
     for d, _ in lit:
         assert min(abs(p - d) for p in pred) <= tol, (smiles, d, pred)
     # Zuordnung über compare: jede Literaturlinie bekommt eine Vorhersage
     res = spectra.compare(sigs, [d for d, _ in lit], tol)
     assert all(r["peak"] is not None for r in res)
+
+
+def test_loesungsmittel_waehlen_behaelt_messung():
+    """Anderes Lösungsmittel rechnet ¹³C neu; die Messung bleibt liegen, beim Überlagern gilt das des Spektrums."""
+    QApplication.instance() or QApplication([])
+    panel = SpectraPanel()
+    panel.set_molecule(_mol("CCO"))
+    before = [s.delta for s in panel.signals["13C"]]
+    x = np.linspace(0, 100, 20001)
+    y = sum(1 / (1 + ((x - p) / 0.02) ** 2) for p in (18.0, 58.0))
+    panel.overlay(x, y, "13C", 100.6, "D2O")
+    assert panel.solvent.currentData() == "d2o"
+    assert [s.delta for s in panel.signals["13C"]] != before
+    panel.solvent.setCurrentIndex(0)
+    assert [s.delta for s in panel.signals["13C"]] == before
+    assert "messung" in [i.name() for i in panel.pages["13C"].plot.listDataItems()]
+    assert all(c["peak"] is not None for c in panel.compared["13C"])
 
 
 def test_aceton_carbonyl_nicht_aus_schale_null():
@@ -263,7 +278,7 @@ def test_spektren_zeigen_zugeordnete_verschiebungen_am_molekuel():
         assert page.structure.renderer().aspectRatioMode() == Qt.AspectRatioMode.KeepAspectRatio
         assert len(panel.signals[nucleus][0].atoms) == 6
     assert panel.pages["MS"].structure is None
-    assert panel.pages["13C"].annotation_svg.count(">128,5</text>") == 6
+    assert panel.pages["13C"].annotation_svg.count(">128,3</text>") == 6
     molecule = _mol("NC(CO)c1ccccc1")
     panel.set_molecule(molecule)
     for nucleus, decimals in (("1H", 2), ("13C", 1)):

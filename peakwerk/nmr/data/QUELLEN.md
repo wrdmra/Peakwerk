@@ -8,7 +8,17 @@ Die Datei enthält nur Statistik (Bereiche, Zähler, Dichten), keine Strukturen 
 Quelle: https://nmrshiftdb2.sourceforge.io (Kuhn, Schlörer u. a.). Die Lizenz des Datensatzes ist hier nicht geprüft
 (nmrshiftdb2 nennt offene Daten; vor einer Weitergabe bitte die Lizenzseite des Projekts prüfen).
 
+# ¹³C-Vorhersagenetz c13net.npz
+
+Gewichte der genauen Stufe von shiftpred 1.2.0 (https://github.com/steinbeck/shiftpred, MIT-Lizenz, Copyright (c) 2026 Christoph
+Steinbeck), als float16 gespeichert, 4,6 MB. Bau und Vergleich mit dem Original: `tools/build_c13net.py` (höchstens 0,02 ppm Unterschied).
+Trainiert mit gemessenen Werten aus nmrshiftdb2 (open content license) und NMRexp (Zenodo 17296666, CC BY 4.0), dazu Strukturen
+aus COCONUT (CC0). Die Datei enthält Netzgewichte, keine Strukturen oder Spektren. Lizenzhinweis von shiftpred zu nmrshiftdb2: Software,
+die darauf aufbaut, muss quelloffen sein; vor einer Weitergabe von Peakwerk klären. Prüfung: `docs/VALIDIERUNG.md`.
+
 # ¹³C-Vorhersagetabelle hose13c.json.gz
+
+Ersatz, wenn das Netz eine Struktur nicht lesen kann.
 
 Median, Streuung und Zahl der gemessenen ¹³C-Verschiebungen je Umgebungsschlüssel (Atom + Schalen 1–4, siehe `peakwerk/nmr/hose.py`),
 aus derselben nmrshiftdb2-Datei (Feld „Spectrum 13C 0“, nur eindeutig zugeordnete Kohlenstoffe, Schlüssel mit mindestens 2 Beobachtungen).

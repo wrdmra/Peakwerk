@@ -890,10 +890,11 @@ EN.update({
 EN.update({"System": "System", "Warnung": "Warning"})
 
 EN.update({
-    "¹³C-Vorhersage": "¹³C prediction", "Vorhersagetabelle fehlt.": "Prediction table missing.",
+    "¹³C-Vorhersage": "¹³C prediction", "Neuronales Netz": "Neural network",
+    "Aceton-d₆": "Acetone-d₆", "Pyridin-d₅": "Pyridine-d₅",
     "keine Vorhersage": "no prediction",
-    "Quelle: NMRShiftDB2 (gemessen, meist CDCl3); Schale 4 = zuverlässigste Umgebung.":
-        "Source: NMRShiftDB2 (measured, mostly CDCl3); sphere 4 = most reliable environment.",
+    "Lösungsmittel für die ¹³C-Vorhersage; „Mit Messung vergleichen“ übernimmt es aus dem Spektrum":
+        "Solvent for the ¹³C prediction; “Compare with measurement” takes it from the spectrum",
 })
 
 # Vorlagen für tr(f"…")-Texte (Platzhalter werden einzeln übersetzt); geprüft von test_i18n.test_f_strings_haben_vorlagen.
@@ -3628,7 +3629,6 @@ EN.update({
     'Methoden, durch Komma getrennt (': 'Methods, comma separated (',
     'Umstritten': 'Disputed',
     'Anteil / %': 'Fraction / %',
-    '{0} ± {1} ppm (n = {2}, Schale {3})': '{0} ± {1} ppm (n = {2}, shell {3})',
     'CCO Ethanol\nCOC Dimethylether': 'CCO ethanol\nCOC dimethyl ether',
     'Fehlt': 'Missing',
     'Manuelle Entscheidungen:\n': 'Manual decisions:\n',

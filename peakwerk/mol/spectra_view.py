@@ -12,6 +12,8 @@ from PySide6 import QtCore, QtGui, QtSvg, QtSvgWidgets, QtWidgets
 from .. import ui
 from ..i18n import tr
 from ..plot import SpectrumCurve, make_plot
+from ..nmr import c13net
+from ..nmr.core import solvent_key
 from ..nmr.simulate import BREIT
 from . import core, spectra
 from .check import NMR_TOL
@@ -218,6 +220,7 @@ class SpectraPanel(QtWidgets.QWidget):
         self.molecule = None
         self.signals: dict[str, list[spectra.Signal]] = {"1H": [], "13C": []}
         self.compared: dict[str, list[dict]] = {"1H": [], "13C": []}
+        self._peaks: list[float] = []  # gemessene ¹³C-Peaks der Überlagerung
         self.hint = ui.Hint()  # ohne Text unsichtbar, sonst bliebe eine Lücke
         self.freq = QtWidgets.QLabel()
         self.freq.setObjectName("muted")
@@ -268,6 +271,15 @@ class SpectraPanel(QtWidgets.QWidget):
             row.addWidget(spin)
             if key == "1H":
                 row.addWidget(self.freq)
+            else:
+                row.addWidget(QtWidgets.QLabel(tr("Lösungsmittel")))
+                self.solvent = QtWidgets.QComboBox()
+                self.solvent.addItem(tr("unbekannt"), None)
+                for solvent, name in c13net.SOLVENTS.items():
+                    self.solvent.addItem(tr(name), solvent)
+                self.solvent.setToolTip(tr("Lösungsmittel für die ¹³C-Vorhersage; „Mit Messung vergleichen“ übernimmt es aus dem Spektrum"))
+                self.solvent.currentIndexChanged.connect(self._solvent_changed)
+                row.addWidget(self.solvent)
             row.addStretch()
             controls.setToolTip(tr("Linienbreite der Darstellung, keine gemessene Linienbreite"))
             page.layout().insertWidget(2, controls)
@@ -300,6 +312,7 @@ class SpectraPanel(QtWidgets.QWidget):
             p.selected = set()
         self.signals = {"1H": [], "13C": []}
         self.compared = {"1H": [], "13C": []}
+        self._peaks = []
         for key in self.signals:
             self._update_source(key)
             self._annotate(key)
@@ -361,8 +374,21 @@ class SpectraPanel(QtWidgets.QWidget):
         self._draw_nmr("1H", sigs)
         self._fill_nmr("1H")
 
+    def _solvent_changed(self) -> None:
+        """Nur die ¹³C-Vorhersage neu rechnen; Zoom und überlagerte Messung bleiben."""
+        if not self.signals["13C"]:
+            return
+        self.pages["13C"].selected = set()
+        self.signals["13C"] = spectra.predict_13c(self.molecule, self.solvent.currentData())
+        if self._peaks:
+            self.compared["13C"] = spectra.compare(self.signals["13C"], self._peaks, NMR_TOL["13C"])
+        self._draw_nmr("13C", self.signals["13C"], reset_zoom=False)
+        self._fill_nmr("13C")
+        self._update_source("13C")
+        self._annotate("13C")
+
     def _show_13c(self, m) -> None:
-        sigs = spectra.predict_13c(m)
+        sigs = spectra.predict_13c(m, self.solvent.currentData())
         self.signals["13C"] = sigs
         self._annotate("13C")
         self._draw_nmr("13C", sigs)
@@ -628,10 +654,12 @@ class SpectraPanel(QtWidgets.QWidget):
         self._set_ir_transmission()
         return True
 
-    def overlay(self, ppm: np.ndarray, y: np.ndarray, nucleus: str, mhz: float | None = None) -> None:
+    def overlay(self, ppm: np.ndarray, y: np.ndarray, nucleus: str, mhz: float | None = None,
+                solvent: str | None = None) -> None:
         """Gemessenes Spektrum (normiert auf Höhe 1) über die Vorhersage legen; Spalten „Messpeak“ und „Abweichung“ füllen.
         ``nucleus``: ``"1H"`` oder ``"13C"``, andere Kerne werden ignoriert. ``mhz``: Messfrequenz dieses Kerns; die
-        ¹H-Vorhersage wird darauf umgerechnet, weil Multipletts in ppm mit dem Feld schmaler werden."""
+        ¹H-Vorhersage wird darauf umgerechnet, weil Multipletts in ppm mit dem Feld schmaler werden.
+        ``solvent``: Name aus dem Spektrum, gilt für die ¹³C-Vorhersage (unbekannte Namen ändern nichts)."""
         if nucleus not in self.signals:
             return
         ppm, y = np.asarray(ppm, float), np.asarray(y, float)
@@ -644,6 +672,9 @@ class SpectraPanel(QtWidgets.QWidget):
         if abs(proton - self.mhz) > 1 and self.molecule is not None:
             self.mhz = proton
             self.set_molecule(self.molecule)
+        index = self.solvent.findData(solvent_key(solvent)) if solvent and nucleus == "13C" else -1
+        if index > 0:
+            self.solvent.setCurrentIndex(index)  # rechnet bei Änderung neu
         page = self.pages[nucleus]
         page.selected = set()
         for it in [i for i in page.plot.listDataItems() if i.name() == "messung"]:
@@ -653,6 +684,8 @@ class SpectraPanel(QtWidgets.QWidget):
         page.plot.addItem(curve)
         curve.setClipToView(True)
         peaks = spectra.pick_peaks(ppm, y, **_PEAK[nucleus])
+        if nucleus == "13C":
+            self._peaks = peaks
         self.compared[nucleus] = spectra.compare(self.signals[nucleus], peaks, NMR_TOL[nucleus])
         self._fill_nmr(nucleus)
         self._update_source(nucleus)
