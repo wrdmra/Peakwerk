@@ -12,6 +12,7 @@ from ..i18n import tr
 from ..ir import structure as irs
 from ..ms import core as ms
 from ..nmr.assign2d import C_TOL_HMBC, C_TOL_HSQC, H_TOL
+from ..nmr.core import solvent_key
 from . import spectra, twod
 
 NMR_TOL = {"1H": 0.3, "13C": 5.0}  # ppm, wie beim Überlagern der Vorhersage
@@ -22,10 +23,11 @@ def _finding(status, method, text, target=None) -> dict:
     return {"status": status, "method": method, "text": text, "target": target}
 
 
-def nmr_findings(m, mol, nucleus: str, peaks: list[float], integrals: list, mhz: float | None = None) -> list[dict]:
+def nmr_findings(m, mol, nucleus: str, peaks: list[float], integrals: list, mhz: float | None = None,
+                 solvent: str | None = None) -> list[dict]:
     """Befunde eines Kerns. ``peaks``: gemessene δ; ``integrals``: H-Zahl je Peak oder ``None``. Jedem Befund hängt
     ``diff`` (gemessen − vorhergesagt, sonst ``None``) und ``predicted`` (True: vorhergesagtes Signal) an."""
-    signals = spectra.predict_1h(m, mhz or 400.0) if nucleus == "1H" else spectra.predict_13c(m)
+    signals = spectra.predict_1h(m, mhz or 400.0) if nucleus == "1H" else spectra.predict_13c(m, solvent)
     tol, digits = NMR_TOL[nucleus], 2 if nucleus == "1H" else 1
     fmt = lambda x: f"{x:.{digits}f}"  # noqa: E731
     free = list(peaks)
@@ -125,7 +127,8 @@ def check(m, data: candidates.Measurements) -> list[dict]:
         mhz = getattr(data.spectra.get("1H"), "mhz", None)
         out += nmr_findings(m, mol, "1H", [x.center for x in data.h], nh, mhz)
     if data.c:
-        out += nmr_findings(m, mol, "13C", list(data.c), [None] * len(data.c))
+        solvent = solvent_key(getattr(data.spectra.get("13C"), "solvent", None))
+        out += nmr_findings(m, mol, "13C", list(data.c), [None] * len(data.c), solvent=solvent)
     for row in ir_rows:
         status = "passt" if row["status"] == "erwartet + gefunden" else "widerspricht"
         out.append(_finding(status, "IR", _ir_text(row, m, data.groups)))

@@ -353,7 +353,7 @@ class MolView(QtWidgets.QWidget):
         if spec is None:
             self.status.setText(tr("Im NMR-Reiter ist kein 1H- oder 13C-Spektrum geöffnet."))
         else:
-            self.spectra.overlay(spec.ppm, spec.real, spec.nucleus, spec.mhz)
+            self.spectra.overlay(spec.ppm, spec.real, spec.nucleus, spec.mhz, spec.solvent)
             self.spectra.tabs.setCurrentWidget(self.spectra.pages[spec.nucleus])
             self.status.setText(tr("Messung überlagert: {0}").replace("{0}", spec.nucleus))
 
