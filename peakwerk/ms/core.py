@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .. import tabelle
+from .. import elemente, tabelle
 
 ELECTRON = 0.000548579909
 # Isotope (Masse, Häufigkeit), erstes = monoisotopisch; Werte nach IUPAC/NIST
@@ -57,11 +57,11 @@ ISOTOPES: dict[str, list[tuple[float, float]]] = {
     "13C": [(13.0033548378, 1.0)],
     "15N": [(15.0001088982, 1.0)],
     "18O": [(17.9991610, 1.0)],
-}
+} | elemente.ISOTOPES  # die übrigen Elemente
 MONO = {el: iso[0][0] for el, iso in ISOTOPES.items()}
 VALENCE = {"H": 1, "F": 1, "Cl": 1, "Br": 1, "I": 1, "Na": 1, "K": 1, "C": 4, "Si": 4, "N": 3, "P": 3, "O": 2, "S": 2,
            "D": 1, "B": 3, "Li": 1, "Mg": 2, "Fe": 2, "Cu": 2, "Zn": 2, "Pd": 2, "Ge": 4, "Sn": 4, "Pb": 4, "As": 3, "Sb": 3,
-           "Se": 2, "Te": 2}
+           "Se": 2, "Te": 2} | elemente.VALENCE
 
 # Name, Formeländerung gegenüber M, Ladung
 ADDUCTS: list[tuple[str, dict[str, int], int]] = [

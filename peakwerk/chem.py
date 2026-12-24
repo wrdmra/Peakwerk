@@ -1,9 +1,9 @@
 """Kleine Chemie-Bausteine ohne Fremdbibliothek: SMILES lesen, Summenformel, DBE, Äquivalenzklassen und
 erwartete 1H-/13C-Verschiebungsbereiche je Umgebung. Gemeinsam für NMR (``nmr/structure.py``) und IR.
 
-shortcut: eigener Parser (B C N O P S F Cl Br I, Si Ge Sn Pb As Sb Se Te, Metalle und H/D nur als Klammeratom,
-Ringe, Verzweigungen, aromatische Kleinbuchstaben); Stereo wird gelesen, aber nicht ausgewertet, Ladungen werden
-gespeichert, aber nur für Hinweise genutzt; RDKit nur, wenn man mehr braucht (Stereozentren, Tautomere,
+shortcut: eigener Parser (B C N O P S F Cl Br I, alle übrigen Elemente und H/D nur als Klammeratom, Ringe,
+Verzweigungen, aromatische Kleinbuchstaben, koordinative Bindungen „->“ und „<-“); Stereo wird gelesen, aber nicht
+ausgewertet, Ladungen werden gespeichert, aber nur für Hinweise genutzt; RDKit nur, wenn man mehr braucht (Stereozentren, Tautomere,
 Hückel-Prüfung) und es im PyInstaller-Build läuft.
 """
 from __future__ import annotations
@@ -11,21 +11,25 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from . import elemente
 from .i18n import tr
 from .nmr import bereiche
 
 _VALENCE = {"B": (3,), "C": (4,), "N": (3, 5), "O": (2,), "P": (3, 5), "S": (2, 4, 6), "F": (1,), "Cl": (1,),
             "Br": (1,), "I": (1,), "Si": (4,), "Ge": (4,), "Sn": (4,), "Pb": (2, 4), "As": (3, 5), "Sb": (3, 5),
             "Se": (2, 4, 6), "Te": (2, 4, 6)}
-# Metalle: keine Wertigkeit, keine implizite H-Auffüllung (nur als Klammeratom, z. B. [Na+], [Zn])
-_METALS = ("Li", "Na", "K", "Mg", "Zn", "Cu", "Fe", "Pd")
+# Alle übrigen Elemente (Metalle, Edelgase): keine Wertigkeit, keine implizite H-Auffüllung (nur als Klammeratom, z. B.
+# [Na+], [Ag])
+_METALS = frozenset(elemente.SYMBOLS) - set(_VALENCE) - {"H"}
 # Isotope, die für H, C, N, O (Summenformel, Masse) verstanden werden; bei anderen Elementen wird die Angabe
 # ignoriert (shortcut: natürliches Isotopengemisch, nachrüsten, wenn markierte Verbindungen mit z. B. 34S nötig sind)
 _ISO_OK = {"H": (1, 2), "C": (12, 13), "N": (14, 15), "O": (16, 18)}
-_ATOM = re.compile(r"\[(\d*)([A-Z][a-z]?|se|te|as|[cnops])(@*)(?:H(\d*))?([+-]+\d*)?(?::\d+)?\]|Cl|Br|[BCNOPSFI]|[cnops]|%\d\d|\d|[-=#:/\\().]")
+_ATOM = re.compile(r"\[(\d*)([A-Z][a-z]?|se|te|as|si|[bcnops])(@*(?:(?<=@)(?:TH|AL|SP|TB|OH)\d+)?)(?:H(\d*))?([+-]+\d*)?(?::\d+)?\]"
+                   r"|Cl|Br|[BCNOPSFI]|[bcnops]|%\d\d|\d|->|<-|[-=#:/\\().]")
 _HALOGEN = {"F": 3.3, "Cl": 2.2, "Br": 1.9, "I": 1.5}
 # NMR-aktive Heterokerne (nur erkannt und benannt, ohne Satelliten)
-_ACTIVE = {"Se": "77Se", "Si": "29Si", "Sn": "119Sn", "Te": "125Te", "Pb": "207Pb"}
+_ACTIVE = {"Se": "77Se", "Si": "29Si", "Sn": "119Sn", "Te": "125Te", "Pb": "207Pb", "Ag": "109Ag", "Pt": "195Pt",
+           "Cd": "113Cd", "Hg": "199Hg", "Rh": "103Rh", "Tl": "205Tl", "W": "183W", "Y": "89Y"}
 
 
 @dataclass
@@ -34,7 +38,7 @@ class Atom:
     arom: bool = False
     h: int = 0  # sichtbare H (Protium)
     explicit_h: int | None = None
-    nbrs: list[tuple[int, float]] = field(default_factory=list)  # (Index, Bindungsordnung; aromatisch 1.5)
+    nbrs: list[tuple[int, float]] = field(default_factory=list)  # (Index, Bindungsordnung; aromatisch 1.5, koordinativ 0)
     charge: int = 0
     iso: int | None = None  # Massenzahl aus dem Klammeratom, z. B. 13 bei [13C]
     d: int = 0  # Zahl der Deuterium-Atome, die an diesem Atom hängen (zählen nicht als sichtbares H)
@@ -73,16 +77,16 @@ def parse_smiles(smiles: str) -> Mol:
     def link(a: int, b: int, order: float | None) -> None:
         if a < 0 or a == b or any(j == b for j, _ in atoms[a].nbrs):
             raise ValueError("Ungültiger Ringschluss im SMILES.")
-        o = order or (1.5 if atoms[a].arom and atoms[b].arom else 1.0)
+        o = order if order is not None else 1.5 if atoms[a].arom and atoms[b].arom else 1.0
         atoms[a].nbrs.append((b, o))
         atoms[b].nbrs.append((a, o))
 
     for m in _ATOM.finditer(s):
         t = m.group(0)
-        if t in "-=#:":
+        if t in ("-", "=", "#", ":", "->", "<-"):
             if prev < 0 or bond is not None:
                 raise ValueError("Ungültige Bindung im SMILES.")
-            bond = {"-": 1.0, "=": 2.0, "#": 3.0, ":": 1.5}[t]
+            bond = {"-": 1.0, "=": 2.0, "#": 3.0, ":": 1.5, "->": 0.0, "<-": 0.0}[t]
         elif t in "/\\.":
             if t == ".":
                 if stack or rings or bond is not None:
@@ -101,7 +105,7 @@ def parse_smiles(smiles: str) -> Mol:
                 raise ValueError("Ring ohne Atom im SMILES.")
             if t in rings:
                 j, ob = rings.pop(t)
-                link(prev, j, bond or ob)
+                link(prev, j, ob if bond is None else bond)
             else:
                 rings[t] = (prev, bond)
             bond = None
@@ -243,9 +247,10 @@ def visible_h(mol: Mol, exchange: bool) -> int:
     return sum(a.h for a in mol.atoms if not (exchange and a.el in ("O", "N", "S")))
 
 
-# Beitrag je Atom zu den Doppelbindungsäquivalenten: (Wertigkeit − 2) / 2; H, D, Halogene und Alkalimetalle −½
+# Beitrag je Atom zu den Doppelbindungsäquivalenten: (Wertigkeit − 2) / 2; H, D, Halogene und Alkalimetalle −½,
+# übrige Metalle nach ``elemente.VALENCE``
 _DBE = {"C": 1.0, "Si": 1.0, "Ge": 1.0, "Sn": 1.0, "Pb": 1.0, "N": 0.5, "P": 0.5, "B": 0.5, "As": 0.5, "Sb": 0.5,
-        "Li": -0.5, "Na": -0.5, "K": -0.5, **{x: -0.5 for x in _HALOGEN}}
+        "Li": -0.5, "Na": -0.5, "K": -0.5, **{x: v / 2 - 1 for x, v in elemente.VALENCE.items()}, **{x: -0.5 for x in _HALOGEN}}
 
 
 def dbe(mol: Mol) -> float:
@@ -352,6 +357,19 @@ _HETERO = {
 _UNSURE = {"As", "Sb", "Pb", *_METALS}
 
 
+# Grobe Richtwerte (ppm) für Atome direkt am Metall, bewusst breit: sp²-C vom Cp-Ring (Ferrocen 68) über Aryl bis Vinyl,
+# NHC (am Ag um 180), Fischer-Carben (über 300), CO, Hydrid
+# shortcut: für alle Metalle gleich, nachrüsten bei Bedarf je Metall
+_AM_METALL = {"sp2": (60, 230), "NHC": (150, 225), "carben": (150, 330), "acyl": (170, 260), "CO": (170, 240), "CN": (110, 170),
+              "alkin": (60, 150), "H_sp2": (2.5, 10.0), "H_carben": (6.0, 22.0), "sp3": (-20, 60), "H_sp3": (-2.0, 4.0),
+              "Hydrid": (-30.0, 8.0)}
+
+
+def am_metall(mol: Mol, i: int) -> bool:
+    """Atom direkt an einem Metall: Netz und Schalentabellen kennen solche Umgebungen nicht."""
+    return any(mol.atoms[j].el in _METALS for j, _ in mol.atoms[i].nbrs)
+
+
 def _unsure(mol: Mol, i: int) -> bool:
     return any(mol.atoms[j].el in _UNSURE for j, _ in mol.atoms[i].nbrs)
 
@@ -374,6 +392,8 @@ def _range_h(mol: Mol, i: int) -> tuple[float, float]:
     if t := _stat(mol, i, "1H"):  # Statistik aus nmrshiftdb2; sonst die Regeln unten
         return t
     a = mol.atoms[i]
+    if am_metall(mol, i) and not _is_carbonyl(mol, i) and (a.arom or any(o == 2 for _, o in a.nbrs)):
+        return _AM_METALL["H_carben" if any(o == 2 and mol.atoms[j].el in _METALS for j, o in a.nbrs) else "H_sp2"]
     hetero_ring = a.arom and any(mol.atoms[j].arom and mol.atoms[j].el != "C" for j, _ in a.nbrs)
     if a.arom:
         return (7.0, 9.2) if hetero_ring else (6.3, 8.4)
@@ -385,7 +405,7 @@ def _range_h(mol: Mol, i: int) -> tuple[float, float]:
         return 4.5, 7.2
     eff = _effects(mol, i)
     if _unsure(mol, i):
-        return -1.0, 6.0
+        return _AM_METALL["H_sp3"] if am_metall(mol, i) else (-1.0, 6.0)
     if t := _hetero(mol, i, eff, 0):
         return t
     inc = {"O": 2.5, "N": 1.5, "S": 1.2, "Ar": 1.3, "C=O": 1.0, "C=C": 0.8, "Si": -1.3, "Ge": -1.2, "Sn": -1.1,
@@ -399,6 +419,15 @@ def _range_c(mol: Mol, i: int) -> tuple[float, float]:
     if t := _stat(mol, i, "13C"):
         return t
     a = mol.atoms[i]
+    if am_metall(mol, i):
+        dreifach = {mol.atoms[j].el for j, o in a.nbrs if o == 3}
+        carben = any(mol.atoms[j].el in _METALS and o == 2 for j, o in a.nbrs)
+        n_nachbar = sum(mol.atoms[j].el == "N" for j, _ in a.nbrs)
+        art = ("CO" if "O" in dreifach else "CN" if "N" in dreifach else "alkin" if dreifach else
+               "acyl" if _is_carbonyl(mol, i) else "NHC" if n_nachbar >= 2 else "carben" if carben else
+               "sp2" if a.arom or any(o == 2 for _, o in a.nbrs) else None)
+        if art:
+            return _AM_METALL[art]
     if a.arom:
         return (105, 160) if a.h else (118, 165)
     if _is_carbonyl(mol, i):
@@ -412,7 +441,7 @@ def _range_c(mol: Mol, i: int) -> tuple[float, float]:
         return 100, 150
     eff = _effects(mol, i)
     if _unsure(mol, i):
-        return -10, 70
+        return _AM_METALL["sp3"] if am_metall(mol, i) else (-10, 70)
     if t := _hetero(mol, i, eff, 1):
         return t
     inc = {"O": 40, "N": 28, "S": 18, "F": 65, "Cl": 25, "Br": 12, "I": -10, "Ar": 10, "C=O": 5, "C=C": 5,
@@ -425,6 +454,8 @@ def _range_c(mol: Mol, i: int) -> tuple[float, float]:
 def _range_xh(mol: Mol, i: int) -> tuple[float, float]:
     """O-H / N-H / S-H (austauschbar, breit)."""
     a = mol.atoms[i]
+    if a.el in _METALS:
+        return _AM_METALL["Hydrid"]
     carbonyl = any(_is_carbonyl(mol, j) for j, _ in a.nbrs)
     arom = any(mol.atoms[j].arom for j, _ in a.nbrs)
     if a.el == "O":
@@ -436,7 +467,7 @@ def _range_xh(mol: Mol, i: int) -> tuple[float, float]:
 
 
 def _flag(mol: Mol, i: int) -> str:
-    return " (unsicher)" if _unsure(mol, i) else ""
+    return " (unsicher)" if _unsure(mol, i) or mol.atoms[i].el in _METALS else ""
 
 
 def environments(mol: Mol, nucleus: str) -> list[Env]:
@@ -457,5 +488,5 @@ def environments(mol: Mol, nucleus: str) -> list[Env]:
             out.append(Env("1H", _label(mol, i) + _flag(mol, i), a.h * len(idx), lo, hi, nb, False, tuple(idx)))
         else:
             lo, hi = _range_xh(mol, i)
-            out.append(Env("1H", _label(mol, i), a.h * len(idx), lo, hi, None, True, tuple(idx)))
+            out.append(Env("1H", _label(mol, i) + _flag(mol, i) * (a.el in _METALS), a.h * len(idx), lo, hi, None, True, tuple(idx)))
     return sorted(out, key=lambda e: -(e.lo + e.hi))

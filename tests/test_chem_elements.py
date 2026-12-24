@@ -4,7 +4,7 @@ Summenformeln wurden aus dem SMILES von Hand ausgezählt, die Massen aus den Ein
 Element) addiert; sie stammen nicht aus dem Code unter Test."""
 import pytest
 
-from peakwerk import candidates, chem
+from peakwerk import candidates, chem, elemente
 from peakwerk.ms import core as ms
 
 # Einzelmassen (u): H 1.00782503, D 2.01410178, 13C 13.00335484, N 14.00307400, O 15.99491462, Si 27.97692653,
@@ -77,7 +77,7 @@ def test_elemente_und_klammern():
     assert chem.formula(chem.parse_smiles("O=[N+]([O-])c1ccccc1")) == "C6H5NO2" and chem.dbe(
         chem.parse_smiles("O=[N+]([O-])c1ccccc1")) == 5
     with pytest.raises(ValueError, match="nicht unterstützt"):
-        chem.parse_smiles("[Hg]")
+        chem.parse_smiles("[Xx]")
     with pytest.raises(ValueError):
         candidates.parse_candidate("C(C)(C)(C)(C)C")  # fünfwertiges C bleibt ein Fehler
 
@@ -104,3 +104,55 @@ def test_ms_formeln_mit_isotopen():
     pat = ms.isotope_pattern(ms.parse_formula("C23H34N2Se2"))
     assert pat[0][0] < ms.mass(ms.parse_formula("C23H34N2Se2")) < pat[-1][0]
     assert ms.average_mass(ms.parse_formula("C18H32Sn")) == pytest.approx(18 * 12.011 + 32 * 1.00794 + 118.71, abs=0.05)
+
+
+@pytest.mark.parametrize("el", elemente.SYMBOLS)
+def test_jedes_element(el):
+    """Silber fehlte: jedes Element muss als SMILES, Formel, Masse, Isotopenmuster und Umgebung durchlaufen."""
+    if el == "H":
+        return
+    mol = candidates.parse_candidate(f"CC(=O)O[{el}]")
+    f = ms.parse_formula(chem.formula(mol))
+    assert f[el] == {"C": 3, "O": 3}.get(el, 1)
+    assert sum(p for _, p in ms.ISOTOPES[el]) == pytest.approx(1, abs=3e-3)
+    assert ms.ISOTOPES[el][0][1] == max(p for _, p in ms.ISOTOPES[el])  # erstes = häufigstes
+    assert max(ms.isotope_pattern({el: 1}), key=lambda t: t[1])[0] == pytest.approx(ms.MONO[el], abs=0.01)
+    assert -1 <= ms.dbe(f) == chem.dbe(mol) or el in chem._VALENCE or el in ("Mg", "Fe", "Cu", "Zn", "Pd")
+    assert chem.environments(mol, "13C") and chem.environments(mol, "1H")
+
+
+def test_molmassen_neuer_elemente():
+    """Standard-Atommassen (IUPAC, gerundet)."""
+    for el, m in {"Ag": 107.868, "Au": 196.967, "Pt": 195.084, "Hg": 200.592, "Ni": 58.693, "Co": 58.933, "Mn": 54.938,
+                  "Cr": 51.996, "Ti": 47.867, "Al": 26.982, "Ru": 101.07, "Rh": 102.906, "Ir": 192.217, "W": 183.84,
+                  "Mo": 95.95, "Zr": 91.224, "Cd": 112.414, "Gd": 157.25, "U": 238.029, "Bi": 208.980}.items():
+        assert ms.average_mass({el: 1}) == pytest.approx(m, abs=0.03), el
+    assert mono("[107Ag]Cl") == pytest.approx(106.90509 + CL, abs=1e-3)
+
+
+def test_silberkomplexe():
+    def c_am_metall(smi):
+        mol = candidates.parse_candidate(smi)
+        return next((e.lo, e.hi) for e in chem.environments(mol, "13C") if any(chem.am_metall(mol, i) for i in e.atoms))
+
+    lo, hi = c_am_metall("Cc1cc(C)cc(C)c1N1C=CN(c2c(C)cc(C)cc2C)C1=[Ag]Cl")  # IMesAgCl, Carben-C um 185 ppm
+    assert lo < 185 < hi
+    mol = chem.parse_smiles("CNC->[Ag+]")
+    assert chem.formula(mol) == "C2H7AgN" and mol.nuclei == ["109Ag"]  # koordinative Bindung kostet kein H
+    assert chem.formula(chem.parse_smiles("C1C[NH2]->[Pt](Cl)(Cl)<-[NH2]1")) == "C2H8Cl2N2Pt"
+    assert chem.formula(chem.parse_smiles("Cl[Pt@SP1](Cl)([NH3])[NH3]")) == "Cl2H6N2Pt"
+    candidates.parse_candidate("O=C=[Ni](=C=O)(=C=O)=C=O")
+    candidates.parse_candidate("[OH2][Ag]")  # Wasser am Metall ist keine unzulässige Bindungszahl
+    m = chem.parse_smiles("[Ag+].O=C([O-])C(F)(F)F")
+    assert chem.formula(m) == "C2AgF3O2" and not any("Nettoladung" in h for h in m.hints)
+
+
+def test_netz_am_metall():
+    """Das Netz kennt keine Metalle: am Metall gilt die Bereichsmitte mit großer Unsicherheit, sonst weiter das Netz."""
+    from peakwerk.nmr import c13net
+
+    rows = c13net.predict(chem.parse_smiles("CN1C=CN(C)C1=[Ag]Cl"))
+    assert [r["source"] for r in rows].count("Bereichsmitte") == 1
+    carben = next(r for r in rows if r["source"] == "Bereichsmitte")
+    assert abs(carben["shift"] - 182) < carben["sd"]
+    assert all(r["source"] == c13net.SOURCE for r in c13net.predict(chem.parse_smiles("c1ccn(->[Ag+])cc1")))

@@ -62,7 +62,7 @@ def test_cosy_checks_neighbors_and_ignores_diagonal():
 
 
 def test_invalid_smiles_do_not_remove_good_candidates():
-    bad = ["C)", "C=", "C()", "C1C1", "C(C)(C)(C)(C)C", "foo", "[Hg]"]
+    bad = ["C)", "C=", "C()", "C1C1", "C(C)(C)(C)(C)C", "foo", "[Xx]"]
     results, errors = ca.rank(dict.fromkeys([*bad, "CO"], ""), ca.Measurements(formula="CH4O"))
     assert len(errors) == len(bad) and [r.smiles for r in results] == ["CO"]
 
