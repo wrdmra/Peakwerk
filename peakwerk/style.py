@@ -175,9 +175,15 @@ def sheet(app: QtWidgets.QApplication, window: QtWidgets.QWidget) -> None:
     sheet_ = SHEET
     for key, path in zip(("up", "down", "check", "grip_h", "grip_v"), _arrows()):
         sheet_ = sheet_.replace("{" + key + "}", path)
+    # Gut 60 000 Ereignisse beim Umstellen; der Filter des Fensters (Python) kostete dabei ein Viertel der Startzeit
+    app.removeEventFilter(window)
+    # Inhalte vorher herausnehmen, sonst stylt Qt sie beim Herausnehmen und beim Einsetzen noch einmal
+    areas = [(a, a.takeWidget()) for a in window.findChildren(QtWidgets.QScrollArea, "inspectorArea")]
     app.setStyleSheet(sheet_)
-    for t in window.findChildren(QtWidgets.QTableWidget):
-        if not t.rowCount():
-            t.resizeColumnsToContents()
-    for a in window.findChildren(QtWidgets.QScrollArea, "inspectorArea"):
-        a.setWidget(a.takeWidget())  # QScrollArea merkt sich die Größe des Inhalts beim Einsetzen
+    for root in (window, *(content for _, content in areas)):
+        for t in root.findChildren(QtWidgets.QTableWidget):
+            if not t.rowCount():
+                t.resizeColumnsToContents()
+    for a, content in areas:
+        a.setWidget(content)  # QScrollArea merkt sich die Größe des Inhalts beim Einsetzen
+    app.installEventFilter(window)

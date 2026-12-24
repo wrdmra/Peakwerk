@@ -24,6 +24,31 @@ def test_start_ohne_scipy():
     assert out.strip() == "[]"
 
 
+def test_stylesheet_ohne_ereignisfilter():
+    """Das Stylesheet löst Zehntausende Ereignisse aus; liefen sie durch den Python-Filter, dauerte der Start länger."""
+    from PySide6 import QtCore
+
+    from peakwerk import style
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = MainWindow()
+    areas = w.findChildren(QtWidgets.QScrollArea, "inspectorArea")
+    contents = [a.widget() for a in areas]
+    watch, calls = w.history.watch, []
+    w.history.watch = lambda obj, e: calls.append(1) or watch(obj, e)
+    before = app.styleSheet()
+    try:
+        style.sheet(app, w)
+        assert not calls
+        assert areas and [a.widget() for a in areas] == contents  # rechte Spalten wieder eingesetzt
+        app.sendEvent(w, QtCore.QEvent(QtCore.QEvent.Type.User))
+        assert calls  # Filter (Ablegen, Rückgängig, Kopieren) wieder aktiv
+    finally:
+        w.close()
+        app.removeEventFilter(w)
+        w.deleteLater()
+        app.setStyleSheet(before)
+
+
 def test_nmr_befehlszeile_und_teilung():
     """Befehlszeile ganz sichtbar (ragte rechts aus den Reitern), Spektrum klein ziehbar, aber nie ganz weg."""
     from PySide6 import QtCore
