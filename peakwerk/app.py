@@ -105,7 +105,6 @@ def _panel_icon(right: bool) -> QtGui.QIcon:
     return QtGui.QIcon(pm)
 
 
-RELEASES_API = "https://api.github.com/repos/wrdmra/Peakwerk/releases/latest"
 LOG_LIMIT = 200_000  # Bytes; darüber wird der alte Teil abgeschnitten
 
 
@@ -124,12 +123,10 @@ def version_newer(tag: str, current: str) -> bool:
 
 def fetch_latest_release() -> tuple[str, str] | None:
     """(Tag, Seite) des neuesten Releases; ohne Token und ohne Benutzerdaten. Netzfehler → None."""
-    import urllib.request
-
     try:
-        req = urllib.request.Request(RELEASES_API, headers={"User-Agent": "Peakwerk", "Accept": "application/vnd.github+json"})
-        with urllib.request.urlopen(req, timeout=3) as r:
-            data = json.load(r)
+        from . import update
+
+        data = update.latest()
         return str(data["tag_name"]), str(data.get("html_url") or "https://github.com/wrdmra/Peakwerk/releases")
     except Exception:  # shortcut: jeder Fehler still ignoriert, bei Bedarf Fehlerart im Protokoll vermerken
         return None
@@ -166,6 +163,8 @@ def logging_hook(previous):
 
 class MainWindow(QtWidgets.QMainWindow, ProjektMixin, ExportMixin, ProbeMixin, WerkzeugeMixin, DatenExportMixin, VergleichMixin):
     _sources_button = None  # Statuszeile, nur beim Beispielprojekt sichtbar
+    _update_label = _update_button = None  # Statuszeile, nur wenn es eine neue Version gibt
+    _update_running = False  # Installationsprogramm gestartet: schließen, ohne noch einmal zu fragen
     update_found = QtCore.Signal(str, str)
 
     def __init__(self) -> None:
@@ -302,6 +301,7 @@ class MainWindow(QtWidgets.QMainWindow, ProjektMixin, ExportMixin, ProbeMixin, W
         hi.addAction("Bedienung", self._help, QtGui.QKeySequence("Shift+F1"))
         hi.addAction("Beispiel öffnen", self.open_example)
         hi.addAction("Fehlerprotokoll öffnen", self.open_error_log)
+        hi.addAction("Nach Updates suchen …", self.check_update)
         self.update_action = hi.addAction("Beim Start auf neue Version prüfen")
         self.update_action.setCheckable(True)
         self.update_action.setChecked(settings().value("update/check", True, bool))
@@ -745,7 +745,7 @@ class MainWindow(QtWidgets.QMainWindow, ProjektMixin, ExportMixin, ProbeMixin, W
             self._fill_start()
 
     def closeEvent(self, e):  # noqa: N802
-        if os.environ.get("PEAKWERK_SMOKE") or self._confirm_changes("Vor dem Beenden speichern?"):
+        if os.environ.get("PEAKWERK_SMOKE") or self._update_running or self._confirm_changes("Vor dem Beenden speichern?"):
             if hasattr(self, "_timer"):
                 self._timer.stop()
             if self._folder_job or self._watcher:
@@ -846,9 +846,79 @@ class MainWindow(QtWidgets.QMainWindow, ProjektMixin, ExportMixin, ProbeMixin, W
         thread.start()
 
     def _show_update(self, tag: str, url: str) -> None:
-        label = QtWidgets.QLabel(f'Neue Version {tag} verfügbar: <a href="{url}">Seite öffnen</a>')
-        label.setOpenExternalLinks(True)
-        self.statusBar().addPermanentWidget(label)
+        from . import update
+
+        if self._update_label is None:
+            self._update_label = QtWidgets.QLabel()
+            self._update_label.setOpenExternalLinks(True)
+            self.statusBar().addPermanentWidget(self._update_label)
+            if update.installable():
+                self._update_button = ui.button(tr("Jetzt installieren"), self.install_update,
+                                                "Lädt die neue Version von GitHub, installiert sie und startet Peakwerk neu")
+                self.statusBar().addPermanentWidget(self._update_button)
+        self._update_label.setText(tr(f'Neue Version {tag} verfügbar: <a href="{url}">Seite öffnen</a>'))
+
+    def check_update(self, fetch=None) -> None:
+        """Menü: sofort nachsehen, auch wenn heute schon geprüft wurde, und die Installation anbieten."""
+        def done(found) -> None:
+            box = QtWidgets.QMessageBox
+            if not found or isinstance(found, Exception):
+                box.warning(self, tr("Update"), tr("Es ließ sich nicht prüfen, ob es eine neue Version gibt. Besteht eine Internetverbindung?"))
+            elif not version_newer(found[0], __version__):
+                box.information(self, tr("Update"), tr(f"Peakwerk {__version__} ist die neueste Version."))
+            else:
+                self._show_update(*found)
+                if self._update_button is None:
+                    box.information(self, tr("Update"), self._update_label.text())
+                elif box.question(self, tr("Update"), tr(f"Neue Version {found[0]} jetzt installieren? Peakwerk startet danach neu.")
+                                  ) == box.StandardButton.Yes:
+                    self.install_update()
+
+        ui.background(self, fetch or fetch_latest_release, done)
+
+    def install_update(self) -> None:
+        """Lädt das Installationsprogramm im Hintergrund, prüft es, fragt nach ungespeicherter Arbeit und startet es."""
+        from . import update
+
+        if not self._update_button.isEnabled():
+            return
+        self._update_button.setEnabled(False)
+        bar = QtWidgets.QProgressDialog(tr("Neue Version wird geladen …"), tr("Abbrechen"), 0, 100, self)
+        bar.setWindowTitle(tr("Update"))
+        bar.setMinimumDuration(0)
+        bar.setAutoReset(False)
+        state = {"percent": 0, "stop": False}
+        bar.canceled.connect(lambda: state.update(stop=True))
+        timer = QtCore.QTimer(bar, interval=100)
+        timer.timeout.connect(lambda: bar.setValue(state["percent"]))
+        bar.canceled.connect(timer.stop)  # sonst öffnet setValue den Dialog wieder
+        timer.start()
+        bar.setValue(0)
+
+        def progress(count: int, total: int) -> bool:
+            state["percent"] = 100 * count // max(total, 1)
+            return not state["stop"]
+
+        def done(setup) -> None:
+            timer.stop()
+            bar.deleteLater()
+            self._update_button.setEnabled(True)
+            if setup is None or state["stop"]:
+                return
+            try:
+                if isinstance(setup, Exception):
+                    raise setup
+                if not self._confirm_changes("Vor dem Update speichern?"):
+                    return
+                update.install(setup)
+            except (OSError, ValueError) as e:
+                QtWidgets.QMessageBox.warning(self, tr("Update"), tr(f"Das Update hat nicht geklappt:\n{tr(str(e))}"))
+                return
+            self._update_running = True
+            self.close()
+
+        local = QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.StandardLocation.AppLocalDataLocation)
+        ui.background(self, lambda: update.download(Path(local) / "Update", progress), done)
 
     def _help(self) -> None:
         QtWidgets.QMessageBox.information(self, tr("Bedienung"), (
