@@ -14,6 +14,9 @@ Für Windows stehen [Installer und portable ZIP-Datei im neuesten Release](https
 
 - `peakwerk-setup.exe` – Installer (ohne Administratorrechte, Startmenü, optional Desktop-Symbol, öffnet `.aprog`-Dateien per Doppelklick),
 - `peakwerk-windows.zip` – portable Version: entpacken, `peakwerk\peakwerk.exe` starten.
+- **Updates:** Einmal am Tag fragt Peakwerk beim Start GitHub nach einer neuen Version (abschaltbar unter Menü → Hilfe). **Jetzt installieren** in
+  der Statuszeile oder Menü → Hilfe → „Nach Updates suchen …“ lädt sie, prüft die Prüfsumme, installiert und startet neu; ungespeicherte
+  Arbeit wird vorher abgefragt. Nur mit dem Installer; die ZIP-Fassung zeigt den Link zur Release-Seite.
 
 ## Strukturaufklärung (Strg+Umschalt+K)
 

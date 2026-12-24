@@ -54,3 +54,11 @@ Root: HKA; Subkey: "Software\Classes\Peakwerk.Auswertung\shell\open\command"; Va
 
 [Run]
 Filename: "{app}\peakwerk.exe"; Description: "Peakwerk starten"; Flags: nowait postinstall skipifsilent
+; Update aus dem Programm heraus (peakwerk/update.py): danach wieder öffnen; stille Installation von Hand startet nichts
+Filename: "{app}\peakwerk.exe"; Flags: nowait skipifnotsilent runasoriginaluser; Check: Neustart
+
+[Code]
+function Neustart: Boolean;
+begin
+  Result := ExpandConstant('{param:NEUSTART|0}') = '1';
+end;

@@ -2960,6 +2960,24 @@ EN.update({
     'wurde nicht gefunden.': 'was not found.',
     '{0} Messdateien oder -ordner, zusammen etwa {1} MB, werden kopiert.': '{0} measurement files or folders, about {1} MB in total, will be copied.',
     'Vor dem Beenden speichern?': 'Save before quitting?',
+    'Vor dem Update speichern?': 'Save before updating?',
+    'Update': 'Update',
+    'Nach Updates suchen …': 'Check for updates …',
+    'Jetzt installieren': 'Install now',
+    'Lädt die neue Version von GitHub, installiert sie und startet Peakwerk neu':
+        'Downloads the new version from GitHub, installs it and restarts Peakwerk',
+    'Es ließ sich nicht prüfen, ob es eine neue Version gibt. Besteht eine Internetverbindung?':
+        'Could not check for a new version. Is there an internet connection?',
+    'Peakwerk {0} ist die neueste Version.': 'Peakwerk {0} is the latest version.',
+    'Neue Version {0} jetzt installieren? Peakwerk startet danach neu.': 'Install new version {0} now? Peakwerk restarts afterwards.',
+    'Neue Version wird geladen …': 'Downloading new version …',
+    'Das Update hat nicht geklappt:\n{0}': 'The update failed:\n{0}',
+    'Zu dieser Version gibt es noch kein Installationsprogramm. Bitte später noch einmal versuchen.':
+        'There is no installer for this version yet. Please try again later.',
+    'Das Installationsprogramm lässt sich nicht prüfen und wurde nicht geladen.':
+        'The installer cannot be verified and was not downloaded.',
+    'Die geladene Datei ist beschädigt (Prüfsumme falsch). Bitte noch einmal versuchen.':
+        'The downloaded file is damaged (wrong checksum). Please try again.',
     'Bericht als PDF': 'Report as PDF',
     'Probe und Zuordnung': 'Sample and assignment',
     'Wechsel von {0} zu {1}.\n': 'Change from {0} to {1}.\n',
