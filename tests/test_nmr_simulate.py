@@ -108,14 +108,14 @@ def test_kurve_im_nmr_reiter():
 
 
 def test_ab_dacheffekt_und_rueckfall():
-    # p-Nitroanisol: bei 60 MHz Δν/J < 10 -> Spinsystem mit Dacheffekt, bei 400 MHz bleibt es 1. Ordnung (1 : 1)
+    # p-Nitroanisol: bei 50 MHz Δν/J < 10 (Δδ ≈ 1,3 ppm) -> Spinsystem mit Dacheffekt, bei 400 MHz bleibt es 1. Ordnung (1 : 1)
     mol = chem.parse_smiles("COc1ccc(cc1)[N+](=O)[O-]")
 
     def ar(mhz):
         e = [e for e in simulate.environments(mol, mhz) if "ArCH" in e.label]
         return sorted(e, key=lambda e: -e.delta)
 
-    lo, hi = ar(60.0), ar(400.0)
+    lo, hi = ar(50.0), ar(400.0)
     assert not any(e.note for e in lo)
     for e in lo:
         assert abs(sum(w for _, w in e.lines) - 1) < 1e-6
