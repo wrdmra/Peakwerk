@@ -176,7 +176,7 @@ class PackageDialog(W.QDialog):
         chosen = [e for e in plan.entries if e.selected]
         lines = [tr(f"{len(chosen)} von {len(plan.entries)} Dateien, {_size(sum(e.size for e in chosen))}")]
         if warned := sum(1 for e in plan.entries if e.warning):
-            lines.append(tr(f"{warned} Dateien mit Warnung sind abgewählt"))
+            lines.append(tr(f"Dateien mit Warnung abgewählt: {warned}"))
         if plan.anonymous:
             lines.append(tr("Entfernt wird") + ": " + (", ".join(plan.needles) or "–"))
             if plan.too_short:
