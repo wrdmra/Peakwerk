@@ -1209,3 +1209,10 @@ bleibt die Tabelle. OH/NH/SH unverändert.
 
 **Strukturprüfung wie R3:** richtige Struktur vorn 10/10 → 10/10, Paare 40/40 → 40/40. **Rechenzeit** (38 Schweratome):
 ¹H-Vorhersage 5 → 11 ms, Vergleich von 4 Kandidaten 25 → 49 ms; Programmstart unverändert (Gewichte erst bei Bedarf).
+
+## Z8 Zerfall: Punktwolke beim Zoomen (25. Dezember 2026)
+
+16 384 Kanäle, Fenster 1500×900, offscreen, Zeit je Mausrad-Schritt bis alles gezeichnet ist: Höhe 82 → 26 ms,
+Strg+Rad 61 → 28 ms (Median aus 5 × 10 Schritten). Ursachen: pyqtgraph setzte die Punktwolke je Schritt dreimal neu,
+und die Breite der y-Achsenbeschriftung änderte sich (zweites Zeichnen). Kein Ausdünnen der Punkte: bei 0,5 px Raster
+hätte es nur 28 % der Punkte gespart und die Kanten sichtbar aufgehellt. Gezeichnete Punkte sind unverändert.

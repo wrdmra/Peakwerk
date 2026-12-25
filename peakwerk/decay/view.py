@@ -51,6 +51,9 @@ class DecayView(QtWidgets.QWidget):
         self.res_plot.addLine(y=0, pen=pg.mkPen("#9aa5b5"))
         self.res_curve = self.res_plot.plot([], [], pen=pg.mkPen(BLUE, width=1))
 
+        for p in (self.plot, self.res_plot):  # gleiche feste Breite: Residuen stehen unter ihren Punkten, und ein
+            p.getAxis("left").setWidth(80)  # Zoomschritt zeichnet nicht zweimal (Beschriftung änderte die Breite)
+
         self.name = QtWidgets.QLabel("Keine Abklingkurve geladen.")
         self.name.setObjectName("infoCard")
         self.name.setWordWrap(True)
