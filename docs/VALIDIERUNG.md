@@ -1126,3 +1126,19 @@ Liste mit Datenbankfehlern (Wert außerhalb −10…240 ppm oder alle Methoden m
 
 Die rechte Spalte ist der vorsichtigere Wert, weil die Lignin-Stoffe einander ähneln. D2O (16 Stoffe): 4,19 → 2,63 ppm.
 Die Streuung des Netzes ist zu klein (54 % der Fehler innerhalb ±1σ) und wird deshalb mit 1,5 malgenommen (68 %, ohne Lignin 65 %).
+
+## Z3 Große Dateien (25.12.2026)
+
+Reine Zahlentabellen werden am Stück gelesen (`tabelle.block`), alles andere wie bisher Zeile für Zeile. Vergleich mit dem
+Stand davor über 2333 Dateien (`tests/data` und erzeugte Randfälle, 58 325 Ergebnisse einschließlich Fehlermeldungen):
+keine Abweichung; 138 davon nehmen den schnellen Weg.
+
+| Messung (offscreen, Rechner mitbelastet) | vorher | nachher |
+|---|---|---|
+| HPLC-CSV, 60 000 Zeilen öffnen | 0,72 s | 0,33 s |
+| TGA-CSV, 50 000 Zeilen öffnen | 0,42 s | 0,14 s |
+| Vergleich von 8 solchen HPLC-Dateien | 2,1 s | 0,56 s |
+| Auswertung über eine offene laden | 3,4 s | 3,3 s |
+
+Das Laden über eine offene Auswertung bleibt über 2 s: Allein die 17 Reiter neu zu bauen und die alten abzubauen
+kostet etwa 2,2 s. Weiterverwendet werden sie nicht, weil ihr vollständiges Zurücksetzen nicht nachweisbar ist.

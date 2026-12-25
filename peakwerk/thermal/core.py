@@ -101,7 +101,9 @@ def read(path: Path) -> tuple[np.ndarray, str, list[Segment]]:
     header = False
     kelvin = False
     spalten = tabelle.kopf(path)
-    for line in tabelle.read_text(path).splitlines():
+    text = tabelle.read_text(path)
+    b = tabelle.block(text)
+    for line in text.splitlines() if b is None else b.head:
         cells = _cells(line)
         try:
             # mit Kopfzeile bleiben leere Zellen als Lücke stehen, sonst verrutschen die Spalten
@@ -125,9 +127,15 @@ def read(path: Path) -> tuple[np.ndarray, str, list[Segment]]:
             rows.append((vals[t_col], vals[y_col],
                          vals[time_col] if time_col is not None and len(vals) > time_col else np.nan,
                          vals[seg_col] if seg_col is not None and len(vals) > seg_col else np.nan))
-    if len(rows) < 10:
+    a = np.array(rows, dtype=float).reshape(-1, 4)
+    if b is not None and b.a.shape[1] > max(t_col, y_col):
+        more = np.full((len(b.a), 4), np.nan)
+        for k, col in enumerate((t_col, y_col, time_col, seg_col)):
+            if col is not None and col < b.a.shape[1]:
+                more[:, k] = b.a[:, col]
+        a = np.concatenate([a, more])
+    if len(a) < 10:
         raise ValueError(f"Keine Temperatur- und Signalspalte in {path}")
-    a = np.array(rows)
     segs = segments(a[:, 0], a[:, 2] if np.isfinite(a[:, 2]).all() else None,
                     a[:, 3] if np.isfinite(a[:, 3]).all() else None, tpm)
     a[:, 2] /= tpm  # Zeit in min
