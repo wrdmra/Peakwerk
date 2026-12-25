@@ -133,6 +133,13 @@ nummerierten PNG-Abbildungen an. Der Experimentalteil steht, falls vorhanden, zu
 damit das vorhandene PDF erhalten bleibt. NMR, IR und UV/Vis werden über den vollen Messbereich
 gezeichnet. Bei weiteren Diagrammen vor dem Export den sichtbaren Ausschnitt prüfen.
 
+## Text vor der Abgabe prüfen (Menü → Berichte)
+
+SI-Text (deutsch oder englisch) einfügen: je Verbindung werden ¹H/¹³C/¹⁹F/³¹P, HRMS, EA, Schmp. und Formel erkannt und
+geprüft (H-/C-Zahl, HRMS- und EA-Rechnung, J-Partner, Multiplizität, Reihenfolge, fehlende Angaben, Lösungsmittelsignale);
+Befunde als Widerspruch, Hinweis oder nicht prüfbar mit Rechenweg und Markierung der Stelle, auf Wunsch Abgleich mit dem
+geöffneten 1D-Spektrum. Der Text wird nicht verändert oder gespeichert. Regelbasiert: ungewöhnliche Schreibweisen werden nicht erkannt.
+
 ## Proben vergleichen (alle Methoden mit Kurven)
 
 Mehrere Dateien zusammen hineinziehen (oder **Menü → Probe → Proben vergleichen …**): Kurven übereinander mit Name, Farbe, Normierung und Versatz je Probe,

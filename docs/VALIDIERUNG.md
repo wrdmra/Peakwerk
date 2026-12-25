@@ -1126,3 +1126,24 @@ Liste mit Datenbankfehlern (Wert außerhalb −10…240 ppm oder alle Methoden m
 
 Die rechte Spalte ist der vorsichtigere Wert, weil die Lignin-Stoffe einander ähneln. D2O (16 Stoffe): 4,19 → 2,63 ppm.
 Die Streuung des Netzes ist zu klein (54 % der Fehler innerhalb ±1σ) und wird deshalb mit 1,5 malgenommen (68 %, ohne Lignin 65 %).
+
+## Z4 Text vor der Abgabe prüfen (25.12.2026)
+
+Volltexte mit CC-BY-Lizenz (Europe PMC, XML; nur im Speicher gelesen, keine Textstellen gespeichert). Gezählt sind
+Verbindungen mit erkannten Angaben und die Meldungen des Prüfers. Die Sätze 1–3 haben die Regeln mitgeprägt (Fehler im
+Erkennen wurden daran behoben) und sind deshalb keine unabhängige Probe; Satz 4 lief danach, mit nur einer späteren
+Korrektur („gefunden“ wird gegen den nachgerechneten Wert verglichen).
+
+| Satz | DOI | Verbindungen | Meldungen | davon „nicht prüfbar“ |
+|---|---|---|---|---|
+| 1 | 10.3390/molecules28237709, 10.3390/molecules28155831, 10.3390/molecules28041579 | 89 | 202 | 15 |
+| 2 | 10.3762/bjoc.18.143, 10.3762/bjoc.18.165, 10.3390/molecules26237179, 10.3390/molecules27010247 | 91 | 58 | 8 |
+| 3 | 10.3762/bjoc.18.153, 10.3762/bjoc.18.52, 10.3390/molecules26227023, 10.3390/molecules26226948 | 64 | 50 | 21 |
+| 4 (Gegenprobe) | 10.3390/molecules29245848, 10.3390/molecules29246048, 10.3762/bjoc.19.143, 10.3762/bjoc.19.122 | 77 | 75 | 21 |
+
+Satz 4, 54 Meldungen mit Aussage: 32 HRMS (berechnet bzw. gefunden; Rechnung aus den im Text stehenden Zahlen),
+11 H-Summe/fehlende H, 5 C-Zahl, 3 Reihenfolge, 3 J/Multiplett. Davon **unberechtigt 5 (≈ 9 %)**: 2× H-Summe, weil eine
+HRMS-Angabe der falschen Verbindung zugeordnet wurde; 3× „mehr C-Signale“ (als Hinweis), weil C–F-Dubletts als zwei Zahlen
+gelistet sind. Beurteilt anhand der Zahlen und Stichproben der Textstellen, nicht jede Meldung einzeln am Artikel.
+Bekannte Grenzen: Folgt einer Verbindung eine weitere, die nur eine HRMS-Angabe hat, kann die nächste HRMS falsch
+zugeordnet werden; ¹³C-Listen mit ausgeschriebenen C–F-Linien zählen zu hoch.
