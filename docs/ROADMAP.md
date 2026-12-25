@@ -1,144 +1,132 @@
-# Peakwerk-Roadmap: an echten Daten belegen, Synthese und Messung verbinden
+# Peakwerk-Roadmap: weniger Handgriffe, bessere Vorhersage, belegte Zahlen
 
-Planungsstand 23. Dezember 2026 · Ausgangspunkt Release v2.15.1.
-Abgeschlossen: [X1–X9](ROADMAP_X1-X9.md), [W1–W8](ROADMAP_W1-W8.md), [V1–V9](ROADMAP_V1-V9.md), [R1–R10](ROADMAP_R1-R10.md),
-[Molekül-Arbeitsplatz M1–M7](ROADMAP_MOLEKUEL.md), [Planung bis 3.21.0](ROADMAP_2026.md).
+Planungsstand 25. Dezember 2026 · Ausgangspunkt Release v2.17.2.
+Abgeschlossen: [Y1–Y8](ROADMAP_Y1-Y8.md) (Y8 bis auf Reste, siehe Z8), [X1–X9](ROADMAP_X1-X9.md), [W1–W8](ROADMAP_W1-W8.md),
+[V1–V9](ROADMAP_V1-V9.md), [R1–R10](ROADMAP_R1-R10.md), [Molekül-Arbeitsplatz M1–M7](ROADMAP_MOLEKUEL.md),
+[Planung bis 3.21.0](ROADMAP_2026.md).
 
-**Ziel:** Was heute nur an künstlichen Daten geprüft ist, wird an echten Messungen belegt oder berichtigt. Die
-Probenübersicht beantwortet dann die eigentliche Frage im Labor: Welche Synthesebedingung führt zu welcher Eigenschaft?
+**Ziel:** Die zehnte Probe einer Serie braucht nur noch einen Klick, und die Vorhersagen helfen auch bei ¹H so gut wie seit
+2.17.0 bei ¹³C.
 
-Grundlage: die offenen Punkte in `VALIDIERUNG.md`, die `shortcut:`-Kommentare und die Ergebnisse von X1–X9. Nutzen und
-Aufwand sind Einschätzungen.
+Grundlage: die offenen Punkte in `VALIDIERUNG.md`, die `shortcut:`-Kommentare, die Messungen zu 2.17.2 und ein Abgleich, was im
+Programm schon vorhanden ist. Nutzen und Aufwand sind Einschätzungen.
 
 | Schritt | Schwerpunkt | Ergebnis im Labor | Aufwand |
 | --- | --- | --- | --- |
-| Y1 | Belege aus offenen Messdaten | Zahlen, die an echten Dateien geprüft sind, statt „ungeprüft“ in der Dokumentation. | mittel |
-| Y2 | IR-Gruppen verlässlich | Das Programm sagt, wann es eine Gruppe nicht entscheiden kann, statt falsch zu raten. | mittel |
-| Y3 | Synthese und Eigenschaft | Temperatur, Zeit und Verhältnis je Probe eintragen und gegen Größe, λmax oder Φ auftragen. | mittel |
-| Y4 | Substanz am NMR erkennen | ¹³C-Signale gegen 32 773 gemessene Stoffe suchen, bevor man selbst zuordnet. | mittel |
-| Y5 | Dateien mit mehreren Messungen | Kein Scan, Kanal oder Block wird mehr stillschweigend weggelassen. | mittel |
-| Y6 | Viele Spektren auf einmal | Zeit-, Temperatur- und Anregungsreihen als Karte mit Schnitten. | mittel |
-| Y7 | Projektbericht | Aus der Übersicht ein Word-Dokument: Tabelle, Abbildungen, Experimentalteil je Probe. | mittel |
-| Y8 | Pflege | Kleinere bekannte Lücken, große Dateien im Code teilen. | laufend |
+| Z1 | Auswerten wie zuletzt | Einstellungen einer Probe mit einem Klick auf die nächsten anwenden, in jedem Reiter. | mittel |
+| Z2 | ¹H-Vorhersage verbessern | Verlässlichere ¹H-Lagen beim Prüfen einer Struktur. | groß |
+| Z3 | Große Dateien ohne Warten | Lange Chromatogramme und TGA-Läufe öffnen ohne spürbare Pause. | mittel |
+| Z4 | Text vor der Abgabe prüfen | SI-Text einfügen, Peakwerk findet Unstimmigkeiten mit Formel und Messung. | mittel |
+| Z5 | NMR bei mehreren Temperaturen | Austauschrate und Aktivierungsbarriere aus einer Temperaturreihe. | mittel |
+| Z6 | NOESY/ROESY auswerten | Räumliche Nähe von Protonen mit der Struktur vergleichen. | mittel |
+| Z7 | Daten weitergeben | Rohdaten, Auswertung und Struktur als geordnetes Paket für ein Datenarchiv. | mittel |
+| Z8 | Belege und Pflege | Weitere Zahlen an echten Messungen geprüft, bekannte Reste erledigt. | laufend |
 
-Empfehlung: Y1 zuerst, weil es Fehler in vorhandenen Zahlen aufdecken kann. Y2 direkt danach, weil bei einer echten Datei schon
-ein auffälliges Ergebnis vorliegt. Y3 bringt danach den größten täglichen Nutzen. Y7 braucht Y3.
+Empfehlung: Z1 zuerst, weil es bei jeder Messung Zeit spart. Danach Z3 (kleiner Rest aus 2.17.2) und Z4. Z2 ist am
+aufwendigsten und beginnt mit einer Prüfung, die auch „lohnt sich nicht“ ergeben darf. Die Schritte hängen nicht voneinander ab.
 
-## Y1 · Belege aus offenen Messdaten
+## Z1 · Auswerten wie zuletzt
 
-DOSY, HPLC, PXRD, Kinetik, Fluoreszenz, CD und Titration sind nicht oder nur an künstlichen Kurven geprüft.
+Messreihen kennen schon eine gemeinsame Vorlage. Im einzelnen Reiter stellt man Bereiche, Basislinie, Glättung und Grenzen bei
+jeder Datei neu ein.
 
-- In offenen Archiven suchen (nmrXiv, Chemotion, RADAR4Chem, Zenodo, NIST): je Methode mindestens eine Rohdatei, zu der ein
-  Ergebnis veröffentlicht ist. Zuerst nur eine Liste mit Quelle, Lizenz und Größe; geladen wird nach Freigabe.
-- Reihenfolge nach Risiko: DOSY einer Substanz mit bekanntem D, Quantenausbeute-Reihe, HPLC-Kalibrierung, PXRD mit Standard
-  (Si oder LaB₆), DLS von Polystyrol-Standards, kinetische Reihe, 1:1- und 1:2-Titration.
-- Das veröffentlichte Ergebnis wird **vor** der Auswertung notiert. Weicht Peakwerk ab, wird die Ursache gesucht und nicht
-  die Prüfgrenze verschoben.
-- Kleine Dateien mit freier Lizenz werden Tests, die übrigen nur mit Quelle dokumentiert.
-- Coumarin 153: Herkunft von Φ = 0,53 klären (Literatur 0,38 und 0,544), NIR-Standards an den Originalarbeiten prüfen.
-- **Abnahme:** für jede genannte Methode ein Vergleich Soll gegen Ist oder die belegte Aussage, dass keine freie Datei gefunden
-  wurde. Alle Stellen „ungeprüft“ in `VALIDIERUNG.md` sind neu bewertet.
+- „Wie bei der vorigen Probe“ in jedem Reiter: überträgt Einstellungen und Bereiche, nie Ergebnisse, Namen oder Einwaagen.
+- Benannte Vorlagen je Methode speichern, umbenennen, löschen; eine davon kann Vorgabe für neue Dateien sein.
+- Auf mehrere offene Spektren anwenden, als ein Rückgängig-Schritt.
+- Dieselben Vorlagen in der Messreihe verwenden, kein zweites Format.
+- Passt eine Einstellung nicht zur Datei (Bereich außerhalb, andere Einheit), wird das gemeldet und nicht stillschweigend gekürzt.
+- **Abnahme:** Übertragen ergibt Zahl für Zahl dasselbe wie das Einstellen von Hand, je Methode ein Test; alte Sitzungen öffnen
+  unverändert.
 
-## Y2 · IR-Gruppen verlässlich
+## Z2 · ¹H-Vorhersage verbessern
 
-Das neue Modell ist auf 54 fremden Spektren im Mittel so gut wie das alte. Bei einer echten Datei verschwanden Carbonsäure und C=O,
-dafür erschien ein primäres Amin.
+¹H-Lagen kommen aus Schalentabelle und Inkrementregeln: im Mittel 0,23 ppm Fehler (Kreuzvalidierung), bei Umgebungen, die in der
+Tabelle kaum vorkommen, 0,35 bis 0,9 ppm. Bei ¹³C hat ein Netz den Fehler an unbekannten Stoffen von 2,66 auf 0,98 ppm gesenkt.
 
-- Diesen Fall aufklären: Messart, Grundlinie, Auflösung oder Modell. Die Datei bleibt privat.
-- Dritte Antwort „nicht entscheidbar“ je Gruppe, wenn die Wahrscheinlichkeit im unsicheren Bereich liegt, das Spektrum dem
-  Training unähnlich ist oder Bandenlage und Modell sich widersprechen. Eine starke C=O-Bande ohne C=O-Gruppe fällt auf.
-- „Bekannte Proben“: Der Nutzer hinterlegt zu eigenen Spektren die Struktur. Das Programm zeigt Trefferquote und Präzision auf
-  genau diesen Proben. Das Modell wird dadurch nicht verändert.
-- **Abnahme:** weniger falsch gemeldete Gruppen auf den 54 fremden Spektren, ohne dass richtig gefundene verloren gehen;
-  Anteil „nicht entscheidbar“ wird genannt. Schwellen werden nicht an denselben Spektren gewählt, an denen gemessen wird.
+- Zuerst nur prüfen: Gibt es ein freies ¹H-Modell oder freie Trainingsdaten mit passender Lizenz und vertretbarer Größe?
+- Prüfsatz vorher festlegen: Stoffe, die weder in den Trainingsdaten noch in der eigenen Tabelle stehen.
+- Einbau wie bei ¹³C: ohne Internet, ohne neue Abhängigkeit, Lösungsmittel wählbar, ehrliche Streuung.
+- OH, NH und SH bleiben als unsicher gekennzeichnet.
+- **Abnahme:** deutlich kleinerer Fehler auf dem Prüfsatz. Sonst bleibt die Tabelle, und das Ergebnis wird dokumentiert.
 
-## Y3 · Synthese und Eigenschaft
+## Z3 · Große Dateien ohne Warten
 
-Die Übersicht kennt Messwerte und Proben, aber nicht, wie die Proben hergestellt wurden.
+Gemessen mit 2.17.2: Tabellen mit 50 000 bis 60 000 Zeilen brauchen 1 bis 2 s, eine Auswertung über eine schon offene zu laden 3 bis
+4 s, der Vergleich von acht großen HPLC-Dateien 7 s.
 
-- Eigene Spalten je Probe: Zahl mit Einheit, Text oder Datum, z. B. Temperatur, Zeit, Verhältnis, Ligand, Charge. Einfügen aus Excel;
-  Ausfüllen vieler Proben auf einmal.
-- Mengen und Verhältnisse aus dem Ansatzrechner übernehmen.
-- Auftragen gegen jeden Kennwert, Punkte nach einer dritten Spalte gefärbt, mit Mittelwert und Streuung der Wiederholungen.
-- Fehlende Methoden ergänzen: MS, EPR, Lebensdauer, CIF sowie die Werte aus dem Nanopartikel-Blatt.
-- Zuordnung Datei → Probe: eine Namensregel des Nutzers („die ersten sechs Zeichen“, „bis zum ersten Unterstrich“) mit Vorschau,
-  weil die Dateinamen allein oft nicht verraten, was zusammengehört.
-- Zusammenhänge werden gezeigt, nicht gedeutet: keine automatische Ursache, Hinweis bei wenigen Punkten.
-- **Abnahme:** Werte gleich dem Einzelreiter; alte Sitzungen öffnen unverändert; Einfügen aus Excel ohne verschobene Zeilen; 50
-  Proben mit 10 Spalten bleiben flüssig.
+- Reine Zahlentabellen am Stück einlesen; der bisherige Leser bleibt für alles Ungewöhnliche.
+- Jede Datei je Öffnen nur einmal lesen und zerlegen (HPLC liest sie für Kanäle, Einheit und Kurve mehrfach).
+- Beim Laden einer Auswertung vorhandene Reiter weiterverwenden, statt alle neu zu bauen.
+- Rückgängig-Schritte und Molekülsuche nachmessen und nur ändern, wenn es spürbar ist.
+- **Abnahme:** gleiche Zahlen für alle Testdateien; 60 000 Zeilen unter 0,5 s, Auswertung laden unter 2 s, mit Messung vorher und
+  nachher.
 
-## Y4 · Substanz am NMR erkennen
+## Z4 · Text vor der Abgabe prüfen
 
-Peakwerk enthält gemessene Signallisten von 43 400 Stoffen (32 773 mit ¹³C), nutzt sie aber nur, wenn die Struktur schon bekannt ist.
+Peakwerk schreibt Experimentalzeilen, prüft aber keinen fertigen Text.
 
-- Suche mit der ¹³C-Liste, wahlweise mit ¹H, DEPT und Summenformel. Rangliste mit fehlenden und überzähligen Signalen.
-- Lösungsmittel und Verunreinigungen werden vorher ausgenommen, Mischungen als eigene Betriebsart gekennzeichnet.
-- Klick legt die gemessene Liste über das Spektrum. Name und Struktur kommen auf Klick von PubChem, gesendet wird nur der InChIKey
-  des Treffers.
-- Treffer gehen in den Strukturvergleich, Widersprüche aus Fragmentliste und IR stehen daneben.
-- Kein Treffer heißt „nicht in der Tabelle“, nicht „unbekannte Verbindung“.
-- **Abnahme:** Rang des richtigen Stoffs bei mindestens 500 Stoffen, wobei der jeweils gesuchte Datensatz entfernt ist und ein
-  zweites Spektrum desselben Stoffs übrig bleibt; die echten Ibuprofen-Daten; Suche unter 1 s.
+- Text aus Word einfügen; je Verbindung werden NMR, HRMS, Elementaranalyse und Schmelzpunkt erkannt.
+- Prüfen: Zahl der H und C gegen die Formel, berechnete HRMS- und EA-Werte, Kopplungskonstanten ohne Partner, Reihenfolge der
+  Signale, fehlende Angaben (MHz, Lösungsmittel), Lösungsmittelsignale in der Liste.
+- Auf Wunsch gegen die geöffnete Messung: Signale, die im Text fehlen oder im Spektrum nicht zu sehen sind.
+- Jeder Befund nennt die Textstelle. Der Text wird nie selbst geändert.
+- **Abnahme:** eingebaute Fehler in Beispieltexten werden gefunden; an mindestens 20 veröffentlichten Verbindungen wird gezählt, wie
+  viele Meldungen unberechtigt sind.
 
-## Y5 · Dateien mit mehreren Messungen
+## Z5 · NMR bei mehreren Temperaturen
 
-Mehrere Leser nehmen nur das Erste: PXRD den ersten Scan, MS-JCAMP das erste Spektrum, AIA/CDF einen Kanal, EPR die erste Spur, OPUS das
-erste Absorbanzspektrum.
+- Temperaturreihe öffnen, Spektren gestapelt, Temperatur aus der Datei, mit Hinweis auf fehlende Kalibrierung.
+- Austausch zwischen zwei Lagen: Linienform anpassen, dazu die Schätzung aus der Koaleszenztemperatur zum Vergleich.
+- ΔG‡, ΔH‡ und ΔS‡ mit Unsicherheit über die vorhandene Eyring-Auswertung.
+- Verschiebung gegen Temperatur für NH- und OH-Signale (ppb/K).
+- **Abnahme:** künstliche Reihen mit bekannter Rate innerhalb der Unsicherheit; eine veröffentlichte Reihe (z. B. gehinderte
+  Amidrotation), sonst als „ungeprüft“ gekennzeichnet.
 
-- Ein gemeinsamer Auswahldialog wie bei UV/Vis: Liste der enthaltenen Messungen, eine öffnen oder mehrere vergleichen.
-- Bis dahin sagt jeder Leser, wie viele Messungen er übergangen hat.
-- PXRD: Dämpferfaktor (Abschwächer) anwenden, wenn die Datei ihn nennt. Vorher prüfen, ob die Zählwerte schon korrigiert sind.
-- **Abnahme:** je Format eine echte oder nach der Formatbeschreibung gebaute Datei mit mehreren Messungen; Dateien mit einer Messung
-  ergeben Zahl für Zahl dasselbe wie vorher.
+## Z6 · NOESY/ROESY auswerten
 
-## Y6 · Viele Spektren auf einmal
+Die Spektren lassen sich öffnen, die Kreuzpeaks aber nicht in Abstände übersetzen.
 
-- Karte aus einer Reihe (Zeit, Temperatur, Konzentration, Anregungswellenlänge) für UV/Vis, Fluoreszenz, IR, Raman und PXRD: Farbe
-  = Signal, mit waagerechtem und senkrechtem Schnitt.
-- Anregungs-Emissions-Karte: Rayleigh- und Raman-Streuung kennzeichnen, auf Wunsch ausblenden, nie ergänzen.
-- Schnitte gehen in den Vergleich und in die Verlaufsmodelle, die Karte in den Abbildungsdialog.
-- Zerlegung in Komponenten (SVD) nur als Anzeige, wie viele unabhängige Beiträge nötig sind.
-- **Abnahme:** künstliche Karte mit bekannten Komponenten; Schnitt gleich dem Einzelspektrum; 200 Spektren flüssig.
+- Kreuzpeaks integrieren und dem Atompaar zuordnen; Vorzeichen gegen die Diagonale unterscheidet NOE und Austausch, wo das möglich ist.
+- Abstandsbereiche (nah, mittel, weit) über ein bekanntes Protonenpaar; keine scheingenauen Zahlen.
+- Vergleich mit einer 3D-Struktur aus CIF: Welche Kontakte passen, welche fehlen?
+- Fehlende Kreuzpeaks gelten nicht als Widerspruch.
+- **Abnahme:** ein offenes NOESY einer Verbindung mit bekannter Struktur; Zuordnung und Abstandsklassen gegen die Struktur geprüft.
 
-## Y7 · Projektbericht
+## Z7 · Daten weitergeben
 
-- Aus der Übersicht ausgewählte Proben: Tabelle der Kennwerte, je Probe Spektren und Experimentalzeilen, Herkunft der Zahlen und
-  Einstellungen im Anhang.
-- Nutzt den vorhandenen Word-Export und die gespeicherten Abbildungsstile, kein zweiter Berichtsweg.
-- Unsichere, veraltete und fehlende Werte bleiben im Bericht als solche erkennbar.
-- **Abnahme:** Dokument in Word geöffnet und geprüft (auch das Einfügen aus X2); jede Zahl gleich der Übersicht.
+- Aus der Probenübersicht ein Paket: Rohdaten als Kopie, Kurven in offenem Format, Struktur, Kennwerte, Einstellungen, Prüfsummen.
+- Vor dem Schreiben eine Liste, was enthalten ist, mit Abwahl: Namen, Pfade und Laborjournal-Nummern lassen sich entfernen.
+- Formatvorgaben von nmrXiv, Chemotion und RADAR4Chem prüfen und das am weitesten nutzbare zuerst umsetzen.
+- Peakwerk lädt nichts hoch.
+- **Abnahme:** Paket mit einem fremden Programm gelesen; in den entfernten Feldern bleibt nachweislich nichts zurück.
 
-## Y8 · Pflege
+## Z8 · Belege und Pflege
 
-- DLS: Zetapotenzial lesen, sobald eine Datei vorliegt.
-- Titration und Verläufe: Unsicherheit je Messpunkt in der Anpassung berücksichtigen, wenn sie vorliegt.
-- ¹H-Auswertung: Vergleich mit der Vorhersage auch bei Systemen höherer Ordnung, wo das Spinsystem klein genug ist (bis 8 Spins).
-- `app.py` (1941 Zeilen) und `nmr/view.py` (2192 Zeilen) teilen, ohne Verhalten zu ändern.
-- Die langsamsten Tests beschleunigen, ohne Prüfungen zu streichen.
+- Weiter ungeprüft an echten Daten: HPLC-Kalibrierung, Titration, Quantenausbeute-Reihe, TGA/DSC, CD, Raman, Abklingzeit, DOSY an
+  einer Standardprobe, Karten aus Reihen. Je Methode ein Soll-Ist-Vergleich, sobald Daten vorliegen.
+- Zetapotenzial lesen, sobald eine Datei vorliegt.
+- CIF: anomale Dispersion f′/f″ im berechneten Pulverdiagramm.
+- Zerfall: Punktwolke beim Zoomen (zuletzt 0,07 bis 0,09 s je Schritt).
 - Englische Fachbegriffe von einer fachkundigen Person gegenlesen lassen.
 
 ## Welche eigenen Daten am meisten helfen
 
-Offene Archive ersetzen eigene Messungen nur teilweise, vor allem bei den Nanopartikeln.
-
 | Datei | hilft bei |
 | --- | --- |
-| IR-Spektren von 10–20 Proben mit bekannter Struktur | Y2 |
-| Liste von Proben mit Synthesebedingungen (Excel, gern anonymisiert) | Y3 |
-| Drei Wiederholungen einer Probe (DLS, UV/Vis) | Y3 |
-| DOSY, dazu ¹H-NMR der Partikel und des freien Liganden mit internem Standard | Y1, Nachprüfung X6 |
-| Fluoreszenz von Probe und Standard als Verdünnungsreihe, Korrekturkurve | Y1, Nachprüfung X5 |
-| Reihe über Zeit oder Temperatur (UV/Vis, Fluoreszenz, DLS) | Y6, Nachprüfung X7 |
-| TGA und TEM-Durchmesserliste derselben Partikel | Nachprüfung X6 |
-| Zetapotenzial-Export vom Zetasizer | Y8 |
+| Große Originaldateien, die sich noch träge anfühlen | Z3 |
+| Ein SI-Text, gern mit bekannten Fehlern | Z4 |
+| NMR-Reihe über die Temperatur | Z5 |
+| NOESY oder ROESY einer Verbindung mit Kristallstruktur | Z6 |
+| HPLC-Kalibrierung, Titration, TGA/DSC, Fluoreszenz-Verdünnungsreihe | Z8 |
+| Zetapotenzial-Export vom Zetasizer | Z8 |
 
 ## Bewusst nicht geplant
 
+- Neue Methoden ohne Bedarf und Beispieldatei: Impedanz, BET, XPS, EDX. Mit eigenen Dateien wird das ein eigener Schritt.
 - Cloud, Benutzerkonten und Mehrbenutzerbetrieb: Messdaten bleiben lokal.
-- Elektronisches Laborjournal: Y3 speichert Bedingungen als Spalten, keine Versuchsprotokolle.
+- Elektronisches Laborjournal; Synthesebedingungen bleiben Spalten der Übersicht.
 - Automatische Strukturaufklärung ohne Vorschläge: dafür gibt es AILSA (`nmr/`).
-- KI-Deutung ohne nachvollziehbaren Rechenweg.
-- Eigenes Nachtrainieren des IR-Modells im Programm: zu wenige Proben, Ergebnis nicht prüfbar.
+- KI-Deutung ohne nachvollziehbaren Rechenweg; eigenes Nachtrainieren des IR-Modells im Programm.
 - Partikelerkennung in TEM-Bildern: dafür gibt es ImageJ.
 - Rietveld-Verfeinerung: Pawley reicht für Zelle und Phasenreinheit.
 - Bruker RAW4, solange keine offene Beschreibung vorliegt.
@@ -153,7 +141,4 @@ Offene Archive ersetzen eigene Messungen nur teilweise, vor allem bei den Nanopa
 
 ## Stand
 
-- [x] Y1 · [x] Y2 · [x] Y3 · [x] Y4 · [x] Y5 · [x] Y6 · [x] Y7 · [ ] Y8 (teilweise)
-- Y8 erledigt: Unsicherheit je Messpunkt, ¹H höherer Ordnung, `app.py` und `nmr/view.py` geteilt.
-- Y8 offen: Zetapotenzial (keine Datei), Gegenlesen der englischen Fachbegriffe, langsamste Tests: untersucht, kein
-  Gewinn ohne Abstriche. Teuer ist der Neuaufbau der Dialoge bei jedem Rückgängig-Schritt.
+- [ ] Z1 · [ ] Z2 · [ ] Z3 · [ ] Z4 · [ ] Z5 · [ ] Z6 · [ ] Z7 · [ ] Z8
