@@ -232,6 +232,9 @@ class NoesyDialog(QtWidgets.QDialog):
         if self.struct and self.pairs:
             try:
                 noe.compare(self.pairs, self.signals, self.struct, roesy)
+                notes += [tr("{0:.2f} ppm: H-Zahl {1}, aber {2} H-Atome eingetragen – Abstände stimmen dann nicht.").format(
+                    s.ppm, s.n, k) for s in self.signals
+                    if (k := len(noe.atom_indices(self.struct, s.atoms))) and k != s.n]
             except ValueError as e:
                 notes.append(str(e))
         key = self.ref.currentData()

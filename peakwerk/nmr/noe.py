@@ -141,6 +141,8 @@ def distances(pairs: list[Pair], signals: list[Signal], ref: Pair, r_ref: float,
             p.r = r_ref * (q_ref / q) ** (1 / 6)
             p.sr = 0.0 if p is ref else p.r / 6 * float(np.hypot(p.sv / p.v, ref.sv / ref.v))
             p.cls = distance_class(p.r)
+            if p.verdict == tr("Nähe bestätigt") and distance_class(p.d) != p.cls:
+                p.verdict = tr("Nähe bestätigt, Abstand weicht ab")
 
 
 # ------------------------------------------------------------ Struktur
@@ -221,7 +223,7 @@ def compare(pairs: list[Pair], signals: list[Signal], struct, roesy: bool = Fals
         if p.found and p.rel > 0 and roesy:
             p.verdict = tr("nicht als NOE gewertet")
         elif p.found:
-            p.verdict = tr("passt") if p.d <= REACH else tr("Kreuzpeak ohne Nähe")
+            p.verdict = tr("Nähe bestätigt") if p.d <= REACH else tr("Kreuzpeak ohne Nähe")
         elif p.d <= REACH:
             p.verdict = tr("Nähe ohne Kreuzpeak (kein Widerspruch)")
 
