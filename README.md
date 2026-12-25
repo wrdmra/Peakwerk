@@ -226,6 +226,9 @@ für Ladungen, Metalle und seltene Umgebungen unsicherer. Kann das Netz eine Str
   Dichte, Gehalt oder Lösungskonzentration. Limitierende Komponente, theoretische und erreichte Ausbeute, Skalieren,
   Kopieren/CSV. Reaktionsschema als SVG/PNG/Bild, optional als Abbildung im Publikationsexport; Mengentext (Deutsch
   oder Englisch) wird an die Durchführung angehängt. Kein Laborjournal; Dichten aus PubChem sind nur Vorschläge.
+- **NMR bei mehreren Temperaturen …** (auch im NMR-Reiter bei „Serie“): Temperaturreihe gestapelt, Linienform für den
+  Austausch A ⇌ B (ungekoppelt), k mit Unsicherheit oder nur Grenze, ΔG‡/ΔH‡/ΔS‡ über Eyring (mit Temperaturfehler),
+  Koaleszenzschätzung zum Vergleich und Δδ/ΔT in ppb/K. Temperaturen sind Sollwerte, nicht kalibriert.
 - **Reaktionsverfolgung …** (auch im NMR-Reiter bei „Serie“): Umsatz aus Edukt- und Produktintegral (H-Zahlen je Signal),
   gegen internen Standard oder direkt eingefügte Zeit/Wert-Paare (UV/Vis, HPLC). Aus NMR: markierte Spektren (sonst alle
   dieses Kerns), Zeiten aus `DATE` der Bruker-Ordner (= Ende der Messung; mit `audita.txt` Messungsmitte) relativ zum
