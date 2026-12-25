@@ -292,6 +292,7 @@ class MainWindow(QtWidgets.QMainWindow, ProjektMixin, ExportMixin, ProbeMixin, W
         wz.addAction("DOSY-Auswertung …", lambda: self._tool("dosy_dialog"))
         wz.addAction("Kalibriergerade (UV/Vis) …", lambda: self._tool("calibration_dialog"))
         wz.addAction("Reaktionsverfolgung …", lambda: self._tool("reaction_dialog"))
+        wz.addAction("NMR bei mehreren Temperaturen …", lambda: self._tool("vt_dialog"))
         wz.addAction("Titration …", lambda: self._tool("titration_dialog"))
         wz.addAction("Arrhenius und Eyring …", lambda: self._tool("arrhenius_dialog"))
         wz.addAction("NMR-Datenordner stapelweise auswerten …", self.batch)

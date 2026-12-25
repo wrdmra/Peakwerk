@@ -219,6 +219,8 @@ class SeitenMixin:
                  "Gleiche Integralbereiche in allen 1D-Spektren dieses Kerns, je Spektrum relativ zu Bereich 1"),
                 ("Reaktionsverfolgung …", lambda: self.window()._tool("reaction_dialog"),
                  "Umsatz gegen Zeit aus der Serie: k, Halbwertszeit, Ordnung"),
+                ("Temperaturreihe: Austausch, ppb/K …", lambda: self.window()._tool("vt_dialog"),
+                 "Austauschrate und Barriere aus Spektren bei mehreren Temperaturen"),
                 ("T1/T2 aus der Serie", self._t1,
                  "T1 (vdlist): I0·(1 − 2A·exp(−t/T1)); T2 (vclist): I0·exp(−t/T2) – je Integralbereich"),
                 ("Liganden: frei/gebunden, Belegung …", self._ligands,
