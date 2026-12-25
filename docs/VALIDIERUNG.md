@@ -1209,6 +1209,15 @@ gelistet sind. Beurteilt anhand der Zahlen und Stichproben der Textstellen, nich
 Bekannte Grenzen: Folgt einer Verbindung eine weitere, die nur eine HRMS-Angabe hat, kann die nächste HRMS falsch
 zugeordnet werden; ¹³C-Listen mit ausgeschriebenen C–F-Linien zählen zu hoch.
 
+## Z8 CIF: anomale Dispersion im Pulverdiagramm (25. Dezember 2026)
+
+f′/f″ aus `gemmi.cromer_liberman` (gemmi 0.7.5) für die gewählte Wellenlänge; Test: Handrechnung I(111)/I(200) für
+den NaCl-Typ (NaCl, PbS-artig). Berechnet, Cu-Kα1, U = 0,02 Å², Intensitäten in % ohne → mit f′/f″:
+NaCl 111/220/222 = 8,3/59,6/17,4 → 8,9/60,1/17,7 (ICDD 05-0628: 13/55/15, die Dispersion erklärt die Abweichung nicht);
+PbS (a = 5,936 Å) 111/311 = 98,9/43,6 → 94,0/40,9; CdS (Wurtzit) ändert sich höchstens um 0,8 Punkte.
+Rechenzeit Saccharose bis 90° 2θ: 16 → 17 ms je Diagramm. Kein veröffentlichtes Referenzdiagramm eines Schweratom-Stoffs
+im Bestand, gegen Messdaten ungeprüft.
+
 ## Z2 ¹H-Netzkopf (25. Dezember 2026)
 
 `nmr/h1net.py`: 3 gemittelte Köpfe (256/128, 548 kB, nur numpy) auf den Atommerkmalen des ¹³C-Netzes, Eingabe zusätzlich
@@ -1245,3 +1254,10 @@ bleibt die Tabelle. OH/NH/SH unverändert.
 
 **Strukturprüfung wie R3:** richtige Struktur vorn 10/10 → 10/10, Paare 40/40 → 40/40. **Rechenzeit** (38 Schweratome):
 ¹H-Vorhersage 5 → 11 ms, Vergleich von 4 Kandidaten 25 → 49 ms; Programmstart unverändert (Gewichte erst bei Bedarf).
+
+## Z8 Zerfall: Punktwolke beim Zoomen (25. Dezember 2026)
+
+16 384 Kanäle, Fenster 1500×900, offscreen, Zeit je Mausrad-Schritt bis alles gezeichnet ist: Höhe 82 → 26 ms,
+Strg+Rad 61 → 28 ms (Median aus 5 × 10 Schritten). Ursachen: pyqtgraph setzte die Punktwolke je Schritt dreimal neu,
+und die Breite der y-Achsenbeschriftung änderte sich (zweites Zeichnen). Kein Ausdünnen der Punkte: bei 0,5 px Raster
+hätte es nur 28 % der Punkte gespart und die Kanten sichtbar aufgehellt. Gezeichnete Punkte sind unverändert.

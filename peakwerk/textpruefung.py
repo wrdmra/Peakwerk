@@ -4,8 +4,9 @@ Text → Verbindungen → erkannte Angaben (¹H, ¹³C, ¹⁹F, ³¹P, HRMS, EA,
 Alle Positionen beziehen sich auf den unveränderten Eingabetext (die Normalisierung ersetzt nur Zeichen 1:1).
 
 shortcut: Regelbasierte Erkennung der üblichen ACS-/Angewandte-Schreibweisen (deutsch/englisch); Verbindungen werden an
-Überschriften mit Nummer „(3a)“ bzw. an wiederholten Angaben getrennt. Ungewöhnliche Satzformen werden nicht erkannt
-und erzeugen dann keine Meldung.
+Überschriften (Nummer „(3a)“ oder kurze Zeile mit Substanznamen) bzw. an wiederholten Angaben getrennt. Ohne jede
+Überschrift lässt sich eine Angabe, die der vorigen Verbindung fehlt, nicht trennen; ungewöhnliche Satzformen werden
+nicht erkannt und erzeugen dann keine Meldung.
 """
 from __future__ import annotations
 
@@ -113,6 +114,10 @@ _ANCHORS = [
     ("OTHER", re.compile(r"(?<![\w])(?:(?:FT-?)?IR\s*[(:]|R[fF]\s*=|\[α\]|UV(?:[/-][Vv]is)?\s*[(:])")),
 ]
 _HEAD = re.compile(r"(?:\(\s*\d{1,3}[a-z]{0,3}'?\s*\)|^\s*(?:Compound|Verbindung)\s+\d{1,3}[a-z]{0,3})\s*[.:]?\s*$")
+# Überschrift ohne „(3a)“ am Zeilenende: kurze Zeile mit Substanznamen und ohne Messangaben oder Satzwörter
+_NAME = re.compile(r"(?i)[a-zäöü]{3,}(?:yl|at|oate|ate|amide?|amine|one|ide|ene|ane|ol|säure|acid|ester|aldehyde?)(?![a-zäöü])")
+_NO_TITLE = re.compile(r"[=%δ°/;]|[.,]$|NMR|MS\b|\bIR\b|m/z|Anal|[Cc]alc|[Ff]ound|\bgef|\bber\b|"
+                       r"\b(?:was|were|is|are|of|and|the|with|from|using|wurden?|mit|aus)\b")
 _NUMBER_LABEL = re.compile(r"\(\s*(\d{1,3}[a-z]{0,3}'?)\s*\)")
 
 _SOLVENT = re.compile(
@@ -213,6 +218,15 @@ def _is_list(t: str, m: re.Match) -> bool:
     return len(n.signals) >= 2 or any(x.note for x in n.signals)
 
 
+def _is_title(t: str, a: int, line: str) -> bool:
+    """Name einer Verbindung nach Leerzeile oder Satzende: „2b: Methyl 4-nitrobenzoate“, „… (2b). Yield 50%.“"""
+    numbered = re.match(r"(.{4,90}?\(\s*\d{1,3}[a-z]{0,3}'?\s*\))\s*[.:]\s", line)
+    line = numbered.group(1) if numbered else line
+    before = t[:a].rstrip(" ")
+    return (len(line) <= 90 and (not before.strip() or before.endswith((".\n", "\n\n")))
+            and bool(_NAME.search(line)) and not _NO_TITLE.search(line))
+
+
 def _events(t: str) -> list[tuple[int, int, str]]:
     """Fundstellen der Angaben; nur solche mit Werten dahinter (nicht „HRMS wurden an … gemessen“)."""
     out = [(m.start(), m.end(), m.group(1)) for m in _NMR.finditer(t) if _is_list(t, m)]
@@ -223,6 +237,8 @@ def _events(t: str) -> list[tuple[int, int, str]]:
     for m in re.finditer(r"[^\n]+", t):
         line = m.group(0)
         if len(line) < 250 and _HEAD.search(line) and not (_NMR.search(line) or _CALC.search(line) or " δ" in line):
+            out.append((m.start(), m.start(), "HEAD"))
+        elif _is_title(t, m.start(), line.strip()):
             out.append((m.start(), m.start(), "HEAD"))
     return sorted(out)
 
@@ -488,6 +504,25 @@ def _lonely(sig: list[literature.LitSignal]):
                 yield j, s
 
 
+def _split_lines(sig: list[literature.LitSignal], mhz: float | None) -> int:
+    """Überzählige Einträge, wenn die Linien eines C–F/C–P-Multipletts einzeln dastehen und J erst an der letzten:
+    „164.0, 161.5 (d, J = 250 Hz)“ ist ein C. Nur bei passendem Linienabstand J/ν.
+    shortcut: nur d, t, q mit einem J und bekannter Messfrequenz; dd und „(C–F)“ ohne J bleiben gezählt."""
+    if not mhz:
+        return 0
+    nu = mhz if mhz < 260 else mhz * 0.25145  # manche nennen die ¹H-Frequenz des Geräts
+    extra = 0
+    for i, s in enumerate(sig):
+        k = {"d": 1, "t": 2, "q": 3}.get(s.kind, 0)
+        if not k or len(s.js) != 1 or s.js[0] < 100 / k or i < k:  # nur große ¹J: kleine lägen zufällig nah
+            continue
+        lines = sig[i - k:i + 1]
+        if all(not x.note and x.n is None for x in lines[:-1]) and all(
+                abs(abs(a.center - b.center) - s.js[0] / nu) < 0.15 for a, b in zip(lines, lines[1:])):
+            extra += k
+    return extra
+
+
 def _check_nmr(c: Compound, n: Nmr, t: str, general: bool, out: list[Finding]) -> None:
     def add(stage: str, span, text: str, calc: str) -> None:
         out.append(Finding(stage, span[0], span[1], text, calc, c.label))
@@ -595,6 +630,8 @@ def _check_nmr(c: Compound, n: Nmr, t: str, general: bool, out: list[Finding]) -
     else:
         total = sum(s.n or 1 for s in counted)
         nc = c.formula.get("C", 0)
+        if total > nc + 0.5 and (c.formula.get("F", 0) or c.formula.get("P", 0)):
+            total -= _split_lines(counted, n.mhz)
         if total > nc + 0.5:
             coupled = c.formula.get("F", 0) or c.formula.get("P", 0)
             add(HINT if coupled or mixture else ERROR, span,

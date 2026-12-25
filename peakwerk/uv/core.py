@@ -113,7 +113,7 @@ def _spc_nm(s) -> tuple[np.ndarray, np.ndarray]:
 
 def _spc_spectra(path: Path) -> list[tuple[str, np.ndarray, np.ndarray]]:
     """Unterspektren einer SPC-Datei; [] bei nur einem oder wenn sie nicht lesbar ist (``load`` meldet das).
-    shortcut: höchstens 200, größere Zeitreihen kommen mit der Kartenansicht (Y6)."""
+    shortcut: höchstens 200 im UV-Reiter; größere Zeitreihen über die Karte (``karte``, bis ``SPECTRUM_MAX``)."""
     try:
         first = spc.read(path)
         n = min(first.nsub, 200)

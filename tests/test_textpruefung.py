@@ -186,3 +186,27 @@ def test_fenster_markiert_die_stelle_und_laesst_den_text_stehen():
     assert marked.startswith("HRMS (ESI)") and "165.0935" in marked and d.text.toPlainText() == text
     assert not d.measure_button.isEnabled()  # kein Spektrum offen
     d.deleteLater()
+
+
+@pytest.mark.parametrize("head", [
+    "Methyl 4-nitrobenzoate", "2b: Methyl 4-nitrobenzoate", "Methyl 4-nitrobenzoate (2b). Yield 50%.",
+])
+def test_hrms_bleibt_bei_ihrer_verbindung(head):
+    # erste Verbindung ohne HRMS, die zweite hat nur eine HRMS-Angabe
+    text = (f"Ethyl 4-methylbenzoate (1a)\nColourless solid. {H} {C}\n{head}\n"
+            "Yellow solid. HRMS (ESI) m/z: [M + H]+ calcd for C8H8NO4 182.0448; found 182.0450.\n")
+    a, b = tp.check(text).compounds
+    assert not a.hrms and len(b.hrms) == 1 and b.formula == {"C": 8, "H": 7, "N": 1, "O": 4}
+    assert [f for f in run(text) if "HRMS" in f.text] == []
+
+
+@pytest.mark.parametrize("lines", [
+    "166.9, 164.4 (d, J = 254 Hz), 165.5, 132.1 (d, J = 9.3 Hz, 2C), 126.7, 115.5 (d, J = 22 Hz, 2C), 61.1, 14.3",
+    "167.0 and 164.5 (d, J = 253 Hz), 165.5, 132.1 (d, J = 9.3 Hz, 2C), 126.7, 115.5 (d, J = 22 Hz, 2C), 61.1, 14.3",
+    "128.0, 125.3, 122.6, 119.9 (q, J = 272 Hz), 165.5, 132.1, 131.0, 129.2, 126.7, 115.5, 61.1, 14.3",
+])
+def test_ausgeschriebene_cf_linien_zaehlen_als_ein_c(lines):
+    formula = "C9H9FO2" if "(d, J = 25" in lines else "C9H9F3O2"
+    text = f"Product (3a)\nOil. 13C NMR (101 MHz, CDCl3) δ {lines}. HRMS (EI) m/z: [M]+ calcd for {formula} 168.0587; found 168.0587."
+    assert [f for f in run(text) if "C-Signale" in f.text] == []
+    assert [f for f in run(text.replace("14.3.", "14.3, 13.0.")) if "C-Signale" in f.text]  # ein C zu viel bleibt

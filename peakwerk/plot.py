@@ -367,3 +367,17 @@ class ClippedAxis(pg.AxisItem):
             digit = round(x / 10.0 ** math.floor(math.log10(x) + 1e-9)) if x > 0 else 0
             out.append("" if digit not in shown else f"{x:.6g}" if 1e-3 <= x < 1e5 else text)
         return out
+
+
+_range_changed = pg.PlotDataItem.viewRangeChanged
+
+
+def _points_stay(self, vb=None, ranges=None, changed=None):
+    """Reine Punktwolken beim Zoomen nicht neu setzen: pyqtgraph tat das bei jeder y-Änderung dreimal
+    (``dynamicRangeLimit``, nur für Linien nötig; Punkte außerhalb des Bildes werden ohnehin nicht gezeichnet)."""
+    if self.opts["pen"] is None and self.opts["fillBrush"] is None:
+        self.opts["dynamicRangeLimit"] = None
+    _range_changed(self, vb, ranges, changed)
+
+
+pg.PlotDataItem.viewRangeChanged = _points_stay
