@@ -738,6 +738,26 @@ def test_pulverdiagramm_nacl_intensitaeten():
     assert 5 < r[(1, 1, 1)] < 15 and 12 < r[(2, 2, 2)] < 19
 
 
+@pytest.mark.parametrize("kation, z", [("Na", 11), ("Pb", 82)])
+def test_pulverdiagramm_anomale_dispersion_handrechnung(kation, z):
+    # NaCl-Typ: F(111) = 4(fA − fCl), F(200) = 4(fA + fCl); Flächenhäufigkeit 8 bzw. 6; bei Pb ist f′ + i·f″ groß
+    import gemmi
+
+    text = NACL.replace("Na", kation)
+    r = core.powder(core.parse(text), core.loops(text), 1.540598, 40, min_rel=0.0)
+    got = {tuple(sorted(map(abs, h))): (t, d, i) for t, d, i, h in r}
+    hand = {}
+    for hkl, mult, sign in (((1, 1, 1), 8, -1), ((0, 0, 2), 6, 1)):
+        t, d, _i = got[hkl]
+        s2 = 1 / (4 * d * d)
+        fa, fb = (core._f0(np.array([float(n)]), np.array([s2]))[0, 0] + complex(*gemmi.cromer_liberman(n, 12398.42 / 1.540598))
+                  for n in (z, 17))
+        th = np.radians(t / 2)
+        lp = (1 + np.cos(2 * th) ** 2) / (np.sin(th) ** 2 * np.cos(th))
+        hand[hkl] = abs(4 * (fa + sign * fb)) ** 2 * np.exp(-16 * np.pi ** 2 * 0.02 * s2) * mult * lp
+    assert got[(1, 1, 1)][2] / got[(0, 0, 2)][2] == pytest.approx(hand[(1, 1, 1)] / hand[(0, 0, 2)], rel=1e-4)
+
+
 def test_alte_restdichte_peaks_aus_aprogram_lesbar():
     # Exporte vor 2.1.0 schrieben _aprogram_peak_*; sie sollen nach der Umbenennung weiter erscheinen
     text = "data_x\n_cell_length_a 5\nloop_\n_aprogram_peak_label\n_aprogram_peak_height\nQ1 0.5\nQ2 0.3\n"

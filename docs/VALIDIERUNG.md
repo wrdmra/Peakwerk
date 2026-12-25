@@ -1163,3 +1163,12 @@ HRMS-Angabe der falschen Verbindung zugeordnet wurde; 3× „mehr C-Signale“ (
 gelistet sind. Beurteilt anhand der Zahlen und Stichproben der Textstellen, nicht jede Meldung einzeln am Artikel.
 Bekannte Grenzen: Folgt einer Verbindung eine weitere, die nur eine HRMS-Angabe hat, kann die nächste HRMS falsch
 zugeordnet werden; ¹³C-Listen mit ausgeschriebenen C–F-Linien zählen zu hoch.
+
+## Z8 CIF: anomale Dispersion im Pulverdiagramm (25. Dezember 2026)
+
+f′/f″ aus `gemmi.cromer_liberman` (gemmi 0.7.5) für die gewählte Wellenlänge; Test: Handrechnung I(111)/I(200) für
+den NaCl-Typ (NaCl, PbS-artig). Berechnet, Cu-Kα1, U = 0,02 Å², Intensitäten in % ohne → mit f′/f″:
+NaCl 111/220/222 = 8,3/59,6/17,4 → 8,9/60,1/17,7 (ICDD 05-0628: 13/55/15, die Dispersion erklärt die Abweichung nicht);
+PbS (a = 5,936 Å) 111/311 = 98,9/43,6 → 94,0/40,9; CdS (Wurtzit) ändert sich höchstens um 0,8 Punkte.
+Rechenzeit Saccharose bis 90° 2θ: 16 → 17 ms je Diagramm. Kein veröffentlichtes Referenzdiagramm eines Schweratom-Stoffs
+im Bestand, gegen Messdaten ungeprüft.
