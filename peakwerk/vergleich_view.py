@@ -515,9 +515,15 @@ class CompareView(QtWidgets.QWidget):
                 for s in chosen:
                     if any(x["path"] == str(p) and x["spectrum"] == s for x in self.samples):
                         continue
-                    vergleich.load(self.method, p, s, basis, self.state)  # erst prüfen, ob lesbar
-                    self.samples.append({"path": str(p), "spectrum": s, "on": True, "color": self._free_color(),
-                                         "name": self._unique(f"{p.stem} · {s}" if s else p.stem)})
+                    sample = {"path": str(p), "spectrum": s, "on": True, "color": self._free_color(),
+                              "name": self._unique(f"{p.stem} · {s}" if s else p.stem)}
+                    if self.method == "dls":
+                        vergleich.load(self.method, p, s, basis, self.state)  # erst prüfen, ob lesbar
+                    else:
+                        self._cache = {k: v for k, v in self._cache.items() if k[0] != str(p) or not isinstance(v, str)}
+                        if isinstance(raw := self._raw(sample), str):  # gelesen wird nur einmal, auch für das Bild
+                            raise ValueError(raw)
+                    self.samples.append(sample)
                     if self.method == "dls":
                         self.state.setdefault("basis", basis)
             except (OSError, ValueError) as e:

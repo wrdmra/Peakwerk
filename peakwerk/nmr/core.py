@@ -368,15 +368,17 @@ def read_jcamp(path: Path) -> Spectrum:
 
 def baseline_poly(y: np.ndarray, order: int = 5, rounds: int = 8) -> np.ndarray:
     """Polynom durch die signalfreien Punkte (iterativ: Punkte über der Kurve fallen heraus)."""
-    x = np.linspace(-1, 1, len(y))
+    # Legendre: gut konditioniert, deshalb genügen die Normalgleichungen (polyfit rechnet hier zehnmal so lange)
+    basis = np.polynomial.legendre.legvander(np.linspace(-1, 1, len(y)), order)
     mask = np.ones(len(y), bool)
     fit = np.zeros_like(y)
     for _ in range(rounds):
-        fit = np.polynomial.polynomial.polyval(x, np.polynomial.polynomial.polyfit(x[mask], y[mask], order))
+        used = basis[mask]
+        fit = basis @ np.linalg.lstsq(used.T @ used, used.T @ y[mask], rcond=None)[0]
         r = y - fit
         s = 1.4826 * np.median(np.abs(r[mask] - np.median(r[mask])))
-        mask = np.abs(r) < 3 * s
-        if mask.sum() < order + 2:
+        before, mask = mask, np.abs(r) < 3 * s
+        if mask.sum() < order + 2 or np.array_equal(mask, before):
             break
     return fit
 
@@ -483,14 +485,15 @@ def apodize(data: np.ndarray, proc: dict, sw: float) -> np.ndarray:
     return data * w / max(float(w.max()), 1e-12)  # GM steigt erst an: auf 1 normieren
 
 
-def load(path: Path, from_fid: bool = False, lb: float | None = None, proc: dict | None = None) -> Spectrum:
+def load(path: Path, from_fid: bool = False, lb: float | None = None, proc: dict | None = None,
+         phase: bool = True) -> Spectrum:
     """Lädt ein Experiment: verarbeitetes Spektrum aus pdata/1, sonst (oder auf Wunsch) aus der FID.
     Die FID wird mit den Fensterparametern aus ``proc`` verarbeitet (Vorgabe: pdata/1/procs wie in TopSpin);
-    ``lb`` überschreibt LB."""
+    ``lb`` überschreibt LB. ``phase=False``: nicht phasen, der Aufrufer setzt die Phase selbst (Sitzung)."""
     import nmrglue as ng
     path = Path(path)
     if _kind(path):  # JEOL, Varian oder NMRPipe statt Bruker
-        return _load_foreign(path, lb, proc or {})
+        return _load_foreign(path, lb, proc or {}, phase)
     pdata = path / "pdata" / "1"
     acq = ng.bruker.read_acqus_file(str(path))
     proc = {**read_proc(path), **(proc or {})}
@@ -520,7 +523,7 @@ def load(path: Path, from_fid: bool = False, lb: float | None = None, proc: dict
     data, proc, lb = _transform(data, float(_p(dic, "acqus", "SW_h", 1.0)), meta["nucleus"], proc, lb)
     ppm = np.asarray(bruker.ppm_scale(dic, len(data)), dtype=np.float64)
     return _phased(Spectrum(complex_data=data, ppm=ppm, mhz=float(_p(dic, "acqus", "SFO1", 0.0)), from_fid=True,
-                            lb=lb, proc=proc, **meta))
+                            lb=lb, proc=proc, **meta), phase)
 
 
 def _transform(fid: np.ndarray, sw: float, nucleus: str, proc: dict, lb: float | None, flip: bool = True):
@@ -537,7 +540,9 @@ def _transform(fid: np.ndarray, sw: float, nucleus: str, proc: dict, lb: float |
     return (data[::-1] if flip else data), proc, lb
 
 
-def _phased(spec: Spectrum) -> Spectrum:
+def _phased(spec: Spectrum, phase: bool = True) -> Spectrum:
+    if not phase:
+        return spec
     # Eine in TopSpin eingestellte Phase ist verlässlicher als die automatische: ACME liefert bei ¹H mit großer
     # Dynamik teils dispersive Linien (gegen echte Datensätze geprüft).
     if not spec.use_topspin_phase():
@@ -605,7 +610,7 @@ def _axis(centre: float, sw: float, obs: float, n: int) -> np.ndarray:
     return centre + (sw / 2 - np.arange(n) * sw / n) / obs
 
 
-def _load_foreign(path: Path, lb: float | None, proc: dict) -> Spectrum:
+def _load_foreign(path: Path, lb: float | None, proc: dict, phase: bool = True) -> Spectrum:
     import nmrglue as ng
     kind = _kind(path)
     if kind == "varian":
@@ -656,7 +661,7 @@ def _load_foreign(path: Path, lb: float | None, proc: dict) -> Spectrum:
                             **meta)
     data, proc, lb = _transform(np.asarray(data).astype(complex), float(sw), meta["nucleus"], proc, lb, flip)
     return _phased(Spectrum(complex_data=data, ppm=_axis(centre, float(sw), meta["mhz"], len(data)), from_fid=True,
-                            lb=lb, proc=proc, **meta))
+                            lb=lb, proc=proc, **meta), phase)
 
 
 def reference_to_solvent(spec: Spectrum, tol: float | None = None) -> float | None:

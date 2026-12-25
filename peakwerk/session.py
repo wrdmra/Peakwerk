@@ -339,7 +339,7 @@ def _restore(window, data: dict, path: Path) -> list[str]:
                 elif relax.is_relaxation(p):
                     s = relax.load(p)
                 else:
-                    s = core.load(p, from_fid=e["from_fid"], lb=e.get("lb"), proc=e.get("proc"))
+                    s = core.load(p, from_fid=e["from_fid"], lb=e.get("lb"), proc=e.get("proc"), phase=False)
                 s.ph0, s.ph1, s.baseline = e["ph0"], e["ph1"], e["baseline"]
                 s.update()
                 s.ppm = s.ppm + (e["ppm0"] - s.ppm[0])

@@ -5,6 +5,7 @@ from __future__ import annotations
 from .i18n import tr
 
 import math
+import sys
 from typing import Callable
 
 import numpy as np
@@ -72,6 +73,21 @@ def _deutsches_menue(scene, item, menu, event):
 pg.GraphicsScene.addParentContextMenus = _deutsches_menue
 
 
+# Rechtsklick-Menü erst beim ersten Rechtsklick bauen: 29 Diagramme brächten beim Start 1700 unsichtbare Bedienelemente
+_viewbox = sys.modules[pg.ViewBox.__module__]
+_ViewBoxMenu, _viewbox.ViewBoxMenu = _viewbox.ViewBoxMenu, lambda view: None
+
+
+def _view_menu(self, ev=None):
+    if self.menu is None and self.menuEnabled():
+        self.menu = _ViewBoxMenu(self)
+    return self.menu
+
+
+pg.ViewBox.getMenu = _view_menu
+pg.ViewBox.getContextMenus = lambda self, event: _view_menu(self).actions() if self.menuEnabled() else []
+
+
 class SpectrumViewBox(pg.ViewBox):
     """Im Modus ``zoom`` zieht Linksziehen ein Zoomfenster auf; sonst liefert es einen x-Bereich
     an ``on_range``. Ein Klick liefert x an ``on_click``. Doppelklick: ganzes Spektrum."""
@@ -92,16 +108,7 @@ class SpectrumViewBox(pg.ViewBox):
         self._band.setZValue(100)
 
     def autoRange(self, *a, **k):  # noqa: N802
-        # Kurven mit clipToView kennen nur die Punkte im alten Sichtfenster; nach dem Wechsel des Spektrums
-        # (¹H → ¹³C) ergäbe autoRange dann einen winzigen Bereich und die Kurve wäre „nicht geladen“.
-        clipped = [i for i in self.addedItems if getattr(i, "opts", {}).get("clipToView")]
-        for it in clipped:
-            it.setClipToView(False)
-        try:
-            super().autoRange(*a, **k)
-        finally:
-            for it in clipped:
-                it.setClipToView(True)
+        super().autoRange(*a, **k)
         if self.fit_y:
             self.fit_y()
 
@@ -151,46 +158,100 @@ class SpectrumViewBox(pg.ViewBox):
         return super().wheelEvent(ev, axis=1)
 
 
-def thin(x: np.ndarray, y: np.ndarray, step: int, start: int = 0) -> np.ndarray:
-    """Indizes der Punkte, die beim Zeichnen zählen: je ``step`` Punkte der erste, höchste, tiefste und letzte.
-    ``start``: Lage von ``x[0]`` im ganzen Spektrum, damit die Teilstücke beim Verschieben nicht wandern."""
-    edges = np.unique(np.r_[0, np.arange(step - start % step, len(x), step), len(x)])
-    first, size = edges[:-1], np.diff(edges)
-    keep = [first, edges[1:] - 1]
+def thin(y: np.ndarray, columns: np.ndarray) -> np.ndarray:
+    """Indizes der Punkte, die beim Zeichnen zählen: von aufeinanderfolgenden Punkten derselben Spalte der erste,
+    höchste, tiefste und letzte."""
+    first = np.r_[0, np.flatnonzero(np.diff(columns)) + 1]
+    size = np.diff(np.r_[first, len(y)])
+    part = np.repeat(np.arange(len(first)), size)
+    keep = [first, first + size - 1]
     for extreme in (np.maximum, np.minimum):
-        hits = np.flatnonzero(y == np.repeat(extreme.reduceat(y, first), size))
-        part = np.searchsorted(edges, hits, side="right")
-        keep.append(hits[np.r_[True, part[1:] != part[:-1]]] if len(hits) else hits)
+        hits = np.flatnonzero(y == extreme.reduceat(y, first)[part])
+        keep.append(hits[np.r_[True, np.diff(part[hits]) > 0]])
     return np.unique(np.concatenate(keep))
 
 
-class SpectrumCurve(pg.PlotDataItem):
-    """Kurve mit vielen Punkten: gezeichnet wird nur, was auf dem Bildschirm zu sehen ist, an der echten Stelle.
-    pyqtgraphs „peak“ legt Höchst- und Tiefstwert auf dieselbe x-Lage, die Flanken werden Treppen (unscharf).
-    Nach dem Hinzufügen ``setClipToView(True)`` (addItem setzt es zurück); dafür muss ``x`` steigen."""
+def _visible(curve: pg.PlotCurveItem, view: QtCore.QRectF, scale: float) -> tuple[np.ndarray, np.ndarray]:
+    """Punkte, die das Bild bestimmen, wenn eine Einheit in x ``scale`` Spalten breit ist."""
+    x, y = curve.xData, curve.yData
+    if len(x) < 2000 or not scale:
+        return x, y
+    sticks = curve.opts["connect"] == "pairs"
+    if sticks:  # Strichspektrum: je Spalte der höchste und der tiefste Strich
+        if len(x) % 2 or (x[::2] != x[1::2]).any() or (y[::2] != y[0]).any():
+            return x, y
+        x, y = x[1::2], y[1::2]
+    bad = ~np.isfinite(x + y)
+    with np.errstate(invalid="ignore"):
+        columns = np.clip(np.floor((x - view.left()) * scale), -1, np.ceil(view.width() * scale))
+    if bad.any():  # Lücken in der Kurve bleiben Lücken
+        columns, y = np.where(bad, -2, columns), np.where(bad, 0, y)
+    k = thin(y, columns)
+    if sticks:
+        k = np.column_stack([2 * k, 2 * k + 1]).ravel()
+    return curve.xData[k], curve.yData[k]
 
-    _thinned = None
 
-    def setExportMode(self, export, opts=None):  # noqa: N802
-        super().setExportMode(export, opts)
-        self._datasetDisplay = None  # Abbildungen werden vergrößert ausgegeben und brauchen mehr Punkte
-        self.updateItems(styleUpdate=False)
+def _pieces(curve: pg.PlotCurveItem, x: np.ndarray, y: np.ndarray) -> list[QtGui.QPainterPath]:
+    """Linienzug in Häppchen. Qt braucht für eine Linie breiter als 1 px am Stück bis zu 100-mal so lange."""
+    connect, n = curve.opts["connect"], 16
+    joint = connect != "pairs"
+    return [pg.arrayToQPath(x[i:i + n + joint], y[i:i + n + joint], connect=connect) for i in range(0, len(x) - 1, n)]
 
-    def _getDisplayDataset(self):  # noqa: N802
-        data = super()._getDisplayDataset()
-        view = self.getViewBox()
-        if (data is None or data is self._thinned or not isinstance(view, pg.ViewBox) or len(data.x) < 2
-                or data.connect is not None):
-            return data
-        dx = abs(float(data.x[-1] - data.x[0])) / (len(data.x) - 1)
-        pixels = view.width()
-        parts = 16 if self._exportOpts else 2  # Teilstücke je Pixel
-        step = int(view.viewRect().width() / dx / pixels / parts) if dx and pixels else 1
-        if step > 4:  # sonst blieben alle Punkte übrig
-            k = thin(data.x, data.y, step, int(np.searchsorted(self._dataset.x, data.x[0])))
-            data = type(data)(data.x[k], data.y[k], data.xAllFinite, data.yAllFinite)
-        self._thinned = self._datasetDisplay = data
-        return data
+
+_paint_curve = pg.PlotCurveItem.paint
+_CACHES = {"path": None, "fillPath": None, "_fillPathList": None, "_lineSegments": None, "_lineSegmentsRendered": False,
+           "_mouseShape": None}
+DENSE = 300_000  # px Linienlänge: darüber ist die Kurve ein Band, die Linienbreite nicht zu sehen, 1 px geht schneller
+
+
+def _paint_visible(self, painter, opt, widget) -> None:
+    """Jede Kurve zeichnet nur, was auf dem Bildschirm zu sehen ist, an der echten Stelle: 60 000 verrauschte Punkte
+    brauchten sonst über 1 s je Bild. Die Daten der Kurve bleiben vollständig."""
+    view, pen = self.viewRect(), self.opts["pen"]
+    if self.xData is None or view is None or self.opts["stepMode"] or not isinstance(self.opts["connect"], str):
+        return _paint_curve(self, painter, opt, widget)
+    m, export = painter.deviceTransform(), bool(self._exportOpts)
+    key = (view, m.m11(), m.m22(), export, self.opts["connect"], self.opts["fillLevel"])
+    known = self.__dict__.get("_drawn")  # gleicher Ausschnitt (Maus bewegt, Markierung gezogen): nicht neu rechnen
+    if not (known and known[0] is self.xData and known[1] is self.yData and known[2] == key):
+        x, y = _visible(self, view, abs(m.m11()) * (16 if export else 2))  # Teilstücke je Pixel
+        with np.errstate(invalid="ignore"):
+            length = np.nansum(abs(np.diff(np.clip(y, view.top(), view.bottom())))) * abs(m.m22())
+        known = self._drawn = (self.xData, self.yData, key, {"xData": x, "yData": y, **_CACHES}, [], length)
+    drawn, pieces, length = known[3:]
+    split = (pen is not None and pen.widthF() > 1 and pen.style() == QtCore.Qt.PenStyle.SolidLine and pen.isSolid()
+             and pen.color().alpha() == 255 and not self.opts["fillOutline"]
+             and painter.paintEngine().type() == QtGui.QPaintEngine.Type.Raster)
+    whole = {n: getattr(self, n) for n in drawn}
+    self.__dict__.update(drawn)
+    if split:
+        self.opts["pen"] = None
+    try:
+        _paint_curve(self, painter, opt, widget)
+    finally:
+        drawn.update({n: getattr(self, n) for n in drawn})
+        self.__dict__.update(whole)
+        self.opts["pen"] = pen
+    if not split:
+        return
+    if length > DENSE and not export:
+        pen = QtGui.QPen(pen)
+        pen.setWidthF(1)
+        painter.setPen(pen)
+        path = drawn["path"]
+        if path is None:
+            path = drawn["path"] = pg.arrayToQPath(drawn["xData"], drawn["yData"], connect=self.opts["connect"])
+        painter.drawPath(path)
+        return
+    painter.setPen(pen)
+    if not pieces:
+        pieces += _pieces(self, drawn["xData"], drawn["yData"])
+    for path in pieces:
+        painter.drawPath(path)
+
+
+pg.PlotCurveItem.paint = _paint_visible
 
 
 class SpectrumPlot(pg.PlotWidget):

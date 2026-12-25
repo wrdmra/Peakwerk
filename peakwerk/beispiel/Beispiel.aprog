@@ -301,11 +301,13 @@
  },
  "vergleich": {},
  "blatt": {},
+ "karte": {},
  "publication": {},
  "ir": {
   "baseline_config": null,
   "deconvolution": null,
   "path": null,
+  "spectrum": "",
   "ref": null,
   "formula": "",
   "smiles": "Oc1cc(O)c2c(c1)OC(c1ccc(O)c(O)c1)C(O)C2",
@@ -325,6 +327,7 @@
  "table_tools": {},
  "ms": {
   "path": "Messdaten/2/MS_Ethylbenzol/ethylbenzene_ei.jdx",
+  "spectrum": "",
   "formula": "C8H10",
   "iso": true,
   "adduct": "[M+Na]+",
@@ -427,6 +430,7 @@
   "baseline_config": null,
   "deconvolution": null,
   "path": "Messdaten/3/PXRD_Quarz/XRD-918-16_10.xrdml",
+  "spectrum": "",
   "ref": null,
   "anode": "Cu Kα",
   "min_rel": 2.0,
@@ -513,6 +517,7 @@
  },
  "epr": {
   "path": "Messdaten/4/EPR_CuSO4/CuSO4_001.par",
+  "spectrum": "",
   "nu": 9.403,
   "rel": 0.1,
   "conditions": "",
@@ -667,7 +672,7 @@
  "sample": {
   "name": "Beispielprojekt"
  },
- "tab": 0,
+ "tab": 14,
  "base": ".",
  "tabellen": [],
  "portable": true

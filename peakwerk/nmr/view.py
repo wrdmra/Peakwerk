@@ -17,7 +17,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from .. import chem, display, ui
 from ..marks import marked
 from ..undo import UndoStack
-from ..plot import SpectrumCurve, label_font, make_plot, spread, text_px
+from ..plot import label_font, make_plot, spread, text_px
 from . import core
 from . import simulate as simmod
 from . import assign2d, core2d, dosy, fragments, gruppen, library, purity, relax, structure
@@ -72,9 +72,7 @@ class NmrView(QtWidgets.QWidget, SeitenMixin, TabellenMixin, ProzessMixin, Auswe
 
         # Mitte oben: Werkzeugleiste, Spektrum, Befehlszeile
         self.plot, self.vb = make_plot("δ / ppm")
-        self.curve = SpectrumCurve([], [], pen=pg.mkPen(BLUE, width=1))  # alle Punkte: ~0,5 s je Bild beim Größeändern
-        self.plot.addItem(self.curve)
-        self.curve.setClipToView(True)
+        self.curve = self.plot.plot([], [], pen=pg.mkPen(BLUE, width=1))
         self.plot.scene().sigMouseMoved.connect(self._sim_hover)
         self.vb.on_range = self._range
         self.vb.on_click = self._click
@@ -411,8 +409,7 @@ class NmrView(QtWidgets.QWidget, SeitenMixin, TabellenMixin, ProzessMixin, Auswe
             self.curve.setData([], [])
             return
         s = ds.spec
-        # clipToView setzt aufsteigendes x voraus, die ppm-Achse fällt: sonst blieben nach dem Zoomen zwei Punkte (Video 18.12.2026)
-        self.curve.setData(s.ppm[::-1], s.real[::-1])
+        self.curve.setData(s.ppm, s.real)
         top = float(s.real.max()) or 1.0
         self._overlays(top)
         if self.hit_lines and s.nucleus == "13C":  # gemessene Liste eines Treffers: gestrichelte Striche

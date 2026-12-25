@@ -11,7 +11,7 @@ from PySide6 import QtCore, QtGui, QtSvg, QtSvgWidgets, QtWidgets
 
 from .. import ui
 from ..i18n import tr
-from ..plot import SpectrumCurve, make_plot
+from ..plot import make_plot
 from ..nmr import c13net
 from ..nmr.core import solvent_key
 from ..nmr.simulate import BREIT
@@ -358,9 +358,7 @@ class SpectraPanel(QtWidgets.QWidget):
         frequency = self.mhz if key == "1H" else self.mhz * 0.25145
         x, y = spectra.nmr_curve(sigs, frequency, self.linewidth[key].value())
         if x.size:
-            curve = SpectrumCurve(x, y, name="vorhersage", pen=pg.mkPen(_COLORS[0], width=1.6))
-            page.plot.addItem(curve)
-            curve.setClipToView(True)
+            page.plot.plot(x, y, name="vorhersage", pen=pg.mkPen(_COLORS[0], width=1.6))
         if reset_zoom:
             page.vb.autoRange()
         else:
@@ -680,9 +678,7 @@ class SpectraPanel(QtWidgets.QWidget):
         for it in [i for i in page.plot.listDataItems() if i.name() == "messung"]:
             page.plot.removeItem(it)
         up = np.argsort(ppm)
-        curve = SpectrumCurve(ppm[up], y[up] / top, pen=pg.mkPen(_MEASURED, width=1), name="messung")
-        page.plot.addItem(curve)
-        curve.setClipToView(True)
+        page.plot.plot(ppm[up], y[up] / top, pen=pg.mkPen(_MEASURED, width=1), name="messung")
         peaks = spectra.pick_peaks(ppm, y, **_PEAK[nucleus])
         if nucleus == "13C":
             self._peaks = peaks

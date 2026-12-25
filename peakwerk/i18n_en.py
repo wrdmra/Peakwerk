@@ -1064,6 +1064,7 @@ EN.update({
     'Ohne CAS-Nummer nicht möglich (Molekül über CAS laden).': 'Not possible without a CAS number (load the molecule via CAS).',
     'Kein Netz und kein gespeicherter Stand:': 'No network and no stored copy:',
     'NIST WebBook wird abgefragt …': 'Querying NIST WebBook …',
+    'Struktur wird geladen …': 'Loading structure …',
     'MassBank wird durchsucht …': 'Searching MassBank …',
     'Quelle: NIST WebBook': 'Source: NIST WebBook',
     'NIST WebBook geladen (Einzelabruf, nicht weitergeben).': 'NIST WebBook loaded (single retrieval, do not redistribute).',
