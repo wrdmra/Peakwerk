@@ -43,7 +43,7 @@ class DatenExportMixin:
         if name in self._XY_EXPORT:
             if getattr(v, "path", None) is None:
                 return None
-            if name == "IrView":  # shortcut: IR-View hat keine x/y-Attribute; _load() liefert normierte Absorbanz, nachrüsten wenn view.py frei ist
+            if name == "IrView":  # shortcut: IR-View hat keine x/y-Attribute; _load() liefert normierte Absorbanz, keine Messwerte – bei Bedarf Rohwerte in IrView halten
                 d = v._load()
                 if d is None:
                     return None
