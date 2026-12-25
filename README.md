@@ -1051,8 +1051,9 @@ ablegen (`.cif`, `.res` und `.ins` landen immer hier).
 - Im Probenbericht als eigene Seite mit Strukturbild.
 - **Berechnetes Pulverdiagramm** („Als PXRD-Referenz verwenden“ oder CIF/.res im PXRD-Reiter als Referenz laden):
   alle hkl bis zum Messbereich, Strukturfaktor über alle symmetrieäquivalenten Lagen (Auslöschungen ergeben sich
-  daraus), Lorentz-Polarisation, Flächenhäufigkeit; wird beim Wechsel der Anode neu berechnet. Lagen exakt,
-  Intensitäten genähert (Formfaktor ohne Tabelle; NaCl: 111/200/220/222 = 10/100/57/14 statt 13/100/55/15).
+  daraus), Lorentz-Polarisation, Flächenhäufigkeit; wird beim Wechsel der Anode neu berechnet. Formfaktor nach
+  Cromer-Mann mit anomaler Dispersion f′/f″ für die gewählte Wellenlänge (Cromer-Liberman). Lagen exakt, Intensitäten
+  genähert (ohne Absorption und Textur; NaCl: 111/200/220/222 = 9/100/60/18, ICDD 05-0628: 13/100/55/15).
 
 ## Drehwert
 
