@@ -15,7 +15,7 @@ from pathlib import Path
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from . import session
+from . import session, vorlagen_view
 from .i18n import tr
 from .undo import UndoStack
 
@@ -42,6 +42,7 @@ class Recorder:
     def __init__(self, stack: UndoStack, get, put, sources=lambda sig: None, weight=lambda old, new: 0,
                  after=lambda: None) -> None:
         self.stack, self._get, self._put, self._sources, self.after_step_all = stack, get, put, sources, after
+        self.changed = None  # (vorher, nachher) nach dem Laden einer anderen Messung (Vorlagen)
         self._weight = weight  # Bytes, die ein Schritt über den Zustandstext hinaus festhält
         stack.recorder = self
         stack.clear()
@@ -79,6 +80,8 @@ class Recorder:
         if before[1] != new[1]:  # neue Messung: nur dieser Stapel
             self.stack.clear()
             self._origin = (None, 0.0)
+            if self.changed:
+                self.changed(before, new)
             return
         old, at = self._origin
         now = time.monotonic()
@@ -282,6 +285,7 @@ class History(QtCore.QObject):
             view.undo_stack = stack
             parts = _nmr(window, view) if i == 0 else _view(window, i, view)
             self.recorders[str(i)] = Recorder(stack, *parts, after=self.rebase)
+            self.recorders[str(i)].changed = lambda a, b, i=i: vorlagen_view.neue_datei(window, i, a, b)
             for s in view.findChildren(QtGui.QShortcut):  # Strg+Z kommt jetzt vom Menü des Fensters
                 if s.key().toString() in ("Ctrl+Z", "Ctrl+Y", "Ctrl+Shift+Z"):
                     s.setEnabled(False)
