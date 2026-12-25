@@ -94,6 +94,9 @@ JCAMP_PERSONAL = ("TITLE", "OWNER", "ORIGIN", "SAMPLEDESCRIPTION", "NAMES", "SOU
                   "$USERA2", "$USERA3", "$USERA4", "$USERA5", "$OPERATOR")
 AUDIT = re.compile(r"(\(\s*\d+\s*,\s*<[^>]*>\s*,\s*<)([^>]*)(>\s*,\s*<)([^>]*)(>)")
 
+USERID = re.compile(r"(\buser ?(?:id|name)?\s*[:=]\s*<?)([^\s<>,;:=]+)", re.I)  # „ICON-NMR User ID: …“ im Protokoll, mitten in der Zeile
+HOME = re.compile(r"[\\/](?:home|Users|data)[\\/]([^\\/\s<>]+)|([^\\/\s<>]+)[\\/]nmr(?=[\\/\s>]|$)", re.I)  # Benutzer im Pfad
+
 
 def _jcamp_key(line: str) -> str:
     return line[2:].split("=", 1)[0].replace(" ", "").replace("_", "").upper()
@@ -102,6 +105,9 @@ def _jcamp_key(line: str) -> str:
 def harvest(plan: Plan, text: str) -> None:
     """Namen, die erst im Dateiinhalt stehen: Besitzer, Rechnername, Bediener, Titel."""
     for line in text.splitlines():
+        for name in [m[2] for m in USERID.finditer(line)] + [m[1] or m[2] for m in HOME.finditer(line)]:
+            if _usable(name):
+                add_needle(plan, name)
         if line.startswith("##OWNER="):
             add_needle(plan, line[8:])
         elif line.startswith("$$"):
@@ -122,7 +128,7 @@ def clean_text(text: str, name: str, probe: str, find, needles: dict[str, str]) 
 
     def scrub(part: str) -> str:
         part = find.sub(lambda m: lower.get(m[0].lower(), "entfernt"), part) if find else part
-        return MAIL.sub("entfernt", PATHS.sub("entfernt", part))
+        return MAIL.sub("entfernt", PATHS.sub("entfernt", USERID.sub(r"\1entfernt", part)))
 
     if name.lower() == "title":  # Bruker-Titel: freier Text, vollständig ersetzen
         return probe + "\n" if text.strip() else text
