@@ -5182,6 +5182,9 @@ EN.update({
     'Signal A': 'Signal A',
     'SER': 'SER',
     'Kreuzpeak ohne Nähe': 'cross peak without proximity',
+    'Nähe bestätigt': 'proximity confirmed', 'Nähe bestätigt, Abstand weicht ab': 'proximity confirmed, distance differs',
+    '{0:.2f} ppm: H-Zahl {1}, aber {2} H-Atome eingetragen – Abstände stimmen dann nicht.':
+        '{0:.2f} ppm: {1} H, but {2} H atoms entered – distances will be wrong.',
     'Atom {0} gibt es in der Struktur nicht.': 'Atom {0} does not exist in the structure.',
     'Deutung': 'Interpretation',
     'H-Zahl': 'H count',

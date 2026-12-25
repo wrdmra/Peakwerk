@@ -122,7 +122,9 @@ def test_zuordnung_und_strukturvergleich(tmp_path):
     noe.compare([found, missing], signals, s)
     a, b = noe.atom_indices(s, "H1A H1B H1C"), noe.atom_indices(s, "H2A H2B")
     d = np.array([np.linalg.norm(s.xyz[i] - s.xyz[j]) for i in a for j in b])
-    assert found.d == pytest.approx(np.mean(d ** -6) ** (-1 / 6)) and found.verdict == "passt"
+    assert found.d == pytest.approx(np.mean(d ** -6) ** (-1 / 6)) and found.verdict == "Nähe bestätigt"
+    noe.distances([found], signals, noe.Pair(0, 1, -5.0 * (4 / found.d) ** 6, 1, 0, 0, True, -1), found.d)
+    assert found.r == pytest.approx(4) and found.verdict == "Nähe bestätigt, Abstand weicht ab"
     assert "geminal/vicinal: COSY-Anteil möglich" in found.notes
     assert "kein Widerspruch" in missing.verdict
     with pytest.raises(ValueError):
