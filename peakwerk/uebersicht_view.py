@@ -221,6 +221,8 @@ class OverviewPage(W.QWidget):
         top.addWidget(ui.button("Excel …", self.export))
         top.addWidget(ui.button("Word-Bericht …", self.report,
                                 "Ausgewählte Proben mit Kennwerten, Abbildungen und Herkunft als Word-Dokument"))
+        top.addWidget(ui.button("Datenpaket …", self.package,
+                                "Rohdaten, Kurven, Struktur und Kennwerte für ein Datenarchiv; nichts wird hochgeladen"))
         lay.addLayout(top)
         own = W.QHBoxLayout()
         for text, slot, tip in (
@@ -585,6 +587,11 @@ class OverviewPage(W.QWidget):
         box = self.report_dialog()
         box.exec()
         box.deleteLater()
+
+    def package(self):
+        from . import datenpaket_view
+
+        return datenpaket_view.open_dialog(self.dialog.window, self.selected_probes())
 
     def export(self, _checked=False, path: str = "") -> None:
         head = [self.table.horizontalHeaderItem(c).text() for c in range(self.table.columnCount())]

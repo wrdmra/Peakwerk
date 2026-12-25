@@ -250,6 +250,7 @@ class MainWindow(QtWidgets.QMainWindow, ProjektMixin, ExportMixin, ProbeMixin, W
         m.addAction("Auswertung speichern", self.save, QtGui.QKeySequence.StandardKey.Save)
         m.addAction("Auswertung speichern unter …", self.save_as, QtGui.QKeySequence("Ctrl+Shift+S"))
         m.addAction("Projekt mit Messdaten kopieren …", self.export_project)
+        m.addAction("Datenpaket für ein Archiv …", self.data_package)
         m.addSeparator()
         be = m.addMenu("Bearbeiten")
         self.undo_action = be.addAction("Rückgängig", lambda: self.history.step(), QtGui.QKeySequence("Ctrl+Z"))
