@@ -269,6 +269,11 @@ Die Kopie enthält vollständige Bruker-Experimentordner samt Metadaten und weit
 Vor der Weitergabe den Inhalt prüfen. Die aktive Auswertung bleibt beim Kopieren geöffnet.
 Nach dem Hinzufügen externer Messungen für die Weitergabe eine neue Projektkopie erstellen.
 
+## Auswerten wie zuletzt (Menü → Bearbeiten)
+„Wie bei der vorigen Probe“ und „Vorlagen …“ (speichern, umbenennen, löschen, anwenden, Vorgabe für neue Dateien) übertragen
+nur Einstellungen und Bereiche, nie Ergebnisse, Namen, Einwaagen oder Konzentrationen; ein Rückgängig-Schritt, beim NMR auf alle
+markierten Spektren. Unpassendes wird gemeldet. Die Probenübersicht nutzt dieselben Vorlagen („Gespeicherte Vorlage …“).
+
 ## Rückgängig (Strg+Z, Wiederholen Strg+Y)
 Gilt in jedem Reiter sowie in Vergleich, Messreihe und Nanopartikel-Blatt, je Bereich eigene Schritte; das Menü „Bearbeiten“
 nennt den nächsten. In Textfeldern gehört Strg+Z dem Text. Laden leert die Schritte des Reiters; Dateien bleiben unberührt.
