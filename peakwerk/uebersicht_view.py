@@ -12,7 +12,7 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets as W
 
-from . import series, spalten, ui, uebersicht, vergleich, wiederholung
+from . import series, spalten, ui, uebersicht, vergleich, vorlagen_view, wiederholung
 from .i18n import tr, translated_items
 
 NAME = QtCore.Qt.ItemDataRole.UserRole
@@ -134,7 +134,8 @@ def open_measurement(window, ser: dict, sample: dict, method: str, what: str = "
     view = window.views[index]
     p = series.template_for(ser, sample)[method]
     if method == "nmr":
-        return _open_nmr(window, view, path, p)
+        with vorlagen_view.ohne_vorgabe(window, index):  # hier gilt die Vorlage der Reihe
+            return _open_nmr(window, view, path, p)
     window.history.commit()
     stack = window.history.stack(str(index))
     if view.path is not None and (stack.can_undo or stack.can_redo):
@@ -144,10 +145,10 @@ def open_measurement(window, ser: dict, sample: dict, method: str, what: str = "
                       "verloren, falls sie nicht in einer Auswertung gespeichert sind. Trotzdem öffnen?")):
             return False
     window._show(type(view))
-    apply_template(view, method, p, what)
-    view.open_path(path)
-    _after_open(view, method, p, what)
-    window.history.commit()
+    with vorlagen_view.ohne_vorgabe(window, index):
+        apply_template(view, method, p, what)
+        view.open_path(path)
+        _after_open(view, method, p, what)
     return True
 
 

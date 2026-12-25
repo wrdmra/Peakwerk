@@ -837,6 +837,8 @@ class IrView(QtWidgets.QWidget, BaselineMixin):
         if path:
             self.open_path(path, state.get("spectrum", ""))
             self.restore_baseline(state)
+            if not state.get("analysed") and self.res is not None:  # Rückgängig vor die Auswertung
+                self._clear_analysis()
             if self.path and state.get("analysed"):
                 self.analyse()
                 if self.res is not None and state.get("peaks") is not None:
