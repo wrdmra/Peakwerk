@@ -526,8 +526,9 @@ def powder(d: dict[str, str], lps: list[dict[str, list[str]]], wavelength: float
     """Berechnete Reflexe (2θ, d, I in % des stärksten, ein hkl) bis ``tt_max``: Strukturfaktor über alle
     symmetrieäquivalenten Lagen (Auslöschungen ergeben sich daraus), Lorentz-Polarisation, Flächenhäufigkeit durch
     Zusammenfassen gleicher d-Werte. Atomformfaktor: Cromer-Mann (International Tables Vol. C, Tab. 6.1.1.4, über
-    gemmi ``it92``). shortcut: nur isotrope Auslenkung (ohne Angabe U = 0,02 Å²), keine anomale Dispersion f′/f″,
-    keine Absorption und Textur – Lagen exakt, Intensitäten gut genähert; für Rietveld nachrüsten."""
+    gemmi ``it92``). Anomale Dispersion f′/f″ für ``wavelength`` nach Cromer-Liberman (gemmi). shortcut: nur isotrope
+    Auslenkung (ohne Angabe U = 0,02 Å²), keine Absorption und Textur, f′/f″ nur bis Z = 92 und dicht an Absorptionskanten
+    ungenau – Lagen exakt, Intensitäten gut genähert; für Rietveld nachrüsten."""
     a, b, c, al, be, ga = cell(d)
     if not (a and b and c):
         return []
@@ -558,7 +559,12 @@ def powder(d: dict[str, str], lps: list[dict[str, list[str]]], wavelength: float
     inv_d2 = np.einsum("ij,jk,ik->i", hkl, gs, hkl)
     hkl, inv_d2 = hkl[inv_d2 <= 1 / dmin ** 2], inv_d2[inv_d2 <= 1 / dmin ** 2]
     s2 = inv_d2 / 4  # (sin θ / λ)²
-    f = _f0(zs, s2) * occ[None, :] * np.exp(-8 * np.pi ** 2 * us[None, :] * s2[:, None])
+    import gemmi  # erst hier, wie in _f0
+
+    ev = 12398.42 / wavelength  # hc in eV·Å
+    anom = {z: complex(*gemmi.cromer_liberman(int(z), ev)) for z in np.unique(zs)}
+    # f″ macht F komplex; (hkl) und (-h-k-l) sind beide in der Liste, die Summe je d mittelt die Friedel-Paare
+    f = (_f0(zs, s2) + np.array([anom[z] for z in zs])) * occ[None, :] * np.exp(-8 * np.pi ** 2 * us[None, :] * s2[:, None])
     phase = np.exp(2j * np.pi * (hkl @ pos.T))
     inten = np.abs(np.sum(f * phase, axis=1)) ** 2
     dd = 1 / np.sqrt(inv_d2)

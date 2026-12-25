@@ -145,3 +145,24 @@ def test_rechtsklickmenue_entsteht_erst_beim_ersten_mal():
     menu = vb.getMenu(None)
     assert menu is vb.menu and vb.getMenu(None) is menu and vb.getContextMenus(None) == menu.actions()
     w.deleteLater()
+
+
+def test_punktwolke_wird_beim_zoomen_nicht_neu_gesetzt():
+    import pyqtgraph as pg
+
+    from peakwerk import plot as module  # noqa: F401  (greift in pyqtgraph ein)
+
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    w = pg.PlotWidget()
+    w.setLogMode(y=True)
+    item = w.plot(np.arange(3000.0), np.arange(1.0, 3001), pen=None, symbol="o")
+    w.show()
+    app.processEvents()
+    calls = []
+    item.scatter.setData = lambda *a, **k: calls.append(1)
+    w.setYRange(0, 2, padding=0)
+    w.setXRange(100, 200, padding=0)
+    app.processEvents()
+    assert not calls and len(item.scatter.data) == 3000
+    w.close()
+    w.deleteLater()

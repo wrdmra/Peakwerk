@@ -31,7 +31,7 @@ KALPHA2 = {1.540598: 1.544426, 1.788965: 1.792850, 0.709300: 0.713590, 1.936042:
 MIN_LINE = 2.0  # berechnete Linien unter 2 % der stärksten im Bereich zählen nicht
 STRONG = 10.0  # „starke“ Linien ab 10 %
 TEXTURE = 2.0  # zulässige Abweichung der Flächen vom Skalenfaktor
-CACHE_VERSION = 1
+CACHE_VERSION = 2
 
 
 def kalpha2(wavelength: float) -> float | None:
