@@ -62,3 +62,22 @@ Güte (20 % der Strukturen zurückgehalten, häufigste Klasse des Bereichs): 31P
 n=1693), 19F 0,72 (0,44; n=1192), 11B 0,65 (0,33; n=46, klein). Schlecht erkannt: Phosphinoxid, Phosphoramid,
 Phosphoniumsalz, Vinyl-/Aryl-F. 29Si weggelassen (zu wenige Werte).
 
+
+# ¹H-Netzkopf h1net.npz
+
+Eigene Gewichte (548 kB, float16), Bau: `tools/build_h1net.py` (nur numpy/scipy, RDKit zum Lesen; fester Zufallskeim).
+Gelernt aus den gemessenen ¹H-Spektren derselben nmrshiftdb2-Datei (Training 12 098 Moleküle); Eingabe sind die
+Atommerkmale des ¹³C-Netzes (siehe oben, shiftpred, MIT). Die Datei enthält keine Strukturen oder Spektren.
+Der BMRB-Prüfsatz ging nicht ins Training ein und wird nicht ausgeliefert.
+
+# Lizenz von nmrshiftdb2 (nachgelesen 25.12.2026)
+
+Quelle: https://nmrshiftdb.nmr.uni-koeln.de/nmrshiftdbhtml/nmrshiftdb2datalicense.txt, Titel „nmrshiftdb2 Database License“,
+nach eigener Angabe aus der ODbL abgeleitet, ergänzt um Abschnitt 4.5. Wortlaut von 4.5 (Anfang): „If you build a software
+which relies on the database, a derivative database or a produced work for its functionality, this software must be licensed
+under an Open Source Initiative-approved license.“ Weiter: „This includes, but is not restricted to, NMR prediction software
+using the database for the prediction.“ Abschnitt 4.3 verlangt bei öffentlicher Nutzung abgeleiteter Werke einen Hinweis;
+als Beispiel: „Contains information from nmrshiftdb2 (www.nmrshiftdb.org), which is made available here under the
+nmrshiftdb2 Database License.“ Weitere Pflichten (4.2, 4.4, 4.7) im Lizenztext. Ob und wie Peakwerk das erfüllt, ist vor
+einer Weitergabe vom Projektinhaber zu entscheiden; das Repo hat dafür noch keine LICENSE-Datei.
+Die älteren Angaben „open content license“ oben stammen von der Projektseite; maßgeblich ist dieser Text.
