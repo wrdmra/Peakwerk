@@ -20,19 +20,31 @@ FIELDS = {
     "uv": ("lo", "rel", "d", "gap_mode", "km", "tauc_range", "baseline_config", "calc", *_AXES),
     "chrom": ("t_from", "t_to", "min_pct", "snr", "t0", "width_method", "chiral", "method", "channel", "normalize",
               "offset", *_AXES),
-    "thermal": ("kind", "rate", "min_loss", "rel", "endo_up", "exo", *_AXES),
+    "thermal": ("min_loss", "rel", "endo_up", "exo", *_AXES),
     "xrd": ("anode", "min_rel", "instr", "k", "tol", "baseline_config", *_AXES),
     "pl": ("lo", "rel", "raman", "baseline_config", "calc", *_AXES),
-    "cv": ("rel", "ref", "ref_name", "offset", "convention", "area", "cycle", *_AXES),
+    "cv": ("rel", "offset", "convention", "area", "cycle", *_AXES),
     "decay": ("unit", "n", "model", "lo", "hi", *_AXES),
-    "epr": ("nu", "rel", "multiplet", *_AXES),
+    "epr": ("rel", "multiplet", *_AXES),
     "raman": ("laser", "base", "width", "lo", "rel", "baseline_config", "calc", *_AXES),
     "cd": ("unit", "d", "lo", "rel", "y_axis"),
     "cif": ("grow", "h", "labels", "minor", "bond_width", "cell", "hb", "poly", "style", "packing"),
     "dls": ("t", "eta", "n", "lam", "theta", "fit", "view", "basis", "cum", "err", "label"),
 }
 # shortcut: Verrechnung nur die Streuanpassung (Bereich); Abzug, Referenz und Innerfilter hängen an Probe und Datei
-_UNIT_BOUND = {"decay": ("unit", ("lo", "hi")), "cd": ("unit", ()), "thermal": ("kind", ())}
+# Nie übertragen: Größen, die je Messung neu sind (EPR-Frequenz, Heizrate, TGA/DSC-Art) oder aus den Daten der Probe
+# stammen können (CV-Referenzpotential). Die folgenden beschreiben die Messung: nennt die Datei sie, gewinnt die Datei,
+# sonst werden sie übertragen und das gemeldet. (Name, Einheit)
+MEASURE = {
+    "dls": {"t": ("Temperatur", "°C"), "eta": ("Viskosität", "mPa·s"), "n": ("Brechungsindex", ""),
+            "lam": ("Wellenlänge", "nm"), "theta": ("Streuwinkel", "°")},
+    "raman": {"laser": ("Laser", "nm")},
+    "xrd": {"anode": ("Anode", ""), "instr": ("Gerätebreite", "°")},
+    "decay": {"unit": ("Zeiteinheit", "")},
+    "cd": {"unit": ("Einheit", ""), "d": ("Schichtdicke", "cm")},
+    "uv": {"d": ("Schichtdicke", "cm")},
+    "cv": {"offset": ("Offset zum Vakuum", "eV"), "area": ("Elektrodenfläche", "cm²")},
+}
 
 
 def extract(method: str, state: dict) -> dict:
@@ -95,11 +107,17 @@ def _same_kind(a, b) -> bool:
 
 
 def merge(method: str, state: dict, settings: dict, extent: tuple[float, float] | None = None,
-          choices: dict | None = None) -> tuple[dict, list[str]]:
+          choices: dict | None = None, file: dict | None = None) -> tuple[dict, list[str]]:
     """``settings`` in eine Kopie von ``state`` übertragen. ``extent``: Datenbereich der Datei; ``choices``: je
-    Schlüssel die hier wählbaren Werte. Was nicht passt, bleibt wie es ist und wird gemeldet."""
+    Schlüssel die hier wählbaren Werte; ``file``: Messparameter, die diese Datei selbst nennt. Was nicht passt, bleibt
+    wie es ist und wird gemeldet; aus der Vorlage übernommene Messparameter stehen ebenfalls in den Meldungen."""
     new, problems, choices = copy.deepcopy(state), [], choices or {}
-    skip = set()
+    skip, file, measure = set(), file or {}, MEASURE.get(method, {})
+
+    def show(key, value):
+        unit = measure[key][1]
+        text = f"{value:g}" if isinstance(value, (int, float)) else str(value)
+        return f"{text} {unit}".strip()
 
     def drop(field, message, **values):
         skip.add(field)
@@ -113,12 +131,18 @@ def merge(method: str, state: dict, settings: dict, extent: tuple[float, float] 
             drop(key, "{key} = {value} gibt es bei dieser Datei nicht.", key=key, value=value)
         elif key not in ("calc", "tauc_range", "baseline_config", "lc", "channel") and not _same_kind(value, state.get(key)):
             drop(key, "{key}: Wert in der Vorlage ist unbrauchbar.", key=key)
-    if method in _UNIT_BOUND:
-        key, bound = _UNIT_BOUND[method]
-        if key in settings and key in state and settings[key] != state[key]:
-            drop(key, "{key}: Vorlage {a}, Datei {b}.", key=key, a=settings[key], b=state[key])
-            skip.update(bound)
-
+    for key, value in file.items():
+        if key not in measure or key not in settings:
+            continue
+        theirs = settings[key]
+        same = (abs(float(theirs) - value) < 1e-6 if isinstance(value, float) and _same_kind(theirs, value)
+                else theirs == value)
+        skip.add(key)  # die Datei gilt
+        if not same:
+            problems.append(tr("{name}: Datei {a}, Vorlage {b} – Datei behalten").format(
+                name=tr(measure[key][0]), a=show(key, value), b=show(key, theirs)))
+            if method == "decay":
+                skip.update(("lo", "hi"))  # Grenzen in einer anderen Einheit
     for key in FIELDS[method]:
         if key not in settings or key in skip:
             continue
@@ -167,6 +191,8 @@ def merge(method: str, state: dict, settings: dict, extent: tuple[float, float] 
                 elif part in value:
                     lc[part] = value[part]
             value = lc
+        if key in measure and value != state.get(key):
+            problems.append(tr("{name} aus Vorlage: {a}").format(name=tr(measure[key][0]), a=show(key, value)))
         new[key] = value
     if any(key in settings and key not in skip for key in _AXES):
         new["axes_by_user"] = True
@@ -271,13 +297,9 @@ def default(method: str) -> dict | None:
 
 def to_series(method: str, settings: dict, own: dict) -> dict:
     """Die Schlüssel der Vorlage, die auch die Vorlage der Messreihe ``own`` kennt."""
-    values = dict(settings)
+    values = {k: v for k, v in settings.items() if k not in MEASURE.get(method, {})}  # die Reihe behält ihre eigenen
     if method == "raman" and "base" in values:
         values["use_base"] = values.pop("base")
-    if method == "raman" and str(values.get("laser", "")).replace(".", "").isdigit():
-        values["laser"] = float(values["laser"])
-    if method == "thermal":
-        values.pop("kind", None)  # die Reihe erkennt TGA/DSC selbst
     if method == "nmr":
         values = {}  # shortcut: die Reihe rechnet 1H ohne Bereiche und Verarbeitung; nachrüsten mit series._nmr
     return {k: copy.deepcopy(v) for k, v in values.items() if k in own and _same_kind(v, own[k])}

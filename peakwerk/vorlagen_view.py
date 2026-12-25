@@ -56,6 +56,26 @@ def _choices(view, method: str) -> dict:
     return out
 
 
+def _file_values(view, method: str) -> dict:
+    """Messparameter, die die geöffnete Datei selbst nennt (mit denselben Lesern wie beim Öffnen)."""
+    if method == "raman":
+        from .raman import core
+
+        return {"laser": lam} if (lam := core.file_laser(view.path)) else {}
+    if method == "xrd":
+        from .xrd import core
+
+        info = core.read(view.path, core.ANODES[view.anode.currentText()], view.spectrum or None)[2]
+        return {"anode": info["anode"]} if info.get("anode") else {}
+    if method == "decay":
+        from .decay import core
+    elif method == "cd":
+        from .cd import core
+    else:
+        return {}
+    return {"unit": unit} if (unit := core.file_unit(view.path)) else {}
+
+
 # ------------------------------------------------------------------ Anwenden
 
 @contextlib.contextmanager
@@ -75,7 +95,14 @@ def _apply_view(window, index: int, settings: dict, text: str) -> list[str]:
     if not view.path:
         return [tr("In diesem Reiter ist keine Datei geöffnet.")]
     state = view.state()
-    new, problems = vorlagen.merge(method, state, settings, _extent(view, method), _choices(view, method))
+    # 2θ aus d bzw. Q ohne λ im Kopf: eine andere Anode müsste die Werte neu umrechnen, das geht nur von Hand
+    fixed = []
+    if method == "xrd" and view._lam_assumed and settings.get("anode") not in (None, state["anode"]):
+        settings = {k: v for k, v in settings.items() if k != "anode"}
+        fixed = [tr("Anode: 2θ wurde aus d bzw. Q berechnet, bitte von Hand wählen.")]
+    new, problems = vorlagen.merge(method, state, settings, _extent(view, method), _choices(view, method),
+                                   _file_values(view, method))
+    problems = fixed + problems
     if new == state:
         return problems
     res = None
@@ -260,7 +287,7 @@ _LABELS = {
     "min_loss": "Mindeststufe (%)", "endo_up": "Endotherm nach oben", "exo": "Exo-Richtung", "anode": "Anode",
     "min_rel": "Mindestintensität (%)", "instr": "Gerätebreite", "k": "Scherrer-K", "raman": "Raman-Hilfe",
     "ref": "Referenzpotential", "ref_name": "Referenz", "convention": "Konvention", "area": "Elektrodenfläche",
-    "cycle": "Zyklus", "unit": "Einheit", "n": "n", "model": "Modell", "nu": "Frequenz (GHz)",
+    "cycle": "Zyklus", "unit": "Einheit", "n": "n", "model": "Modell",
     "multiplet": "Multipletts", "laser": "Laser", "base": "Basislinie abziehen", "width": "Basislinienbreite",
     "grow": "Moleküle vervollständigen", "h": "H-Atome", "labels": "Beschriftung", "minor": "Nebenlagen",
     "bond_width": "Bindungsdicke", "cell": "Elementarzelle", "hb": "H-Brücken", "poly": "Polyeder",

@@ -5185,6 +5185,10 @@ EN.update({
     'Vorlage nicht angewendet: {e}': 'Template not applied: {e}',
     '{n}: Verarbeitung nicht übertragen: {e}': '{n}: processing not transferred: {e}',
     'keine FID': 'no FID',
+    '{name}: Datei {a}, Vorlage {b} – Datei behalten': '{name}: file {a}, template {b} – file kept',
+    '{name} aus Vorlage: {a}': '{name} taken from template: {a}',
+    'Anode: 2θ wurde aus d bzw. Q berechnet, bitte von Hand wählen.':
+        'Anode: 2θ was computed from d or Q, please choose it by hand.',
     'Noch keine gespeicherte Vorlage (Bearbeiten → Vorlagen …).': 'No saved template yet (Edit → Templates …).',
     'Vorlage übernommen: {a}.': 'Template taken over: {a}.',
     'In der Messreihe nicht verwendet: {b}.': 'Not used in the measurement series: {b}.',
@@ -5242,4 +5246,5 @@ EN.update({
     'Streuwinkel': 'Scattering angle',
     'Ansicht': 'View',
     'Fehlerbalken': 'Error bars',
+    'Offset zum Vakuum': 'Offset to vacuum',
 })
