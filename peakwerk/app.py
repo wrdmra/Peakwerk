@@ -269,6 +269,7 @@ class MainWindow(QtWidgets.QMainWindow, ProjektMixin, ExportMixin, ProbeMixin, W
         b.addAction("Probenbericht (alle Methoden) als PDF …", self.sample_report, QtGui.QKeySequence("Ctrl+Shift+P"))
         b.addAction("Charakterisierung für den Experimentalteil …", self.characterisation, QtGui.QKeySequence("Ctrl+K"))
         b.addAction("Publikation und Supporting Information …", self.publish_dialog, QtGui.QKeySequence("Ctrl+Shift+E"))
+        b.addAction("Text vor der Abgabe prüfen …", self.check_text)
         b.addSeparator()
         b.addAction("Berichtskopf …", self.reporthead_dialog)
         pr = m.addMenu("Probe")
@@ -616,6 +617,14 @@ class MainWindow(QtWidgets.QMainWindow, ProjektMixin, ExportMixin, ProbeMixin, W
             title += f" · {self.role(self.views[i])}"  # Vergleichsdaten oder unklar, nicht Teil der Probe
         self.page_title.setText(title)
         self.page_sub.setText(self._subtitles.get(i, ""))
+
+    def check_text(self) -> None:
+        from .textpruefung_view import TextCheckDialog
+        if getattr(self, "_textcheck", None) is None:  # bleibt offen, damit der eingefügte Text erhalten bleibt
+            nmr = self.views[0]
+            self._textcheck = TextCheckDialog(self, lambda: nmr.ds.spec if nmr.ds else None)
+        self._textcheck.show()
+        self._textcheck.raise_()
 
     def _show(self, cls):
         v = next(v for v in self.views if isinstance(v, cls))
