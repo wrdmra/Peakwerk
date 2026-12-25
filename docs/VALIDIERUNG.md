@@ -1142,3 +1142,25 @@ keine Abweichung; 138 davon nehmen den schnellen Weg.
 
 Das Laden über eine offene Auswertung bleibt über 2 s: Allein die 17 Reiter neu zu bauen und die alten abzubauen
 kostet etwa 2,2 s. Weiterverwendet werden sie nicht, weil ihr vollständiges Zurücksetzen nicht nachweisbar ist.
+
+## Z5 NMR bei mehreren Temperaturen (25.12.2026)
+
+Nur an künstlichen Reihen geprüft, **ungeprüft an echten Messungen** (keine frei lesbare Reihe mit k(T)-Tabelle genutzt).
+Modell: Bloch-McConnell, ungekoppelt (McConnell, J. Chem. Phys. 1958, 28, 430, DOI 10.1063/1.1744152).
+
+Simulation: ΔH‡ = 65 kJ/mol, ΔS‡ = −10 J/(mol·K), Δν = 60 Hz, W = 1,5 Hz, 8 Temperaturen von 253 bis 343 K, korreliertes
+Rauschen 0,5 % der Höhe, Temperaturunsicherheit 1 K angegeben; je Fall 13–20 Reihen (etwa 20 s). Anteil der Intervalle,
+die den wahren Wert enthalten (Soll 95 %):
+
+| Fall | k (±1,96 u) | ΔG‡(298 K) |
+|---|---|---|
+| gleiche Populationen, Basisbreite 1,5 ± 0,3 Hz | 83/84 | 14/14 |
+| p(A) = 0,7 | 117/120 | 17/17 |
+| Basisbreite falsch (1,9 ± 0,5 Hz) | 87/90 | 15/15 |
+| Basisbreite aus der Referenz | 117/120 | 20/20 |
+| T zufällig ±1 K | 77/78 | 13/13 |
+| alle T um +1 K verschoben | 77/78 | 13/13 |
+
+Ausgegebene Grenzen (k < bzw. k >) enthielten den wahren Wert in allen geprüften Fällen. Die ΔG‡-Intervalle sind eher zu
+weit (zufälliger und gemeinsamer Temperaturfehler werden beide angesetzt). Koaleszenz: bei k = π·Δν/√2 verschwindet die
+Einsattelung der Linienform (Test). Grenzen: nur zwei Lagen ohne Kopplung, Lorentzform, keine Phasenanpassung.
