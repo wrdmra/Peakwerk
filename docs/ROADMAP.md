@@ -141,4 +141,12 @@ Die Spektren lassen sich öffnen, die Kreuzpeaks aber nicht in Abstände überse
 
 ## Stand
 
-- [ ] Z1 · [ ] Z2 · [ ] Z3 · [ ] Z4 · [ ] Z5 · [ ] Z6 · [ ] Z7 · [ ] Z8
+- [x] Z1 · [x] Z2 · [x] Z3 (teilweise) · [x] Z4 · [x] Z5 · [x] Z6 · [x] Z7 · [ ] Z8 (teilweise)
+- Z2: eigener kleiner Netzkopf statt Fremdmodell; mittlerer Fehler an 519 unabhängigen Stoffen 0,243 → 0,190 ppm. Keine Wahl des
+  Lösungsmittels für ¹H, die Daten geben es nicht her.
+- Z3 offen: Auswertung über eine schon offene laden dauert weiter 3 bis 4 s. Reiter weiterzuverwenden wurde verworfen, weil Reste der
+  alten Auswertung stehen bleiben könnten.
+- Z5, Z6: nur an künstlichen Daten geprüft; eine echte Temperaturreihe und ein NOESY mit bekannter Struktur fehlen.
+- Z7: noch kein Paket bei einem Archiv eingereicht.
+- Z8 erledigt: anomale Dispersion im Pulverdiagramm, Zoomen bei Abklingkurven. Offen: Belege an echten Messungen, Zetapotenzial,
+  Gegenlesen der englischen Fachbegriffe.
