@@ -14,7 +14,7 @@ from pathlib import Path
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from . import __version__, characterisation, crosscheck, display, history, i18n, probe, series, session, style, tabelle
+from . import __version__, characterisation, crosscheck, display, history, i18n, probe, series, session, style, tabelle, vorlagen_view
 from . import ui
 from .migration import migrate_from_aprogram
 from .ui import row as ui_row
@@ -256,6 +256,9 @@ class MainWindow(QtWidgets.QMainWindow, ProjektMixin, ExportMixin, ProbeMixin, W
         self.redo_action = be.addAction("Wiederholen", lambda: self.history.step(redo=True))
         self.redo_action.setShortcuts([QtGui.QKeySequence("Ctrl+Y"), QtGui.QKeySequence("Ctrl+Shift+Z")])
         be.aboutToShow.connect(self._edit_menu)
+        be.addSeparator()
+        be.addAction("Wie bei der vorigen Probe", lambda: vorlagen_view.wie_vorige(self))
+        be.addAction("Vorlagen …", lambda: vorlagen_view.dialog(self))
         e = m.addMenu("Exportieren")
         e.addAction("Spektrum als Bild exportieren …", self.export_image, QtGui.QKeySequence("Ctrl+E"))
         e.addAction("1D-Spektrum als JCAMP-DX exportieren …", self.export_jcamp)
@@ -701,6 +704,13 @@ class MainWindow(QtWidgets.QMainWindow, ProjektMixin, ExportMixin, ProbeMixin, W
         ordner_view.toggle_watch(self, on)
 
     def open_path(self, p: Path, nmr: bool = False) -> bool:
+        self.history.commit()  # Stand vor dem Öffnen für „Wie bei der vorigen Probe“
+        try:
+            return self._open_file(p, nmr)
+        finally:
+            self.history.commit()  # neue Messung erkennen (Vorgabe anwenden)
+
+    def _open_file(self, p: Path, nmr: bool) -> bool:
         """False nur, wenn der Tabellen- oder Ordnerdialog abgebrochen wurde. ``nmr``: aus einem Ordner nur, aber alle
         NMR-Messungen öffnen, ohne Fundliste (Vorgabe, wenn der NMR-Reiter vorn ist)."""
         p = p.resolve()  # relativ (Kommandozeile) fänden Sitzung und Startseite die Daten später nicht wieder

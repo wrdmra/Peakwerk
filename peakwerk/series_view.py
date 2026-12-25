@@ -10,7 +10,7 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets as W
 
-from . import ordner, series, session, ui, uebersicht, wiederholung
+from . import ordner, series, session, ui, uebersicht, vorlagen, wiederholung
 from .marks import marked
 from .nmr.view import BLUE
 from .ordner_view import Job
@@ -27,6 +27,7 @@ class SeriesDialog(W.QDialog):
         top = W.QHBoxLayout()
         top.addWidget(ui.button("Ordner einlesen …", self.scan_dialog, primary=True))
         top.addWidget(ui.button("Vorlage aus den Reitern übernehmen", self.take_template))
+        top.addWidget(ui.button("Gespeicherte Vorlage …", self.saved_template))
         top.addStretch()
         self.run_button = ui.button("Reihe auswerten", self.run, primary=True)
         top.addWidget(self.run_button)
@@ -323,6 +324,29 @@ class SeriesDialog(W.QDialog):
         self.ser["template"] = {m: template_from(self.window, m) for m in VIEWS}
         self.output.setPlainText(tr("Vorlage aus den Reitern übernommen. Vor dem Auswerten mit „Vorschau“ an einer "
                                  "Probe prüfen. Geänderte Parameter werten die betroffenen Methoden neu aus."))
+        self.refresh()
+
+    def saved_template(self, _checked=False, choice: str | None = None):
+        """Eine unter „Vorlagen …“ gespeicherte Vorlage in die Vorlage der Reihe übernehmen (gleiche Ablage)."""
+        stored = vorlagen.load()["vorlagen"]
+        entries = {f"{tr(series.LABELS[m])}: {n}": (m, n) for m in series.METHODS
+                   for n in sorted(stored.get(m) or {}, key=str.lower)}
+        if not entries:
+            self.output.setPlainText(tr("Noch keine gespeicherte Vorlage (Bearbeiten → Vorlagen …)."))
+            return
+        if choice is None:
+            choice, ok = W.QInputDialog.getItem(self, tr("Vorlagen"), tr("Vorlage"), list(entries), 0, False)
+            if not ok:
+                return
+        method, name = entries[choice]
+        settings = stored[method][name]
+        own = self.ser["template"].setdefault(method, {})
+        taken = vorlagen.to_series(method, settings, own)
+        own.update(taken)
+        rest = [k for k in settings if k not in taken and not (k == "base" and "use_base" in taken)]
+        self.output.setPlainText(tr("Vorlage übernommen: {a}.").format(a=", ".join(taken) or "–")
+                                 + (" " + tr("In der Messreihe nicht verwendet: {b}.").format(b=", ".join(rest))
+                                    if rest else ""))
         self.refresh()
 
     def set_sample_amounts(self, _checked=False, values: tuple[float, float] | None = None):

@@ -127,6 +127,9 @@ class CorrectionMixin(BaselineMixin):
 
     def restore_calc(self, state: dict, blank: Path | None) -> None:
         calc = state.get("calc")  # fehlt in alten Sitzungen
+        if calc is None and "calc" in state and self.calc and len(self.x):  # Rückgängig: Rezept wieder weg
+            self.calc, self.blank = None, None
+            self.recompute()
         if not isinstance(calc, dict) or not len(self.x):
             return
         self.calc = copy.deepcopy(calc)
