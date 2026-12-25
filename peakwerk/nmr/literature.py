@@ -22,6 +22,8 @@ class LitSignal:
     found: bool = False
     found_ppm: float | None = None
     measured_n: float | None = None
+    span: tuple[int, int] = (0, 0)  # Stelle im gelesenen Text
+    note: str = ""  # Inhalt der Klammer
 
     @property
     def center(self) -> float:
@@ -36,34 +38,42 @@ class LitSignal:
 
 
 # Vorzeichen gehört zur Zahl (19F, 31P, TMS-Nähe); der Bindestrich eines Bereichs steht dahinter
-_ENTRY = re.compile(r"(?<![\d.])([−-]?\d{1,3}[.,]\d+)\s*(?:[–—−-]\s*([−-]?\d{1,3}[.,]\d+))?\s*(?:\(([^()]*)\))?")
-_KIND = re.compile(r"^(?:br\.?\s*)?(?:s|d|t|q|p|m|quint|sext|sept|hept|[dtq]{2,4})\b", re.I)
+_ENTRY = re.compile(r"(?<![\d.])([−-]?\d{1,3}[.,]\d+)\s*(?:[–—−-]\s*([−-]?\d{1,3}[.,]\d+))?\s*(?:\(((?:[^()]|\([^()]*\))*)\))?")
+_NUM = r"\d+(?:\.\d+)?(?![.\d]|\s*[HC]\b)"  # nicht die „2“ aus „J = 8,1, 2H“
+_J = re.compile(rf"J[^=()]{{0,12}}=\s*({_NUM}(?:\s*(?:,|/|and|und)\s*{_NUM})*)")
+_KIND = re.compile(r"^(?:(?:br|app(?:arent)?)\.?\s*)*(?:s|d|t|q|p|m|quint|sext|sept|hept|[dtq]{2,4})\b", re.I)
 
 
 def parse(text: str) -> list[LitSignal]:
     """Liest z. B. ``1H NMR (400 MHz, CDCl3) δ 7.21 (d, J = 8.1 Hz, 2H), 3.45–3.40 (m, 1H)``
     oder ``13C NMR δ 181.2, 140.9, 129.4 (2C)``."""
+    off = 0
     for mark in ("δ", "delta", "ppm:"):
         if mark in text:
-            text = text.split(mark, 1)[1]
+            off = text.index(mark) + len(mark)
+            text = text[off:]
             break
     out = []
     for m in _ENTRY.finditer(text):
         a, b = (float(g.replace(",", ".").replace("−", "-")) if g else None for g in m.group(1, 2))
         b = a if b is None else b
         inner = m.group(3) or ""
+        before = text[:m.start()]
+        if before.count("(") > before.count(")"):  # Zahl in einer Klammer, z. B. „d (2JPP = 19.4)“
+            continue
         if "MHz" in inner:
             continue
-        s = LitSignal(min(a, b), max(a, b))
+        if re.search(r"J[^=()]{0,12}=\s*\d+,\d", inner):  # Dezimalkomma
+            inner = re.sub(r"(?<=\d),(?=\d)", ".", inner)
+        s = LitSignal(min(a, b), max(a, b), span=(off + m.start(), off + m.end()), note=inner)
         parts = [p.strip() for p in inner.split(",")]
         if parts and _KIND.match(parts[0]):
             s.kind = parts[0]
-        nm = re.search(r"(\d+(?:\.\d+)?)\s*[HC]\b", inner)
+        nm = (re.search(r"(\d+(?:\.\d+)?)\s*[HC]\b", inner) or
+              re.search(r"(?<![\w.])(\d+)\s*[x×]\s*(?:Ar-?)?C", inner))
         if nm:
             s.n = float(nm.group(1))
-        if "J" in inner:
-            seg = re.sub(r"\d+(?:\.\d+)?\s*[HC]\b", "", inner.split("J", 1)[1]).split("Hz")[0]
-            s.js = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", seg)]
+        s.js = [float(x) for g in _J.findall(inner) for x in re.findall(r"\d+(?:\.\d+)?", g)]
         out.append(s)
     return out
 

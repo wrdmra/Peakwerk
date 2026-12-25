@@ -1142,3 +1142,61 @@ keine Abweichung; 138 davon nehmen den schnellen Weg.
 
 Das Laden über eine offene Auswertung bleibt über 2 s: Allein die 17 Reiter neu zu bauen und die alten abzubauen
 kostet etwa 2,2 s. Weiterverwendet werden sie nicht, weil ihr vollständiges Zurücksetzen nicht nachweisbar ist.
+
+## Z4 Text vor der Abgabe prüfen (25.12.2026)
+
+Volltexte mit CC-BY-Lizenz (Europe PMC, XML; nur im Speicher gelesen, keine Textstellen gespeichert). Gezählt sind
+Verbindungen mit erkannten Angaben und die Meldungen des Prüfers. Die Sätze 1–3 haben die Regeln mitgeprägt (Fehler im
+Erkennen wurden daran behoben) und sind deshalb keine unabhängige Probe; Satz 4 lief danach, mit nur einer späteren
+Korrektur („gefunden“ wird gegen den nachgerechneten Wert verglichen).
+
+| Satz | DOI | Verbindungen | Meldungen | davon „nicht prüfbar“ |
+|---|---|---|---|---|
+| 1 | 10.3390/molecules28237709, 10.3390/molecules28155831, 10.3390/molecules28041579 | 89 | 202 | 15 |
+| 2 | 10.3762/bjoc.18.143, 10.3762/bjoc.18.165, 10.3390/molecules26237179, 10.3390/molecules27010247 | 91 | 58 | 8 |
+| 3 | 10.3762/bjoc.18.153, 10.3762/bjoc.18.52, 10.3390/molecules26227023, 10.3390/molecules26226948 | 64 | 50 | 21 |
+| 4 (Gegenprobe) | 10.3390/molecules29245848, 10.3390/molecules29246048, 10.3762/bjoc.19.143, 10.3762/bjoc.19.122 | 77 | 75 | 21 |
+
+Satz 4, 54 Meldungen mit Aussage: 32 HRMS (berechnet bzw. gefunden; Rechnung aus den im Text stehenden Zahlen),
+11 H-Summe/fehlende H, 5 C-Zahl, 3 Reihenfolge, 3 J/Multiplett. Davon **unberechtigt 5 (≈ 9 %)**: 2× H-Summe, weil eine
+HRMS-Angabe der falschen Verbindung zugeordnet wurde; 3× „mehr C-Signale“ (als Hinweis), weil C–F-Dubletts als zwei Zahlen
+gelistet sind. Beurteilt anhand der Zahlen und Stichproben der Textstellen, nicht jede Meldung einzeln am Artikel.
+Bekannte Grenzen: Folgt einer Verbindung eine weitere, die nur eine HRMS-Angabe hat, kann die nächste HRMS falsch
+zugeordnet werden; ¹³C-Listen mit ausgeschriebenen C–F-Linien zählen zu hoch.
+
+## Z2 ¹H-Netzkopf (25. Dezember 2026)
+
+`nmr/h1net.py`: 3 gemittelte Köpfe (256/128, 548 kB, nur numpy) auf den Atommerkmalen des ¹³C-Netzes, Eingabe zusätzlich
+der Tabellenwert, Ausgabe dessen Korrektur; nur C–H, ein Wert je C. Training wiederholbar mit `tools/build_h1net.py`
+(NMRShiftDB2: 12 098 Moleküle Training, 1 693 Validierung, 3 465 Test, getrennt nach InChIKey-Block). Aufteilung, Varianten
+und Abnahmekriterium vor dem Training festgelegt; Wahl nur auf der Validierung (MAE 0,175 ppm), Test einmal.
+Äußerer Satz: BMRB Metabolomics (meist D₂O), 612 Einträge, davon 525 nicht in NMRShiftDB2, 519 nach der vorab festgelegten
+Fehlerregel (C–H außerhalb −1…12 ppm, ArH < 4,5 oder sp³ > 7,5 ppm). „heute“ = Inkremente + Schalentabelle.
+
+| Satz | C | MAE heute → neu (ppm) | Median | > 0,5 ppm | Deckung ±sd |
+|---|---|---|---|---|---|
+| innerer Test | 22 499 | 0,227 → **0,175** | 0,108 → 0,090 | 12,5 → **7,6 %** | 67 % |
+| BMRB | 6 184 | 0,243 → **0,190** | 0,127 → 0,093 | 13,9 → **9,1 %** | 64 % |
+| BMRB ohne Fehlerregel | 6 259 | 0,253 → 0,200 | 0,129 → 0,094 | 14,3 → 9,5 % | 64 % |
+
+Differenz neu − heute, 95 % (Bootstrap über Moleküle): innen MAE −0,055…−0,048 ppm, > 0,5 ppm −5,3…−4,4 Punkte; BMRB
+−0,060…−0,047 ppm und −5,6…−4,0 Punkte.
+
+| MAE (ppm) | innen heute → neu | BMRB heute → neu |
+|---|---|---|
+| Schale 1 | 0,61 → 0,41 | 0,55 → 0,35 |
+| Schale 2 | 0,39 → 0,28 | 0,42 → 0,28 |
+| Schale 3 | 0,25 → 0,19 | 0,31 → 0,24 |
+| Schale 4 | 0,14 → 0,12 | 0,17 → 0,15 |
+| sp³ | 0,21 → 0,18 | 0,23 → 0,20 |
+| sp²/sp | 0,34 → 0,25 | 0,38 → 0,26 |
+| aromatisch | 0,25 → 0,16 | 0,23 → 0,16 |
+
+**Grenzen:** Das ¹³C-Netz hat die Strukturen aus NMRShiftDB2 (auch die Teststrukturen, nur ¹³C-Werte) und NMRexp gesehen;
+wie viele BMRB-Stoffe in NMRexp stehen, ist ohne Schlüsselliste nicht feststellbar. Keine Lösungsmittelwahl (NMRShiftDB2
+meist ohne Angabe). Einzelne Lagen können schlechter werden: in den 69 publizierten CDCl₃-Lagen (`test_h_predict.py`,
+nicht unabhängig) sinkt der MAE 0,088 → 0,063 ppm, aber DMF N–CH₃ liegt bei 2,38 statt 2,96 ppm (Tabelle 2,57). Am Metall
+bleibt die Tabelle. OH/NH/SH unverändert.
+
+**Strukturprüfung wie R3:** richtige Struktur vorn 10/10 → 10/10, Paare 40/40 → 40/40. **Rechenzeit** (38 Schweratome):
+¹H-Vorhersage 5 → 11 ms, Vergleich von 4 Kandidaten 25 → 49 ms; Programmstart unverändert (Gewichte erst bei Bedarf).
