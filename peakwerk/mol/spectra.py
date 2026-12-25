@@ -58,7 +58,7 @@ def _mol(m) -> chem.Mol:
 
 
 def predict_1h(m, mhz: float = 400.0, exchange: bool = False) -> list[Signal]:
-    """¹H-Signale (δ absteigend) aus ``simulate.environments`` (δ aus Schalentabelle und Inkrementregeln, Multiplett 1. Ordnung bzw. Spinsystem)."""
+    """¹H-Signale (δ absteigend) aus ``simulate.environments`` (δ aus ``h1net``: Netz über Schalentabelle und Inkrementregeln; Multiplett 1. Ordnung bzw. Spinsystem)."""
     return [Signal(e.delta, e.n, e.label, e.text, e.atoms, [(x, e.n * w) for x, w in e.lines], e.sd, e.source)
             for e in simulate.environments(_mol(m), mhz, exchange)]
 

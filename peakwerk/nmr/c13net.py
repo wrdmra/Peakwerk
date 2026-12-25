@@ -82,7 +82,8 @@ def _weights() -> dict[str, np.ndarray]:
         return {k: f[k].astype(np.float32) for k in f.files}
 
 
-def _forward(x, edges, e, solvent) -> tuple[np.ndarray, np.ndarray]:
+def _layers():
+    """(w, linear, mlp) auf den geladenen Gewichten."""
     w = _weights()
 
     def linear(name, v):
@@ -92,6 +93,12 @@ def _forward(x, edges, e, solvent) -> tuple[np.ndarray, np.ndarray]:
         v = linear(name + ".0", v)
         return linear(f"{name}.{last}", v / (1 + np.exp(-np.clip(v, -80, 80))))  # SiLU
 
+    return w, linear, mlp
+
+
+def hidden(x, edges, e, solvent) -> np.ndarray:
+    """Letzter Atomzustand des Netzes (auch Eingabe des ¹H-Kopfs ``h1net``)."""
+    w, linear, mlp = _layers()
     h = linear("inp", np.hstack([x, np.repeat(solvent[None], len(x), 0)]))
     e, (src, dst) = linear("einp", e), edges
     for k in range(LAYERS):
@@ -100,6 +107,12 @@ def _forward(x, edges, e, solvent) -> tuple[np.ndarray, np.ndarray]:
         h = h + mlp(f"layers.{k}.upd", np.hstack([h, agg]))
         h = (h - h.mean(1, keepdims=True)) / np.sqrt(h.var(1, keepdims=True) + 1e-5)
         h = h * w[f"layers.{k}.norm.weight"] + w[f"layers.{k}.norm.bias"]
+    return h
+
+
+def _forward(x, edges, e, solvent) -> tuple[np.ndarray, np.ndarray]:
+    w, _, mlp = _layers()
+    h = hidden(x, edges, e, solvent)
     out = mlp("head", h, 3)
     return out[:, 0] * w["y_std"] + w["y_mean"], np.exp(np.clip(out[:, 1], -6, 4))
 
