@@ -207,6 +207,11 @@ enthält je Probe einen HTML-Bericht, `vergleich.csv` und `messdateien.csv`. Das
 Pfad, Größe, gekürzte SHA-256-Prüfsumme, Programmversion und Auswerteparameter. Die Dateien der Reihe
 gehen mit in die Projektkopie.
 
+**Datenpaket …** (auch Menü → Datei → Datenpaket für ein Archiv) schreibt je Probe Rohdaten, Kurven (CSV, JCAMP-DX),
+Struktur, Kennwerte, Einstellungen und SHA-256-Prüfsummen als ZIP oder Ordner; vorher lässt sich jede Datei abwählen.
+„Persönliches entfernen“ ändert nur die Kopien und sucht danach nach allen bekannten Zeichenketten (auch UTF-16).
+Unbekannte Namen findet das nicht: eigene Begriffe eintragen und die Liste prüfen. Peakwerk lädt nichts hoch.
+
 ## Weitere Werkzeuge im Menü
 
 **Rechner … (Strg+Umschalt+R):** Einheiten, Karplus, ESI-Addukte, Chromatographie-Kennzahlen,
@@ -517,6 +522,9 @@ oben und links, sonst die Maximalprojektion.
   und die COSY-Diagonale ausgelassen) → Tabelle (Doppelklick springt zum Peak), kopierbar.
   Mit **Volumenintegral** (wie TopSpin `int2d`): Summe über das Konturgebiet des Peaks über der Konturschwelle,
   relativ zum größten Peak – z. B. für NOESY-Abstände oder relative Mengen im HSQC.
+- **NOESY/ROESY auswerten** (¹H/¹H): Kreuzpeak-Volumina mit örtlicher Basislinie und Rauschunsicherheit, Mittel beider
+  Seiten der Diagonale, Deutung über das Vorzeichen, Abstände (etwa, nah/mittel/weit) über ein bekanntes Referenzpaar und
+  Vergleich mit den H-Abständen einer CIF. Ein fehlender Kreuzpeak gilt nicht als Widerspruch; als Tabelle/CSV.
 - **Bereichsintegrale:** Rechteck aufziehen (Zoom), „Sichtbaren Bereich integrieren“ – Summe aller Punkte im Rechteck,
   eingezeichnet und relativ zum ersten Bereich aufgelistet, in der Auswertung gespeichert.
 - **Probe zuordnen (1D + 2D):** kombiniert 1H, 13C, DEPT-135/90, HSQC, HMBC und COSY einer Probe: je Kohlenstoff

@@ -45,7 +45,10 @@ class Spectrum2D:
     @property
     def signed(self) -> bool:
         """Phasensensitiv mit Vorzeichen (z. B. editiertes HSQC: CH2 negativ)."""
-        return bool(self.data.min() < -0.2 * self.data.max())
+        if self.data.min() < -0.2 * self.data.max():
+            return True
+        # NOESY/ROESY: Kreuzpeaks sind klein gegen die Diagonale; phasenempfindlich, wenn das Rauschen beide Seiten hat
+        return self.kind in ("NOESY", "ROESY") and not self.from_ser and float(np.mean(self.data < 0)) > 0.05
 
     def noise(self) -> float:
         """Rauschen: Median der Standardabweichungen von 16×16 Blöcken (die meisten sind signalfrei)."""
