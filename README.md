@@ -207,6 +207,11 @@ enthält je Probe einen HTML-Bericht, `vergleich.csv` und `messdateien.csv`. Das
 Pfad, Größe, gekürzte SHA-256-Prüfsumme, Programmversion und Auswerteparameter. Die Dateien der Reihe
 gehen mit in die Projektkopie.
 
+**Datenpaket …** (auch Menü → Datei → Datenpaket für ein Archiv) schreibt je Probe Rohdaten, Kurven (CSV, JCAMP-DX),
+Struktur, Kennwerte, Einstellungen und SHA-256-Prüfsummen als ZIP oder Ordner; vorher lässt sich jede Datei abwählen.
+„Persönliches entfernen“ ändert nur die Kopien und sucht danach nach allen bekannten Zeichenketten (auch UTF-16).
+Unbekannte Namen findet das nicht: eigene Begriffe eintragen und die Liste prüfen. Peakwerk lädt nichts hoch.
+
 ## Weitere Werkzeuge im Menü
 
 **Rechner … (Strg+Umschalt+R):** Einheiten, Karplus, ESI-Addukte, Chromatographie-Kennzahlen,

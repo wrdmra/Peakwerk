@@ -28,7 +28,7 @@ BINARY_SUFFIXES = {".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".g
 GENERIC = uebersicht._GENERIC | set(
     "bruker topspin peakwerk signal time sample probe name operator user owner parameter parameters none unknown test "
     "data daten temp tmp users appdata local roaming documents dokumente desktop downloads onedrive programme title "
-    "root nmrsu nmr entfernt proton carbon chloroform cdcl3 dmso dmso-d6 d2o meod cd3od methanol acetone acetone-d6 thf c6d6 cd3cn "
+    "root nmrsu nmr labor entfernt proton carbon chloroform cdcl3 dmso dmso-d6 d2o meod cd3od methanol acetone acetone-d6 thf c6d6 cd3cn "
     "wavelength intensity absorbance temperature weight".split())
 COMPANIONS = (".dsc", ".dta", ".par", ".spc")  # EPR: Kopf und Daten in zwei Dateien
 JCAMP_UNITS = {"ir": ("INFRARED SPECTRUM", "1/CM", "ARBITRARY UNITS"),

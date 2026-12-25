@@ -220,3 +220,17 @@ multipliziert (an `tests/data` nachgerechnet: Wert/Faktor ganzzahlig an allen 29
 σ = √N·Faktor mit N = gezählte Impulse. `.ras`/`.rasx`: Keine Formatbeschreibung sagt, ob die dritte Spalte schon
 angewendet ist; der Faktor wird deshalb nur gemeldet. Quelle für `.xrdml` und `.brml` (Gegenprobe an echten Dateien):
 <https://github.com/yue-here/rietx/blob/main/tests/data/README.md>.
+
+## Datenpaket für Archive (Z7)
+
+Vorgaben (Stand Dezember 2026, nur gelesen, nichts hochgeladen):
+- nmrXiv: Probenordner mit Bruker-Experimentordnern (oder JCAMP-DX), Struktur als .mol/.sdf im Probenordner.
+  <https://docs.nmrxiv.org/submission-guides/data-model/project.html> (Seite zur Ordnerstruktur selbst nicht erreichbar).
+- Chemotion Repository: NMR als Bruker-ZIP oder JCAMP-DX; IR/Raman/XRD/UV/CV JCAMP-DX; MS mzML/JCAMP-DX; Molfile.
+  <https://knowledgebase.nfdi4chem.de/knowledge_base/docs/chemotion_repository/>
+- RADAR4Chem: alle Formate, Metadaten nach DataCite beim Hochladen, Registrierung nötig.
+  <https://knowledgebase.nfdi4chem.de/knowledge_base/docs/radar4chem/>
+
+Paket (ZIP oder Ordner): `README.txt`, `pruefsummen.sha256`, je Probe `<n>/` (Bruker unverändert), `<methode>/` (übrige
+Rohdateien), `kurven/` (CSV; JCAMP-DX für NMR, IR, Raman, UV, PXRD, MS), `struktur.mol`/`.smi`, `kennwerte.csv`,
+`einstellungen.json`. Nicht geprüft: Annahme durch die Archive selbst.
