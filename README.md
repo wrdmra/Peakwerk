@@ -507,6 +507,9 @@ oben und links, sonst die Maximalprojektion.
   und die COSY-Diagonale ausgelassen) → Tabelle (Doppelklick springt zum Peak), kopierbar.
   Mit **Volumenintegral** (wie TopSpin `int2d`): Summe über das Konturgebiet des Peaks über der Konturschwelle,
   relativ zum größten Peak – z. B. für NOESY-Abstände oder relative Mengen im HSQC.
+- **NOESY/ROESY auswerten** (¹H/¹H): Kreuzpeak-Volumina mit örtlicher Basislinie und Rauschunsicherheit, Mittel beider
+  Seiten der Diagonale, Deutung über das Vorzeichen, Abstände (etwa, nah/mittel/weit) über ein bekanntes Referenzpaar und
+  Vergleich mit den H-Abständen einer CIF. Ein fehlender Kreuzpeak gilt nicht als Widerspruch; als Tabelle/CSV.
 - **Bereichsintegrale:** Rechteck aufziehen (Zoom), „Sichtbaren Bereich integrieren“ – Summe aller Punkte im Rechteck,
   eingezeichnet und relativ zum ersten Bereich aufgelistet, in der Auswertung gespeichert.
 - **Probe zuordnen (1D + 2D):** kombiniert 1H, 13C, DEPT-135/90, HSQC, HMBC und COSY einer Probe: je Kohlenstoff
