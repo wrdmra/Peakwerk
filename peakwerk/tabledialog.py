@@ -319,6 +319,13 @@ def reaction_dialog(parent=None) -> QtWidgets.QDialog:
     return ReactionDialog(parent)
 
 
+# ------------------------------------------------------------------ NMR bei mehreren Temperaturen
+def vt_dialog(parent=None) -> QtWidgets.QDialog:
+    from .nmr.vt_view import VtDialog
+
+    return VtDialog(parent)
+
+
 # ------------------------------------------------------------------ Titration
 def titration_dialog(parent=None) -> QtWidgets.QDialog:
     from .titration_view import TitrationDialog
