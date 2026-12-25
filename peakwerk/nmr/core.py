@@ -1057,7 +1057,8 @@ def simulate(spec: Spectrum, mults: list[Multiplet], fwhm_hz: float | list[float
     """Spektrum 1. Ordnung (Lorentzlinien) aus den Multipletts auf der ppm-Achse von spec, wie die Simulation
     aus der Multiplett-Tabelle. Fläche je Multiplett = H-Zahl × Integral pro H (sonst sein gemessenes Integral),
     in derselben Einheit wie integrate(); so fallen falsche H-Zahlen und Kopplungen als Abweichung auf.
-    shortcut: nur 1. Ordnung (Δν ≫ J); Dacheffekte/AB-Systeme bräuchten eine Spin-Hamilton-Simulation."""
+    shortcut: nur 1. Ordnung (Δν ≫ J), ohne Dacheffekte/AB-Systeme; ``spinsys`` rechnet höhere Ordnung, braucht aber
+    die Struktur – hier erst einbauen, wenn die Überlagerung aus der Multiplett-Tabelle das zeigen soll."""
     with_h = [m for m in mults if m.nh]
     unit = sum(m.integral for m in with_h) / sum(m.nh for m in with_h) if with_h else None
     hz = spec.ppm * spec.mhz
