@@ -37,9 +37,9 @@ RDLogger.DisableLog("rdApp.*")
 OUT = Path(__file__).resolve().parents[1] / "peakwerk" / "nmr" / "data" / "hose1h.json.gz"
 
 
-def records(path):
+def records(path, key=lambda m, fields: fields.get("INChI key", "")[:14]):
     """(Mol, {Atom: [δ…]}, InChIKey, {Atom: Lösungsmittel-Text}) je Molekül mit gemessenem 1H-Spektrum."""
-    for m in Chem.ForwardSDMolSupplier(gzip.open(path), removeHs=False):
+    for m in Chem.ForwardSDMolSupplier(gzip.open(path) if str(path).endswith(".gz") else open(path, "rb"), removeHs=False):
         if m is None:
             continue
         fields = {k: m.GetProp(k) for k in m.GetPropNames()}
@@ -62,7 +62,7 @@ def records(path):
             continue
         sig = {i: v for i, v in sig.items() if mol.atoms[i].el == "C" and mol.atoms[i].h + mol.atoms[i].d}
         if sig:
-            yield mol, sig, fields.get("INChI key", "")[:14], sol
+            yield mol, sig, key(m, fields), sol
 
 
 def build(recs, min_n):

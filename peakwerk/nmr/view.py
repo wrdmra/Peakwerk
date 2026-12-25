@@ -167,6 +167,7 @@ class NmrView(QtWidgets.QWidget, SeitenMixin, TabellenMixin, ProzessMixin, Auswe
 
         self.panel2d = Nmr2DPanel()
         self.panel2d.reprocessed = self._replace
+        self.panel2d.assignment = self._assignment
         self.center = QtWidgets.QStackedWidget()
         self.center.addWidget(vsplit)
         self.center.addWidget(self.panel2d.center)
@@ -377,6 +378,15 @@ class NmrView(QtWidgets.QWidget, SeitenMixin, TabellenMixin, ProzessMixin, Auswe
                  and d.spec.nucleus == nucleus and not d.spec.pulprog.lower().startswith(("dept", "jmod", "apt"))]
         cands.sort(key=lambda s: not s.pulprog.lower().startswith("zg"))
         return (cands[0].ppm, np.clip(cands[0].real, 0, None)) if cands else None
+
+    def _assignment(self, ds) -> tuple[str, list]:
+        """1H-Zuordnung derselben Probe (SMILES, gefundene Zeilen) für die NOESY-Auswertung."""
+        for d in self.sets:
+            if isinstance(d, Dataset) and d.spec.path.parent == ds.spec.path.parent and d.spec.nucleus == "1H":
+                res = self._struct_result(d, later=False)[0]
+                if res:
+                    return self.smiles.text().strip(), [r for r in res.rows if r.ppm is not None]
+        return "", []
 
     def _difference(self) -> None:
         others = [self.sets[i.row()] for i in self.list.selectedIndexes()]

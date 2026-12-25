@@ -176,6 +176,13 @@ class Nmr2DPanel:
         row.addWidget(copy)
         row.addWidget(clear)
         v.addLayout(row)
+        self.noesy = QtWidgets.QPushButton(tr("NOESY/ROESY auswerten …"))
+        self.noesy.setToolTip(tr("Kreuzpeak-Volumina, Abstände über ein Referenzpaar, Vergleich mit der Kristallstruktur"))
+        self.noesy.clicked.connect(self._noesy)
+        v.addWidget(self.noesy)
+        self.noe_marks = pg.ScatterPlotItem(symbol="s", size=20, pen=pg.mkPen("#d68910", width=2.5), brush=None)
+        self.main.addItem(self.noe_marks, ignoreBounds=True)
+        self.assignment = lambda ds: ("", [])  # wird von der NMR-Ansicht gesetzt: (SMILES, 1H-Zuordnungszeilen)
         rrow = QtWidgets.QHBoxLayout()
         integ = QtWidgets.QPushButton("Sichtbaren Bereich integrieren")
         integ.setToolTip(tr("Rechteck aufziehen (Zoom), dann integrieren: Summe aller Punkte, wie TopSpin int2d"))
@@ -207,6 +214,8 @@ class Nmr2DPanel:
         self.proj = (top, left)
         s = ds.spec
         self.sym.setEnabled(s.nuc1 == s.nuc2 and not s.sym)
+        self.noesy.setEnabled(s.nuc1 == s.nuc2 == "1H")
+        self.highlight([])
         self.info.setText(tr(f"<b>{ui.breakable(s.path.parent.name + " / " + s.path.name)}</b> – {s.kind}<br>"
                           f"F2 {s.nuc2}, F1 {s.nuc1}, {s.mhz2:.0f} MHz, {s.solvent or '?'}, {s.pulprog}<br>"
                           f"{tr('Quelle')}: {tr('aus SER (Betrag)') if s.from_ser else 'pdata/1 (TopSpin)'}"
@@ -345,6 +354,22 @@ class Nmr2DPanel:
         restore(after)
         self.undo_stack.push(lambda: restore(after), lambda: restore(before),
                              {"peaks": "Kreuzsignale", "regions": "2D-Integrale"}.get(field, field))
+
+    def _noesy(self) -> None:
+        if not self.ds:
+            return
+        from .noe_view import NoesyDialog
+
+        QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.CursorShape.WaitCursor)
+        try:
+            self._noe_dialog = NoesyDialog(self, self.side.window())
+        finally:
+            QtWidgets.QApplication.restoreOverrideCursor()
+        self._noe_dialog.show()
+
+    def highlight(self, points: list[tuple[float, float]]) -> None:
+        """Kreuzpeaks (F2, F1) mit einem Rahmen markieren; leere Liste entfernt die Rahmen."""
+        self.noe_marks.setData([x for x, _ in points], [y for _, y in points])
 
     def _goto(self, row: int, _col: int) -> None:
         p = self.ds.peaks[row]
