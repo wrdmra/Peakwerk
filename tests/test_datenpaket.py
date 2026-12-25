@@ -16,7 +16,7 @@ from peakwerk import datenpaket, series
 DATA = Path(__file__).parent / "data"
 # erfundene Angaben; jede muss aus den Kopien verschwinden
 SECRETS = ["KL-77-geheim", "Testmann", "mtestmann", "geheimrechner", "AK Beispielhausen", "streng vertraulich",
-           "XJ-4711"]
+           "XJ-4711", "kuerzel7"]
 
 
 def _tree(folder: Path) -> dict[str, str]:
@@ -37,7 +37,8 @@ def project(tmp_path):
     (exp / "pdata" / "1" / "title").write_text("KL-77-geheim streng vertraulich\nXJ-4711\n")
     (exp / "audita.txt").write_text("##TITLE= Audit trail, TopSpin\n##AUDIT TRAIL=  $$ (NUMBER, WHEN, WHO, WHERE)\n"
                                     "(   1,<2003-02-17 11:27:11>,<mtestmann>,<geheimrechner>,<go4>,<TopSpin>)\n"
-                                    "##END=\n")
+                                    "(   2,<2003-02-17 12:00:00>,<nmrsu>,<rechner>,<go4>,<TopSpin>,\n"
+                                    "      <ICON-NMR User ID: kuerzel7\n       data hash MD5: 64K>)\n##END=\n")
     (exp / "notiz.txt").write_bytes("Operator: Testmann\r\nProbe XJ-4711, KL-77-geheim\r\n".encode("utf-16"))
     (exp / "bild.png").write_bytes(b"\x89PNG\x00" + "Testmann".encode("utf-16-le"))
     ir = source / "KL-77-geheim" / "KL-77-geheim ir.jdx"
