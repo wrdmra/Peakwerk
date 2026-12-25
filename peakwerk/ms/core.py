@@ -729,8 +729,10 @@ def read_spectrum(path: Path, name: str | None = None) -> tuple[np.ndarray, np.n
         return read_jcamp_ms(path, name)
     if suffix.endswith(".cdf"):
         return read_aia_ms(path)
+    text = tabelle.read_text(path)
+    b = tabelle.block(text)
     rows = []
-    for line in tabelle.read_text(path).splitlines():
+    for line in text.splitlines() if b is None else b.head:
         cells = _cells(line)
         try:
             row = float(cells[0]), float(cells[1])
@@ -738,9 +740,12 @@ def read_spectrum(path: Path, name: str | None = None) -> tuple[np.ndarray, np.n
             continue
         if math.isfinite(row[0]) and math.isfinite(row[1]):  # „nan“/„inf“-Zellen der Geräteexporte überspringen
             rows.append(row)
-    if len(rows) < 2:
+    a = np.array(rows, dtype=float).reshape(-1, 2)
+    if b is not None:
+        a = np.concatenate([a, b.a[:, :2]])
+    if len(a) < 2:
         raise ValueError(f"Keine zwei Zahlenspalten in {path}")
-    a = np.array(sorted(rows))
+    a = a[np.lexsort((a[:, 1], a[:, 0]))]  # wie sorted(): erst x, dann y
     return a[:, 0], a[:, 1]
 
 

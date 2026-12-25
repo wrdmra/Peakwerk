@@ -112,7 +112,9 @@ def load(path: Path) -> tuple[np.ndarray, np.ndarray]:
         text = Path(path).read_bytes().decode("cp1252", errors="replace").lstrip("\ufeff")
         return (_gamry if h.startswith("EXPLAIN") else _mpt)(text, Path(path).name)
     e_col, i_col, mv, header, rows = 0, 1, False, False, []
-    for line in tabelle.read_text(path).splitlines():
+    text = tabelle.read_text(path)
+    b = tabelle.block(text)
+    for line in text.splitlines() if b is None else b.head:
         sep = "\t" if "\t" in line else ";" if ";" in line else "," if "," in line else None
         cells = [c.strip().strip('"') for c in line.split(sep)]
         if sep != ",":
@@ -133,9 +135,11 @@ def load(path: Path) -> tuple[np.ndarray, np.ndarray]:
         pair = vals if header else [vals[k] for k in (e_col, i_col) if k < len(vals)]
         if len(pair) == 2 and np.isfinite(pair).all():
             rows.append(tuple(pair))
-    if len(rows) < 10:
+    a = np.array(rows, dtype=float).reshape(-1, 2)
+    if b is not None and max(e_col, i_col) < b.a.shape[1]:
+        a = np.concatenate([a, b.a[:, [e_col, i_col]]])
+    if len(a) < 10:
         raise ValueError(f"Keine Potential- und Stromspalte in {path}")
-    a = np.array(rows)
     return (a[:, 0] / 1000 if mv else a[:, 0]), a[:, 1]
 
 

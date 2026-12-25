@@ -93,8 +93,10 @@ def _transmission(path: Path) -> bool:
         return False
     from ..ms.core import _cells
 
+    text = path.read_text(encoding="utf-8-sig", errors="replace")
+    b = tabelle.block(text)
     rows = []
-    for line in path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
+    for line in text.splitlines() if b is None else b.head:
         cells = [c for c in _cells(line) if c.strip()]
         try:
             rows.append([float(c) for c in cells] if len(cells) == 2 else [])
@@ -102,8 +104,13 @@ def _transmission(path: Path) -> bool:
             rows.append([])
         if len(rows) == 60 and not any(rows):  # langer Textkopf: anderes Format
             return False
-    a = np.array([r for r in rows if r])
-    if len(a) < 500 or len(a) < 0.9 * len(rows) or not np.isfinite(a).all():
+    a = np.array([r for r in rows if r], dtype=float).reshape(-1, 2)
+    total = len(rows)
+    if b is not None:
+        total += b.lines
+        if b.a.shape[1] == 2:
+            a = np.concatenate([a, b.a])
+    if len(a) < 500 or len(a) < 0.9 * total or not np.isfinite(a).all():
         return False
     x, y = a.T
     step = np.abs(np.diff(x))

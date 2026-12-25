@@ -16,7 +16,9 @@ from .. import tabelle
 
 def _time_unit(path: Path) -> str | None:
     """„s“ oder „min“ aus der ersten Spalte der Kopfzeilen („Time (s)“, „[min]“, „Zeit/sec“, „Retention Time min“)."""
-    for ln in reversed(tabelle.read_text(path).splitlines()):
+    text = tabelle.read_text(path)
+    b = tabelle.block(text)  # Zahlenzeilen des Blocks nennen keine Einheit
+    for ln in reversed(text.splitlines() if b is None else b.head):
         if re.match(r"^\s*[-+]?\.?\d", ln):
             continue  # Zahlenzeile
         cell = re.split(r"[\t;,]", ln)[0].strip().strip('"').lower()
@@ -67,14 +69,25 @@ def sniff(path: Path) -> bool:
         return False
 
 
-def _cells(path: Path) -> list[list[str]]:
+def _cells(lines) -> list[list[str]]:
     """Zeilen einer Tabelle, getrennt wie in ``ms.core.read_spectrum``."""
     out = []
-    for line in tabelle.read_text(path).splitlines():
+    for line in lines:
         sep = "\t" if "\t" in line else ";" if ";" in line else "," if "," in line else None
         cells = line.split(sep)
         out.append(cells if sep == "," else [c.replace(",", ".") for c in cells])
     return out
+
+
+def _table(path: Path) -> tuple[list[list[str]], np.ndarray | None]:
+    """(Zellen, Zahlenblock): bei reinen Zahlentabellen nur die Kopfzeilen als Zellen, sonst alle Zeilen und None."""
+    text = tabelle.read_text(path)
+    b = tabelle.block(text)
+    if b is not None:
+        head = _cells(b.head)
+        if all(_number(c, 0) is None for c in head):  # sonst Zahlen auch oberhalb: Zeile für Zeile
+            return head, b.a
+    return _cells(text.splitlines()), None
 
 
 def _number(cells: list[str], j: int) -> float | None:
@@ -113,13 +126,14 @@ def channels(path: Path) -> list[tuple[int, str]]:
         return [(j, f"Kanal {j}") for j in range(1, n + 1)] if n > 1 else []
     if Path(path).suffix.lower() in (".mzxml", ".mzml", ".gz", ".mgf", ".jdx", ".dx", ".jcamp"):
         return []
-    rows = _cells(path)
+    rows, a = _table(path)
     data = [c for c in rows if _number(c, 0) is not None]
-    width = max(map(len, data), default=0)
+    width = max(map(len, data), default=0) if a is None else a.shape[1]
     times = _time_columns(rows)
     # bei Paaren sind die Kanäle verschieden lang: zwei Zahlen genügen
     need = 1 if len(times) > 1 else len(data) / 2
-    cols = [j for j in range(1, width) if j not in times and sum(_number(c, j) is not None for c in data) > need]
+    cols = [j for j in range(1, width)
+            if j not in times and (a is not None or sum(_number(c, j) is not None for c in data) > need)]
     if len(cols) < 2:
         return []
     head = next((c for c in reversed(rows) if _number(c, 0) is None and len(c) > cols[-1]), None)
@@ -127,12 +141,16 @@ def channels(path: Path) -> list[tuple[int, str]]:
 
 
 def _read_column(path: Path, column: int) -> tuple[np.ndarray, np.ndarray]:
-    cells = _cells(path)
+    cells, block = _table(path)
     j = max(k for k in _time_columns(cells) if k < column) if column > 0 else 0
-    rows = [(t, y) for c in cells if (t := _number(c, j)) is not None and (y := _number(c, column)) is not None]
-    if len(rows) < 2:
+    if block is not None and 0 <= column < block.shape[1]:
+        a = block[:, [j, column]]
+    else:
+        rows = [(t, y) for c in cells if (t := _number(c, j)) is not None and (y := _number(c, column)) is not None]
+        a = np.array(rows, dtype=float).reshape(-1, 2)
+    if len(a) < 2:
         raise ValueError(f"{Path(path).name}: Spalte {column + 1} nicht vorhanden")
-    a = np.array(sorted(rows))
+    a = a[np.lexsort((a[:, 1], a[:, 0]))]
     return a[:, 0], a[:, 1]
 
 
@@ -256,7 +274,7 @@ def signal_unit(path: Path, column: int = 1) -> str:
     shortcut: AIA/CDF-``detector_unit`` wird nicht gelesen, bei Bedarf in ``read_aia`` nachrüsten."""
     if Path(path).suffix.lower() == ".cdf":
         return ""
-    for cells in _cells(path):
+    for cells in _table(path)[0]:
         if _number(cells, 0) is None and len(cells) > column:
             m = re.search(r"(?<![a-zµμ])(mAU|µAU|AU|µV|μV|uV|mV|V|pA|nA|counts)(?![a-z])", cells[column], re.I)
             if m:
