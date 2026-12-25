@@ -46,6 +46,10 @@ def test_cod_laedt_und_oeffnet(monkeypatch, tmp_path):
     d.query.setText("sucrose")
     _search(d)
     d.apply()
+    for _ in range(250):  # läuft im Hintergrund
+        if opened:
+            break
+        QtTest.QTest.qWait(20)
     assert opened and opened[0].name == "2242624.cif" and opened[0].read_text(encoding="utf-8").startswith("data_")
 
 

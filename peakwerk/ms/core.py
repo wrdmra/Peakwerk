@@ -3,6 +3,7 @@ Massenspektrum (CSV) lesen und Peaks finden."""
 
 from __future__ import annotations
 
+import math
 import os
 import re
 from dataclasses import dataclass
@@ -735,7 +736,7 @@ def read_spectrum(path: Path, name: str | None = None) -> tuple[np.ndarray, np.n
             row = float(cells[0]), float(cells[1])
         except (ValueError, IndexError):
             continue
-        if np.isfinite(row).all():  # „nan“/„inf“-Zellen der Geräteexporte überspringen
+        if math.isfinite(row[0]) and math.isfinite(row[1]):  # „nan“/„inf“-Zellen der Geräteexporte überspringen
             rows.append(row)
     if len(rows) < 2:
         raise ValueError(f"Keine zwei Zahlenspalten in {path}")

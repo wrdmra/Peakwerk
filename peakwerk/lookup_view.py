@@ -71,14 +71,19 @@ class LookupDialog(QtWidgets.QDialog):
                     v.smiles.editingFinished.emit()
             self.status.setText(tr(f"SMILES {self.chosen.smiles} übernommen."))
         else:
-            try:
-                cif = lookup.fetch_cod_cif(self.chosen.code, self.fetch)
-            except (ConnectionError, LookupError, ValueError) as e:
-                self.status.setText(tr(f"Abruf nicht möglich: {e}"))
-                return
-            local = QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.StandardLocation.AppLocalDataLocation)
-            path = Path(local) / "cod" / f"{self.chosen.code}.cif"
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(cif, encoding="utf-8")
-            self.win.open_path(path)
-            self.status.setText(tr(f"{path.name} geladen."))
+            code = self.chosen.code
+            self.take.setEnabled(False)
+            self.status.setText(tr("Struktur wird geladen …"))
+            ui.background(self, lambda: lookup.fetch_cod_cif(code, self.fetch), lambda cif: self._loaded(code, cif))
+
+    def _loaded(self, code: str, cif) -> None:
+        self.take.setEnabled(True)
+        if isinstance(cif, Exception):
+            self.status.setText(tr(f"Abruf nicht möglich: {cif}"))
+            return
+        local = QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.StandardLocation.AppLocalDataLocation)
+        path = Path(local) / "cod" / f"{code}.cif"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(cif, encoding="utf-8")
+        self.win.open_path(path)
+        self.status.setText(tr(f"{path.name} geladen."))

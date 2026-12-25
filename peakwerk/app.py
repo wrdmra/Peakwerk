@@ -9,6 +9,7 @@ import os
 import sys
 import uuid
 from contextlib import contextmanager
+from functools import lru_cache
 from pathlib import Path
 
 from PySide6 import QtCore, QtGui, QtWidgets
@@ -36,7 +37,7 @@ from .mol.view import MolView
 from .nmr import core
 from .nmr.view import NmrView
 from .plot import SpectrumPlot
-from .app_basis import SESSION, settings
+from .app_basis import SESSION, available, settings
 from .app_projekt import ProjektMixin
 from .app_export import ExportMixin
 from .app_probe import ProbeMixin
@@ -68,6 +69,21 @@ NAV = [
 def sniffed(p: Path):
     """Reiter, dessen Kernmodul die Datei bzw. den Ordner am Inhalt als eigenes Geräteformat erkennt (sniff), sonst
     None. CSV/TXT ohne eindeutigen Inhalt gehen weiter nach Endung bzw. in den offenen Reiter."""
+    try:
+        stat = p.stat()
+    except OSError:
+        return None
+    if not p.is_file():  # Ordnerinhalt ändert sich, ohne dass man es dem Ordner ansieht
+        return _sniffed(p)
+    return _sniffed_file(p, stat.st_mtime_ns, stat.st_size)
+
+
+@lru_cache(maxsize=64)  # beim Öffnen wird mehrfach gefragt, jedes Mal läse es die Datei ganz
+def _sniffed_file(p: Path, mtime: int, size: int):
+    return _sniffed(p)
+
+
+def _sniffed(p: Path):
     import importlib
 
     for cls in MODULES:
@@ -227,7 +243,7 @@ class MainWindow(QtWidgets.QMainWindow, ProjektMixin, ExportMixin, ProbeMixin, W
         o.addSeparator()
         o.addAction("Als Tabelle öffnen …", self.open_table_dialog)
         o.addAction("Tabellenvorlagen …", self.table_templates)
-        self.watch_action = m.addAction("Ordner beobachten …", self.watch_folder)
+        self.watch_action = m.addAction("Ordner beobachten …", lambda: self.watch_folder(self.watch_action.isChecked()))
         self.watch_action.setCheckable(True)
         m.addSeparator()
         m.addAction("Auswertung öffnen …", self.load_dialog, QtGui.QKeySequence("Ctrl+Shift+O"))
@@ -333,7 +349,7 @@ class MainWindow(QtWidgets.QMainWindow, ProjektMixin, ExportMixin, ProbeMixin, W
         self._karte_dialog = None
         self._temp_noted = False
         self.history = history.History(self)  # Rückgängig je Reiter und Fenster
-        self._saved = self._state()  # leeres Fenster gilt als unverändert
+        self._saved = self._blank = self._state()  # leeres Fenster gilt als unverändert
         self._backup: Path | None = None
         self._backup_lock = None
         self._backup_state = None
@@ -415,7 +431,20 @@ class MainWindow(QtWidgets.QMainWindow, ProjektMixin, ExportMixin, ProbeMixin, W
 
     @contextmanager
     def session_views(self, index: int):
-        """Alle Methoden zunächst getrennt laden, damit sich zwei Proben nicht vermischen."""
+        """Alle Methoden zunächst getrennt laden, damit sich zwei Proben nicht vermischen. Ist noch nichts geöffnet,
+        werden die leeren Reiter genommen: 17 neue zu bauen dauert 3 s."""
+        if self._state() == self._blank:
+            try:
+                yield
+            except Exception:  # halb geladen: verwerfen
+                self._blank = None
+                with self.session_views(index):
+                    pass
+                raise
+            self.tabs.setCurrentIndex(index)
+            self._sync_nav(self.tabs.currentIndex())
+            self.history.reset()
+            return
         old = self.views
         app = QtWidgets.QApplication.instance()
         app.removeEventFilter(self)
@@ -430,17 +459,21 @@ class MainWindow(QtWidgets.QMainWindow, ProjektMixin, ExportMixin, ProbeMixin, W
                 for v in self.views:
                     v.deleteLater()
             self.views = old
-            raise
-        finally:
             app.installEventFilter(self)
-        with QtCore.QSignalBlocker(self.tabs):
-            self.tabs.clear()
-            for v in old:
-                v.deleteLater()
-            for v in self.views:
-                i18n.translate_tree(v)
-                self.tabs.addTab(v, tr(v.title))
-            self.tabs.setCurrentIndex(index)
+            raise
+        try:
+            with QtCore.QSignalBlocker(self.tabs):
+                self.tabs.clear()
+                for v in old:
+                    v.deleteLater()
+                for v in self.views:
+                    i18n.translate_tree(v)
+                    self.tabs.addTab(v, tr(v.title))
+                    if display.method_of(v) in display.NAMES:
+                        display.apply(v)
+                self.tabs.setCurrentIndex(index)
+        finally:
+            app.installEventFilter(self)  # erst jetzt: das Einhängen löst gut 40 000 Ereignisse aus
         self._sync_nav(self.tabs.currentIndex())
         self.history.reset()  # neue Reiter, leere Stapel
 
@@ -630,7 +663,7 @@ class MainWindow(QtWidgets.QMainWindow, ProjektMixin, ExportMixin, ProbeMixin, W
         self.start_list.clear()
         for x in settings().value("recent", [], list):
             p = Path(x)
-            if not p.exists():  # verschoben oder gelöscht: nicht anbieten
+            if not available(x):  # verschoben oder gelöscht: nicht anbieten
                 continue
             kind = "Auswertung" if p.suffix.lower() == SESSION else "Ordner" if p.is_dir() else p.suffix.lstrip(".").upper()
             it = QtWidgets.QListWidgetItem(f"{p.name}    ·  {kind}  ·  {p.parent}")
@@ -738,7 +771,7 @@ class MainWindow(QtWidgets.QMainWindow, ProjektMixin, ExportMixin, ProbeMixin, W
     def _fill_recent(self) -> None:
         self.recent_menu.clear()
         for x in settings().value("recent", [], list):
-            if Path(x).exists():  # verschobene oder gelöschte Pfade überspringen
+            if available(x):  # verschobene oder gelöschte Pfade überspringen
                 self.recent_menu.addAction(x, lambda x=x: self.open_path(Path(x)))
         self.recent_menu.setEnabled(not self.recent_menu.isEmpty())
         if self.pages.currentIndex() == 0:
@@ -1033,6 +1066,21 @@ def install_qt_translation(app: QtWidgets.QApplication) -> QtCore.QTranslator | 
     return translator
 
 
+def preload() -> None:
+    """Rechenbibliotheken nach dem Start im Hintergrund laden. Sonst wartet darauf das erste Spektrum: 1 s, nach dem
+    Hochfahren des Rechners bis zu 8 s."""
+    import threading
+
+    def work() -> None:
+        import nmrglue  # noqa: F401
+        import scipy.optimize  # noqa: F401
+        import scipy.signal  # noqa: F401
+
+    thread = threading.Thread(target=work, daemon=True)
+    ui.when_finished(thread.is_alive)
+    thread.start()
+
+
 def main() -> None:
     # fester Name: sonst hängt der Benutzerdatenordner (Bibliotheken, eingefügte IR-Daten) am Programmnamen
     QtCore.QCoreApplication.setOrganizationName("peakwerk")
@@ -1060,6 +1108,7 @@ def main() -> None:
         local = QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.StandardLocation.AppLocalDataLocation)
         w.start_recovery(Path(local) / "Sicherungen", offer=len(sys.argv) == 1)
         w.start_update_check()
+        QtCore.QTimer.singleShot(200, preload)  # erst das Fenster zeichnen
     for arg in sys.argv[1:]:
         w.open_path(Path(arg))
     if os.environ.get("PEAKWERK_SMOKE"):  # Build-Prüfung: Fenster öffnen, Daten laden, beenden

@@ -6,6 +6,7 @@ Sitzungen ohne umgeschriebene Kopie."""
 from __future__ import annotations
 
 import csv
+import math
 import re
 import zipfile
 from dataclasses import dataclass
@@ -86,6 +87,8 @@ def lines(path: Path) -> list[str]:
 def split(line: str, sep: str | None) -> list[str]:
     if sep is None:
         return line.split()
+    if '"' not in line:  # ohne Anführungszeichen dasselbe Ergebnis, viermal so schnell
+        return [c.strip() for c in line.split(sep)] if line else []
     try:
         return [c.strip() for c in next(csv.reader([line], delimiter=sep), [])]
     except csv.Error:
@@ -97,7 +100,7 @@ def number(cell: str, dec: str = ".") -> float:
         v = float(cell.replace(",", ".") if dec == "," else cell)
     except ValueError:
         return np.nan
-    return v if np.isfinite(v) else np.nan
+    return v if math.isfinite(v) else np.nan
 
 
 def _decimal(rows: list[list[str]], sep: str | None) -> str:
@@ -108,11 +111,14 @@ def _decimal(rows: list[list[str]], sep: str | None) -> str:
 
 def _start(rows: list[list[str]], dec: str) -> int:
     """Erste Datenzeile: zwei Zahlen, und die nächste nicht leere Zeile hat auch zwei (sonst Kopf wie „Scan 1 2“)."""
-    full = [(i, sum(np.isfinite(number(c, dec)) for c in r) >= 2) for i, r in enumerate(rows) if any(r)]
-    for k, (i, ok) in enumerate(full):
-        if ok and (k + 1 == len(full) or full[k + 1][1]):
-            return i
-    return len(rows)
+    before = None  # vorige nicht leere Zeile, wenn sie zwei Zahlen hat
+    for i, r in enumerate(rows):
+        if any(r):
+            ok = sum(math.isfinite(number(c, dec)) for c in r) >= 2
+            if ok and before is not None:
+                return before
+            before = i if ok else None
+    return len(rows) if before is None else before
 
 
 def _data(rows: list[list[str]], start: int, x: int, dec: str) -> list[list[str]]:
@@ -122,7 +128,7 @@ def _data(rows: list[list[str]], start: int, x: int, dec: str) -> list[list[str]
         cell = r[x] if x < len(r) else ""
         if not cell:
             continue
-        if not np.isfinite(number(cell, dec)):
+        if not math.isfinite(number(cell, dec)):
             if out and cell.lower() not in ("nan", "inf", "-inf"):
                 break
             continue
@@ -133,7 +139,7 @@ def _data(rows: list[list[str]], start: int, x: int, dec: str) -> list[list[str]
 def _numeric(data: list[list[str]], dec: str) -> list[int]:
     """Spalten, die überwiegend Zahlen enthalten (leere und Textspalten fallen weg)."""
     width = max(map(len, data), default=0)
-    count = [sum(j < len(r) and np.isfinite(number(r[j], dec)) for r in data) for j in range(width)]
+    count = [sum(j < len(r) and math.isfinite(number(r[j], dec)) for r in data) for j in range(width)]
     return [j for j, n in enumerate(count) if n > 0.2 * len(data) and n >= 2]
 
 

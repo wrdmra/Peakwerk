@@ -132,7 +132,7 @@ def test_mausrad_verkleinert_spektrum_und_holt_es_zurueck():
     wheel(-12)  # Touchpad: kleiner Schritt, kein Sprung
     settle()
     assert before - v.vsplit.sizes()[0] == 8
-    assert len(v.curve.curve.getData()[0]) < len(v.ds.spec.ppm) / 3  # sonst ruckelt das Verkleinern
+    assert len(v.curve.curve._drawn[3]["xData"]) < len(v.ds.spec.ppm) / 3  # sonst ruckelt das Verkleinern
     wheel(-120)
     assert v._glide.state() == QtCore.QAbstractAnimation.State.Running and v.vsplit.sizes()[0] > before - 88
     for _ in range(9):  # schnelle Rasten während des Gleitens: Ziel wandert weiter

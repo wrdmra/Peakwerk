@@ -66,7 +66,7 @@ def _place(text: str, pos: tuple[float, float], own: Box, nbrs: list[tuple[float
     best = None
     for f, a in free:
         turn = math.degrees(widest - f)
-        if turn > 60:
+        if turn > 60 or best and 0.12 * turn >= best[0] - 1e-6:  # kann nicht mehr besser werden
             continue
         x, y = pos[0] + steps * math.cos(a), pos[1] + steps * math.sin(a)
         dx = np.maximum(np.maximum(x[:, None] - w - blocks[:, 2], blocks[:, 0] - x[:, None] - w), 0)

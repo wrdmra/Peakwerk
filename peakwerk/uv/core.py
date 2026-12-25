@@ -4,6 +4,7 @@ Lambert-Beer, Zeile für den Experimentalteil."""
 from __future__ import annotations
 
 import csv
+import math
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -85,7 +86,7 @@ def spectra(path: Path) -> list[tuple[str, np.ndarray, np.ndarray]]:
             except (ValueError, IndexError):
                 continue
             got = True
-            if np.isfinite(v).all():
+            if math.isfinite(v[0]) and math.isfinite(v[1]):
                 c.append(v)
         if not got:  # Leerzeile vor dem Methodentext
             break

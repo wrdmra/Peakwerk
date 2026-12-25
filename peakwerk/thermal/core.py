@@ -3,6 +3,7 @@ peaks mit Onset, Peaktemperatur und Enthalpie), Zeile für den Experimentalteil.
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -120,7 +121,7 @@ def read(path: Path) -> tuple[np.ndarray, str, list[Segment]]:
                 time_col, seg_col = (tm or [None])[0], (sg or [None])[0]
                 tpm = 60.0 if time_col is not None and re.search(r"[/\[(]\s*s\b|\bsec", low[time_col]) else 1.0
             continue
-        if len(vals) > max(t_col, y_col) and np.isfinite((vals[t_col], vals[y_col])).all():
+        if len(vals) > max(t_col, y_col) and math.isfinite(vals[t_col]) and math.isfinite(vals[y_col]):
             rows.append((vals[t_col], vals[y_col],
                          vals[time_col] if time_col is not None and len(vals) > time_col else np.nan,
                          vals[seg_col] if seg_col is not None and len(vals) > seg_col else np.nan))

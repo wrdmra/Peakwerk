@@ -3,6 +3,7 @@ Reinheit des Hauptpeaks, Zeile für den Experimentalteil."""
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -81,7 +82,7 @@ def _number(cells: list[str], j: int) -> float | None:
         v = float(cells[j])
     except (ValueError, IndexError):
         return None
-    return v if np.isfinite(v) else None
+    return v if math.isfinite(v) else None
 
 
 _TIME_HEAD = re.compile(r"\b(time|zeit|retention\w*)\b|[\[(]\s*(min|s|sec)\s*[\])]", re.I)
