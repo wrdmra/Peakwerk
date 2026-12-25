@@ -8,7 +8,7 @@ werden mit ``spinsys.lines`` gerechnet (AB, ABX, AA'BB': Dacheffekt); schwächer
 danach in 1. Ordnung auf. Größere Gruppen bleiben 1. Ordnung mit Hinweis „höhere Ordnung“.
 
 shortcut: Klassen sind magnetisch äquivalent (keine Kopplung innerhalb; geminale nur bei endständigem =CH2 mit verschiedenen H), Spinsystem je Gruppe ohne
-Zuordnung der Linien je Spin (nächste Verschiebung); δ = ``hose.predict_h`` (Schalentabelle ``hose1h.json.gz`` aus nmrshiftdb2 und Inkrementregeln), sonst Median aus ``bereiche.json`` (fein, grob), sonst Bereichsmitte; J sind Mittelwerte
+Zuordnung der Linien je Spin (nächste Verschiebung); δ = ``h1net.predict`` (Netzkopf ``h1net.npz`` über Schalentabelle ``hose1h.json.gz`` aus nmrshiftdb2 und Inkrementregeln), sonst Median aus ``bereiche.json`` (fein, grob), sonst Bereichsmitte; J sind Mittelwerte
 (Alken: Ring cis 10 Hz, sonst trans 16 Hz, ohne Stereo-Auswertung; endständiges =CH2: trans 17, cis 10, geminal 1,5 Hz;
 übrige geminale H und Fernkopplungen außer aromatisch meta fehlen; Heteroaromaten wie Benzol); austauschbare H (OH, NH, SH) breites Singulett ohne
 Kopplung; nachrüsten mit einer Spin-Hamilton-Rechnung, wenn Dacheffekte stören.
@@ -21,7 +21,7 @@ from math import comb
 import numpy as np
 
 from .. import chem
-from . import bereiche, core, hose, increments
+from . import bereiche, core, h1net, hose, increments
 
 J_ALIPH, J_ORTHO, J_META, J_CIS, J_TRANS, J_ALDEHYD = 7.0, 7.8, 1.8, 10.0, 16.0, 2.5
 J_TRANS_VINYL, J_GEM = 17.0, 1.5  # endständiges =CH2
@@ -250,7 +250,7 @@ def prepare(mol: chem.Mol, exchange: bool = False):
     Umgebung und (Streuung, Quelle) je Klasse, dazu die austauschbaren H als fertige ``SimEnv``."""
     envs = [e for e in chem.environments(mol, "1H") if not (exchange and e.exchangeable)]
     n = len(mol.atoms)
-    pred = {p["atom"]: p for p in hose.predict_h(mol)} if any(not e.exchangeable for e in envs) else {}
+    pred = {p["atom"]: p for p in h1net.predict(mol)} if any(not e.exchangeable for e in envs) else {}
     delta: dict[int, float] = {}  # Klasse -> δ (zweite Gruppe eines =CH2: Klasse + Atomzahl)
     units: dict[int, list[int]] = {}  # Klasse -> H-Gruppen (Atomindex, zweite Gruppe + Atomzahl)
     env_of: dict[int, chem.Env] = {}
