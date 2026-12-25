@@ -75,8 +75,8 @@ orange über das gemessene. Je H-Umgebung ein Multiplett 1. Ordnung bei der Mess
 und meta 1,8 Hz, Vinyl, Aldehyd); OH/NH/SH sind breite Singuletts ohne Kopplung. Die Höhe folgt dem gemessenen
 Integral je H. Die Maus über einem Multiplett zeigt Umgebung, δ, H-Zahl und Aufspaltung. Es ist eine grobe
 Vorhersage (δ im Mittel ±0,3 ppm, keine Spinsystem-Rechnung): bei Δν/J < 3 steht der Hinweis „höhere Ordnung“.
-Die ¹H-Tabelle am Molekül nennt je Signal Streuung und Quelle (Schalentabelle, Inkrementregel, Gruppenmedian,
-Bereichsmitte). Endständiges =CH2 mit zwei verschiedenen H ergibt zwei Signale (J trans 17, cis 10, geminal 1,5 Hz);
+Die ¹H-Tabelle am Molekül nennt je Signal Streuung und Quelle (Neuronales Netz, sonst Schalentabelle, Inkrementregel,
+Gruppenmedian, Bereichsmitte); das Netz verbessert δ der C–H (BMRB-Prüfsatz: mittlerer Fehler 0,24 → 0,19 ppm). Endständiges =CH2 mit zwei verschiedenen H ergibt zwei Signale (J trans 17, cis 10, geminal 1,5 Hz);
 OH/NH sind als breit und lösungsmittelabhängig mit „≈“ gekennzeichnet.
 Über ¹H- und ¹³C-Spektrum steht die Struktur mit Verschiebungen: Klick auf Zahl oder Atom, Signal oder Tabellenzeile hebt
 alle drei hervor (Esc oder Klick ins Leere hebt auf). Blasse Zahlen sind unsicher (Unsicherheit unbekannt oder über
@@ -346,7 +346,7 @@ Einfügen liest SMILES und Molfiles, auch das Molfile aus der ChemDraw-Zwischena
 Valenzfehler sind rot markiert. Gut 0,4 s nach der letzten Änderung ziehen Kennungen, Stoffdaten und Vorhersagen nach.
 Keilbindungen unterstützen Chiralität an tetraedrischen Zentren; E/Z-Stereochemie und CDX sind noch nicht vollständig unterstützt.
 
-**Spektren:** ¹H (Verschiebung aus der ¹H-Schalentabelle aus NMRShiftDB2, Kopplungen und Multipletts wie in der
+**Spektren:** ¹H (Verschiebung aus kleinem Netz und Schalentabelle, gelernt aus NMRShiftDB2, Kopplungen und Multipletts wie in der
 Simulation), ¹³C (neuronales Netz, Lösungsmittel wählbar), MS-Isotopenmuster für [M]⁺, [M+H]⁺, [M+Na]⁺ und erwartete IR-Banden mit qualitativer
 Bandenbreite, Intensität und charakteristischer Form. NMR zeigt zusammenhängende Lorentzlinien mit einstellbarer
 Halbwertsbreite (Hz); IR zeigt eine schematische relative Absorptionskurve der erwarteten Gruppenbanden.
