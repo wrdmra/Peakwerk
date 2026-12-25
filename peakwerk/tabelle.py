@@ -6,10 +6,12 @@ Sitzungen ohne umgeschriebene Kopie."""
 from __future__ import annotations
 
 import csv
+import io
 import math
 import re
 import zipfile
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -103,6 +105,65 @@ def number(cell: str, dec: str = ".") -> float:
     return v if math.isfinite(v) else np.nan
 
 
+# ------------------------------------------------------------ Reine Zahlentabellen am Stück
+
+
+@dataclass(frozen=True, eq=False)
+class Block:
+    head: tuple[str, ...]  # Zeilen davor; die Leser werten sie wie bisher einzeln aus
+    sep: str | None  # Trennzeichen, das jede Zeile des Blocks bekäme: Tab, ";", "," oder Leerraum (None)
+    komma: bool  # der Block hat Dezimalkommas
+    a: np.ndarray  # Zahlen (Zeilen × Spalten ≥ 2), alle endlich, schreibgeschützt
+    lines: int  # Textzeilen des Blocks samt Leerzeilen
+
+
+_FREMD = {"\t": r"[^0-9eE+\-.,\t \n]", ";": r"[^0-9eE+\-.,; \n]", ",": r"[^0-9eE+\-., \n]", None: r"[^0-9eE+\-. \n]"}
+
+
+def _cut(line: str) -> tuple[str | None, int]:
+    """(Trennzeichen, Zellenzahl) einer Zeile, wenn alle Zellen Zahlen sind, sonst Zellenzahl 0."""
+    sep = "\t" if "\t" in line else ";" if ";" in line else "," if "," in line else None
+    cells = line.split(sep)
+    try:
+        for c in cells:
+            float(c if sep == "," else c.replace(",", "."))
+    except ValueError:
+        return sep, 0
+    return sep, len(cells)
+
+
+@lru_cache(maxsize=4)  # Schlüssel ist der Inhalt selbst: nie veraltet; ein Öffnen fragt dieselbe Datei oft
+def block(text: str) -> Block | None:
+    """Zahlenblock vom ersten Datenzeilenpaar bis zum Dateiende, sonst None (dann liest der Leser Zeile für Zeile).
+    shortcut: Fußzeilen, nan/inf, leere Zellen oder wechselnde Spaltenzahl nehmen den ganzen Weg zurück; bei Bedarf
+    nur bis zur ersten solchen Zeile am Stück lesen."""
+    lines = text.splitlines()
+    for i, line in enumerate(lines[:300]):
+        sep, n = _cut(line)
+        if n >= 2 and _cut(next((ln for ln in lines[i + 1:] if ln.strip()), "")) == (sep, n):
+            break
+    else:
+        return None
+    body = "\n".join(lines[i:])
+    if re.search(_FREMD[sep], body):
+        return None
+    komma = sep in ("\t", ";") and "," in body
+    try:
+        a = np.loadtxt(io.StringIO(body.replace(",", ".") if komma else body), delimiter=sep, comments=None, ndmin=2)
+    except ValueError:
+        return None
+    if a.shape[1] != n or not np.isfinite(a).all():
+        return None
+    a.setflags(write=False)
+    return Block(tuple(lines[:i]), sep, komma, a, len(lines) - i)
+
+
+def _block(text: list[str], sep: str | None) -> Block | None:
+    """``block`` für die Zeilenliste der Tabellenerkennung, wenn deren Trennzeichen dasselbe ist."""
+    b = block("\n".join(text))
+    return b if b is not None and b.sep == sep else None
+
+
 def _decimal(rows: list[list[str]], sep: str | None) -> str:
     if sep == ",":
         return "."
@@ -183,14 +244,14 @@ def _is_index(v: np.ndarray) -> bool:
     return len(v) > 2 and v[0] in (0, 1) and bool(np.all(np.diff(v) == 1))
 
 
-def _x_column(head: list[str], data: list[list[str]], cols: list[int], dec: str) -> int:
+def _x_column(head: list[str], data: list[list[str]], cols: list[int], dec: str, a: np.ndarray | None = None) -> int:
     """Spalte mit passender Überschrift, sonst die erste monotone (laufende Nummern zuletzt)."""
     named = [j for j in cols if re.search(X_NAMES, head[j].lower())]
     if named:
         return named[0]
     mono, index = [], []
     for j in cols:
-        v = np.array([number(r[j], dec) for r in data if j < len(r)])
+        v = a[:, j] if a is not None else np.array([number(r[j], dec) for r in data if j < len(r)])
         d = np.diff(v[np.isfinite(v)])
         if len(d) and ((d > 0).all() or (d < 0).all()):
             (index if _is_index(v) else mono).append(j)
@@ -393,29 +454,40 @@ def guess(text: list[str], method: str | None = None, **fixed) -> dict:
     """Vorbelegte Leseregel. ``fixed`` (sep, dec, skip) gewinnt über das Geratene. Methode: Überschrift, sonst
     ``method`` (passender offener Reiter), sonst Vorschlag aus dem Zahlenbereich."""
     sep = fixed["sep"] if "sep" in fixed else _best_sep(text)
-    rows = _rows(text, sep)
+    b = _block(text, sep)
+    rows = _rows(text if b is None else text[:len(b.head) + 300], sep)  # Block: Anfang genügt zum Raten
     dec = fixed.get("dec") or _decimal(rows, sep)
     start = fixed["skip"] if "skip" in fixed else _start(rows, dec)
-    first = next((r for r in rows[start:] if any(r)), [])
-    lead = next((j for j, c in enumerate(first) if np.isfinite(number(c, dec))), 0)
-    data = _data(rows, start, lead, dec)
-    cols = _numeric(data, dec)
-    head = names(rows, start, max(map(len, data), default=0))
-    x = _x_column(head, data, cols, dec)
-    data = _data(rows, start, x, dec)
+    if b is not None and not (start == len(b.head) and (dec == "," or not b.komma)):
+        b, rows = None, _rows(text, sep)
+    if b is None:
+        first = next((r for r in rows[start:] if any(r)), [])
+        lead = next((j for j, c in enumerate(first) if np.isfinite(number(c, dec))), 0)
+        data = _data(rows, start, lead, dec)
+        cols = _numeric(data, dec)
+        width = max(map(len, data), default=0)
+    else:
+        data, width = b.a, b.a.shape[1]
+        cols = list(range(width))
+    head = names(rows, start, width)
+    x = _x_column(head, data, cols, dec, b and b.a)
+    if b is None:
+        data = _data(rows, start, x, dec)
 
     def column(j):
+        if b is not None:
+            return b.a[:, j]
         return np.array([number(r[j], dec) if j < len(r) else np.nan for r in data])
 
     ys = [j for j in cols if j != x]
-    xv = column(x) if data else np.empty(0)
+    xv = column(x) if len(data) else np.empty(0)
     # Paare „x | y | x | y“: wiederholte x-Spalten sind keine Messwerte
     ys = [j for j in ys if not (len(ys) > 1 and np.array_equal(column(j), xv, equal_nan=True))] or ys
     ys = [j for j in ys if not _is_index(column(j))] or ys
     after = [j for j in ys if j > x] or ys
     y0 = after[0] if after else x
     finite = np.isfinite(xv)
-    named, ranged = guess_method([head[x], head[y0]] if head else [], xv[finite], column(y0)[finite] if data else xv,
+    named, ranged = guess_method([head[x], head[y0]] if head else [], xv[finite], column(y0)[finite] if len(data) else xv,
                                  " ".join(text[:start]))
     m = named or method or ranged or "ir"  # die Überschrift zählt mehr als der offene Reiter, der mehr als der Bereich
     rez = {"method": m, "sep": sep, "dec": dec, "skip": start, "x": x, "y": ys if m in MULTI else after[:1],
@@ -458,11 +530,20 @@ def units(rez: dict, head: list[str], x: np.ndarray) -> dict:
 
 def columns(text: list[str], rez: dict) -> tuple[list[str], np.ndarray, list[np.ndarray]]:
     """(Spaltennamen, x, y-Spalten) in Dateireihenfolge, umgerechnet nach der gewählten Einheit."""
-    rows = _rows(text, rez["sep"])
-    data = _data(rows, rez["skip"], rez["x"], rez["dec"])
-    head = names(rows, rez["skip"], max(map(len, data), default=0))
+    b = _block(text, rez["sep"])
+    if b is not None and not (rez["skip"] == len(b.head) and (rez["dec"] == "," or not b.komma)
+                              and all(0 <= j < b.a.shape[1] for j in (rez["x"], *rez["y"]))):
+        b = None
+    if b is None:
+        rows = _rows(text, rez["sep"])
+        data = _data(rows, rez["skip"], rez["x"], rez["dec"])
+        head = names(rows, rez["skip"], max(map(len, data), default=0))
+    else:
+        head = names(_rows(b.head, rez["sep"]), rez["skip"], b.a.shape[1])
 
     def column(j):
+        if b is not None:
+            return b.a[:, j]
         return np.array([number(r[j], rez["dec"]) if j < len(r) else np.nan for r in data], dtype=float)
 
     x = column(rez["x"])
