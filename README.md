@@ -272,7 +272,7 @@ Nach dem Hinzufügen externer Messungen für die Weitergabe eine neue Projektkop
 ## Auswerten wie zuletzt (Menü → Bearbeiten)
 „Wie bei der vorigen Probe“ und „Vorlagen …“ (speichern, umbenennen, löschen, anwenden, Vorgabe für neue Dateien) übertragen
 nur Einstellungen und Bereiche, nie Ergebnisse, Namen, Einwaagen oder Konzentrationen; ein Rückgängig-Schritt, beim NMR auf alle
-markierten Spektren. Unpassendes wird gemeldet. Die Probenübersicht nutzt dieselben Vorlagen („Gespeicherte Vorlage …“).
+markierten Spektren. Unpassendes wird gemeldet. Messparameter (Temperatur, Laser, Anode, Zeiteinheit …) gelten aus der Datei, wenn sie sie nennt; sonst zeigt die Meldung, was aus der Vorlage kam. Die Probenübersicht nutzt dieselben Vorlagen („Gespeicherte Vorlage …“).
 
 ## Rückgängig (Strg+Z, Wiederholen Strg+Y)
 Gilt in jedem Reiter sowie in Vergleich, Messreihe und Nanopartikel-Blatt, je Bereich eigene Schritte; das Menü „Bearbeiten“

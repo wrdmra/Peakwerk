@@ -108,12 +108,12 @@ HAND = {
     "ms": dict(tol=12.0, elements="CHNOS"),
     "uv": dict(lo=300.0, rel=0.2, d=0.5),
     "chrom": dict(t_from=1.0, t_to=8.0, min_pct=1.0, snr=20.0),
-    "thermal": dict(min_loss=25.0, rel=0.2, rate=5.0),
+    "thermal": dict(min_loss=25.0, rel=0.2),
     "xrd": dict(min_rel=8.0, instr=0.05, k=1.0),
     "pl": dict(lo=450.0, rel=0.3),
-    "cv": dict(rel=0.3, ref=0.1),
+    "cv": dict(rel=0.3, area=0.07),
     "decay": dict(n=2, lo=5.0, hi=80.0),
-    "epr": dict(nu=9.5, rel=0.3),
+    "epr": dict(rel=0.3),
     "raman": dict(lo=500.0, rel=0.3, width=100.0),
     "cd": dict(d=0.5, lo=230.0, rel=0.3),
     "cif": dict(grow=True, show_h=False, show_poly=True),
@@ -158,7 +158,8 @@ def test_uebertragen_wie_von_hand(method, tmp_path):
     settings = vorlagen_view.current(w1, INDEX[method])
 
     w2, v2 = _window(method, path)
-    assert vorlagen_view.apply(w2, INDEX[method], settings) == []
+    notes = vorlagen_view.apply(w2, INDEX[method], settings)
+    assert all("aus Vorlage" in n for n in notes), notes  # nur die Hinweise auf übernommene Messparameter
     assert _result(v2) == hand
     stack = w2.history.stack(str(INDEX[method]))
     assert stack.can_undo
@@ -217,8 +218,8 @@ def test_bereich_ausserhalb_wird_gemeldet_und_nicht_angewendet(tmp_path):
     problems = vorlagen_view.apply(w, INDEX["chrom"], {"t_from": 2.0, "t_to": 30.0})
     assert len(problems) == 1 and "30" in problems[0]
     assert v.t_from.value() == 2.0 and v.t_to.value() == 0.0
-    state, _ = vorlagen.merge("decay", {"unit": "ns", "lo": 0.0, "hi": 50.0}, {"unit": "µs", "lo": 1.0}, (0, 100))
-    assert state == {"unit": "ns", "lo": 0.0, "hi": 50.0}  # andere Einheit: auch die Grenzen nicht
+    state, _ = vorlagen.merge("decay", {"unit": "ns", "lo": 0.0, "hi": 50.0}, {"unit": "µs", "lo": 1.0}, (0, 100), file={"unit": "ns"})
+    assert state == {"unit": "ns", "lo": 0.0, "hi": 50.0}  # Datei nennt ns: auch die µs-Grenzen nicht
     keep, lost = vorlagen.regions_inside([[1, 2], [20, 21]], (0, 12))
     assert keep == [[1, 2]] and len(lost) == 1
 
@@ -305,3 +306,124 @@ def test_fenster_und_messreihe(tmp_path, monkeypatch):
                         staticmethod(lambda *a, **k: QtWidgets.QMessageBox.StandardButton.Yes))
     d.delete()
     assert vorlagen.names("uv") == [] and vorlagen.default("uv") is None
+
+
+# ------------------------------------------------------------------ Messparameter: die Datei gewinnt
+
+def _xy(path, x, y, head=""):
+    path.write_text(head + "".join(f"{a:.6g},{b:.6g}\n" for a, b in zip(x, y)), encoding="utf-8")
+    return path
+
+
+def _raman(path, head=""):
+    x = np.arange(100, 3200.1, 2.0)
+    return _xy(path, x, _peaks(x, [(1000, 900)], 12) + 50, head + "Raman shift (cm-1),Intensity\n")
+
+
+def test_raman_laser(tmp_path):
+    w, v = _window("raman", _raman(tmp_path / "mit.csv", "Laser: 785 nm\n"))
+    old = v.laser.currentText()
+    notes = vorlagen_view.apply(w, INDEX["raman"], {"laser": "633"})
+    assert v.laser.currentText() == old and "Datei 785 nm, Vorlage 633 nm" in notes[0], notes
+    w, v = _window("raman", _raman(tmp_path / "ohne.csv"))
+    notes = vorlagen_view.apply(w, INDEX["raman"], {"laser": "633"})
+    assert v.laser.currentText() == "633" and notes == ["Laser aus Vorlage: 633 nm"]
+
+
+def test_xrd_anode_und_geraetebreite(tmp_path):
+    w, v = _window("xrd", DATA / "xrd" / "XRD-918-16_10.xrdml")
+    own = v.anode.currentText()
+    other = "Co Kα" if own != "Co Kα" else "Cu Kα"
+    notes = vorlagen_view.apply(w, INDEX["xrd"], {"anode": other, "instr": 0.07})
+    assert v.anode.currentText() == own and any("Datei behalten" in n for n in notes), notes
+    assert v.instr.value() == 0.07 and "Gerätebreite aus Vorlage: 0.07 °" in notes  # steht in keiner Datei
+    x = np.arange(10, 80, 0.05)
+    w, v = _window("xrd", _xy(tmp_path / "ohne.xy", x, _peaks(x, [(26.6, 1000), (50, 300)], 0.1) + 5))
+    notes = vorlagen_view.apply(w, INDEX["xrd"], {"anode": "Co Kα"})
+    assert v.anode.currentText() == "Co Kα" and notes == ["Anode aus Vorlage: Co Kα"]
+
+
+def test_decay_und_cd_einheit(tmp_path):
+    t = np.arange(0, 100, 0.2)
+    counts = np.round(1000 * np.exp(-t / 8) + 3)
+    w, v = _window("decay", _xy(tmp_path / "mit.csv", t, counts, "Time (ns),Counts\n"))
+    old = (v.unit.currentText(), v.lo.value(), v.hi.value())
+    notes = vorlagen_view.apply(w, INDEX["decay"], {"unit": "µs", "lo": 5.0, "hi": 50.0})
+    assert (v.unit.currentText(), v.lo.value(), v.hi.value()) == old and "Datei ns, Vorlage µs" in notes[0]
+    w, v = _window("decay", _xy(tmp_path / "ohne.csv", t, counts, "x,y\n"))
+    notes = vorlagen_view.apply(w, INDEX["decay"], {"unit": "µs", "lo": 5.0, "hi": 50.0})
+    assert v.unit.currentText() == "µs" and v.lo.value() == 5.0 and "Zeiteinheit aus Vorlage: µs" in notes
+
+    x = np.arange(190, 400.1, 1.0)
+    y = _peaks(x, [(210, 12), (260, -8)], 12)
+    w, v = _window("cd", _xy(tmp_path / "cd_mit.csv", x, y, "Wavelength (nm),CD (mdeg)\n"))
+    notes = vorlagen_view.apply(w, INDEX["cd"], {"unit": "ΔA"})
+    assert v.unit.currentText() == "mdeg" and "Datei mdeg, Vorlage ΔA" in notes[0]
+    w, v = _window("cd", _xy(tmp_path / "cd_ohne.csv", x, y, "x,y\n"))
+    notes = vorlagen_view.apply(w, INDEX["cd"], {"unit": "ΔA", "d": 0.2})
+    assert v.unit.currentText() == "ΔA" and v.d.value() == 0.2
+    assert notes == ["Einheit aus Vorlage: ΔA", "Schichtdicke aus Vorlage: 0.2 cm"]
+
+
+@pytest.mark.parametrize("method, settings, expected", [
+    ("uv", {"d": 0.5}, ["Schichtdicke aus Vorlage: 0.5 cm"]),
+    ("cv", {"area": 0.07}, ["Elektrodenfläche aus Vorlage: 0.07 cm²"]),
+    ("dls", {"t": 30.0, "theta": 90.0}, ["Temperatur aus Vorlage: 30 °C", "Streuwinkel aus Vorlage: 90 °"]),
+])
+def test_uebertragene_messparameter_werden_gemeldet(method, settings, expected, tmp_path):
+    w, v = _window(method, _file(method, tmp_path))
+    assert vorlagen_view.apply(w, INDEX[method], settings) == expected
+    assert all(v.state()[k] == x for k, x in settings.items())
+
+
+def test_nie_uebertragen(tmp_path):
+    for method, gone in (("epr", {"nu"}), ("thermal", {"rate", "kind"}), ("cv", {"ref", "ref_name"})):
+        w, v = _window(method, _file(method, tmp_path))
+        assert not gone & set(vorlagen_view.current(w, INDEX[method]))
+        state = v.state()
+        assert not gone & set(vorlagen.FIELDS[method])
+        new, _ = vorlagen.merge(method, state, {k: 1.0 for k in gone})  # auch nicht aus alten Vorlagendateien
+        assert new == state
+
+
+def test_vorgabe_ueber_oeffnen_knopf(tmp_path, monkeypatch):
+    from PySide6 import QtCore
+    from PySide6.QtTest import QTest
+
+    from peakwerk.app import MainWindow
+
+    path = _raman(tmp_path / "mit.csv", "Laser: 785 nm\n")
+    vorlagen.save("raman", "v", {"lo": 500.0, "laser": "633"})
+    vorlagen.set_default("raman", "v")
+    w = MainWindow()
+    w.show()
+    w._leave_start()
+    w.tabs.setCurrentIndex(INDEX["raman"])
+    v = w.views[INDEX["raman"]]
+    old = v.laser.currentText()
+    monkeypatch.setattr(QtWidgets.QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: (str(path), "")))
+    button = next(b for b in v.findChildren(QtWidgets.QPushButton) if "ffnen" in b.text())
+    QTest.mouseClick(button, QtCore.Qt.MouseButton.LeftButton)
+    QTest.qWait(700)  # der Verlauf erkennt die neue Messung kurz nach dem Klick
+    assert v.path == path and v.lo.value() == 500.0 and v.laser.currentText() == old
+    assert "Datei behalten" in w.statusBar().currentMessage()
+
+
+def test_nmr_verarbeitung_aus_der_fid(tmp_path):
+    w1, v1 = _window("nmr", DATA / "ibuprofen_1h")
+    v1.lb.setValue(2.0)
+    v1.wdw.setCurrentIndex(1)
+    v1.si.setCurrentIndex(3)
+    v1._reprocess()
+    assert v1.ds.spec.from_fid
+    settings = vorlagen_view.current(w1, 0)
+
+    w2, v2 = _window("nmr", DATA / "ibuprofen_1h")
+    before = v2.ds.spec
+    assert vorlagen_view.apply(w2, 0, settings) == []
+    a, b = v1.ds.spec, v2.ds.spec
+    assert b.from_fid and b.lb == 2.0 and all(b.proc[k] == a.proc[k] for k in ("WDW", "GB", "SSB", "SI"))
+    assert len(b.real) == len(a.real) and np.allclose(b.real, a.real) and np.allclose(b.ppm, a.ppm)
+    w2.history.step(name="0")
+    assert v2.ds.spec.from_fid == before.from_fid and len(v2.ds.spec.real) == len(before.real)
+    assert np.array_equal(v2.ds.spec.real, before.real)
