@@ -75,8 +75,8 @@ orange über das gemessene. Je H-Umgebung ein Multiplett 1. Ordnung bei der Mess
 und meta 1,8 Hz, Vinyl, Aldehyd); OH/NH/SH sind breite Singuletts ohne Kopplung. Die Höhe folgt dem gemessenen
 Integral je H. Die Maus über einem Multiplett zeigt Umgebung, δ, H-Zahl und Aufspaltung. Es ist eine grobe
 Vorhersage (δ im Mittel ±0,3 ppm, keine Spinsystem-Rechnung): bei Δν/J < 3 steht der Hinweis „höhere Ordnung“.
-Die ¹H-Tabelle am Molekül nennt je Signal Streuung und Quelle (Schalentabelle, Inkrementregel, Gruppenmedian,
-Bereichsmitte). Endständiges =CH2 mit zwei verschiedenen H ergibt zwei Signale (J trans 17, cis 10, geminal 1,5 Hz);
+Die ¹H-Tabelle am Molekül nennt je Signal Streuung und Quelle (Neuronales Netz, sonst Schalentabelle, Inkrementregel,
+Gruppenmedian, Bereichsmitte); das Netz verbessert δ der C–H (BMRB-Prüfsatz: mittlerer Fehler 0,24 → 0,19 ppm). Endständiges =CH2 mit zwei verschiedenen H ergibt zwei Signale (J trans 17, cis 10, geminal 1,5 Hz);
 OH/NH sind als breit und lösungsmittelabhängig mit „≈“ gekennzeichnet.
 Über ¹H- und ¹³C-Spektrum steht die Struktur mit Verschiebungen: Klick auf Zahl oder Atom, Signal oder Tabellenzeile hebt
 alle drei hervor (Esc oder Klick ins Leere hebt auf). Blasse Zahlen sind unsicher (Unsicherheit unbekannt oder über
@@ -132,6 +132,13 @@ nummerierten PNG-Abbildungen an. Der Experimentalteil steht, falls vorhanden, zu
 `Experimental.txt`. Die TeX-Datei zusammen mit den Bildern in einem eigenen Ausgabeordner kompilieren,
 damit das vorhandene PDF erhalten bleibt. NMR, IR und UV/Vis werden über den vollen Messbereich
 gezeichnet. Bei weiteren Diagrammen vor dem Export den sichtbaren Ausschnitt prüfen.
+
+## Text vor der Abgabe prüfen (Menü → Berichte)
+
+SI-Text (deutsch oder englisch) einfügen: je Verbindung werden ¹H/¹³C/¹⁹F/³¹P, HRMS, EA, Schmp. und Formel erkannt und
+geprüft (H-/C-Zahl, HRMS- und EA-Rechnung, J-Partner, Multiplizität, Reihenfolge, fehlende Angaben, Lösungsmittelsignale);
+Befunde als Widerspruch, Hinweis oder nicht prüfbar mit Rechenweg und Markierung der Stelle, auf Wunsch Abgleich mit dem
+geöffneten 1D-Spektrum. Der Text wird nicht verändert oder gespeichert. Regelbasiert: ungewöhnliche Schreibweisen werden nicht erkannt.
 
 ## Proben vergleichen (alle Methoden mit Kurven)
 
@@ -346,7 +353,7 @@ Einfügen liest SMILES und Molfiles, auch das Molfile aus der ChemDraw-Zwischena
 Valenzfehler sind rot markiert. Gut 0,4 s nach der letzten Änderung ziehen Kennungen, Stoffdaten und Vorhersagen nach.
 Keilbindungen unterstützen Chiralität an tetraedrischen Zentren; E/Z-Stereochemie und CDX sind noch nicht vollständig unterstützt.
 
-**Spektren:** ¹H (Verschiebung aus der ¹H-Schalentabelle aus NMRShiftDB2, Kopplungen und Multipletts wie in der
+**Spektren:** ¹H (Verschiebung aus kleinem Netz und Schalentabelle, gelernt aus NMRShiftDB2, Kopplungen und Multipletts wie in der
 Simulation), ¹³C (neuronales Netz, Lösungsmittel wählbar), MS-Isotopenmuster für [M]⁺, [M+H]⁺, [M+Na]⁺ und erwartete IR-Banden mit qualitativer
 Bandenbreite, Intensität und charakteristischer Form. NMR zeigt zusammenhängende Lorentzlinien mit einstellbarer
 Halbwertsbreite (Hz); IR zeigt eine schematische relative Absorptionskurve der erwarteten Gruppenbanden.
@@ -507,6 +514,9 @@ oben und links, sonst die Maximalprojektion.
   und die COSY-Diagonale ausgelassen) → Tabelle (Doppelklick springt zum Peak), kopierbar.
   Mit **Volumenintegral** (wie TopSpin `int2d`): Summe über das Konturgebiet des Peaks über der Konturschwelle,
   relativ zum größten Peak – z. B. für NOESY-Abstände oder relative Mengen im HSQC.
+- **NOESY/ROESY auswerten** (¹H/¹H): Kreuzpeak-Volumina mit örtlicher Basislinie und Rauschunsicherheit, Mittel beider
+  Seiten der Diagonale, Deutung über das Vorzeichen, Abstände (etwa, nah/mittel/weit) über ein bekanntes Referenzpaar und
+  Vergleich mit den H-Abständen einer CIF. Ein fehlender Kreuzpeak gilt nicht als Widerspruch; als Tabelle/CSV.
 - **Bereichsintegrale:** Rechteck aufziehen (Zoom), „Sichtbaren Bereich integrieren“ – Summe aller Punkte im Rechteck,
   eingezeichnet und relativ zum ersten Bereich aufgelistet, in der Auswertung gespeichert.
 - **Probe zuordnen (1D + 2D):** kombiniert 1H, 13C, DEPT-135/90, HSQC, HMBC und COSY einer Probe: je Kohlenstoff
