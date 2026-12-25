@@ -108,6 +108,11 @@ class WerkzeugeMixin:
         self._series.show()
         return self._series
 
+    def data_package(self):
+        from . import datenpaket_view
+
+        return datenpaket_view.open_dialog(self)
+
     def fragment_dialog(self) -> None:
         from .fragmente_view import FragmentDialog
 

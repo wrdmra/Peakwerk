@@ -1165,6 +1165,29 @@ Ausgegebene Grenzen (k < bzw. k >) enthielten den wahren Wert in allen geprüfte
 weit (zufälliger und gemeinsamer Temperaturfehler werden beide angesetzt). Koaleszenz: bei k = π·Δν/√2 verschwindet die
 Einsattelung der Linienform (Test). Grenzen: nur zwei Lagen ohne Kopplung, Lorentzform, keine Phasenanpassung.
 
+## Z6 NOESY/ROESY auswerten (25. Dezember 2026)
+
+Kern `nmr/noe.py`, r = r_ref · (q_ref/q)^(1/6) mit q = Volumen/(n_A·n_B); Klassen nah ≤ 2,8, mittel ≤ 3,5,
+weit ≤ 5,0 Å (übliche Grenzen der Strukturrechnung, Tabelle in PMC1087922).
+
+**Künstliche Daten** (`tests/test_nmr_noe.py`): Gauß-Peaks, Volumina ∝ n_A·n_B·r⁻⁶, weißes Rauschen. Vorgegebene
+2,5 (Referenz) / 3,0 / 4,0 Å kommen innerhalb 3 σ + 0,05 Å zurück, Klassen nah/mittel/weit, Paar ohne Kontakt ohne
+Kreuzpeak. Die Rauschschätzung trifft bei weißem Rauschen den rechnerischen Wert auf 35 %. Handrechnung: q_ref/q = 30
+→ 4,407 Å bei r_ref = 2,5 Å.
+
+**Echte Messungen:** zwei phasenempfindliche NOESY (400 und 600 MHz, Nachbarprojekt, nicht im Repo) lesen sich ein;
+Kreuzpeaks aromatischer Nachbarn haben das Vorzeichen gegen die Diagonale, wie für kleine Moleküle erwartet. Ohne
+gesicherte Zuordnung und ohne Kristallstruktur sind **Abstände und Abstandsklassen an echten Messungen ungeprüft**; die
+Abnahme der Roadmap ist damit offen.
+
+**Grenzen:** isolierte Zweispin-Näherung (Spindiffusion, unterschiedliche Beweglichkeit und Offset-Abhängigkeit beim
+ROESY nicht berücksichtigt); σ erfasst nur das Rauschen, nicht Quadratgröße, Flanken der Diagonale oder
+Nullquantenbeiträge; festes Integrationsquadrat für alle Peaks; X–H aus Röntgendaten sind zu kurz.
+
+**Freie Datensätze zur Abnahme** (nichts geladen, Inhalt und Größe nicht geprüft): nmrXiv D1409 „Strychnine.noesy“
+(Bruker, CDCl3, CC BY 4.0, doi 10.57992/nmrxiv.p42.s244.d1409); Strychnin hat veröffentlichte Kristallstrukturen
+(z. B. in der Crystallography Open Database, Eintrag nicht geprüft).
+
 ## Z4 Text vor der Abgabe prüfen (25.12.2026)
 
 Volltexte mit CC-BY-Lizenz (Europe PMC, XML; nur im Speicher gelesen, keine Textstellen gespeichert). Gezählt sind
