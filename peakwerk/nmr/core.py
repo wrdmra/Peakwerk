@@ -979,8 +979,8 @@ class Multiplet:
 
     def text(self) -> str:
         n = ""
-        if self.nh is not None:  # ganze H; deutlich krumme Werte mit einer Nachkommastelle, damit sie auffallen
-            n = f", {self.nh:.0f}H" if abs(self.nh - round(self.nh)) < 0.25 else f", {self.nh:.1f}H"
+        if self.nh is not None and round(self.nh):  # ganze H, nie „0H“; krumme Werte meldet ``nh_hint``
+            n = f", {self.nh:.0f}H"
         if self.kind == "m":
             return f"{self.hi:.2f} – {self.lo:.2f} (m{n})"
         j = ""
@@ -1141,6 +1141,15 @@ def normalise(mults: list[Multiplet], ref: Multiplet, nh: float) -> None:
     """Integrale so skalieren, dass ``ref`` ``nh`` Protonen entspricht."""
     for m in mults:
         m.nh = round(m.integral / ref.integral * nh, 2) if ref.integral else None
+
+
+def nh_hint(mults: list[Multiplet]) -> str:
+    """Signale, deren Integral um ≥ 0,25 H von einer ganzen Zahl abweicht (im Experimentalteil gerundet); sonst leer."""
+    odd = [m for m in mults if m.nh is not None and abs(m.nh - round(m.nh)) >= 0.25]
+    if not odd:
+        return ""
+    return "Integral nicht ganzzahlig, bitte prüfen: " + ", ".join(
+        f"δ {m.center:.2f} ({m.nh:.1f} H)" for m in sorted(odd, key=lambda m: -m.center))
 
 
 def report(spec: Spectrum, mults: list[Multiplet]) -> str:

@@ -1004,7 +1004,7 @@ zehn größten Abweichungen gemeinsamer Bindungslängen und Winkel einschließli
 
 Die Suche vergleicht getrennte Bindungsgraphen im **endlichen Ausschnitt**. Die Netznummern
 bezeichnen Molekülgruppen, die über intermolekulare H-Brücken verbunden sind. An den Rändern
-enden die Netze. Die separate Tabelle „Wasserstoffbrücken“ bezieht sich weiterhin auf die
+enden die Netze. Die separate Tabelle „H-Brücken“ bezieht sich weiterhin auf die
 asymmetrische Einheit und berücksichtigt auch Akzeptoren außerhalb des Ausschnitts.
 Fehlende H-Atome werden nicht ergänzt. Die Treffer sind geometrische Hinweise.
 

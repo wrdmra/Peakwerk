@@ -528,3 +528,12 @@ def test_autophase_keeps_better_topspin_phase_and_restores_it():
     assert s.autophase() and s.ph0 == 0.0
     s.path = Path("ohne") / "procs.jdx"  # verarbeitetes DEPT ohne TopSpin-Ordner: ACME darf nicht ran
     assert not s.autophase() and (s.ph0, s.ph1) == (0.0, 0.0)
+
+
+def test_krumme_h_zahl_als_hinweis():
+    s = core.load(DATA / "ibuprofen_1h")
+    mults = [core.Multiplet(9.0, 9.1, 9.07, "s", [], nh=1.3), core.Multiplet(2.0, 2.1, 2.05, "s", [], nh=2.9),
+             core.Multiplet(1.2, 1.3, 1.25, "s", [], nh=0.3)]
+    assert core.report(s, mults).endswith("9.07 (s, 1H), 2.05 (s, 3H), 1.25 (s).")  # druckfertig, nie „0H“
+    assert core.nh_hint(mults) == "Integral nicht ganzzahlig, bitte prüfen: δ 9.07 (1.3 H), δ 1.25 (0.3 H)"
+    assert core.nh_hint(mults[1:2]) == ""

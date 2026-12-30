@@ -96,6 +96,8 @@ class TabellenMixin:
         _fill(self.decon_table, [[f"{l.ppm:.4f}", f"{l.fwhm_hz:.2f}", f"{l.eta:.2f}", self._int_text(l.area)]
                                  for l in ds.decon])
         self.report.setPlainText(core.report(s, ds.mults) if ds.mults else "")
+        self.nh_hint.setText(tr(core.nh_hint(ds.mults)))
+        self.nh_hint.setVisible(bool(self.nh_hint.text()))
         if ds.match:
             r = ds.match
             color = GREEN if r.verdict.startswith("Verbindung") else ("#b9770e" if r.verdict.startswith("Wahr") else RED)

@@ -180,6 +180,10 @@ class CifView(QtWidgets.QWidget):
         self.tabs = QtWidgets.QTabWidget()
         self.tabs.setDocumentMode(True)
         self.tabs.setObjectName("bottomTabs")
+        # zwölf Reiter: enger setzen; in schmalen Fenstern kürzen statt die letzten abzuschneiden
+        self.tabs.setStyleSheet("QTabBar::tab { padding: 7px 6px; }")
+        self.tabs.setUsesScrollButtons(False)
+        self.tabs.setElideMode(QtCore.Qt.TextElideMode.ElideRight)
         self.tabs.addTab(self.plot, "Struktur")
         self.tabs.addTab(self.table, "Kristalldaten")
         self.tabs.addTab(self.quality_table, "Prüfung")
@@ -188,7 +192,7 @@ class CifView(QtWidgets.QWidget):
         geo.addWidget(self.angle_table)
         self.tabs.addTab(geo, "Bindungen && Winkel")
         self.tabs.addTab(self.tors_table, "Torsionen")
-        self.tabs.addTab(self.hb_table, "Wasserstoffbrücken")
+        self.tabs.addTab(self.hb_table, "H-Brücken")
         self.tabs.addTab(self.measure_table, "Messungen")
         self.ring_table = _table(["Ring", "Atome", "RMS / Å", "Max. / Å", "Zentrum x, y, z / Å"])
         self.contact_table = _table(["Ringe", "Zentren / Å", "Höhe / Å", "Versatz / Å", "Winkel / °", "Symmetrie B"])
@@ -200,7 +204,7 @@ class CifView(QtWidgets.QWidget):
             "Mögliche π–π-Kontakte einschließlich Nachbarzellen. Höhe und Versatz beziehen sich auf den ersten Ring. "
             "Die Geometrie allein belegt weder Aromatizität noch eine Wechselwirkung.",
             self.contact_table)
-        self.tabs.addTab(self.ring_page, "Ringe und π–π")
+        self.tabs.addTab(self.ring_page, "Ringe, π–π")
         self.ring_list, self.contacts, self.plane_a = [], [], []
         self.neighbors = []
         self.network = KeyComboBox()

@@ -321,6 +321,8 @@ class AuswertungMixin:
             res, msg = self._struct_result(ds)
             hits = library.search(self.lib_path, s, top=1)
             hint = core.quant_hint(s)
+            if s.nucleus == "1H" and (odd := core.nh_hint(ds.mults)):
+                hint = ((hint + " ") if hint else "") + odd + "."
             if s.nucleus == "1H" and ds.mults and self._unit_of(ds):
                 spread = [f"{ds.mults[k].center:.2f} ppm {a:.1f}–{c:.1f} H"
                           for k, (a, _, c) in core.bound_variants(s, ds.mults, self._unit_of(ds)).items() if c - a >= 0.3]

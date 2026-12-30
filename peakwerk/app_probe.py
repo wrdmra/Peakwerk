@@ -131,8 +131,10 @@ class ProbeMixin:
         nmr, ir, ms, *rest = self.views
         sections = []
         lines = characterisation.nmr_lines(self.nmr_sets(), nmr.ds)
+        hints = [tr(h) for d in self.nmr_sets() if hasattr(d, "mults") and d.spec.nucleus == "1H"
+                 and (h := core.nh_hint(d.mults))]
         if nmr.ds is not None and lines:
-            sections.append(("NMR", nmr.plot, "".join(f"<p>{html.escape(x)}</p>" for x in lines)))
+            sections.append(("NMR", nmr.plot, "".join(f"<p>{html.escape(x)}</p>" for x in lines + hints)))
         if ir.path and self.belongs(ir):
             sections.append(("IR", ir.plot, f"<p>{html.escape(ir.exp_line())}</p>" if ir.res else ""))
         ms_text = [x for x in (ms.line(), ms.ea_line() if ms._ea_found() else "") if x]

@@ -202,7 +202,8 @@ class SeitenMixin:
         self.peak_report.setPlaceholderText(tr("13C, 19F, 31P: erst Peaks picken"))
         self.peak_report.setMaximumHeight(70)
         # je Kern nur das passende Feld (umgeschaltet in _select)
-        self._rep_h = ui.column(self.report, ui.button("Kopieren", lambda: QtWidgets.QApplication.clipboard().setText(
+        self.nh_hint = ui.muted("")
+        self._rep_h = ui.column(self.report, self.nh_hint, ui.button("Kopieren", lambda: QtWidgets.QApplication.clipboard().setText(
             self.report.toPlainText())))
         self._rep_p = ui.column(self.peak_report, ui.button("Kopieren", lambda: QtWidgets.QApplication.clipboard().setText(
             self.peak_report.toPlainText())))

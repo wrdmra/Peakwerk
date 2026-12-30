@@ -28,10 +28,12 @@ def _row(path: Path) -> list[str]:
         line = core.report(s, mults) if mults else ""
         res = [r for r in purity.quantify(s, mults) if not r.doubtful]
         rest = ", ".join(f"{r.name} {r.mol_pct:.1f} mol-%" for r in res)
+        hints = [core.nh_hint(mults or []), core.quant_hint(s)]
     else:
         line = core.peak_report(s, core.drop_solvent(s, core.pick_peaks(s, snr=8, min_rel=0.02)))
         rest = ""
-    return base + [line, rest, core.quant_hint(s) or ""]
+        hints = [core.quant_hint(s)]
+    return base + [line, rest, " · ".join(h for h in hints if h)]
 
 
 def evaluate(folder: Path, progress: Callable[[int, int], bool] | None = None) -> Iterator[list[str]]:

@@ -56,6 +56,8 @@ def collect(window):
             label = core._nuc(s.nucleus) + " NMR" + (" · " + s.pulprog if special else "")
             text = " ".join(characterisation.nmr_lines([ds]))
             warning = "" if text or special else "Signalliste fehlt"
+            if text and s.nucleus == "1H":
+                warning = core.nh_hint(ds.mults)
         else:
             label = f"{s.kind} ({core._nuc(s.nuc2)} / {core._nuc(s.nuc1)})"
             text, warning = "", ""
