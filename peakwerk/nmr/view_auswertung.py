@@ -199,7 +199,11 @@ class AuswertungMixin:
     def _peaks_from_topspin(self) -> None:
         if not self.ds:
             return
-        peaks = core.read_peaklist(self.ds.spec.path)
+        try:
+            peaks = core.read_peaklist(self.ds.spec.path)
+        except ValueError as e:
+            QtWidgets.QMessageBox.warning(self, tr("Peaks"), tr(str(e)))
+            return
         if not peaks:
             QtWidgets.QMessageBox.information(self, tr("Peaks"), tr("Keine TopSpin-Peakliste (pdata/1/peaklist.xml)."))
             return

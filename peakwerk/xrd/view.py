@@ -475,7 +475,7 @@ class XrdView(QtWidgets.QWidget, BaselineMixin):
         ref = [r for r in self.ref if self.tt.min() <= r.two_theta <= self.tt.max()]
         self.matches, self.extra = core.compare(self.refl, ref, self.tol.value()) if ref else ([], [])
         hit = {round(m.found, 4) for m in self.matches if m.found is not None}
-        _fill(self.table, [[f"{r.two_theta:.2f}", f"{r.d:.3f}", f"{r.rel:.0f}", f"{r.fwhm:.3f}",
+        _fill(self.table, [[f"{r.two_theta:.2f}", f"{r.d:.3f}", f"{r.rel:.0f}", f"{r.fwhm:.3f}" if r.fwhm else "–",
                             "–" if r.size_nm is None else f"{r.size_nm:.0f}",
                             ("✓" if round(r.two_theta, 4) in hit else "neu" if r in self.extra else "") if self.ref else "", ""]
                            for r in self.refl])

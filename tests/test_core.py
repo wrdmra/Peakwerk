@@ -291,6 +291,13 @@ def test_peaklist_xml(tmp_path):
         '    <Peak1D F1="180.6000" intensity="3.0" type="0"/>\n  </PeakList1D>\n</PeakList>')
     assert [(p.ppm, p.height) for p in core.read_peaklist(exp)] == [(180.6, 3.0), (77.16, 12.5)]
     assert core.read_peaklist(DATA / "ibuprofen_1h") == []
+    jdf = tmp_path / "messung.jdf"  # Messdatei statt Ordner (JEOL, JCAMP): keine Liste, kein XML-Fehler
+    jdf.write_bytes(b"JEOL.NMR\x00\x01")
+    assert core.read_peaklist(jdf) == [] and core.read_intrng(jdf) == []
+    for kaputt in ("<PeakList><Peak1D", '<PeakList><Peak1D F1="abc"/></PeakList>'):
+        f.write_text(kaputt)
+        with pytest.raises(ValueError, match="TopSpin-Peakliste nicht lesbar"):
+            core.read_peaklist(f)
 
 
 def test_deconvolve():

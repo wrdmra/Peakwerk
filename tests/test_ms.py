@@ -129,3 +129,16 @@ def test_isotopenmuster_mehrfach_geladen_und_schwerstes_isotop_nicht_leichtestes
     assert ms._nominal(ms.isotope_pattern(fe), m0=ms.mass(fe))[1] < 0.2  # bezogen auf 56Fe, nicht 54Fe
     b = ms.parse_formula("C6H7BO2")  # Phenylboronsäure
     assert ms.mass(b) == pytest.approx(122.0539, abs=1e-3) and ms.isotope_pattern(b)[0][1] == pytest.approx(0.248, abs=0.01)
+
+
+def test_wahl_ei_stellt_molekuelion():
+    from PySide6 import QtWidgets
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    from peakwerk.ms.view import MsView
+
+    v = MsView()
+    v.method.setCurrentText("EI")  # Laden einer Sitzung lässt das gespeicherte Ion stehen
+    assert v.adduct.currentText() == "[M+Na]+"
+    v.method.activated.emit(v.method.currentIndex())
+    assert v.adduct.currentText() == "[M]+"

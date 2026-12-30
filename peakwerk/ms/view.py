@@ -117,6 +117,7 @@ class MsView(QtWidgets.QWidget):
             w.editingFinished.connect(self.calculate)
         self.adduct.currentIndexChanged.connect(lambda _: self.calculate())
         self.method.currentTextChanged.connect(lambda _: self.calculate())
+        self.method.activated.connect(lambda _: self._method_chosen())  # nur Wahl von Hand, nicht beim Laden
         self.show_iso = QtWidgets.QCheckBox("Isotopenmuster im Spektrum", checked=True)
         self.show_iso.setToolTip(tr("Berechnetes Isotopenmuster der Formel (orange) über dem gemessenen Spektrum"))
         self.show_iso.toggled.connect(lambda _: self.calculate())
@@ -509,9 +510,12 @@ class MsView(QtWidgets.QWidget):
                  (f"{name} ber.", f"{calc:.4f}")]
         if found:
             d = core.ppm(found, calc)
-            ok = "#1e8449" if abs(d) <= self.tol.value() else "#c0392b"
-            txt += f"<br>gefunden {found:.4f}: <b style='color:{ok}'>{marked(f'{d:+.1f} ppm', 'ok' if abs(d) <= self.tol.value() else 'bad')}</b>"
-            tiles += [("gefunden", f"{found:.4f}"), ("Abweichung", f"{d:+.1f} ppm", ok)]
+            fits, delta = abs(d) <= self.tol.value(), f"{d:+.1f} ppm"
+            if self._nominal(found):
+                fits, delta = found == round(calc), tr("{0} u (Nennmasse)").format(f"{found - round(calc):+.0f}")
+            ok = "#1e8449" if fits else "#c0392b"
+            txt += f"<br>gefunden {found:.4f}: <b style='color:{ok}'>{marked(delta, 'ok' if fits else 'bad')}</b>"
+            tiles += [("gefunden", f"{found:.4f}"), ("Abweichung", delta, ok)]
         elif self.found.text().strip():
             txt += "<br>Ungültiges m/z. Bitte eine positive, endliche Zahl eingeben."
         self.result.setText(txt)
@@ -528,10 +532,20 @@ class MsView(QtWidgets.QWidget):
             self.vb.setXRange(calc - 2, calc + 4, padding=0)
             self._fit_y()
 
+    def _method_chosen(self) -> None:
+        """EI erzeugt Radikalkationen, keine Addukte."""
+        if self.method.currentText() == "EI":
+            self.adduct.setCurrentText("[M]+")
+
+    def _nominal(self, found: float | None) -> bool:
+        """Spektrum nur mit ganzzahligen m/z (Nennmassen): ppm-Abweichung und HRMS-Angabe wären sinnlos."""
+        return bool(found and len(self.x) and found == round(found) and np.all(self.x == np.round(self.x)))
+
     def line(self) -> str:
         try:
             f = self._formula()
-            return core.hrms_line(f, self.adduct.currentText(), self._found(), self.method.currentText()) if f else ""
+            found = None if self._nominal(self._found()) else self._found()
+            return core.hrms_line(f, self.adduct.currentText(), found, self.method.currentText()) if f else ""
         except (ValueError, KeyError):
             return ""  # Formel/SMILES nicht lesbar: Meldung steht schon im Ergebnisfeld
 

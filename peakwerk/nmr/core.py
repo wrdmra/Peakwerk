@@ -778,13 +778,17 @@ def drop_solvent(spec: Spectrum, peaks: list[Peak]) -> list[Peak]:
 
 
 def read_peaklist(path: Path) -> list[Peak]:
-    """Peaks aus TopSpins peaklist.xml (Datei oder Experimentordner → pdata/1/peaklist.xml); leer, wenn keine."""
+    """Peaks aus TopSpins peaklist.xml (Datei oder Experimentordner → pdata/1/peaklist.xml); leer, wenn keine.
+    Messdateien (JEOL, JCAMP) haben keine; eine beschädigte Liste gibt ``ValueError``."""
     path = Path(path)
-    f = path if path.is_file() else path / "pdata" / "1" / "peaklist.xml"
+    f = path if path.suffix.lower() == ".xml" else path / "pdata" / "1" / "peaklist.xml"
     if not f.is_file():
         return []
-    root = ET.parse(f).getroot()
-    peaks = [Peak(float(e.get("F1")), float(e.get("intensity", 0))) for e in root.iter("Peak1D") if e.get("F1")]
+    try:
+        root = ET.parse(f).getroot()
+        peaks = [Peak(float(e.get("F1")), float(e.get("intensity", 0))) for e in root.iter("Peak1D") if e.get("F1")]
+    except (ET.ParseError, ValueError) as e:
+        raise ValueError(f"TopSpin-Peakliste nicht lesbar (beschädigt?): {f}") from e
     return sorted(peaks, key=lambda p: -p.ppm)
 
 

@@ -330,9 +330,9 @@
   "spectrum": "",
   "formula": "C8H10",
   "iso": true,
-  "adduct": "[M+Na]+",
+  "adduct": "[M]+",
   "method": "EI",
-  "found": "91.0000",
+  "found": "106.0000",
   "elements": "CHNO",
   "tol": 5.0,
   "solvate": "",
@@ -672,7 +672,7 @@
  "sample": {
   "name": "Beispielprojekt"
  },
- "tab": 14,
+ "tab": 0,
  "base": ".",
  "tabellen": [],
  "portable": true

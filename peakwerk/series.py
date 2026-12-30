@@ -221,7 +221,7 @@ def _xrd(path: str, p: dict) -> dict:
     if refl:  # stärkster Reflex wie im Vergleich
         top = max(refl, key=lambda r: r.rel)
         values = {"main_2theta": top.two_theta, "main_d": top.d, "main_fwhm": top.fwhm, "size": top.size_nm}
-    return {"reflexes": [[round(r.two_theta, 3), round(r.d, 4), round(r.rel, 1), round(r.fwhm, 3)] for r in refl],
+    return {"reflexes": [[round(r.two_theta, 3), round(r.d, 4), round(r.rel, 1), round(r.fwhm, 3) or None] for r in refl],
             "values": values, "anode": anode}
 
 

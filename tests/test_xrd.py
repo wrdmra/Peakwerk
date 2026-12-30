@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -62,3 +64,13 @@ def test_reiter_referenz_sitzung(tmp_path):
     w2 = MainWindow()
     assert session.load(w2, tmp_path / "s.aprog") == []
     assert w2.views[6].state() == v.state() and w2.views[6].summary.text() == v.summary.text()
+
+
+def test_schulter_ohne_breite_und_kristallitgroesse():
+    """Kα2 auf der Flanke von Kα1: früher FWHM 0,0073° (halbe Schrittweite) → 1115 nm."""
+    tt, y = core.load(Path(__file__).parent / "data" / "xrd" / "XRD-918-16_10.xrdml")
+    refl = {round(r.two_theta, 2): r for r in core.reflexes(tt, y)}
+    assert refl[26.68].fwhm == 0 and refl[26.68].size_nm is None
+    assert abs(refl[26.62].fwhm - 0.077) < 0.002
+    assert all(r.fwhm == 0 or r.fwhm > 0.07 for r in refl.values())
+    assert max(r.size_nm for r in refl.values() if r.size_nm) < 120

@@ -3212,6 +3212,8 @@ EN.update({
     'x und y enthalten NaN oder unendliche Werte.': 'x and y contain NaN or infinite values.',
     'Spektrum braucht mindestens 2 Punkte und eine passende ppm-Achse.': 'A spectrum needs at least 2 points and a matching ppm axis.',
     'JCAMP nicht lesbar: {0}': 'JCAMP not readable: {0}',
+    'TopSpin-Peakliste nicht lesbar (beschädigt?): {0}': 'TopSpin peak list not readable (damaged?): {0}',
+    '{0} u (Nennmasse)': '{0} u (nominal mass)',
     'JCAMP enthält keine Datenpunkte.': 'JCAMP contains no data points.',
     'Flüssigfilm': 'Liquid film',
     'Lösung': 'Solution',

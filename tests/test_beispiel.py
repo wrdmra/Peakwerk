@@ -27,7 +27,9 @@ def pruefwerte(w):
     for shift in (4.69, 3.96, 2.64, 2.45, 5.85, 5.67):
         assert min(abs(m.center - shift) for m in mults) < 0.02
     peaks = {round(x): y for x, y in ms.peaks}
-    assert ms.method.currentText() == "EI" and max(peaks, key=peaks.get) == 91 and 106 in peaks
+    assert (ms.method.currentText(), ms.adduct.currentText(), ms.found.text()) == ("EI", "[M]+", "106.0000")
+    assert "+0 u" in ms.result.text() and "found" not in ms.line()  # Nennmassen: keine ppm, keine HRMS-Angabe
+    assert max(peaks, key=peaks.get) == 91 and 106 in peaks
     # Quarz (101) 26,64° und (100) 20,86° bei Cu-Kα1
     stark = {float(t): int(i) for t, i in zip(spalte(xrd, 0), spalte(xrd, 2))}
     assert stark[26.62] == 100 and stark[20.84] == 20
@@ -52,6 +54,7 @@ def test_beispiel_oeffnen(monkeypatch, tmp_path):
         w.open_example()
         nmr, mol = w.views[0], w.views[16]
         assert not warnings and nmr.ds.spec.nucleus == "1H" and nmr.ds.mults
+        assert w.tabs.currentWidget() is nmr  # nicht auf einem leeren Reiter öffnen
         assert mol.molecule.formula == "C15H14O6"
         pruefwerte(w)
         # Projektkopie nimmt beide Dateien eines Bruker-EPR-Spektrums mit

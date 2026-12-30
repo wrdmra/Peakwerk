@@ -404,13 +404,14 @@ class Reflex:
     d: float  # Å
     height: float  # über dem Untergrund
     rel: float  # % des stärksten
-    fwhm: float  # ° 2θ
+    fwhm: float  # ° 2θ; 0 = nicht bestimmbar (Schulter, Kα2 auf der Flanke eines stärkeren Reflexes)
     size_nm: float | None
 
 
 def reflexes(tt: np.ndarray, y: np.ndarray, wavelength: float = ANODES["Cu Kα"], min_rel: float = 2.0,
              instrument_deg: float = 0.0, k: float = 0.9, *, background_curve=None) -> list[Reflex]:
-    """Reflexe über ``min_rel`` % des stärksten (nach Untergrundabzug), mit Schwerpunkt der oberen Hälfte als Lage."""
+    """Reflexe über ``min_rel`` % des stärksten (nach Untergrundabzug), mit Schwerpunkt der oberen Hälfte als Lage.
+    FWHM auf halber Höhe über dem Untergrund; liegt dort ein stärkerer Reflex mit im Bereich (Schulter), bleibt sie 0."""
     from scipy.signal import find_peaks, peak_widths
     tt, y = np.asarray(tt, dtype=float), np.asarray(y, dtype=float)
     net = y - (background(tt, y) if background_curve is None else background_curve)
@@ -420,14 +421,17 @@ def reflexes(tt: np.ndarray, y: np.ndarray, wavelength: float = ANODES["Cu Kα"]
     idx, _ = find_peaks(net, height=max(min_rel / 100 * net.max(), 5 * noise), prominence=3 * noise)
     if not len(idx):
         return []
-    w, _, left, right = peak_widths(net, idx, rel_height=0.5)
+    _, _, left, right = peak_widths(net, idx, rel_height=0.5)  # relativ zur Prominenz: nur für die Lage
+    whole = net[idx], np.zeros_like(idx), np.full_like(idx, len(net) - 1)
+    w, _, wl, wr = peak_widths(net, idx, rel_height=0.5, prominence_data=whole)
     step = np.interp(idx, np.arange(len(tt) - 1), np.diff(tt))
     top = float(net[idx].max())
     out = []
-    for i, wi, a, b, st in zip(idx, w, left, right, step):
+    for i, wi, a, b, wa, wb, st in zip(idx, w, left, right, wl, wr, step):
         lo, hi = int(np.floor(a)), int(np.ceil(b)) + 1
         x = float(np.average(tt[lo:hi], weights=np.clip(net[lo:hi] - net[i] / 2, 0, None) + 1e-12))
-        fw = float(wi * st)
+        shoulder = net[int(np.ceil(wa)):int(wb) + 1].max() > net[i]
+        fw = 0.0 if shoulder else float(wi * st)
         out.append(Reflex(x, d_spacing(x, wavelength), float(net[i]), 100 * float(net[i]) / top, fw,
                           scherrer(x, fw, wavelength, k, instrument_deg)))
     return out
